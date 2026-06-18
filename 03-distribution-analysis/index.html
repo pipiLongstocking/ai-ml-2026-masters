@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Probability Distribution Playground | Binomial vs. Poisson</title>
+    <meta name="description" content="An interactive visualization dashboard comparing the Binomial and Poisson distributions in real-time. Adjust trials (n) and success probability (p) to observe the Poisson limit approximation.">
+    <!-- Google Fonts: Outfit for headers, Inter for UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- KaTeX for math equations -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --bg-dark: #020617;
+            --bg-card: rgba(15, 23, 42, 0.65);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --primary: #38bdf8; /* Cyan */
+            --primary-glow: rgba(56, 189, 248, 0.35);
+            --primary-dark: #0284c7;
+            --secondary: #f43f5e; /* Rose */
+            --secondary-glow: rgba(244, 63, 94, 0.35);
+            --secondary-dark: #be123c;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(56, 189, 248, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(244, 63, 94, 0.05) 0%, transparent 40%);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            line-height: 1.5;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 0.5rem;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        header h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #f8fafc 30%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.025em;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            max-width: 700px;
+            margin: 0 auto;
+            font-weight: 300;
+        }
+
+        /* Glassmorphism Panel */
+        .glass-panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 1.75rem;
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .glass-panel:hover {
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 12px 40px -10px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2rem;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Sidebar Controls */
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.75rem;
+            animation: slideInLeft 0.8s ease-out;
+        }
+
+        .panel-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-main);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 0.75rem;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .control-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+
+        .control-label span.var-name {
+            font-weight: 600;
+            color: var(--primary);
+        }
+        
+        .control-label span.var-name.rose {
+            color: var(--secondary);
+        }
+
+        .input-row {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        /* Styled Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 999px;
+            outline: none;
+            transition: background 0.3s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--primary-glow);
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        input[type="range"].rose-slider::-webkit-slider-thumb {
+            background: var(--secondary);
+            box-shadow: 0 0 10px var(--secondary-glow);
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        input[type="number"] {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-main);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 600;
+            padding: 0.4rem 0.6rem;
+            width: 70px;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+        }
+
+        input[type="number"].rose-focus:focus {
+            border-color: var(--secondary);
+            box-shadow: 0 0 8px var(--secondary-glow);
+        }
+
+        /* Variable Readouts */
+        .variables-readout {
+            background: rgba(2, 6, 23, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .readout-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            align-items: center;
+        }
+
+        .readout-label {
+            color: var(--text-muted);
+        }
+
+        .readout-value {
+            font-family: monospace;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .readout-value.cyan { color: var(--primary); }
+        .readout-value.rose { color: var(--secondary); }
+
+        /* Presets */
+        .presets-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+        }
+
+        .preset-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 500;
+            padding: 0.5rem;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+        .preset-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: var(--text-main);
+        }
+
+        .preset-btn.active {
+            background: rgba(56, 189, 248, 0.1);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        /* Visualizations Section */
+        .visual-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            animation: fadeIn 1s ease-out;
+        }
+
+        /* Tab bar */
+        .tabs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 0.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(2, 6, 23, 0.4);
+            padding: 0.25rem;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 500;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+        }
+
+        .tab-btn.active {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .chart-options {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .checkbox-label input {
+            cursor: pointer;
+            accent-color: var(--primary);
+        }
+
+        /* Chart Area */
+        .chart-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+
+        /* Metrics Row */
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .metrics-row {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .metrics-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .metric-card {
+            background: rgba(2, 6, 23, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            transition: border-color 0.2s;
+        }
+
+        .metric-card:hover {
+            border-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .metric-values {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-top: 0.25rem;
+        }
+
+        .metric-val {
+            font-size: 1.25rem;
+            font-weight: 700;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .metric-val.binom { color: var(--primary); }
+        .metric-val.poiss { color: var(--secondary); }
+        .metric-val.distance { color: var(--accent-yellow); }
+
+        .metric-subval {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-family: monospace;
+        }
+
+        /* Academic Insights */
+        .insights-panel {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 2rem;
+            animation: fadeIn 1.2s ease-out;
+        }
+
+        @media (max-width: 768px) {
+            .insights-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .insight-card {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .insight-card p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .insight-card strong {
+            color: var(--text-main);
+        }
+
+        .approx-indicator-box {
+            background: rgba(2, 6, 23, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 12px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            gap: 0.75rem;
+        }
+
+        .indicator-badge {
+            font-size: 1.1rem;
+            font-weight: 700;
+            font-family: 'Outfit', sans-serif;
+            padding: 0.35rem 1rem;
+            border-radius: 999px;
+            display: inline-block;
+        }
+
+        .badge-excellent {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .badge-good {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-yellow);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .badge-poor {
+            background: rgba(244, 63, 94, 0.15);
+            color: var(--secondary);
+            border: 1px solid rgba(244, 63, 94, 0.3);
+        }
+
+        /* Data Table Container */
+        .table-panel {
+            grid-column: 1 / -1;
+            animation: fadeIn 1.4s ease-out;
+        }
+
+        .table-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .table-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            background: rgba(2, 6, 23, 0.3);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.875rem;
+        }
+
+        th {
+            background: rgba(15, 23, 42, 0.8);
+            position: sticky;
+            top: 0;
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-family: 'Outfit', sans-serif;
+        }
+
+        td {
+            padding: 0.65rem 1rem;
+            color: var(--text-muted);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            font-family: monospace;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-main);
+        }
+
+        .max-diff-row td {
+            background: rgba(245, 158, 11, 0.05) !important;
+            color: var(--accent-yellow) !important;
+            font-weight: 600;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Equation Box */
+        .equation-box {
+            font-size: 0.9rem;
+            padding: 0.75rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Probability Distribution Playground</h1>
+            <p>Compare the Binomial Distribution with the Poisson Approximation in real-time. Move the sliders to dynamically alter the experiment parameters.</p>
+        </header>
+
+        <main class="dashboard-grid">
+            <!-- Left Controls Sidebar -->
+            <section class="controls-panel glass-panel">
+                <h2 class="panel-title">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    Parameters
+                </h2>
+
+                <!-- Control: n -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Number of Trials (<span class="var-name">n</span>)</span>
+                    </div>
+                    <div class="input-row">
+                        <input type="range" id="inputRangeN" min="1" max="150" value="50" step="1">
+                        <input type="number" id="inputNumberN" min="1" max="150" value="50">
+                    </div>
+                </div>
+
+                <!-- Control: p -->
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>Success Probability (<span class="var-name">p</span>)</span>
+                    </div>
+                    <div class="input-row">
+                        <input type="range" id="inputRangeP" min="0.01" max="1.00" value="0.10" step="0.01" class="rose-slider">
+                        <input type="number" id="inputNumberP" min="0.01" max="1.00" value="0.10" step="0.01" class="rose-focus">
+                    </div>
+                </div>
+
+                <!-- Variables summary readout -->
+                <div class="variables-readout">
+                    <div class="readout-item">
+                        <span class="readout-label">Failure Probability (q = 1 - p):</span>
+                        <span class="readout-value cyan" id="valQ">0.90</span>
+                    </div>
+                    <div class="readout-item">
+                        <span class="readout-label">Poisson Rate (&lambda; = n &times; p):</span>
+                        <span class="readout-value rose" id="valLambda">5.00</span>
+                    </div>
+                </div>
+
+                <!-- Preset Configurations -->
+                <div class="presets-group">
+                    <label class="control-label" style="font-size: 0.85rem; color: var(--text-muted);">Quick Presets</label>
+                    <div class="presets-grid">
+                        <button class="preset-btn" id="presetIdeal">Ideal Approximation</button>
+                        <button class="preset-btn active" id="presetDefault">Moderate Params</button>
+                        <button class="preset-btn" id="presetSkewed">High Probability</button>
+                        <button class="preset-btn" id="presetSmallN">Small N Sample</button>
+                    </div>
+                </div>
+
+                <!-- Math Formulas Panel -->
+                <div class="control-group" style="margin-top: 0.5rem;">
+                    <label class="control-label" style="font-size: 0.85rem; color: var(--text-muted);">Mathematical Models</label>
+                    <div class="insight-card" style="gap: 0.75rem;">
+                        <div class="equation-box" id="eqBinomial">
+                            $$P(X = k) = \binom{n}{k} p^k (1-p)^{n-k}$$
+                        </div>
+                        <div class="equation-box" id="eqPoisson">
+                            $$P(Y = k) = \frac{\lambda^k e^{-\lambda}}{k!}$$
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Visual Panel -->
+            <section class="visual-panel glass-panel">
+                <div class="tabs-header">
+                    <div class="tab-buttons">
+                        <button class="tab-btn active" id="tabPMF">Probability Mass (PMF)</button>
+                        <button class="tab-btn" id="tabCDF">Cumulative (CDF)</button>
+                    </div>
+                    <div class="chart-options">
+                        <label class="checkbox-label" title="Zoom x-axis around the main probability mass">
+                            <input type="checkbox" id="checkZoom" checked>
+                            <span>Auto Zoom Range</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- The Plot -->
+                <div class="chart-container">
+                    <canvas id="distributionChart"></canvas>
+                </div>
+
+                <!-- Live Metrics Readout -->
+                <div class="metrics-row">
+                    <div class="metric-card">
+                        <span class="metric-label">Mean (&mu;)</span>
+                        <div class="metric-values">
+                            <span class="metric-val binom" id="mBinomialMean">5.00</span>
+                            <span class="metric-subval poiss" id="mPoissonMean">&lambda;=5.00</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">Variance (&sigma;&sup2;)</span>
+                        <div class="metric-values">
+                            <span class="metric-val binom" id="mBinomialVar">4.50</span>
+                            <span class="metric-subval poiss" id="mPoissonVar">&lambda;=5.00</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <span class="metric-label">Std Dev (&sigma;)</span>
+                        <div class="metric-values">
+                            <span class="metric-val binom" id="mBinomialStd">2.12</span>
+                            <span class="metric-subval poiss" id="mPoissonStd">2.24</span>
+                        </div>
+                    </div>
+                    <div class="metric-card" title="Kolmogorov-Smirnov-like distance for PMFs (Max absolute difference between the distributions)">
+                        <span class="metric-label">Max Error (D_max)</span>
+                        <div class="metric-values">
+                            <span class="metric-val distance" id="mMaxDiff">0.035</span>
+                            <span class="metric-subval text-muted" id="mMaxDiffK">at k=5</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Insights Section -->
+            <section class="insights-panel glass-panel">
+                <div class="insight-card">
+                    <h3 class="panel-title" style="border: none; padding: 0;">Academic Insights & Context</h3>
+                    <p>
+                        The <strong>Poisson distribution</strong> is a limiting case of the <strong>Binomial distribution</strong>.
+                        When $n$ is very large (number of opportunities/trials increases) and $p$ is very small (probability of occurrence per trial decreases) such that the expected value $\lambda = np$ remains moderate, the Binomial distribution converges smoothly to the Poisson distribution.
+                    </p>
+                    <p>
+                        <strong>Variance Discrepancy:</strong> Observe that the Poisson variance ($\lambda = np$) is always larger than the Binomial variance ($npq = np(1-p)$) because $q < 1$ (for $p > 0$).
+                        As $p \to 0$, $q \to 1$, which aligns the variances and matches the shapes of the two distributions.
+                    </p>
+                </div>
+                <div class="approx-indicator-box">
+                    <span class="readout-label" style="font-weight: 600; color: var(--text-main);">Approximation Fit Quality</span>
+                    <div class="indicator-badge badge-excellent" id="approxBadge">Excellent</div>
+                    <p style="font-size: 0.8rem;" id="approxReasoning">n &ge; 50 and p &le; 0.10. Perfect conditions for Poisson limit theorem approximation.</p>
+                </div>
+            </section>
+
+            <!-- Comparative Data Table -->
+            <section class="table-panel glass-panel">
+                <div class="table-header-row">
+                    <h3 class="panel-title" style="border: none; padding: 0;">Detailed Probability Values Comparison</h3>
+                    <span style="font-size: 0.8rem; color: var(--text-muted);" id="tableSummary">Showing k = 0 to 50</span>
+                </div>
+                <div class="table-container">
+                    <table id="probabilityTable">
+                        <thead>
+                            <tr>
+                                <th>Successes (k)</th>
+                                <th>Binomial PMF: P(X = k)</th>
+                                <th>Poisson PMF: P(Y = k)</th>
+                                <th>Absolute Difference</th>
+                                <th>Relative Error</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- Dynamic Table Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // DOM Elements
+        const sliderN = document.getElementById('inputRangeN');
+        const numN = document.getElementById('inputNumberN');
+        const sliderP = document.getElementById('inputRangeP');
+        const numP = document.getElementById('inputNumberP');
+        const valQ = document.getElementById('valQ');
+        const valLambda = document.getElementById('valLambda');
+        
+        // Metrics
+        const mBinomialMean = document.getElementById('mBinomialMean');
+        const mPoissonMean = document.getElementById('mPoissonMean');
+        const mBinomialVar = document.getElementById('mBinomialVar');
+        const mPoissonVar = document.getElementById('mPoissonVar');
+        const mBinomialStd = document.getElementById('mBinomialStd');
+        const mPoissonStd = document.getElementById('mPoissonStd');
+        const mMaxDiff = document.getElementById('mMaxDiff');
+        const mMaxDiffK = document.getElementById('mMaxDiffK');
+        
+        // Presets
+        const btnPresetIdeal = document.getElementById('presetIdeal');
+        const btnPresetDefault = document.getElementById('presetDefault');
+        const btnPresetSkewed = document.getElementById('presetSkewed');
+        const btnPresetSmallN = document.getElementById('presetSmallN');
+        const presetButtons = [btnPresetIdeal, btnPresetDefault, btnPresetSkewed, btnPresetSmallN];
+        
+        // Navigation / Options
+        const tabPMF = document.getElementById('tabPMF');
+        const tabCDF = document.getElementById('tabCDF');
+        const checkZoom = document.getElementById('checkZoom');
+        const tableBody = document.getElementById('tableBody');
+        const tableSummary = document.getElementById('tableSummary');
+        const approxBadge = document.getElementById('approxBadge');
+        const approxReasoning = document.getElementById('approxReasoning');
+
+        // State Variables
+        let currentN = 50;
+        let currentP = 0.10;
+        let currentView = 'PMF'; // 'PMF' or 'CDF'
+        let chartInstance = null;
+
+        // Math log factorial cache to prevent repeated computations
+        let logFactCache = [0];
+        function getLogFactorial(k) {
+            while (logFactCache.length <= k) {
+                const prev = logFactCache[logFactCache.length - 1];
+                logFactCache.push(prev + Math.log(logFactCache.length));
+            }
+            return logFactCache[k];
+        }
+
+        // Numerical calculation for Binomial PMF using Log-Factorial to avoid overflow
+        function calculateBinomialPMF(n, p) {
+            const pmf = new Array(n + 1).fill(0);
+            if (p === 0) {
+                pmf[0] = 1.0;
+                return pmf;
+            }
+            if (p === 1) {
+                pmf[n] = 1.0;
+                return pmf;
+            }
+            
+            const logP = Math.log(p);
+            const logQ = Math.log(1.0 - p);
+            
+            for (let k = 0; k <= n; k++) {
+                // Binomial formula in log-space: log(n!) - log(k!) - log((n-k)!) + k*log(p) + (n-k)*log(1-p)
+                const logVal = getLogFactorial(n) - getLogFactorial(k) - getLogFactorial(n - k) + (k * logP) + ((n - k) * logQ);
+                pmf[k] = Math.exp(logVal);
+            }
+            return pmf;
+        }
+
+        // Numerical calculation for Poisson PMF
+        function calculatePoissonPMF(n, lam) {
+            const pmf = new Array(n + 1).fill(0);
+            if (lam === 0) {
+                pmf[0] = 1.0;
+                return pmf;
+            }
+            
+            const logLam = Math.log(lam);
+            
+            for (let k = 0; k <= n; k++) {
+                // Poisson formula in log-space: k * log(lambda) - lambda - log(k!)
+                const logVal = (k * logLam) - lam - getLogFactorial(k);
+                pmf[k] = Math.exp(logVal);
+            }
+            return pmf;
+        }
+
+        // Prefix-sum arrays to obtain CDFs
+        function computeCDF(pmf) {
+            const cdf = [];
+            let cumulative = 0;
+            for (let i = 0; i < pmf.length; i++) {
+                cumulative += pmf[i];
+                cdf.push(Math.min(1.0, cumulative)); // cap at 1.0 due to float accuracy
+            }
+            return cdf;
+        }
+
+        // Synchronize inputs
+        function syncInputsN(val) {
+            currentN = parseInt(val, 10);
+            if (isNaN(currentN) || currentN < 1) currentN = 1;
+            if (currentN > 150) currentN = 150;
+            
+            sliderN.value = currentN;
+            numN.value = currentN;
+            updateDashboard();
+        }
+
+        function syncInputsP(val) {
+            currentP = parseFloat(val);
+            if (isNaN(currentP) || currentP < 0.01) currentP = 0.01;
+            if (currentP > 1.00) currentP = 1.00;
+            
+            sliderP.value = currentP;
+            // Round to 2 decimals for the text input
+            numP.value = currentP.toFixed(2);
+            updateDashboard();
+        }
+
+        // Event listeners
+        sliderN.addEventListener('input', (e) => { syncInputsN(e.target.value); resetPresetActive(); });
+        numN.addEventListener('change', (e) => { syncInputsN(e.target.value); resetPresetActive(); });
+        sliderP.addEventListener('input', (e) => { syncInputsP(e.target.value); resetPresetActive(); });
+        numP.addEventListener('change', (e) => { syncInputsP(e.target.value); resetPresetActive(); });
+
+        // Presets Action
+        function setPreset(n, p, activeBtn) {
+            syncInputsN(n);
+            syncInputsP(p);
+            presetButtons.forEach(btn => btn.classList.remove('active'));
+            activeBtn.classList.add('active');
+        }
+
+        function resetPresetActive() {
+            presetButtons.forEach(btn => btn.classList.remove('active'));
+        }
+
+        btnPresetIdeal.addEventListener('click', () => setPreset(120, 0.02, btnPresetIdeal));
+        btnPresetDefault.addEventListener('click', () => setPreset(50, 0.10, btnPresetDefault));
+        btnPresetSkewed.addEventListener('click', () => setPreset(30, 0.60, btnPresetSkewed));
+        btnPresetSmallN.addEventListener('click', () => setPreset(12, 0.25, btnPresetSmallN));
+
+        // Tab switches
+        tabPMF.addEventListener('click', () => {
+            currentView = 'PMF';
+            tabPMF.classList.add('active');
+            tabCDF.classList.remove('active');
+            updateDashboard();
+        });
+
+        tabCDF.addEventListener('click', () => {
+            currentView = 'CDF';
+            tabCDF.classList.add('active');
+            tabPMF.classList.remove('active');
+            updateDashboard();
+        });
+
+        checkZoom.addEventListener('change', () => {
+            updateDashboard();
+        });
+
+        // Initialize Chart
+        function initChart() {
+            const ctx = document.getElementById('distributionChart').getContext('2d');
+            
+            // Set up chart options and datasets structure
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        {
+                            label: 'Binomial Distribution',
+                            data: [],
+                            backgroundColor: 'rgba(56, 189, 248, 0.25)',
+                            borderColor: '#38bdf8',
+                            borderWidth: 2,
+                            borderRadius: 4,
+                            barPercentage: 0.6,
+                            order: 2 // render behind the line
+                        },
+                        {
+                            label: 'Poisson Distribution',
+                            data: [],
+                            type: 'line',
+                            borderColor: '#f43f5e',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2.5,
+                            borderDash: [5, 5],
+                            pointBackgroundColor: '#f43f5e',
+                            pointBorderColor: '#ffffff',
+                            pointBorderWidth: 1.5,
+                            pointRadius: 4.5,
+                            pointHoverRadius: 7,
+                            tension: 0.2,
+                            order: 1 // render in front
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#f8fafc',
+                                font: {
+                                    family: 'Inter',
+                                    size: 12,
+                                    weight: 500
+                                }
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#e2e8f0',
+                            borderColor: 'rgba(255,255,255,0.1)',
+                            borderWidth: 1,
+                            titleFont: { family: 'Outfit', weight: 600 },
+                            bodyFont: { family: 'Inter' },
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += context.parsed.y.toFixed(5);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                font: { family: 'monospace' }
+                            },
+                            title: {
+                                display: true,
+                                text: 'Number of Successes (k)',
+                                color: '#f8fafc',
+                                font: { family: 'Inter', weight: 600, size: 12 }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.05)'
+                            },
+                            ticks: {
+                                color: '#94a3b8',
+                                font: { family: 'monospace' }
+                            },
+                            title: {
+                                display: true,
+                                text: 'Probability',
+                                color: '#f8fafc',
+                                font: { family: 'Inter', weight: 600, size: 12 }
+                            },
+                            min: 0,
+                            max: 1.05
+                        }
+                    }
+                }
+            });
+        }
+
+        // Main update function
+        function updateDashboard() {
+            const q = 1 - currentP;
+            const lam = currentN * currentP;
+
+            // Update header / math details
+            valQ.innerText = q.toFixed(2);
+            valLambda.innerText = lam.toFixed(3);
+
+            // Compute statistics
+            const binMean = lam;
+            const binVar = currentN * currentP * q;
+            const binStd = Math.sqrt(binVar);
+
+            const poissMean = lam;
+            const poissVar = lam;
+            const poissStd = Math.sqrt(lam);
+
+            // Calculate PMF distributions
+            const binomialPMF = calculateBinomialPMF(currentN, currentP);
+            const poissonPMF = calculatePoissonPMF(currentN, lam);
+
+            // Calculate CDF distributions
+            const binomialCDF = computeCDF(binomialPMF);
+            const poissonCDF = computeCDF(poissonPMF);
+
+            // Calculate visual limits
+            // Standard deviation helps center the distribution (zoom effect)
+            let plotLimit = currentN;
+            if (checkZoom.checked) {
+                // Focus on [0, mean + 4 * std]
+                const maxStd = Math.max(binStd, poissStd);
+                plotLimit = Math.ceil(lam + 4 * maxStd + 2);
+                plotLimit = Math.max(10, Math.min(currentN, plotLimit));
+            }
+
+            // Prepare chart labels and data
+            const labels = [];
+            const binomialData = [];
+            const poissonData = [];
+
+            for (let k = 0; k <= plotLimit; k++) {
+                labels.push(k);
+                binomialData.push(currentView === 'PMF' ? binomialPMF[k] : binomialCDF[k]);
+                poissonData.push(currentView === 'PMF' ? poissonPMF[k] : poissonCDF[k]);
+            }
+
+            // Find max error and its index
+            let maxDiff = -1;
+            let maxDiffK = 0;
+            let sumAbsDiff = 0;
+
+            for (let k = 0; k <= currentN; k++) {
+                const diff = Math.abs(binomialPMF[k] - poissonPMF[k]);
+                sumAbsDiff += diff;
+                if (diff > maxDiff) {
+                    maxDiff = diff;
+                    maxDiffK = k;
+                }
+            }
+
+            // Update stats indicators
+            mBinomialMean.innerText = binMean.toFixed(2);
+            mPoissonMean.innerText = `λ=${poissMean.toFixed(2)}`;
+            mBinomialVar.innerText = binVar.toFixed(3);
+            mPoissonVar.innerText = `λ=${poissVar.toFixed(2)}`;
+            mBinomialStd.innerText = binStd.toFixed(3);
+            mPoissonStd.innerText = poissStd.toFixed(3);
+            mMaxDiff.innerText = maxDiff.toFixed(4);
+            mMaxDiffK.innerText = `at k=${maxDiffK}`;
+
+            // Update chart data
+            if (!chartInstance) {
+                initChart();
+            }
+
+            chartInstance.data.labels = labels;
+            chartInstance.data.datasets[0].data = binomialData;
+            chartInstance.data.datasets[1].data = poissonData;
+            chartInstance.data.datasets[0].label = `Binomial (n=${currentN}, p=${currentP.toFixed(2)}) ${currentView}`;
+            chartInstance.data.datasets[1].label = `Poisson (λ=${lam.toFixed(2)}) ${currentView}`;
+            
+            // Adjust y-axis title and maximum limit dynamically depending on view
+            if (currentView === 'PMF') {
+                chartInstance.options.scales.y.title.text = 'Probability Mass (PMF)';
+                
+                // Find maximum PMF value to adjust visual range, default to auto-scale up to 1.05
+                const maxVal = Math.max(...binomialData, ...poissonData);
+                chartInstance.options.scales.y.max = Math.min(1.05, maxVal * 1.15);
+            } else {
+                chartInstance.options.scales.y.title.text = 'Cumulative Probability (CDF)';
+                chartInstance.options.scales.y.max = 1.05;
+            }
+
+            chartInstance.update('none'); // silent update without reset animations for fluid sliding
+
+            // Update Table
+            updateTable(binomialPMF, poissonPMF, maxDiffK, plotLimit);
+
+            // Update quality indicator
+            updateQualityIndicator(currentN, currentP);
+        }
+
+        // Render values table
+        function updateTable(binomPMF, poissPMF, maxDiffK, plotLimit) {
+            tableSummary.innerText = `Showing k = 0 to ${plotLimit} (Out of ${currentN} trials)`;
+            
+            let html = '';
+            for (let k = 0; k <= plotLimit; k++) {
+                const bVal = binomPMF[k];
+                const pVal = poissPMF[k];
+                const absDiff = Math.abs(bVal - pVal);
+                
+                // Avoid divide-by-zero for relative error
+                const relErr = bVal > 1e-6 ? (absDiff / bVal) * 100 : 0;
+                
+                const isMaxDiff = (k === maxDiffK);
+                const rowClass = isMaxDiff ? 'class="max-diff-row"' : '';
+                const maxBadgeText = isMaxDiff ? ' <span style="font-size:0.7rem; background:rgba(245,158,11,0.2); padding:0.15rem 0.35rem; border-radius:4px;">Max Diff</span>' : '';
+                
+                html += `<tr ${rowClass}>
+                    <td>${k}${maxBadgeText}</td>
+                    <td>${bVal.toFixed(6)}</td>
+                    <td>${pVal.toFixed(6)}</td>
+                    <td>${absDiff.toFixed(6)}</td>
+                    <td>${bVal > 1e-6 ? relErr.toFixed(2) + '%' : 'N/A'}</td>
+                </tr>`;
+            }
+            tableBody.innerHTML = html;
+        }
+
+        // Fit quality algorithm
+        function updateQualityIndicator(n, p) {
+            // Rules of thumb for approximation:
+            // Excellent: n >= 100 and p <= 0.05
+            // Good: n >= 20 and p <= 0.10 (or n >= 50 and p <= 0.15)
+            // Poor: otherwise
+            let quality = 'Poor';
+            let badgeClass = 'badge-poor';
+            let desc = '';
+
+            if (n >= 100 && p <= 0.05) {
+                quality = 'Excellent';
+                badgeClass = 'badge-excellent';
+                desc = `Trials (n = ${n} &ge; 100) are very high and probability (p = ${p.toFixed(2)} &le; 0.05) is very low. The Poisson approximation is an outstanding fit.`;
+            } else if ((n >= 50 && p <= 0.10) || (n >= 100 && p <= 0.10)) {
+                quality = 'Excellent';
+                badgeClass = 'badge-excellent';
+                desc = `Trials (n = ${n} &ge; 50) and probability (p = ${p.toFixed(2)} &le; 0.10) satisfy strong convergence conditions.`;
+            } else if (n >= 20 && p <= 0.10) {
+                quality = 'Good';
+                badgeClass = 'badge-good';
+                desc = `Trials (n = ${n}) and probability (p = ${p.toFixed(2)}) satisfy standard rules of thumb (n &ge; 20, p &le; 0.10). Good approximation.`;
+            } else if (n >= 40 && p <= 0.15) {
+                quality = 'Good';
+                badgeClass = 'badge-good';
+                desc = `Moderate trials (n = ${n}) and moderate probability (p = ${p.toFixed(2)}). Acceptable convergence.`;
+            } else {
+                quality = 'Poor';
+                badgeClass = 'badge-poor';
+                if (n < 20) {
+                    desc = `Number of trials (n = ${n} < 20) is too small. The Poisson distribution requires larger n to capture limiting behavior.`;
+                } else if (p > 0.15) {
+                    desc = `Probability of success (p = ${p.toFixed(2)} > 0.15) is too high. The success events are too frequent, violating the rarity assumption of Poisson.`;
+                } else {
+                    desc = `Trials (n = ${n}) and probability (p = ${p.toFixed(2)}) do not meet baseline Poisson limit theorem criteria.`;
+                }
+            }
+
+            approxBadge.innerText = quality;
+            approxBadge.className = `indicator-badge ${badgeClass}`;
+            approxReasoning.innerText = desc;
+        }
+
+        // Initialize dashboard on load
+        window.addEventListener('DOMContentLoaded', () => {
+            // Render Math equations
+            if (typeof renderMathInElement === 'function') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false}
+                    ],
+                    throwOnError : false
+                });
+            }
+            
+            // Build the graph and values
+            updateDashboard();
+        });
+    </script>
+</body>
+</html>
