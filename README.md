@@ -72,6 +72,11 @@ jupyter notebook
 * **Key Tasks**: Data loading, model configuration, forward/backward propagation implementation/tuning, training loop development, and performance evaluation.
 * **Main Notebook**: [mlp_linear_regression_assignment.ipynb](file:///Users/raviteja/Documents/ai-ml-2026-masters/02-mlp-linear-regression/mlp_linear_regression_assignment.ipynb)
 
+### 5. [Classification Models + Streamlit App](05-classification-streamlit-app)
+* **Goal**: Implement and compare 5 classification models (Logistic Regression, Decision Tree, kNN, Naive Bayes, Random Forest) on the Credit Card Fraud Detection dataset, and demonstrate them via an interactive Streamlit web app.
+* **Key Tasks**: Data preprocessing, handling class imbalance, model training/evaluation (Accuracy, AUC, Precision, Recall, F1, MCC), Streamlit UI (data upload, model selection, metrics, confusion matrix), deployment on Streamlit Community Cloud.
+* **App**: [app.py](05-classification-streamlit-app/app.py) | **Details**: [README.md](05-classification-streamlit-app/README.md)
+
 ---
 
 ## 🚀 Future Assignments
