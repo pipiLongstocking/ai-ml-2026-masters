@@ -73,7 +73,7 @@ on the same held-out `test_data.csv` split.
 ## e. Live Links
 
 - **GitHub Repository**: see Section c above.
-- **Live Streamlit App**: _add the deployed Streamlit Community Cloud URL here after deployment (see "Deployment" below)._
+- **Live Streamlit App**: [https://ai-ml-2026-masters-lwftjjvsdzgymgunoyaz2r.streamlit.app](https://ai-ml-2026-masters-lwftjjvsdzgymgunoyaz2r.streamlit.app)
 
 ## Repository Structure
 
