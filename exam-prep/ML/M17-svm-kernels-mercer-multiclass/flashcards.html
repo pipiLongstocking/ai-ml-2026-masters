@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M17 — SVM II: Kernels, Mercer and Multi-Class</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+<article class="fc-card" data-group="Lifting" data-tag="why">
+<div class="fc-face fc-front"><p>Eight points: four of one class in a small square at the centre, four of the other on the axes further out. Why does a linear SVM fail, and what exactly is it missing?</p></div>
+<div class="fc-face fc-back"><p>A hard-margin linear SVM gets <strong>4 of the 8 wrong</strong> — as bad as guessing. The two classes differ in <strong>distance from the origin</strong> (blue \(\sqrt2\approx1.414\), red exactly \(2\)), and a line has no way to express a radius. A circle separates them easily.</p><p>The method is not broken. The <em>coordinates</em> are.</p></div>
+</article>
+
+<article class="fc-card" data-group="Lifting" data-tag="defn">
+<div class="fc-face fc-front"><p>What is a <strong>feature map</strong>, and what is the general claim of slide 54?</p></div>
+<div class="fc-face fc-back"><p>A function \(\Phi: x \mapsto \varphi(x)\) that rewrites each input as a new vector, usually with more coordinates. The learner never sees \(x\) again.</p><p>The claim: <strong>the original input space can always be mapped to some higher-dimensional feature space where the training set is separable.</strong></p></div>
+</article>
+
+<article class="fc-card" data-group="Lifting" data-tag="key">
+<div class="fc-face fc-front"><p>A straight line in the mapped space corresponds to <em>what</em> in the original space?</p></div>
+<div class="fc-face fc-back"><p>A <strong>curve</strong>. Pull the line \(u_1+u_2=10\) back through \(\Phi\) and it becomes a closed curve wrapping the central square.</p><p>Straight upstairs, curved downstairs. That is why the method is called a non-linear SVM even though the optimiser does nothing non-linear at all.</p></div>
+</article>
+
+<article class="fc-card" data-group="Example-1" data-tag="steps">
+<div class="fc-face fc-front"><p>The deck's map is \(\Phi(x) = (6-x_1+(x_1-x_2)^2,\; 6-x_2+(x_1-x_2)^2)\) if \(\|x\|\ge2\), else \(x\). Where do \((2,0)\) and \((0,2)\) go, and what happens to the blue points?</p></div>
+<div class="fc-face fc-back"><p>\((2,0)\): \(x_1-x_2=2\), squared \(4\), so \((6-2+4,\,6-0+4) = \mathbf{(8,10)}\).</p><p>\((0,2)\): \(x_1-x_2=-2\), squared \(4\) again, so \((6+4,\,6-2+4) = \mathbf{(10,8)}\).</p><p>All four blue points have \(\|x\|=1.414 < 2\), so <strong>none of them moves</strong>.</p></div>
+</article>
+
+<article class="fc-card" data-group="Example-1" data-tag="trap">
+<div class="fc-face fc-front"><p>In Example-1 the vectors are augmented with a \(1\). What two familiar things disappear as a result?</p></div>
+<div class="fc-face fc-back"><p>1. <strong>The separate \(b\).</strong> The intercept hides in the third coordinate of \(w\).</p><p>2. <strong>The constraint \(\sum_i\alpha_iy_i=0\).</strong> It arises from differentiating the Lagrangian with respect to \(b\) — and there is no \(b\) to differentiate. Do not go looking for it.</p><p>The \(y_i\) are also folded into the \(\alpha\), which is why \(\alpha_3\) comes out <em>negative</em>.</p></div>
+</article>
+
+<article class="fc-card" data-group="Example-1" data-tag="numbers">
+<div class="fc-face fc-front"><p>Example-1's three support vectors are \(S_1=(8,10)\), \(S_2=(10,8)\), \(S_3=(1,1)\). Write the \(3\times3\) system.</p></div>
+<div class="fc-face fc-back"><p>Augment with a 1, take all dot products: \(165, 161, 19, 165, 19, 3\).</p>\[\begin{aligned}165\alpha_1+161\alpha_2+19\alpha_3&=+1\\161\alpha_1+165\alpha_2+19\alpha_3&=+1\\19\alpha_1+19\alpha_2+3\alpha_3&=-1\end{aligned}\]<p>Right-hand side is \(+1\) for the two positives and \(-1\) for the negative — support vectors sit exactly on their margin lines.</p></div>
+</article>
+
+<article class="fc-card" data-group="Example-1" data-tag="ERROR">
+<div class="fc-face fc-front"><p>The deck prints \(\alpha_1=\alpha_2=0.859\) and \(\alpha_3=-1.4219\). One of those is wrong. Which, and how would you catch it in ten seconds?</p></div>
+<div class="fc-face fc-back"><p><strong>\(\alpha_1=\alpha_2\) should be \(0.0859\), not \(0.859\)</strong> — a decimal point slipped one place. Exactly \(11/128\). \(\alpha_3=-91/64=-1.421875\) is correct.</p><p>Catch it by <strong>substituting back</strong> into equation 3:<br>slide values: \(19(0.859)+19(0.859)+3(-1.4219) = 28.4\) — nowhere near \(-1\).<br>correct values: \(1.63+1.63-4.27 = -1.00\). ✓</p></div>
+</article>
+
+<article class="fc-card" data-group="Example-1" data-tag="numbers">
+<div class="fc-face fc-front"><p>From \(\alpha = (11/128,\; 11/128,\; -91/64)\), what are \(w\) and \(b\), and what is the boundary?</p></div>
+<div class="fc-face fc-back"><p>\(\widetilde w = \sum_i\alpha_i\widetilde S_i\). First coordinate: \(\frac{88+110-182}{128}=\frac{16}{128}=\frac18\). Third: \(\frac{11+11-182}{128}=-\frac54\).</p>\[w = \left(\tfrac18,\tfrac18\right),\qquad b=-\tfrac54\]<p>Boundary: \(u_1+u_2=10\). Every one of the eight points lands correctly, three of them exactly on \(\pm1\).</p></div>
+</article>
+
+<article class="fc-card" data-group="Example-1" data-tag="ERROR">
+<div class="fc-face fc-front"><p>Slide 84 gives \(w=(1,1)\), \(b=-10.057\). Is that right?</p></div>
+<div class="fc-face fc-back"><p>The <em>direction</em> is right — \((1,1)\) is \((\frac18,\frac18)\) scaled by 8, and rescaling \(w\) and \(b\) together never moves the boundary.</p><p>But scale \(b\) by the same 8 and you get <strong>exactly \(-10\)</strong>. The \(-10.057\) comes from dividing by a four-decimal-rounded \(w_1=0.1243\) instead of the exact \(0.125\). A rounding artefact.</p></div>
+</article>
+
+<article class="fc-card" data-group="Example-1" data-tag="key">
+<div class="fc-face fc-front"><p>Both of the deck's slips still "work". Why, and what is the lesson?</p></div>
+<div class="fc-face fc-back"><p>Neither changes which <em>side</em> any point lands on, so both boundaries classify all eight points correctly. That is exactly why they survived onto the slide.</p><p><strong>Substituting your answer back takes ten seconds and catches both.</strong> A result that merely "works" is not the same as a result that is right.</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernel trick" data-tag="defn">
+<div class="fc-face fc-front"><p>Take \(\varphi(a)=(a_1^2,\sqrt2 a_1a_2,a_2^2)\). Multiply \(\varphi(a)^{\!\top}\varphi(b)\) out. What falls out?</p></div>
+<div class="fc-face fc-back">\[a_1^2b_1^2 + 2a_1a_2b_1b_2 + a_2^2b_2^2 = (a_1b_1+a_2b_2)^2 = \big(a^{\!\top}b\big)^2\]<p>The inner product of the two <em>big</em> feature vectors equals the square of the inner product of the two <em>small</em> originals.</p><p>Check: \(a=(3,-2)\), \(b=(1,4)\): \(a^{\!\top}b=-5\), so \(K=25\). The long way gives \(9-48+64=25\). ✓</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernel trick" data-tag="defn">
+<div class="fc-face fc-front"><p>State the kernel trick, and say why the <em>dual</em> is the formulation it needs.</p></div>
+<div class="fc-face fc-back"><p><strong>Kernel trick:</strong> a function \(K(x,z)\) returning \(\varphi(x)^{\!\top}\varphi(z)\) without ever computing either feature vector.</p><p>The dual touches the data in exactly one place — \(x_i^{\!\top}x_j\). Swap in \(K(x_i,x_j)\) and the whole algorithm runs in the feature space.</p><p>The <em>primal</em> works with \(w\), which lives in the feature space and would have to be written out coordinate by coordinate. It cannot be kernelised.</p>
+<canvas class="fc-canvas" data-diagram="routes" width="340" height="150"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="Kernel trick" data-tag="numbers">
+<div class="fc-face fc-front"><p>How many features does an explicit degree-\(p\) polynomial map need in \(d\) dimensions? Give the number for \(d=100, p=5\).</p></div>
+<div class="fc-face fc-back"><p>\(\binom{d+p}{p}\) features.</p><p>For \(d=100\), \(p=5\): <strong>96,560,646</strong> coordinates per data point. Store a thousand such points and you are into tens of gigabytes before learning starts.</p><p>The kernel computes the identical inner product with <strong>100 multiplications and one squaring</strong>.</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernel trick" data-tag="key">
+<div class="fc-face fc-front"><p>Which kernel has an infinite-dimensional feature space, and why does that not break anything?</p></div>
+<div class="fc-face fc-back"><p>The <strong>Gaussian / RBF</strong> kernel. You could not build its feature map at any price — but you never have to. The kernel evaluates the inner product in a handful of operations.</p><p>This is also why SVM complexity depends on the number of <em>points</em>, not the dimension of the feature space — the exact opposite of the curse of dimensionality that broke kNN.</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernels" data-tag="defn">
+<div class="fc-face fc-front"><p>Name the four kernels from slide 62 with their formulas.</p></div>
+<div class="fc-face fc-back"><p><strong>Linear:</strong> \(K=x_i^{\!\top}x_j\)</p><p><strong>Polynomial, power \(p\):</strong> \(K=(1+x_i^{\!\top}x_j)^p\)</p><p><strong>Gaussian (RBF):</strong> \(K=\exp\!\left(-\frac{\|x_i-x_j\|^2}{2\sigma^2}\right)\)</p><p><strong>Sigmoid:</strong> \(K=\tanh(\beta_0 x_i^{\!\top}x_j+\beta_1)\)</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernels" data-tag="trap">
+<div class="fc-face fc-front"><p>What does the \(1\) in \((1+x^{\!\top}z)^p\) do? What changes if you drop it?</p></div>
+<div class="fc-face fc-back"><p>With the \(1\), the feature map holds <strong>all interactions up to order \(p\)</strong>. In 2-D at \(p=2\) that is six features: \(\big(1, x_1^2, \sqrt2 x_1x_2, x_2^2, \sqrt2 x_1, \sqrt2 x_2\big)\).</p><p>Drop it and \((x^{\!\top}z)^p\) gives you <strong>only the degree-\(p\) terms</strong> — no constant, no linear terms, no lower-order interactions. Three features instead of six.</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernels" data-tag="key">
+<div class="fc-face fc-front"><p>On two concentric rings, a degree-2 polynomial kernel scores 0.999 with only 16 support vectors. <em>Why</em> is it so well suited?</p></div>
+<div class="fc-face fc-back"><p>Its feature map contains \(x_1^2\) and \(x_2^2\), so a linear combination of its features can produce \(x_1^2+x_2^2\) — <strong>and that is the squared radius</strong>.</p><p>The quantity the two rings differ in is literally one of the available features. That is what a well-matched kernel looks like.</p>
+<canvas class="fc-canvas" data-diagram="rings" width="340" height="150"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="Kernels" data-tag="trap">
+<div class="fc-face fc-front"><p>An RBF model scores training 1.000 and held-out 0.522, with every training point a support vector. What happened?</p></div>
+<div class="fc-face fc-back"><p><strong>\(\gamma\) is far too large.</strong> \(\exp(-\gamma\|x-z\|^2)\) is essentially zero unless two points are nearly identical, so every training point became an island recognising only itself. It memorised the training set and learned nothing.</p><p>0.522 is a coin flip. <strong>Rising training accuracy is not evidence of a better kernel</strong> — this row has the best training score in the table and the worst model.</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernels" data-tag="key">
+<div class="fc-face fc-front"><p>What is the free second opinion on whether an SVM has overfitted?</p></div>
+<div class="fc-face fc-back"><p><strong>The support-vector count.</strong> If almost every training point is a support vector, the model has not found structure — it has found each point.</p><p>On the rings: the good models used 16–38 of 120; the collapsed one used all 120.</p></div>
+</article>
+
+<article class="fc-card" data-group="Kernels" data-tag="key">
+<div class="fc-face fc-front"><p>Describe the shape of a \(\gamma\) sweep from very small to very large.</p></div>
+<div class="fc-face fc-back"><p><strong>Too small</strong> (0.01): the boundary is nearly straight — underfitting, 0.705.</p><p><strong>The good band</strong> (0.1 to 10): 0.999, 0.999, 0.993. Note how <em>wide</em> this is — three decades all work.</p><p><strong>Too large</strong> (100, 1000): 0.843 then 0.522. A cliff, not a slope.</p><p>Think of \(\gamma\) as how far a vote carries.</p></div>
+</article>
+
+<article class="fc-card" data-group="Mercer" data-tag="defn">
+<div class="fc-face fc-front"><p>State Mercer's conditions.</p></div>
+<div class="fc-face fc-back"><p>\(K\) must be:</p><p>1. <strong>continuous</strong></p><p>2. <strong>symmetric</strong>: \(K(x,z)=K(z,x)\)</p><p>3. <strong>positive semi-definite</strong>: for any finite set of points, the Gram matrix \(K_{ij}=K(x_i,x_j)\) satisfies \(v^{\!\top}Kv\ge0\) for all \(v\) — equivalently, <strong>no negative eigenvalue</strong>.</p></div>
+</article>
+
+<article class="fc-card" data-group="Mercer" data-tag="why">
+<div class="fc-face fc-front"><p>Why does one negative eigenvalue <em>prove</em> no feature map exists?</p></div>
+<div class="fc-face fc-back"><p>If \(K(x,z)\) really were \(\varphi(x)^{\!\top}\varphi(z)\), the Gram matrix would be a matrix of inner products — and such a matrix can never have a negative eigenvalue, because its eigenvalues are <strong>squared lengths</strong>.</p><p>So the test runs backwards, which is what makes it useful: you never have to search for \(\varphi\) and fail.</p>
+<canvas class="fc-canvas" data-diagram="eig" width="340" height="150"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="Mercer" data-tag="key">
+<div class="fc-face fc-front"><p>Write the chain of consequences that Mercer's conditions buy you.</p></div>
+<div class="fc-face fc-back"><p>\(K\) continuous, symmetric, PSD<br>\(\Rightarrow\) some \(\varphi\) exists with \(K(x,z)=\varphi(x)^{\!\top}\varphi(z)\)<br>\(\Rightarrow\) the dual is a <strong>concave maximisation</strong><br>\(\Rightarrow\) <strong>one global optimum</strong></p><p>Fail the first condition and all three fall. That is the "nice maths property" slide 89 lists among the strengths of SVMs.</p></div>
+</article>
+
+<article class="fc-card" data-group="Mercer" data-tag="trap">
+<div class="fc-face fc-front"><p>Which of the deck's four listed kernels is <em>not</em> always a valid kernel?</p></div>
+<div class="fc-face fc-back"><p>The <strong>sigmoid</strong>, \(\tanh(\beta_0x^{\!\top}z+\beta_1)\). It is not positive semi-definite for all \(\beta_0,\beta_1\).</p><p>It is in the list because it is used in practice and often works — but it is the one entry where "this is a kernel" is conditional on the parameters. Linear, polynomial and RBF are kernels unconditionally.</p></div>
+</article>
+
+<article class="fc-card" data-group="Mercer" data-tag="steps">
+<div class="fc-face fc-front"><p>Give the four steps of a non-linear SVM (slide 85).</p></div>
+<div class="fc-face fc-back"><p>1. <strong>Select a kernel function</strong> — the modelling decision.</p><p>2. <strong>Compute pairwise kernel values</strong> between labelled examples — the \(n\times n\) Gram matrix.</p><p>3. <strong>Solve for support vectors and \(\alpha\)</strong> using that matrix.</p><p>4. <strong>To classify:</strong> kernel values between the new point and the <em>support vectors only</em>, weight by \(\alpha\), take the sign.</p></div>
+</article>
+
+<article class="fc-card" data-group="vs LR" data-tag="key">
+<div class="fc-face fc-front"><p>How do logistic regression and the SVM differ in which points they care about?</p></div>
+<div class="fc-face fc-back"><p><strong>Logistic regression cares about every point, forever.</strong> Log-loss never reaches zero, so moving a correct point further away still helps a little.</p><p><strong>The SVM stops caring once a point is safe.</strong> Hinge loss is exactly zero once \(y_if(x_i)\ge1\) — a point one unit past the margin and one a thousand units past contribute identically: nothing.</p></div>
+</article>
+
+<article class="fc-card" data-group="vs LR" data-tag="trap">
+<div class="fc-face fc-front"><p>What does an SVM output, and what does it <em>not</em>?</p></div>
+<div class="fc-face fc-back"><p>It outputs a <strong>signed distance</strong> from the boundary. It does <strong>not</strong> output a probability, and distance is not probability.</p><p>If your application needs calibrated confidence, logistic regression hands it to you directly; the SVM needs an extra calibration step bolted on afterwards.</p></div>
+</article>
+
+<article class="fc-card" data-group="Multi-class" data-tag="numbers">
+<div class="fc-face fc-front"><p>For \(C=10\) classes, which is cheaper to train: one-vs-all or one-vs-one? Show the arithmetic.</p></div>
+<div class="fc-face fc-back"><p>Count the <em>work</em>, not the classifiers, and use \(O(n^2)\):</p><p><strong>ova:</strong> 10 classifiers, each on all \(n\) → \(10n^2\).<br><strong>ovo:</strong> 45 classifiers, each on \(n/5\) → \(45(n/5)^2=1.8n^2\).</p><p><strong>One-vs-one is ~5.6× cheaper</strong> despite training 4.5× more classifiers — the quadratic cost punishes big training sets harder than the classifier count rewards having few. This is why libsvm, and so scikit-learn's <code>SVC</code>, uses one-vs-one by default.</p></div>
+</article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  routes(g,w,h){
+    g.font='11px ui-monospace,monospace';
+    function box(x,y,bw,bh,t,c){g.strokeStyle=c;g.lineWidth=1.6;
+      g.strokeRect(x,y,bw,bh);g.fillStyle=c;g.fillText(t,x+7,y+bh/2+4);}
+    function arr(x0,y,x1,c){g.strokeStyle=c;g.lineWidth=1.6;
+      g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();
+      g.beginPath();g.moveTo(x1,y);g.lineTo(x1-6,y-4);g.lineTo(x1-6,y+4);
+      g.closePath();g.fillStyle=c;g.fill();}
+    g.fillStyle='#ff6b81';g.fillText('explicit route',8,16);
+    box(8,24,52,26,'x, z','#93a4c8');
+    arr(62,37,86,'#ff6b81');
+    box(90,24,96,26,'phi(x),phi(z)','#ff6b81');
+    arr(188,37,212,'#ff6b81');
+    box(216,24,112,26,'phi(x).phi(z)','#ff6b81');
+    g.fillStyle='#62e88a';g.fillText('kernel route',8,88);
+    box(8,96,52,26,'x, z','#93a4c8');
+    arr(62,109,212,'#62e88a');
+    box(216,96,112,26,'K(x,z)','#62e88a');
+    g.strokeStyle='#93a4c8';g.setLineDash([4,4]);g.lineWidth=1.2;
+    g.beginPath();g.moveTo(272,52);g.lineTo(272,94);g.stroke();g.setLineDash([]);
+    g.fillStyle='#e8eefc';g.font='bold 11px ui-monospace,monospace';
+    g.fillText('same number',190,78);
+  },
+  rings(g,w,h){
+    const cx=78,cy=h/2,S=26;
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(cx-66,cy);g.lineTo(cx+66,cy);
+    g.moveTo(cx,cy-62);g.lineTo(cx,cy+62);g.stroke();
+    for(let i=0;i<26;i++){const t=i/26*2*Math.PI;
+      g.fillStyle='#6aa6ff';g.beginPath();
+      g.arc(cx+Math.cos(t)*S*1.0,cy+Math.sin(t)*S*1.0,2.6,0,2*Math.PI);g.fill();
+      g.fillStyle='#ff6b81';g.beginPath();
+      g.arc(cx+Math.cos(t+0.1)*S*2.2,cy+Math.sin(t+0.1)*S*2.2,2.6,0,2*Math.PI);g.fill();}
+    g.strokeStyle='#e8eefc';g.lineWidth=2;
+    g.beginPath();g.arc(cx,cy,S*1.6,0,2*Math.PI);g.stroke();
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('the rings differ in RADIUS',168,36);
+    g.fillStyle='#62e88a';g.font='bold 11px ui-monospace,monospace';
+    g.fillText('x1^2 + x2^2',168,62);
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('is already a feature of the',168,82);
+    g.fillText('degree-2 polynomial map,',168,98);
+    g.fillText('so one linear combination',168,114);
+    g.fillText('of its features IS the radius.',168,130);
+  },
+  eig(g,w,h){
+    const vals=[-2.57,-0.41,0.00,1.20,3.80], ZX=150;
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('eigenvalues of the Gram matrix',8,14);
+    g.strokeStyle='#93a4c8';g.lineWidth=1.4;
+    g.beginPath();g.moveTo(ZX,20);g.lineTo(ZX,132);g.stroke();
+    g.fillText('0',ZX-3,144);
+    for(let i=0;i<vals.length;i++){
+      const v=vals[i], y=24+i*21, len=Math.abs(v)/4*120;
+      g.fillStyle=v<-1e-9?'#ff6b81':'#62e88a';
+      if(v>=0)g.fillRect(ZX,y,len,14); else g.fillRect(ZX-len,y,len,14);
+      g.fillStyle='#e8eefc';g.font='10px ui-monospace,monospace';
+      g.fillText(v.toFixed(2), v>=0?ZX+len+5:ZX-len-34, y+11);}
+    g.fillStyle='#ff6b81';g.font='bold 10px ui-monospace,monospace';
+    g.fillText('one negative value',8,60);
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('= no feature map',8,76);
+    g.fillText('can exist, ever.',8,90);
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

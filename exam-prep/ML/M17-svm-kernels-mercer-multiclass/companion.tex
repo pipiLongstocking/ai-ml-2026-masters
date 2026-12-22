@@ -1,0 +1,1144 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{Module 7 CS15b}                 % e.g. "6"
+\newcommand{\LectureTitle}{SVM II — Kernels, Mercer and Multi-Class}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{Where the last unit left us, and the wall it walks into}
+
+The last unit ended somewhere genuinely satisfying. We had a classifier that
+picks one line out of infinitely many by maximising the margin, a dual problem
+whose solution is sparse, and a slack parameter $C$ that trades margin width
+against the points we are willing to let misbehave. It was convex, it had a
+single global optimum, and every piece of it had a reason to be there.
+
+Then you meet a dataset shaped like the left panel of the figure below and the
+whole thing stops.
+
+\housefig{figures/lift.png}{Eight points. Four of one class sit in a small
+square at the centre; four of the other sit further out, on the axes. No
+straight line separates them --- but a circle does, and after the deck's
+mapping $\Phi$ a straight line does too.}
+
+Look at those eight points. Four blue points at $(1,1)$, $(-1,1)$, $(-1,-1)$,
+$(1,-1)$ --- a little square around the origin. Four red points at $(2,0)$,
+$(0,2)$, $(-2,0)$, $(0,-2)$ --- a diamond around the square. Try to draw a
+straight line with blue on one side and red on the other. You cannot. Any line
+you draw cuts the square, and whichever way you tilt it, it takes some red with
+the blue. This is not a case where a soft margin helps a little: a hard-margin
+linear SVM here gets \textbf{four of the eight points wrong}, which is exactly
+what you would get by guessing. And that is not the solver being lazy --- an
+exhaustive search over \emph{every} line in the plane bottoms out at
+\textbf{three wrong}. Three is the best a straight boundary can possibly do
+on these eight points.
+
+And yet the two classes could hardly be more cleanly separated. They differ in
+\emph{distance from the origin}. Every blue point is $\sqrt{2} \approx 1.41$
+away; every red point is exactly $2$ away. A circle of radius $1.7$ splits them
+perfectly, with room on both sides. The structure is obvious to your eye and
+invisible to a line.
+
+\begin{intuition}
+Think of a cheap paper map of the world. Two cities can be a hand's width apart
+on the paper and be neighbours in reality, because the map flattened a globe.
+The information was never lost --- it was lost \emph{in that representation}.
+Change the representation and the relationship reappears.
+
+That is the entire idea of this unit. The data is not unseparable. It is
+unseparable \emph{in the coordinates you were handed}. Give it better
+coordinates and the straight line you already know how to find comes back.
+\end{intuition}
+
+Slide~53 of the deck puts it in one line: datasets that are linearly separable
+with a little noise work out great with a soft margin, but what do we do if the
+dataset is just too hard? And slide~54 gives the answer in one more line: map
+the data to a higher-dimensional space where the training set \emph{is}
+separable.
+
+\vocab{Feature map} --- a function $\Phi$ that rewrites each input $x$ as a new
+vector $\Phi(x)$, usually with more coordinates than $x$ had. The learning
+algorithm never sees $x$ again; it sees only $\Phi(x)$.
+
+\begin{keytake}
+The SVM machinery from the last unit is not broken by non-separable data. It is
+only ever applied to whatever coordinates you feed it. This unit is about
+choosing better coordinates --- and then, remarkably, about not having to build
+them.
+\end{keytake}
+
+
+\section{Example-1, worked completely}
+
+The deck spends fourteen slides on one example (slides~71--84), and it is worth
+every one of them, because it is the only place in the course where you see a
+non-linear SVM solved by hand from the raw points to the final boundary. We
+will do all of it, slowly, and then we will check two of its printed numbers
+and find that one of them is wrong.
+
+\subsection*{Step 1 --- the data}
+
+The eight points are the ones in the figure above:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+class & points \\
+\midrule
+blue, $y=-1$ & $(1,1)$, $(-1,1)$, $(-1,-1)$, $(1,-1)$ \\
+red, $y=+1$ & $(2,0)$, $(0,2)$, $(-2,0)$, $(0,-2)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Step 2 --- the mapping}
+
+The deck proposes this feature map, and at first sight it looks like it came
+out of nowhere:
+\[
+\Phi\!\begin{pmatrix}x_1\\x_2\end{pmatrix} =
+\begin{cases}
+\begin{pmatrix} 6 - x_1 + (x_1-x_2)^2 \\ 6 - x_2 + (x_1-x_2)^2 \end{pmatrix}
+  & \text{if } \sqrt{x_1^2 + x_2^2} \ge 2,\\[2.2ex]
+\begin{pmatrix} x_1 \\ x_2 \end{pmatrix} & \text{otherwise.}
+\end{cases}
+\]
+
+Read it as two instructions rather than as a formula. \emph{First}, measure how
+far the point is from the origin. \emph{Second}, if it is at distance $2$ or
+more, shove it a long way up and to the right by adding $6$ and the squared
+difference $(x_1-x_2)^2$; if it is closer in than that, leave it exactly where
+it is.
+
+That is a blunt instrument, and the deck is being honest about it: this is a map
+chosen by someone who had already looked at the picture and knew the two classes
+differed in radius. It is a teaching device, not something you would discover
+from the data. (In a moment we will see the kernels people actually use, which
+do not require you to have solved the problem first.)
+
+Now apply it. The blue points all have $\sqrt{1^2+1^2} = \sqrt{2} \approx 1.414$,
+which is less than $2$, so \textbf{every blue point stays exactly where it is}.
+The red points all have distance exactly $2$, which satisfies $\ge 2$, so all
+four get mapped. Here is each one in full:
+
+\begin{worked}{Mapping the four red points}
+\textbf{The point $(2,0)$.} Here $x_1 = 2$ and $x_2 = 0$, so $x_1 - x_2 = 2$ and
+$(x_1-x_2)^2 = 4$.
+\[
+\Phi(2,0) = \begin{pmatrix} 6 - 2 + 4 \\ 6 - 0 + 4 \end{pmatrix}
+          = \begin{pmatrix} 8 \\ 10 \end{pmatrix}.
+\]
+
+\textbf{The point $(0,2)$.} Now $x_1 - x_2 = -2$, and squaring kills the sign:
+$(x_1-x_2)^2 = 4$ again.
+\[
+\Phi(0,2) = \begin{pmatrix} 6 - 0 + 4 \\ 6 - 2 + 4 \end{pmatrix}
+          = \begin{pmatrix} 10 \\ 8 \end{pmatrix}.
+\]
+
+\textbf{The point $(-2,0)$.} Here $x_1 - x_2 = -2$, so the square is $4$; but
+now $-x_1 = +2$.
+\[
+\Phi(-2,0) = \begin{pmatrix} 6 + 2 + 4 \\ 6 - 0 + 4 \end{pmatrix}
+           = \begin{pmatrix} 12 \\ 10 \end{pmatrix}.
+\]
+
+\textbf{The point $(0,-2)$.} Here $x_1 - x_2 = 2$, square $4$, and $-x_2 = +2$.
+\[
+\Phi(0,-2) = \begin{pmatrix} 6 - 0 + 4 \\ 6 + 2 + 4 \end{pmatrix}
+           = \begin{pmatrix} 10 \\ 12 \end{pmatrix}.
+\]
+
+All four match the deck's slide~76 exactly. The four reds, which were spread
+around the origin at distance $2$, are now bunched together up near $(10,10)$,
+while the four blues sit untouched near the origin. A line can now slide
+between them with ease --- which is the right panel of the figure above.
+\end{worked}
+
+\subsection*{Step 3 --- choosing support vectors and augmenting them}
+
+The deck now picks three of the mapped points to act as support vectors
+(slide~77):
+\[
+S_1 = \begin{pmatrix}8\\10\end{pmatrix},\quad
+S_2 = \begin{pmatrix}10\\8\end{pmatrix},\quad
+S_3 = \begin{pmatrix}1\\1\end{pmatrix}.
+\]
+$S_1$ and $S_2$ are the two red points nearest the blue cluster; $S_3$ is the
+blue point nearest the reds. That is the right instinct --- support vectors are
+always the points closest to the other class.
+
+Then slide~78 does something you must not skim past. It \textbf{augments each
+vector with a $1$}, writing $\widetilde{S}$ with a tilde:
+\[
+\widetilde{S_1} = \begin{pmatrix}8\\10\\1\end{pmatrix},\quad
+\widetilde{S_2} = \begin{pmatrix}10\\8\\1\end{pmatrix},\quad
+\widetilde{S_3} = \begin{pmatrix}1\\1\\1\end{pmatrix}.
+\]
+
+\begin{watchout}
+This is the same bias-folding trick the previous unit's worked example used, and
+it has the same consequence: \textbf{there is no separate $b$ any more}. The
+intercept has been hidden inside the third coordinate of $w$.
+
+The thing to remember is what this costs you. Because $b$ is not a free variable
+being differentiated, the familiar constraint $\sum_i \alpha_i y_i = 0$
+\textbf{never arises}. If you go looking for it in this example you will not
+find it, and nothing is broken. Likewise, the $y_i$ factors that normally sit
+inside the sum have been absorbed into the $\alpha$'s --- which is why one of
+them will come out negative in a moment.
+\end{watchout}
+
+\subsection*{Step 4 --- the three equations}
+
+The support vectors are, by definition, the points sitting exactly on the margin
+lines: $f(S) = +1$ for the positive class and $f(S) = -1$ for the negative one.
+With the bias folded in, $f(S_j) = \sum_i \alpha_i\, \widetilde{S_i} \cdot
+\widetilde{S_j}$, so we get one equation per support vector:
+\begin{align*}
+\alpha_1 \widetilde{S_1}\!\cdot\!\widetilde{S_1} +
+\alpha_2 \widetilde{S_2}\!\cdot\!\widetilde{S_1} +
+\alpha_3 \widetilde{S_3}\!\cdot\!\widetilde{S_1} &= +1 \quad (\text{+ve class})\\
+\alpha_1 \widetilde{S_1}\!\cdot\!\widetilde{S_2} +
+\alpha_2 \widetilde{S_2}\!\cdot\!\widetilde{S_2} +
+\alpha_3 \widetilde{S_3}\!\cdot\!\widetilde{S_2} &= +1 \quad (\text{+ve class})\\
+\alpha_1 \widetilde{S_1}\!\cdot\!\widetilde{S_3} +
+\alpha_2 \widetilde{S_2}\!\cdot\!\widetilde{S_3} +
+\alpha_3 \widetilde{S_3}\!\cdot\!\widetilde{S_3} &= -1 \quad (\text{--ve class})
+\end{align*}
+
+Three unknowns, three equations. Now compute the six distinct dot products:
+
+\begin{worked}{Every dot product, in full}
+Each one is just "multiply matching coordinates, add them up" on three-element
+vectors. Start with $S_1$ against itself:
+\[
+\widetilde{S_1}\!\cdot\!\widetilde{S_1} = 8{\cdot}8 + 10{\cdot}10 + 1{\cdot}1
+  = 64 + 100 + 1 = 165
+\]
+\[
+\widetilde{S_2}\!\cdot\!\widetilde{S_1} = 10{\cdot}8 + 8{\cdot}10 + 1{\cdot}1
+  = 80 + 80 + 1 = 161
+\]
+\[
+\widetilde{S_3}\!\cdot\!\widetilde{S_1} = 1{\cdot}8 + 1{\cdot}10 + 1{\cdot}1
+  = 8 + 10 + 1 = 19
+\]
+\[
+\widetilde{S_2}\!\cdot\!\widetilde{S_2} = 100 + 64 + 1 = 165, \qquad
+\widetilde{S_3}\!\cdot\!\widetilde{S_2} = 10 + 8 + 1 = 19
+\]
+\[
+\widetilde{S_3}\!\cdot\!\widetilde{S_3} = 1 + 1 + 1 = 3
+\]
+Substituting gives the system the deck prints on slide~81:
+\begin{align*}
+165\alpha_1 + 161\alpha_2 + 19\alpha_3 &= +1\\
+161\alpha_1 + 165\alpha_2 + 19\alpha_3 &= +1\\
+19\alpha_1 + 19\alpha_2 + 3\alpha_3 &= -1
+\end{align*}
+Every one of these six numbers matches the deck exactly.
+\end{worked}
+
+\subsection*{Step 5 --- solving, and a decimal point that went missing}
+
+Solve it by hand; it is easier than it looks. Subtract the second equation from
+the first and almost everything cancels:
+\[
+(165 - 161)\alpha_1 + (161-165)\alpha_2 = 0
+\quad\Longrightarrow\quad 4\alpha_1 - 4\alpha_2 = 0
+\quad\Longrightarrow\quad \alpha_1 = \alpha_2.
+\]
+That makes sense from the picture: $S_1$ and $S_2$ are mirror images of each
+other across the line $x_1 = x_2$, so nothing in the problem can prefer one.
+
+Put $\alpha_2 = \alpha_1$ into equations one and three:
+\[
+326\alpha_1 + 19\alpha_3 = 1, \qquad 38\alpha_1 + 3\alpha_3 = -1.
+\]
+From the second, $\alpha_3 = \dfrac{-1 - 38\alpha_1}{3}$. Substitute:
+\[
+326\alpha_1 + 19 \cdot \frac{-1-38\alpha_1}{3} = 1
+\;\Longrightarrow\;
+978\alpha_1 - 19 - 722\alpha_1 = 3
+\;\Longrightarrow\;
+256\alpha_1 = 22.
+\]
+So
+\begin{align*}
+\alpha_1 = \alpha_2 &= \frac{22}{256} = \frac{11}{128} = 0.0859375,\\
+\alpha_3 &= \frac{-1 - 38(0.0859375)}{3} = \frac{-4.265625}{3}
+          = -\frac{91}{64} = -1.421875 .
+\end{align*}
+
+\begin{watchout}
+\textbf{The deck prints $\alpha_1 = \alpha_2 = 0.859$ on slide~82. The correct
+value is $0.0859$.} A decimal point has slipped one place; the answer is ten
+times too large.
+
+$\alpha_3 = -1.4219$ is correct, so only two of the three numbers are affected,
+which is exactly what makes the slip easy to miss. You can catch it in ten
+seconds without re-solving anything: put the printed values back into the third
+equation. $19(0.859) + 19(0.859) + 3(-1.4219) = 32.6 - 4.27 = 28.4$, nowhere
+near the $-1$ it is supposed to equal. With $0.0859$ you get
+$1.63 + 1.63 - 4.27 = -1.00$. \textbf{Always substitute your answer back.}
+
+Note also that $\alpha_3$ is negative. That is not an error, and it is not a
+violation of the $\alpha_i \ge 0$ condition from the last unit: the $y_i$ have
+been folded into the $\alpha$'s here, so this $\alpha_3$ really means
+$\alpha_3 y_3$ with $y_3 = -1$. The underlying multiplier is $+1.421875$.
+\end{watchout}
+
+\subsection*{Step 6 --- from the $\alpha$'s to the boundary}
+
+The weight vector is the $\alpha$-weighted sum of the support vectors:
+\[
+\widetilde{w} = \sum_i \alpha_i \widetilde{S_i}
+= \tfrac{11}{128}\!\begin{pmatrix}8\\10\\1\end{pmatrix}
++ \tfrac{11}{128}\!\begin{pmatrix}10\\8\\1\end{pmatrix}
+- \tfrac{91}{64}\!\begin{pmatrix}1\\1\\1\end{pmatrix}.
+\]
+Taking it one coordinate at a time:
+\begin{align*}
+\text{first: } &\ \tfrac{11}{128}(8) + \tfrac{11}{128}(10) - \tfrac{91}{64}
+ = \tfrac{88 + 110 - 182}{128} = \tfrac{16}{128} = \tfrac{1}{8},\\
+\text{second: } &\ \tfrac{11}{128}(10) + \tfrac{11}{128}(8) - \tfrac{91}{64}
+ = \tfrac{1}{8} \quad\text{(same by symmetry)},\\
+\text{third: } &\ \tfrac{11}{128} + \tfrac{11}{128} - \tfrac{91}{64}
+ = \tfrac{11 + 11 - 182}{128} = -\tfrac{160}{128} = -\tfrac{5}{4}.
+\end{align*}
+Unfolding the bias back out of the third coordinate:
+\[
+\boxed{\;w = \begin{pmatrix}1/8\\1/8\end{pmatrix}, \qquad b = -\frac54\;}
+\]
+so the decision boundary in the mapped space is
+$\tfrac18 u_1 + \tfrac18 u_2 - \tfrac54 = 0$, that is, $u_1 + u_2 = 10$.
+
+Does it work? Test all eight mapped points. For blue, $(1,1)$ gives
+$\tfrac18 + \tfrac18 - \tfrac54 = -1$; $(-1,1)$ gives $-1.25$; $(-1,-1)$ gives
+$-1.5$; $(1,-1)$ gives $-1.25$. All negative, all correctly classified, and the
+first one lands exactly on $-1$ --- it is a support vector. For red, $(8,10)$
+and $(10,8)$ both give exactly $+1$, and $(12,10)$, $(10,12)$ both give $+1.5$.
+Every point correct, three of them exactly on the margin. The deck's choice of
+support vectors was right.
+
+\begin{watchout}
+\textbf{Slide~84's second number is also slightly off.} It states $w = (1,1)$
+with $b = -10.057$.
+
+The direction is right: $(1,1)$ is just our $(\tfrac18, \tfrac18)$ scaled up by
+$8$, and rescaling $w$ and $b$ together never moves the boundary --- that was
+one of the two facts about $w$ in the last unit. But scale $b$ by the same $8$
+and you get exactly $-10$, not $-10.057$.
+
+Where does $-10.057$ come from? Round $w_1 = 0.125$ down to the four decimal
+places that appear on the slide, $0.1243$, and then divide: $-1.2501/0.1243 =
+-10.057$. It is a rounding artefact from dividing by a rounded number. The exact
+intercept is $-10$, and the boundary is the clean line $u_1 + u_2 = 10$.
+
+Neither slip changes which side any point lands on, so both boundaries
+"work". That is precisely why they survived onto the slide --- and precisely
+why substituting back is worth the ten seconds.
+\end{watchout}
+
+\begin{everyday}
+Notice what the straight line $u_1 + u_2 = 10$ becomes when you pull it back
+through $\Phi$ into the original picture. In the original space it is a closed
+curve wrapped around the central square --- roughly the circle your eye drew in
+the first place. \textbf{A straight line upstairs is a curved boundary
+downstairs.} That one sentence is the whole payoff of lifting the data, and it
+is why the method is called a non-linear SVM even though the optimiser is doing
+nothing non-linear at all.
+\end{everyday}
+
+\begin{keytake}
+The recipe: map the points with $\Phi$, run the ordinary linear SVM in the new
+space, and read the answer back. Everything from the last unit --- the margin,
+the dual, the support vectors, the KKT conditions --- carries over untouched,
+because the optimiser cannot tell that the coordinates it was given are
+manufactured.
+\end{keytake}
+
+
+\section{The kernel trick: the same number, without the features}
+
+Example-1 worked, but look at what it cost. We built $\Phi(x)$ for every point
+and then took dot products of the results. In two dimensions mapped to two
+dimensions that is free. It stops being free very fast.
+
+Here is the degree-2 polynomial map in two dimensions, the one on slide~63:
+\[
+\varphi(a) = \begin{pmatrix} a_1^2 \\ \sqrt{2}\,a_1 a_2 \\ a_2^2 \end{pmatrix}.
+\]
+Multiply two of them out, slowly:
+\[
+\varphi(a)^{\!\top}\varphi(b)
+= a_1^2 b_1^2 + \big(\sqrt2 a_1a_2\big)\big(\sqrt2 b_1b_2\big) + a_2^2 b_2^2
+= a_1^2b_1^2 + 2a_1a_2b_1b_2 + a_2^2b_2^2 .
+\]
+Now stare at that last line. It is a perfect square:
+\[
+a_1^2b_1^2 + 2(a_1b_1)(a_2b_2) + a_2^2b_2^2 = (a_1b_1 + a_2b_2)^2
+= \big(a^{\!\top}b\big)^2 .
+\]
+
+\begin{worked}{Both routes, with numbers}
+Take $a = (3,-2)$ and $b = (1,4)$.
+
+\textbf{The long way.} Build both feature vectors:
+$\varphi(a) = (9,\; \sqrt2 \cdot (-6),\; 4) = (9, -8.485, 4)$ and
+$\varphi(b) = (1,\; \sqrt2 \cdot 4,\; 16) = (1, 5.657, 16)$.
+Then
+\[
+\varphi(a)^{\!\top}\varphi(b) = 9(1) + (-8.485)(5.657) + 4(16)
+= 9 - 48 + 64 = 25 .
+\]
+
+\textbf{The short way.} $a^{\!\top}b = 3(1) + (-2)(4) = 3 - 8 = -5$, and
+$(-5)^2 = 25$.
+
+Same number. The long way needed six multiplications and three feature slots;
+the short way needed two multiplications and one squaring, and never built a
+feature at all.
+\end{worked}
+
+That is the \vocab{kernel trick}: a function $K(x,z)$ that returns the inner
+product $\varphi(x)^{\!\top}\varphi(z)$ \emph{without ever computing}
+$\varphi(x)$ or $\varphi(z)$.
+
+\housefig{figures/trick.png}{Two routes to the same number, and the reason the
+bottom one is worth having.}
+
+\begin{intuition}
+Two people want to know how similar their record collections are. The honest
+method: each writes out a complete catalogue --- every album, genre, year,
+label, every pair of co-occurring artists --- and then they compare the two
+enormous lists. The clever method: one asks "how many of my albums do you also
+own?" and gets a single number back, which turns out to be exactly the overlap
+the full catalogues would have reported.
+
+The kernel is the question that returns the answer without the catalogues. The
+catalogue still exists mathematically --- it is $\varphi$ --- but nobody ever
+writes it down.
+\end{intuition}
+
+\subsection*{Why the last unit set this up}
+
+Go back to the dual from the previous unit:
+\[
+\max_{\alpha}\; \sum_i \alpha_i - \frac12 \sum_i \sum_j
+\alpha_i \alpha_j y_i y_j\, x_i^{\!\top}x_j .
+\]
+The data appears in exactly one place: the dot product $x_i^{\!\top}x_j$. Not
+$x_i$ on its own, not any individual coordinate --- only inner products of
+pairs. The same is true of the decision function,
+$f(x) = \sum_i \alpha_i y_i\, x_i^{\!\top}x + b$.
+
+So if you want to run the SVM in the mapped space, you need
+$\varphi(x_i)^{\!\top}\varphi(x_j)$ --- and a kernel hands you exactly that.
+Replace every $x_i^{\!\top}x_j$ with $K(x_i,x_j)$ and the entire algorithm now
+operates in the feature space, having never visited it.
+
+\begin{keytake}
+This is why the dual mattered. The primal problem works with $w$, which lives in
+the feature space and would have to be written out coordinate by coordinate. The
+dual works with $\alpha$, one number per training point, and touches the data
+only through inner products. \textbf{The dual is the formulation the kernel trick
+can get into.} Nothing else about it would have been enough.
+\end{keytake}
+
+\subsection*{How much this saves}
+
+Slide~64 gives a bigger case: three dimensions mapped to nine, with
+$\varphi(x)$ listing all nine products $x_i x_j$. The same algebra gives
+$\varphi(x)^{\!\top}\varphi(y) = \sum_{i,j} x_ix_jy_iy_j = (x^{\!\top}y)^2$
+again. Nine numbers per point, or three.
+
+Push the dimensions up and the gap stops being a saving and becomes the
+difference between possible and impossible. A degree-$p$ polynomial map in $d$
+dimensions needs $\binom{d+p}{p}$ features:
+
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+$d$ & degree & explicit features & kernel cost \\
+\midrule
+2 & 2 & 6 & 2 \\
+10 & 2 & 66 & 10 \\
+100 & 2 & 5{,}151 & 100 \\
+10 & 5 & 3{,}003 & 10 \\
+100 & 5 & 96{,}560{,}646 & 100 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A hundred features with a degree-5 polynomial means ninety-six and a half
+\emph{million} coordinates per data point. Store a thousand such points and you
+are into tens of gigabytes before any learning starts. The kernel computes the
+identical inner product with a hundred multiplications and one squaring.
+
+And the Gaussian kernel, which we meet next, corresponds to a feature space with
+\emph{infinitely many} dimensions. You could not build that one at any price.
+The kernel evaluates it in a few operations.
+
+
+\section{The kernels you will actually use}
+
+Slide~62 lists four. Here is each one, with what it assumes about your data.
+
+\begin{center}
+\begin{tabular}{p{3.0cm}p{5.6cm}p{4.4cm}}
+\toprule
+\textbf{kernel} & \textbf{formula} & \textbf{what it buys} \\
+\midrule
+Linear &
+$K(x_i,x_j) = x_i^{\!\top}x_j$ &
+No mapping at all --- the ordinary SVM of the last unit. \\
+Polynomial, power $p$ &
+$K(x_i,x_j) = (1 + x_i^{\!\top}x_j)^p$ &
+All feature interactions up to order $p$. Degree 2 already gives you squares
+and cross-terms. \\
+Gaussian (RBF) &
+$K(x_i,x_j) = \exp\!\left(-\dfrac{\|x_i - x_j\|^2}{2\sigma^2}\right)$ &
+Similarity that falls off with distance. Infinite-dimensional feature space. \\
+Sigmoid &
+$K(x_i,x_j) = \tanh(\beta_0 x_i^{\!\top}x_j + \beta_1)$ &
+Resembles a two-layer neural network. Not always a valid kernel --- see the
+next section. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{The polynomial kernel, unpacked}
+
+Slides~65 and~67 take $K(x,z) = (1 + x^{\!\top}z)^2$ in two dimensions and ask
+whether it really is a kernel --- that is, whether some $\varphi$ exists with
+$K(x,z) = \varphi(x)^{\!\top}\varphi(z)$. Expand it and see.
+
+\begin{worked}{Finding the hidden feature map}
+Write $x = (x_1,x_2)$ and $z = (z_1,z_2)$, so $x^{\!\top}z = x_1z_1 + x_2z_2$.
+Then
+\[
+(1 + x_1z_1 + x_2z_2)^2 .
+\]
+Squaring a sum of three terms gives three squares and three doubled
+cross-products:
+\[
+= 1 + x_1^2z_1^2 + x_2^2z_2^2 + 2x_1z_1x_2z_2 + 2x_1z_1 + 2x_2z_2 .
+\]
+Now the trick: group each term as (something in $x$) times (the same thing in
+$z$), splitting each factor of $2$ as $\sqrt2 \cdot \sqrt2$:
+\begin{align*}
+1 &= 1 \cdot 1 \\
+x_1^2z_1^2 &= (x_1^2)(z_1^2) \\
+2x_1x_2z_1z_2 &= (\sqrt2 x_1x_2)(\sqrt2 z_1z_2) \\
+x_2^2z_2^2 &= (x_2^2)(z_2^2) \\
+2x_1z_1 &= (\sqrt2 x_1)(\sqrt2 z_1) \\
+2x_2z_2 &= (\sqrt2 x_2)(\sqrt2 z_2)
+\end{align*}
+Reading off the $x$-halves gives the feature map:
+\[
+\varphi(x) = \big(1,\; x_1^2,\; \sqrt2\,x_1x_2,\; x_2^2,\;
+                  \sqrt2\,x_1,\; \sqrt2\,x_2\big)^{\!\top} .
+\]
+Six features. So yes, it is a kernel, and now you can see exactly what it gives
+you: a constant, both squares, the cross-term, and both original features
+rescaled. Everything a quadratic boundary needs.
+
+\textbf{Check it with numbers.} Take $x = (2,3)$, $z = (-1,4)$. Then
+$x^{\!\top}z = -2 + 12 = 10$, so $K = (1+10)^2 = 121$. The long way:
+$\varphi(x) = (1, 4, 8.485, 9, 2.828, 4.243)$ and
+$\varphi(z) = (1, 1, -5.657, 16, -1.414, 5.657)$, and their dot product is
+$1 + 4 - 48 + 144 - 4 + 24 = 121$. The same.
+\end{worked}
+
+\begin{watchout}
+The $1$ inside $(1 + x^{\!\top}z)^p$ is not decoration. Drop it and you get
+$(x^{\!\top}z)^p$, whose feature map contains \emph{only} the degree-$p$ terms
+--- no constant, no linear terms, no lower-order interactions. Slide~63's map
+is the version without the $1$ (three features, all quadratic); slide~65's is
+the version with it (six features, mixed orders). They are different kernels
+with different powers, and the version with the $1$ is almost always what you
+want.
+\end{watchout}
+
+\subsection*{What the choice actually does to a boundary}
+
+\housefig{figures/kernels.png}{One dataset of two concentric rings, four
+kernels. The score is on 1600 held-out points the model never saw.}
+
+The numbers in that figure are worth reading carefully, because three different
+lessons are hiding in them.
+
+\textbf{The linear kernel fails outright} --- $0.601$ on held-out data, barely
+better than a coin flip, and it drags in 109 of the 120 training points as
+support vectors because nothing it can draw satisfies anything.
+
+\textbf{The degree-2 polynomial is perfect} --- $0.999$, with only 16 support
+vectors. And the reason is worth saying out loud: its feature map contains
+$x_1^2$ and $x_2^2$, so a linear combination of its features can produce
+$x_1^2 + x_2^2$, and \emph{that quantity is the squared radius}. The thing the
+two rings differ in is literally one of the available features. When a kernel
+matches the structure of your problem this is what it looks like.
+
+\textbf{RBF works over a wide band of $\gamma$ and then falls off a cliff.}
+Writing $\gamma = 1/(2\sigma^2)$, the sweep runs:
+
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+$\gamma$ & train & test & SVs \\
+\midrule
+0.01 & 0.750 & 0.705 & 120 \\
+0.1 & 1.000 & 0.999 & 38 \\
+1 & 1.000 & 0.999 & 32 \\
+10 & 1.000 & 0.993 & 97 \\
+100 & 1.000 & 0.843 & 120 \\
+1000 & 1.000 & 0.522 & 120 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Look at the last row and then look at the column headings again. \textbf{Training
+accuracy is a perfect $1.000$ and test accuracy is $0.522$} --- a coin flip. At
+$\gamma = 1000$ the kernel $\exp(-\gamma\|x-z\|^2)$ is essentially zero unless
+two points are nearly identical, so every training point becomes an island that
+recognises only itself. It memorises the training set completely and has learned
+nothing. Every single point becomes a support vector, which is the warning sign.
+
+\begin{watchout}
+\textbf{Rising training accuracy is not evidence of a better kernel.} The
+$\gamma=1000$ row has the best training accuracy in the table and the worst
+model in the table. This is the overfitting from the model-selection unit,
+arriving through a new door: $\gamma$ is a complexity knob exactly like
+polynomial degree was, and it needs exactly the same treatment --- cross-validate
+it, and watch the \emph{held-out} number.
+
+The support-vector count is a free second opinion. If almost every training
+point is a support vector, the model has not found structure; it has found each
+point.
+\end{watchout}
+
+\begin{everyday}
+Think of $\gamma$ as how far a vote carries. Small $\gamma$ --- a loud voice
+heard across the whole room, so every point influences the boundary everywhere
+and the boundary comes out smooth, maybe too smooth to capture anything
+($\gamma = 0.01$ scores $0.705$). Large $\gamma$ --- a whisper heard only by the
+person next to you, so each point controls only its own immediate patch and the
+boundary becomes a cloud of tiny bubbles, one per training point. Somewhere in
+between, voices carry to the right neighbourhood. Cross-validation is how you
+find that range, and in this problem it is enormously wide: anything from $0.1$
+to $10$ works.
+\end{everyday}
+
+
+\section{Mercer's conditions: which functions are allowed}
+
+We have been casual so far. We said "pick a kernel", as though any similarity
+function would do. Slide~68 asks the proper question: \emph{what functions are
+valid kernels that correspond to a feature map $\varphi$?}
+
+This is not pedantry. The entire argument of the last two sections was: replace
+$x_i^{\!\top}x_j$ with $K(x_i,x_j)$ and you are secretly running a linear SVM in
+some feature space. If no such feature space exists, you are running nothing at
+all --- you are optimising a problem that has lost the one property the last unit
+spent its length establishing.
+
+\vocab{Mercer kernel} --- a function $K$ that is continuous, symmetric
+($K(x,z) = K(z,x)$), and positive semi-definite, meaning that for any finite set
+of points the \vocab{Gram matrix} $K_{ij} = K(x_i,x_j)$ satisfies
+$v^{\!\top}Kv \ge 0$ for every vector $v$. Equivalently: none of its eigenvalues
+is negative.
+
+\housefig{figures/mercer.png}{Five candidate similarity functions tested on the
+same five points. Two of them are not kernels.}
+
+\begin{intuition}
+Positive semi-definiteness sounds abstract, so here is what it is really saying.
+If $K(x,z)$ truly is $\varphi(x)^{\!\top}\varphi(z)$, then the Gram matrix is a
+matrix of inner products --- and a matrix of inner products can never have a
+negative eigenvalue, because an eigenvalue of such a matrix is a squared length,
+and squared lengths are not negative.
+
+So the test runs backwards: find a negative eigenvalue and you have \emph{proved}
+that no feature map exists. You do not have to search for $\varphi$ and fail;
+one negative number settles it.
+\end{intuition}
+
+The figure tests five candidates on five points. The three real kernels all come
+out at zero or above. Two plausible-looking functions do not:
+$x^{\!\top}z - 1$ reaches $-2.566$ and $\sin(x^{\!\top}z)$ reaches $-1.669$. Both
+are continuous. Both are symmetric. Both look like perfectly reasonable
+similarity measures. Neither is a kernel.
+
+\begin{keytake}
+The chain the figure's right-hand panel draws is the thing to memorise:
+
+$K$ continuous, symmetric and PSD $\Rightarrow$ some $\varphi$ exists with
+$K(x,z)=\varphi(x)^{\!\top}\varphi(z)$ $\Rightarrow$ the dual is a concave
+maximisation $\Rightarrow$ one global optimum, which is exactly the "nice maths
+property" slide~89 lists among the strengths of SVMs.
+
+Fail the first condition and all three fall. That is what Mercer's conditions
+buy, and why they are worth a slide.
+\end{keytake}
+
+\begin{watchout}
+The sigmoid kernel $\tanh(\beta_0 x^{\!\top}z + \beta_1)$ is in the deck's list
+of examples, and it is \emph{not} positive semi-definite for all choices of
+$\beta_0$ and $\beta_1$. It is in the list because it is used in practice and
+often works; but it is the one entry where "this is a kernel" is conditional on
+the parameters. Linear, polynomial and RBF are kernels unconditionally.
+\end{watchout}
+
+\subsection*{The recipe, start to finish}
+
+Slide~85 compresses the whole method into four steps, and now every one of them
+should read as obvious:
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Select a kernel function.} This is the modelling decision --- it
+  is where you say what "similar" means for your data.
+\item \textbf{Compute pairwise kernel values between labelled examples.} This
+  is the $n \times n$ Gram matrix.
+\item \textbf{Use that kernel matrix to solve for support vectors and
+  $\alpha$ weights.} The same quadratic program as the last unit, with
+  $K(x_i,x_j)$ wherever $x_i^{\!\top}x_j$ used to be.
+\item \textbf{To classify a new point:} compute kernel values between it and
+  the support vectors, weight by the $\alpha$'s, and take the sign.
+\end{enumerate}
+
+Step~4 is where sparsity pays you back twice. You only need kernel evaluations
+against the \emph{support vectors}, not the whole training set --- so a model
+with 16 support vectors out of 120 training points does 16 kernel evaluations per
+prediction, not 120.
+
+
+\section{SVM against logistic regression, and the honest trade-offs}
+
+You now have two linear classifiers with margins and regularisation, and the
+deck spends three slides (86--88) on how they differ. The distinction is sharper
+than it first looks.
+
+\textbf{Logistic regression cares about every point, forever.} Its loss is
+$-\log p(y \mid x)$, which never reaches zero. A point sitting far on the correct
+side still contributes a small amount, and moving it further away still improves
+the objective slightly. As slide~88 puts it: the farther the data lies from the
+separating hyperplane on the correct side, the happier logistic regression is.
+
+\textbf{The SVM stops caring the moment a point is safe.} Its hinge loss is
+exactly zero once $y_i f(x_i) \ge 1$. A point one unit past the margin and a
+point a thousand units past it contribute identically --- nothing. If a point is
+not a support vector, slide~88 says, it does not really matter.
+
+\begin{everyday}
+Two teachers marking the same class. The first gives detailed feedback to every
+student, including the ones who scored 98\%, because there is always a little
+more to say. The second ignores everyone who is comfortably passing and spends
+all her time on the handful near the pass mark, because those are the students
+whose outcome is actually in doubt.
+
+The second teacher is the SVM. The boundary is set by the borderline cases, and
+the easy cases contribute nothing at all --- which is both the method's
+efficiency and its blind spot, since it means the SVM never notices that one
+class has ten times more comfortable members than the other.
+\end{everyday}
+
+\begin{center}
+\begin{tabular}{p{3.3cm}p{4.9cm}p{4.9cm}}
+\toprule
+ & \textbf{logistic regression} & \textbf{SVM} \\
+\midrule
+objective & maximise likelihood of all data & maximise the margin \\
+loss & log-loss, never zero & hinge, exactly zero past the margin \\
+which points matter & all of them & support vectors only \\
+output & a calibrated probability & a signed distance \\
+non-linear data & add features by hand & change the kernel \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+That fourth row is the practical one people forget. \textbf{An SVM does not give
+you a probability.} It gives you a signed distance from the boundary, and
+distance is not probability. If your application needs "how confident are you",
+logistic regression hands it to you directly and the SVM needs an extra
+calibration step bolted on afterwards.
+
+\subsection*{What SVMs are good at}
+
+Slides~89 and~90 list the properties, and each one now has a reason behind it:
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Flexibility in choosing a similarity function.} Swap the kernel,
+  change the geometry. The optimiser does not change at all.
+\item \textbf{Sparse solutions.} Only support vectors define the hyperplane
+  --- which is why an SVM is also called a \vocab{sparse kernel machine}. In the
+  ring experiment, 16 points out of 120 carried the whole model.
+\item \textbf{Large feature spaces are free.} Complexity depends on the number
+  of \emph{points}, not the dimension of the feature space. Ninety-six million
+  features cost nothing extra. This is the exact opposite of the curse of
+  dimensionality that broke kNN in the distance unit.
+\item \textbf{Overfitting is controllable} through the soft margin's $C$.
+\item \textbf{One global optimum.} A convex quadratic program --- no local
+  minima, no random restarts, no dependence on initialisation.
+\item \textbf{Works with small training sets.} Because the model is pinned by a
+  few borderline points, it does not need many points to find them.
+\end{itemize}
+
+\subsection*{And what they are bad at}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Choosing the kernel is genuinely hard.} There is no principled
+  procedure --- it is cross-validation over kernels and their parameters, and the
+  $\gamma$ table above shows how wide the bad region can be.
+\item \textbf{Training scales badly.} The Gram matrix is $n \times n$: a million
+  training points means $10^{12}$ entries. Training cost lands between
+  $O(n^2)$ and $O(n^3)$. SVMs are a poor choice for very large datasets, and
+  this is the single most common reason people reach for something else.
+\item \textbf{No probabilities}, as above.
+\item \textbf{Binary by construction} --- which is the last thing to fix.
+\end{itemize}
+
+
+\section{More than two classes}
+
+Everything so far assumed $y \in \{-1,+1\}$. Real problems rarely cooperate:
+slide~91's example is predicting which movie genre a viewer prefers from action,
+drama, indie, thriller and so on. The SVM has no native notion of a third class.
+
+The fix is to build several binary SVMs and combine them. Slide~91 gives the two
+standard schemes.
+
+\vocab{One-vs-all} (also one-vs-rest) --- train $C$ classifiers, one per class.
+Classifier $k$ learns "class $k$" against "everything else", using all the data
+every time. To predict, run all $C$ and take the one with the largest signed
+distance.
+
+\vocab{One-vs-one} --- train one classifier for every \emph{pair} of classes,
+$\binom{C}{2} = C(C-1)/2$ of them. Each one sees only the data from its own two
+classes. To predict, run all of them and let each vote; the class with the most
+votes wins.
+
+\begin{center}
+\begin{tabular}{rrrl}
+\toprule
+classes $C$ & one-vs-all & one-vs-one & data per classifier (ovo) \\
+\midrule
+3 & 3 & 3 & about 2/3 \\
+5 & 5 & 10 & about 2/5 \\
+10 & 10 & 45 & about 1/5 \\
+26 & 26 & 325 & about 1/13 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{worked}{Which is actually cheaper to train?}
+It looks obvious that one-vs-all wins --- 10 classifiers instead of 45. But
+count the \emph{work}, not the classifiers, and remember that SVM training is
+roughly $O(n^2)$.
+
+Take $C = 10$ classes with $n$ points in total, evenly split, so $n/10$ per
+class.
+
+\textbf{One-vs-all:} 10 classifiers, each trained on all $n$ points. Cost
+$\approx 10 \cdot n^2 = 10n^2$.
+
+\textbf{One-vs-one:} 45 classifiers, each trained on just two classes, so
+$2n/10 = n/5$ points. Cost $\approx 45 \cdot (n/5)^2 = 45n^2/25 = 1.8n^2$.
+
+\textbf{One-vs-one is about 5.6 times cheaper}, despite training four and a
+half times as many classifiers --- because the quadratic cost punishes large
+training sets much harder than the linear count of classifiers rewards having
+few. This is why libsvm, and therefore scikit-learn's \texttt{SVC}, uses
+one-vs-one by default.
+\end{worked}
+
+\begin{watchout}
+One-vs-all has a second problem beyond cost. Its $C$ classifiers are trained
+separately and their scores are never calibrated against each other, so
+comparing "distance $2.3$ from classifier 1" with "distance $1.9$ from
+classifier 4" is comparing two quantities that were never put on the same scale.
+There are also regions of space where every classifier says "not me", and
+regions where several say "me" --- the ambiguity the voting scheme of one-vs-one
+handles more gracefully.
+
+One-vs-all also makes every classifier face an imbalanced problem: with 10
+classes, each one is trained on 10\% positives against 90\% negatives, which is
+exactly the imbalance that the evaluation unit warned about.
+\end{watchout}
+
+\begin{keytake}
+The arc of these two units, in one breath: maximise the margin to pick a unique
+line; take the dual, which touches the data only through dot products; allow
+slack so real data is tolerable; swap the dot product for a kernel so the line
+can live in a space you never build; check Mercer's conditions so that space
+genuinely exists; and stack binary classifiers when there are more than two
+classes.
+
+Every step was forced by the one before it. Nothing in the SVM is decoration.
+\end{keytake}
+
+\end{document}

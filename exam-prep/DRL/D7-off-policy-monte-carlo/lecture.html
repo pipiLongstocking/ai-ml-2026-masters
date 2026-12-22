@@ -1,0 +1,2925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D7 — Off-Policy Monte Carlo Methods · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>DRL &middot; Unit D7<small>Off-Policy Monte Carlo</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#intro" class="toc-link">01 &middot; The wall D6 left</a>
+  <a href="#coverage" class="toc-link">02 &middot; Coverage</a>
+  <a href="#ratio" class="toc-link">03 &middot; Where the ratio comes from</a>
+  <a href="#estimators" class="toc-link">04 &middot; Ordinary and weighted</a>
+  <a href="#fvev" class="toc-link">05 &middot; First visit, every visit</a>
+  <a href="#variance" class="toc-link">06 &middot; Infinite variance</a>
+  <a href="#incremental" class="toc-link">07 &middot; The incremental rule</a>
+  <a href="#neff" class="toc-link">08 &middot; The diagnostic</a>
+  <a href="#control" class="toc-link">09 &middot; Off-policy control</a>
+  <a href="#lineworld" class="toc-link">10 &middot; The line world</a>
+  <a href="#perdecision" class="toc-link">11 &middot; Variance reduction</a>
+</nav>
+</aside>
+
+<main>
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">DRL Companion &middot; Unit D7 &middot; Interactive Edition</div>
+  <h1>Off-Policy Monte Carlo:<br>Learning About One Policy by Running Another</h1>
+  <p class="lead">Unit D6 ended on a wall. On-policy control improves the very policy it follows, so that policy must keep exploring forever — and in the line world at \(\varepsilon = 0.2\) that costs \(10.73\) in \(v(x)\), <em>permanently</em>. <strong>The agent walks into the \(-100\) exit once in every ten visits, no matter how long it has known better.</strong></p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="260" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--amber)"></i> \(b\) &mdash; the policy that actually runs</span>
+      <span><i style="background:var(--cyan2)"></i> \(\pi\) &mdash; the policy we learn about</span>
+      <span><i style="background:var(--violet)"></i> \(\rho\) &mdash; the reweighting that connects them</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">Coverage, and the two very different ways to fail it. Where \(\rho\) comes from, and why the environment cancels out of it. Ordinary against weighted importance sampling, and why only one is bounded. An estimator with genuinely infinite variance. The incremental weighted rule. Off-policy MC control, and why the backward loop may stop early.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Every lab opens on a number from the notes, so the first thing on screen is the exam's own answer. Then move a dial and watch which claim survives. The readouts give the arithmetic, not just the result.</p></div>
+    <div class="card"><h4>The one-line summary</h4><p class="muted" style="font-size:14px">Run a cautious, exploratory policy. Learn about a greedy one. Reweight each return by how much more likely the target policy was to have produced it.</p></div>
+  </div>
+  <div class="note"><b>A doctor reading someone else's case notes.</b> Ten years of records exist. The treatments in them were chosen by clinicians — that is \(b\), and nobody designed it. You now propose a rule that has never been run on anyone: that is \(\pi\). You want its expected outcome <em>before</em> you deploy it, because deploying a bad one is measured in lives. Every number in this unit serves that question.</div>
+  <div class="warn"><b>What it buys, and what it costs.</b> Model-freeness is free — \(p(s',r|s,a)\) cancels out of the ratio, as chapter 03 shows. The cost is <em>variance</em>: products of likelihood ratios over long horizons can be enormous, and in one example infinite. Chapters 06 and 08 are about how much.</div>
+ </div>
+</section>
+
+<section id="coverage">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The one non-negotiable condition</div>
+  <h2>Coverage</h2>
+  <p class="lead">You cannot learn about an action from data that never contains it.</p>
+  <p style="text-align:center">\[ \pi(a|s) > 0 \;\Longrightarrow\; b(a|s) > 0 \]</p>
+  <p>Every action the target policy might take must be <strong>possible</strong> under the behaviour policy. That is all coverage says — and notice which policy it constrains. It makes \(b\) wide; it does not make \(\pi\) narrow. This is exactly why \(b\) must be soft while \(\pi\) is free to be deterministic and greedy.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; identifiable, or merely difficult?</h4>
+    <p class="muted">Shrink \(b\)'s probability on an action \(\pi\) wants. Watch the ratio grow, then watch the condition break outright.</p>
+    <div id="cvCtl" class="ctlrow"></div>
+    <div id="cvBtns" class="btnrow"></div>
+    <canvas id="cvCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="cvOut"></pre>
+  </div>
+
+  <div class="warn"><b>Two failures, and they are not the same kind of problem.</b> <em>No coverage</em> — \(b(a|s)=0\) where \(\pi(a|s)>0\) — means the quantity is <strong>not identifiable</strong>. No amount of data fixes it; the information is not there. That is a logical problem. <em>Weak coverage</em> — \(b(a|s)\) positive but tiny — leaves the estimator perfectly valid, with variance that may be unusable. That is a statistical problem.</div>
+ </div>
+</section>
+
+<section id="ratio">
+ <div class="wrap">
+  <div class="kicker">03 &middot; The derivation the exam asks for</div>
+  <h2>Where the Ratio Comes From</h2>
+  <p class="lead">Take the suffix of an episode from time \(t\). Under \(\pi\), its probability is a product over every step, and each step has two factors: the agent chose, then the world responded.</p>
+  <p style="text-align:center">\[ \Pr\nolimits_\pi\{A_t,R_{t+1},\dots,S_T \mid S_t\} = \prod_{k=t}^{T-1} \underbrace{\pi(A_k|S_k)}_{\text{agent}}\;\underbrace{p(S_{k+1},R_{k+1}|S_k,A_k)}_{\text{world}} \]</p>
+  <p>Under \(b\) the expression is identical except that \(\pi(A_k|S_k)\) becomes \(b(A_k|S_k)\). Divide them and <strong>the same MDP generated both</strong> — \(p\) is the identical function in numerator and denominator, step for step.</p>
+  <p style="text-align:center">\[ \rho_{t:T-1} \;\doteq\; \prod_{k=t}^{T-1}\frac{\pi(A_k|S_k)}{b(A_k|S_k)} \]</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; the ratio, factor by factor</h4>
+    <p class="muted">Opens on the notes' \(\rho_{0:2} = 4.48\). Change any single probability and watch how far one factor can move a product.</p>
+    <div id="rtCtl" class="ctlrow"></div>
+    <div id="rtBtns" class="btnrow"></div>
+    <canvas id="rtCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="rtOut"></pre>
+  </div>
+
+  <div class="note"><b>Why model-free survives.</b> You never needed \(p\), because it divided out. What is left depends only on how the two policies differ <em>in their action probabilities</em> — which you know, because you chose both of them.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; how long a horizon can you afford?</h4>
+    <p class="muted">Hold the per-step disagreement fixed and lengthen the episode. This is the whole variance story in one dial.</p>
+    <div id="hzCtl" class="ctlrow"></div>
+    <div id="hzBtns" class="btnrow"></div>
+    <canvas id="hzCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="hzOut"></pre>
+  </div>
+
+  <div class="warn"><b>Where the ratio starts, for \(v\) and for \(q\).</b> Estimating \(v_\pi(s)\): the ratio begins at \(t\), including \(\pi(A_t|S_t)/b(A_t|S_t)\) — the action at \(t\) is part of what \(\pi\) would have done differently. Estimating \(q_\pi(s,a)\): it begins at \(t+1\), because we are <em>conditioning</em> on \(A_t = a\). Correcting for a probability you have already conditioned on is double-counting. This is exactly why line (f) of the control algorithm updates \(W\) <em>after</em> the \(Q\) update.</div>
+ </div>
+</section>
+
+<section id="estimators">
+ <div class="wrap">
+  <div class="kicker">04 &middot; Same numerator, two denominators</div>
+  <h2>Ordinary and Weighted Importance Sampling</h2>
+  <p style="text-align:center">\[ V_{\mathrm{OIS}}(s)=\frac{\sum_{t}\rho_{t:T(t)-1}G_t}{|\mathcal{T}(s)|} \qquad\qquad V_{\mathrm{WIS}}(s)=\frac{\sum_{t}\rho_{t:T(t)-1}G_t}{\sum_{t}\rho_{t:T(t)-1}} \]</p>
+  <p>The numerators are identical. <strong>The only difference in this entire chapter is the denominator:</strong> the number of samples, or the total weight.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; the three episodes, worked</h4>
+    <p class="muted">The notes' own example. Watch where each estimate lands relative to the returns that were actually observed.</p>
+    <div id="esCtl" class="ctlrow"></div>
+    <div id="esBtns" class="btnrow"></div>
+    <canvas id="esCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="esOut"></pre>
+  </div>
+
+  <div class="note"><b>A survey with unequal sampling.</b> You poll three people. One represents 6.67 people, another 0.125 of a person, the third 1.5. Ordinary IS divides by <em>the number of people you spoke to</em>. Weighted IS divides by <em>the number they represent</em>. Only the second is an average of opinions.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; why one of them is bounded and the other is not</h4>
+    <p class="muted">Drag the weights. The weighted estimate is trapped inside the observed returns; the ordinary one is not, and you can watch exactly when it escapes.</p>
+    <div id="bdCtl" class="ctlrow"></div>
+    <div id="bdBtns" class="btnrow"></div>
+    <canvas id="bdCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="bdOut"></pre>
+  </div>
+
+  <div class="warn"><b>The ordinary estimate is not "wrong".</b> First-visit ordinary IS is <em>unbiased</em>: averaged over infinitely many sets of three episodes it gives exactly \(v_\pi(X)\). The trouble is that this particular set has one episode carrying 80% of the weight. Unbiasedness is a statement about the long run and promises nothing about the three episodes in front of you.</div>
+ </div>
+</section>
+
+<section id="fvev">
+ <div class="wrap">
+  <div class="kicker">05 &middot; Now each visit carries its own ratio</div>
+  <h2>First Visit and Every Visit, with Ratios Attached</h2>
+  <p class="lead">The split from D6 returns, and now a repeated visit differs in two ways at once: a different return <em>and</em> a different suffix ratio.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; two visits, two ratios, two answers</h4>
+    <p class="muted">The notes' episode \(A \to B \to A \to T\). Change the per-decision ratios and watch when the two rules agree.</p>
+    <div id="feCtl" class="ctlrow"></div>
+    <div id="feBtns" class="btnrow"></div>
+    <canvas id="feCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="feOut"></pre>
+  </div>
+
+  <div class="warn"><b>What \(|\mathcal{T}(s)|\) counts.</b> Every-visit counts <em>visits</em>; first-visit counts <em>contributing episodes</em> — at most one per episode. This changes the denominator of ordinary IS directly: three episodes with two visits each give 6 or 3 from the same data. Weighted IS is immune, because its denominator grows with its numerator automatically.</div>
+
+  <div class="note"><b>More data is not automatically better data.</b> The two every-visit returns come from the same episode and share the whole trajectory after the second visit. They are <em>correlated</em>, and two correlated samples are worth less than two independent ones. That correlation is also what makes every-visit ordinary IS biased while first-visit ordinary IS is unbiased.</div>
+ </div>
+</section>
+
+<section id="variance">
+ <div class="wrap">
+  <div class="kicker">06 &middot; The sharpest thing in the unit</div>
+  <h2>Infinite Variance</h2>
+  <p class="lead">One state. \(\pi\) always goes left. \(b\) goes left or right with probability \(1/2\) each. Left terminates with probability \(0.1\) and reward \(+1\), otherwise it loops with reward \(0\). Right terminates with reward \(0\).</p>
+  <p>Under \(\pi\) the agent goes left until it terminates, and termination always pays \(+1\). So <strong>\(v_\pi(s) = 1\) exactly</strong>, and there is nothing subtle about the answer. The trouble is entirely in getting there.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 7 &mdash; the series, term by term</h4>
+    <p class="muted">Watch the terms of \(\mathbb{E}_b[(\rho G)^2]\) grow. The episode gets rarer; its squared weight grows faster than it gets rarer.</p>
+    <div id="smCtl" class="ctlrow"></div>
+    <div id="smBtns" class="btnrow"></div>
+    <canvas id="smCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="smOut"></pre>
+  </div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 8 &mdash; run it and watch it refuse to settle</h4>
+    <p class="muted">Independent ordinary-IS runs on this very problem, against the weighted estimator on the same episodes. The true value is 1.</p>
+    <div id="ivCtl" class="ctlrow"></div>
+    <div id="ivBtns" class="btnrow"></div>
+    <canvas id="ivCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ivOut"></pre>
+  </div>
+
+  <div class="warn"><b>Half of all episodes are pure waste.</b> When \(b\) chooses right the episode ends with reward 0 — and \(\pi\) would never choose right, so \(\rho = 0\). Those episodes contribute exactly zero to both numerator and denominator. The estimate is built entirely from the all-left episodes, which are precisely the ones carrying the exploding weights.</div>
+ </div>
+</section>
+
+<section id="incremental">
+ <div class="wrap">
+  <div class="kicker">07 &middot; A weighted average, one term at a time</div>
+  <h2>The Incremental Rule</h2>
+  <p style="text-align:center">\[ C \leftarrow C + W, \qquad V \leftarrow V + \frac{W}{C}\,(G - V), \qquad C > 0 \]</p>
+  <p>Look at the fraction. The numerator is <em>this</em> sample's weight; the denominator is <em>all</em> the evidence so far, this sample included. The first sample has \(W/C = 1\) and the estimate jumps straight to it; by the thousandth, a typical sample nudges it by a thousandth. <strong>This is a weighted average being computed incrementally, not a learning-rate heuristic.</strong></p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 9 &mdash; the step size that shrinks on its own</h4>
+    <p class="muted">Opens on the notes' \((2,5), (1,2), (3,4)\), which must land on the batch average of 4. Then add your own samples.</p>
+    <div id="inCtl" class="ctlrow"></div>
+    <div id="inBtns" class="btnrow"></div>
+    <canvas id="inCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="inOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="neff">
+ <div class="wrap">
+  <div class="kicker">08 &middot; The diagnostic nobody runs</div>
+  <h2>Effective Sample Size</h2>
+  <p style="text-align:center">\[ N_{\mathrm{eff}} = \frac{\bigl(\sum_i W_i\bigr)^2}{\sum_i W_i^2} \]</p>
+  <p>An estimate is a single number and tells you nothing about how it was assembled. \(N_{\mathrm{eff}}\) is close to \(n\) when the weights are balanced and close to <strong>1</strong> when one trajectory dominates.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 10 &mdash; how many episodes is your estimate really worth?</h4>
+    <p class="muted">Opens on the three weights from chapter 04. Watch what the headline number hides.</p>
+    <div id="neCtl" class="ctlrow"></div>
+    <div id="neBtns" class="btnrow"></div>
+    <canvas id="neCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="neOut"></pre>
+  </div>
+
+  <div class="note"><b>Print three things, always.</b> \(N_{\mathrm{eff}}\), the maximum weight, and the policy coverage — how small \(b(a|s)\) gets where \(\pi(a|s)\) is large. Together they tell you whether the headline number is a measurement or an accident.</div>
+ </div>
+</section>
+
+<section id="control">
+ <div class="wrap">
+  <div class="kicker">09 &middot; Six lines, and one of them matters most</div>
+  <h2>Off-Policy Monte Carlo Control</h2>
+  <p class="lead">Prediction evaluates a fixed target policy. Control improves it, while episodes keep coming from a soft behaviour policy. The value function must be \(Q(s,a)\), because actions have to be compared without a model.</p>
+  <p>Evaluation and improvement are not run as separate phases here. The algorithm does a small evaluation step and a small improvement step during the backward processing of <em>every single time step</em>.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 11 &mdash; the inner loop, line by line</h4>
+    <p class="muted">Step through one episode and watch \(G\), \(C\), \(Q\) and \(W\) at every line. The break condition is live.</p>
+    <div id="lpCtl" class="ctlrow"></div>
+    <div id="lpBtns" class="btnrow"></div>
+    <canvas id="lpCanvas" width="880" height="360" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="lpOut"></pre>
+  </div>
+
+  <div class="warn"><b>It is an every-visit weighted-IS method.</b> There is no first-visit test anywhere in the algorithm: every encountered pair in the usable suffix is updated, and the update uses \(W/C\). Saying both halves is often worth a mark on its own.</div>
+ </div>
+</section>
+
+<section id="lineworld">
+ <div class="wrap">
+  <div class="kicker">10 &middot; Two episodes, worked completely</div>
+  <h2>The Line World</h2>
+  <p class="lead">States \(w\) and \(z\) have only <em>Exit</em>. At \(x\) and \(y\) the actions are <em>Left</em> and <em>Right</em>. Exit from \(w\) gives \(-100\), Exit from \(z\) gives \(+10\), \(\gamma = 0.9\), and \(b\) chooses Right with probability \(0.8\). Ties break to Right.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 12 &mdash; the line world, episode by episode</h4>
+    <p class="muted">Episode 1 is entirely target-consistent. Episode 2 contains one exploratory Left — and loses everything before it.</p>
+    <div id="lwCtl" class="ctlrow"></div>
+    <div id="lwBtns" class="btnrow"></div>
+    <canvas id="lwCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="lwOut"></pre>
+  </div>
+
+  <div class="note"><b>Why \(C(x,R) = 1.25\) and not 1.</b> The pair was seen once, but its evidence is weighted at 1.25 because reaching it required a decision that \(b\) makes only 80% of the time while \(\pi\) makes it always. <strong>One observation under \(b\) is worth 1.25 observations under \(\pi\).</strong></div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 13 &mdash; what exploring costs you here</h4>
+    <p class="muted">In D6 exploring cost permanent suboptimality. Here it costs <em>data</em> — and this dial says how much.</p>
+    <div id="sfCtl" class="ctlrow"></div>
+    <div id="sfBtns" class="btnrow"></div>
+    <canvas id="sfCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="sfOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="perdecision">
+ <div class="wrap">
+  <div class="kicker">11 &middot; Factors that could not have mattered</div>
+  <h2>Per-Decision Importance Sampling</h2>
+  <p style="text-align:center">\[ \tilde{G}_t = \rho_{t:t}R_{t+1} + \gamma\rho_{t:t+1}R_{t+2} + \cdots + \gamma^{T-t-1}\rho_{t:T-1}R_T \]</p>
+  <p>\(R_{t+1}\) is collected at time \(t+1\). The decision made at time \(t+5\) happens <em>afterwards</em> and cannot have influenced it. Multiplying that reward by a later ratio does not change its expectation — the ratio has mean 1 under \(b\) — so it adds pure noise and nothing else.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 14 &mdash; delete the factors that cannot matter</h4>
+    <p class="muted">Both corrections on the same episodes. Same expectation, measurably different spread.</p>
+    <div id="pdCtl" class="ctlrow"></div>
+    <div id="pdBtns" class="btnrow"></div>
+    <canvas id="pdCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="pdOut"></pre>
+  </div>
+
+  <div class="note"><b>And discounting-aware IS attacks the same flaw from the other side.</b> When \(\gamma &lt; 1\), far-future rewards barely contribute to \(G_t\) — yet the full trajectory ratio includes all the later action ratios at full strength. You pay variance for a horizon whose rewards were already discounted away.</div>
+
+  <div class="warn"><b>Where this unit leaves you.</b> Off-policy MC control throws away everything before the first exploratory action, so on long horizons it discards most of its data. Temporal-difference learning does not need a complete target-consistent suffix at all — it bootstraps from the next state. <strong>That is D8.</strong></div>
+ </div>
+</section>
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',  kicker:'01', title:'The wall D6 left',
+  line:'On-policy control must explore forever, so it never reaches π*. The way out is to stop learning about the policy you run.'},
+ {id:'coverage',kicker:'02', title:'Coverage',
+  line:'You cannot learn about an action from data that never contains it. One condition, and two very different ways to fail it.'},
+ {id:'ratio',  kicker:'03', title:'Where the ratio comes from',
+  line:'Two trajectory probabilities, divided. Everything the environment does cancels, and that is why this stays model-free.'},
+ {id:'estimators',kicker:'04', title:'Ordinary and weighted',
+  line:'Same numerator, two denominators. One of them can hand you an estimate larger than anything you observed.'},
+ {id:'fvev',   kicker:'05', title:'First visit, every visit',
+  line:'Now each visit carries its own suffix ratio as well as its own return — and more data turns out not to be straightforwardly better.'},
+ {id:'variance',kicker:'06', title:'Infinite variance',
+  line:'One state, one simple rule, and a second moment that genuinely diverges. Unbiased is not the same as usable.'},
+ {id:'incremental',kicker:'07', title:'The incremental rule',
+  line:'A weighted average computed one term at a time, with a step size that shrinks on its own.'},
+ {id:'neff',   kicker:'08', title:'The diagnostic',
+  line:'Your estimate is a single number and hides how it was assembled. One formula tells you whether to believe it.'},
+ {id:'control',kicker:'09', title:'Off-policy control',
+  line:'Six lines, and the one that stops the loop early is the one worth understanding properly.'},
+ {id:'lineworld',kicker:'10', title:'The line world',
+  line:'Two episodes, worked completely. The second contains a single exploratory step and loses everything before it.'},
+ {id:'perdecision',kicker:'11', title:'Variance reduction',
+  line:'The trajectory ratio contains factors that could not possibly have mattered. Deleting them is free.'}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===================== shared engine ===================== */
+function cv(n,f){const v=getComputedStyle(document.documentElement)
+  .getPropertyValue(n).trim();return v||f;}
+function axes(ctx,x0,base,w,h,c){ctx.strokeStyle=c;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x0,base);ctx.lineTo(x0+w,base);ctx.stroke();}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function setv(sel,v){const e=document.querySelector(sel);e.value=v;
+  e.dispatchEvent(new Event('input',{bubbles:true}));}
+
+/* deterministic rng so every panel is reproducible */
+function rng(seed){let s=seed>>>0;return function(){
+  s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
+
+function backward(rw,g){let G=0;const out=new Array(rw.length);
+  for(let t=rw.length-1;t>=0;t--){G=g*G+rw[t];out[t]=G;}return out;}
+
+function suffixRatios(tr,PI,B){ /* tr: [state,action,reward] */
+  const n=tr.length,out=new Array(n);let r=1;
+  for(let t=n-1;t>=0;t--){r*=PI[tr[t][0]][tr[t][1]]/B[tr[t][0]][tr[t][1]];out[t]=r;}
+  return out;}
+
+function ois(sm){if(!sm.length)return 0;
+  return sm.reduce((a,s)=>a+s[0]*s[1],0)/sm.length;}
+function wis(sm){const d=sm.reduce((a,s)=>a+s[0],0);
+  return d===0?0:sm.reduce((a,s)=>a+s[0]*s[1],0)/d;}
+function neff(ws){const t=ws.reduce((a,b)=>a+b,0),q=ws.reduce((a,b)=>a+b*b,0);
+  return q===0?0:t*t/q;}
+
+/* the notes' three-episode example */
+const PI3={X:{L:0.6,M:0.3,R:0.1},Y:{L:0.2,M:0.5,R:0.3}};
+const B3 ={X:{L:0.3,M:0.4,R:0.3},Y:{L:0.4,M:0.3,R:0.3}};
+const EPS3=[[['X','L',1],['Y','M',0],['X','L',4]],
+            [['X','R',0],['Y','L',2],['X','M',1]],
+            [['X','M',-1],['Y','R',1],['X','L',3]]];
+
+/* the line world */
+const LB={x:{R:0.8,L:0.2},y:{R:0.8,L:0.2},z:{Exit:1},w:{Exit:1}};
+const LEP1=[['x','R',0],['y','R',0],['z','Exit',10]];
+const LEP2=[['x','R',0],['y','L',0],['x','R',0],['y','R',0],['z','Exit',10]];
+const LACTS=s=>(s==='x'||s==='y')?['L','R']:['Exit'];
+
+/* the textbook control algorithm, returning a full per-step trace */
+function control(eps,g,b,actsOf){
+  const Q={},C={},pol={};
+  const key=(s,a)=>s+'|'+a;
+  function greedy(s){const A=actsOf(s);let best=A[0],bv=Q[key(s,A[0])]||0;
+    for(const a of A.slice(1)){const v=Q[key(s,a)]||0;
+      if(v>bv||(v===bv&&a==='R')){best=a;bv=v;}}return best;}
+  const states=new Set();eps.forEach(e=>e.forEach(x=>states.add(x[0])));
+  states.forEach(s=>pol[s]=greedy(s));
+  const trace=[];
+  for(const ep of eps){
+    let G=0,W=1;const steps=[];
+    for(let t=ep.length-1;t>=0;t--){
+      const [s,a,r]=ep[t];G=g*G+r;
+      const k=key(s,a);
+      C[k]=(C[k]||0)+W;
+      const before=Q[k]||0;
+      Q[k]=before+(W/C[k])*(G-before);
+      pol[s]=greedy(s);
+      const st={t:t,s:s,a:a,G:G,W:W,C:C[k],Q:Q[k],pi:pol[s],before:before};
+      steps.push(st);
+      if(a!==pol[s]){st.broke=true;break;}
+      W=W*(1/b[s][a]);
+    }
+    trace.push(steps);
+  }
+  return {Q:Q,C:C,pol:pol,trace:trace};
+}
+
+/* ===== hero ===== */
+(function(){
+  const c=document.getElementById('heroCanvas');if(!c)return;
+  const {redraw}=setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),am=cv('--amber','#ffb454');
+    const vi=cv('--violet','#9b8cff'),mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c'),gr=cv('--green','#62e88a');
+    ctx.textAlign='center';
+    /* b, running, generating episodes */
+    ctx.strokeStyle=am;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(W*0.58,H*0.10,W*0.34,H*0.24,8);ctx.stroke();
+    ctx.fillStyle=am;ctx.font='bold 17px system-ui';
+    ctx.fillText('b  —  BEHAVIOUR',W*0.75,H*0.21);
+    ctx.font='12.5px system-ui';
+    ctx.fillText('soft, exploratory, and the one that actually runs',W*0.75,H*0.29);
+    /* pi */
+    ctx.strokeStyle=cy2;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(W*0.08,H*0.10,W*0.34,H*0.24,8);ctx.stroke();
+    ctx.fillStyle=cy2;ctx.font='bold 17px system-ui';
+    ctx.fillText('π  —  TARGET',W*0.25,H*0.21);
+    ctx.font='12.5px system-ui';
+    ctx.fillText('greedy, and very likely never run at all',W*0.25,H*0.29);
+    /* episodes stream */
+    const t=Date.now()/1000;
+    for(let i=0;i<9;i++){
+      const ph=((t*0.22+i/9)%1);
+      const x=W*(0.88-ph*0.52), y=H*0.50;
+      ctx.fillStyle=gr;ctx.globalAlpha=0.35+0.55*Math.sin(Math.PI*ph);
+      ctx.beginPath();ctx.arc(x,y,4.2,0,7);ctx.fill();ctx.globalAlpha=1;
+    }
+    ctx.fillStyle=gr;ctx.font='12px system-ui';
+    ctx.fillText('episodes',W*0.62,H*0.43);
+    ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.setLineDash([3,4]);
+    ctx.beginPath();ctx.moveTo(W*0.88,H*0.50);ctx.lineTo(W*0.36,H*0.50);ctx.stroke();
+    ctx.setLineDash([]);
+    /* reweight */
+    ctx.strokeStyle=vi;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(W*0.10,H*0.60,W*0.30,H*0.20,6);ctx.stroke();
+    ctx.fillStyle=vi;ctx.font='bold 14px ui-monospace';
+    ctx.fillText('× ρ = Π π/b',W*0.25,H*0.72);
+    ctx.fillStyle=mu;ctx.font='13px system-ui';
+    ctx.fillText('an answer about π, built entirely from b’s data',W*0.68,H*0.70);
+    ctx.fillStyle=dim;ctx.font='11.5px ui-monospace';
+    ctx.fillText('p(s′,r|s,a) cancels — no model anywhere',W*0.68,H*0.80);
+    ctx.fillStyle=dim;ctx.font='11px system-ui';
+    ctx.fillText('coverage:  π(a|s) > 0  ⇒  b(a|s) > 0',W*0.5,H*0.95);
+    ctx.textAlign='left';
+  });
+  setInterval(redraw,90);
+})();
+
+/* ===== Lab 1 : coverage ===== */
+window.__demos.push(function(){
+  const getB=makeSlider($('#cvCtl'),{id:'cvB',label:'b(a₁|s)',min:0,max:0.6,step:0.005,value:0.3},
+    ()=>{draw();report();});
+  const getP=makeSlider($('#cvCtl'),{id:'cvP',label:'π(a₁|s)',min:0,max:1,step:0.05,value:0.6},
+    ()=>{draw();report();});
+  const getH=makeSlider($('#cvCtl'),{id:'cvH',label:'episode length',min:1,max:12,step:1,value:3},
+    ()=>{draw();report();});
+  mkbtn($('#cvBtns'),'the notes’ example',()=>{setv('#cvB',0.3);setv('#cvP',0.6);setv('#cvH',3);});
+  mkbtn($('#cvBtns'),'weak coverage',()=>{setv('#cvB',0.01);setv('#cvP',0.6);setv('#cvH',3);});
+  mkbtn($('#cvBtns'),'no coverage at all',()=>{setv('#cvB',0);setv('#cvP',0.6);setv('#cvH',3);});
+  mkbtn($('#cvBtns'),'π never takes it either',()=>{setv('#cvB',0);setv('#cvP',0);setv('#cvH',3);});
+  function S(){const b=getB(),p=getP(),h=getH();
+    const per=b>0?p/b:Infinity;
+    return {b:b,p:p,h:h,per:per,tot:b>0?Math.pow(per,h):(p>0?Infinity:NaN),
+            covered:(p<=0)||(b>0)};}
+  const {redraw:draw}=setupCanvas($('#cvCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),am=cv('--amber','#ffb454');
+    const gr=cv('--green','#62e88a'),rd=cv('--red','#ff6b81');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();
+    ctx.textAlign='center';
+    /* the two probability bars */
+    const base=H*0.52,bh=H*0.34;
+    [['π(a₁|s)',s.p,cy2,0.20],['b(a₁|s)',s.b,am,0.38]].forEach(r=>{
+      const x=W*r[3];
+      ctx.fillStyle=r[2];ctx.globalAlpha=0.85;
+      ctx.fillRect(x,base-r[1]*bh,W*0.11,Math.max(r[1]*bh,1.5));ctx.globalAlpha=1;
+      ctx.fillStyle=r[2];ctx.font='10.5px ui-monospace';
+      ctx.fillText(r[1].toFixed(3),x+W*0.055,base-r[1]*bh-7);
+      ctx.font='11px system-ui';ctx.fillText(r[0],x+W*0.055,base+18);
+    });
+    axes(ctx,W*0.17,base,W*0.35,bh,dim);
+    /* verdict */
+    const ok=s.covered;
+    ctx.strokeStyle=ok?gr:rd;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(W*0.58,H*0.10,W*0.36,H*0.20,7);ctx.stroke();
+    ctx.fillStyle=ok?gr:rd;ctx.font='bold 15px system-ui';
+    ctx.fillText(ok?'COVERED':'NOT COVERED',W*0.76,H*0.19);
+    ctx.font='11px system-ui';
+    ctx.fillText(ok?'identifiable from b’s data'
+                  :'no amount of data can fix this',W*0.76,H*0.265);
+    /* per-step and total ratio */
+    ctx.fillStyle=mu;ctx.font='12px ui-monospace';
+    ctx.fillText('per step:  ρ = '+(isFinite(s.per)?s.per.toFixed(3):'∞'),
+                 W*0.76,H*0.42);
+    const big=isFinite(s.tot)&&s.tot>1e4;
+    ctx.fillStyle=(!isFinite(s.tot))?rd:(big?am:mu);
+    ctx.font='bold 14px ui-monospace';
+    ctx.fillText('over '+s.h+' steps:  '+
+      (isNaN(s.tot)?'0 / 0':(isFinite(s.tot)?(s.tot>1e6?s.tot.toExponential(2):s.tot.toFixed(3)):'∞')),
+      W*0.76,H*0.53);
+    /* growth curve */
+    const x0=W*0.58,gw=W*0.36,bt=H*0.88,tp=H*0.62;
+    if(isFinite(s.per)&&s.per>0){
+      const mx=Math.max(1,Math.pow(s.per,12));
+      ctx.strokeStyle=am;ctx.lineWidth=2;ctx.beginPath();
+      for(let k=1;k<=12;k++){
+        const v=Math.pow(s.per,k);
+        const px=x0+((k-1)/11)*gw;
+        const py=bt-(Math.log(1+v)/Math.log(1+mx))*(bt-tp);
+        k===1?ctx.moveTo(px,py):ctx.lineTo(px,py);
+      }
+      ctx.stroke();
+      const px=x0+((s.h-1)/11)*gw;
+      const py=bt-(Math.log(1+Math.pow(s.per,s.h))/Math.log(1+mx))*(bt-tp);
+      ctx.fillStyle=am;ctx.beginPath();ctx.arc(px,py,5,0,7);ctx.fill();
+    }
+    axes(ctx,x0,bt,gw,bt-tp,dim);
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('ρ against horizon (log-scaled)',x0+gw/2,H*0.96);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  π(a₁|s) = ${s.p.toFixed(3)},   b(a₁|s) = ${s.b.toFixed(3)}\n\n`;
+    o+=`  COVERAGE:  π(a|s) > 0  ⇒  b(a|s) > 0\n`;
+    if(s.p<=0){
+      o+=`
+  π NEVER TAKES THIS ACTION, so the condition is vacuously satisfied
+  no matter what b does. There is nothing to learn here, and nothing
+  to go wrong.
+
+  Coverage only constrains b where π is POSITIVE. That is the whole
+  content of the implication arrow.
+`;
+    } else if(s.b<=0){
+      o+=`
+  *** VIOLATED. π wants this action; b can never produce it. ***
+
+  The ratio is π/b = ${s.p.toFixed(2)}/0, which is not a number. More
+  precisely: there will never BE an observed suffix containing this
+  action, so there is no return to reweight.
+
+  THIS IS A LOGICAL PROBLEM, NOT A STATISTICAL ONE. The quantity is
+  NOT IDENTIFIABLE. Collecting a billion more episodes under b changes
+  nothing, because none of them will contain the action.
+
+  Compare this with the next button. Weak coverage looks similar on
+  the slider and is a completely different situation.
+`;
+    } else {
+      o+=`  satisfied: b is positive where π is positive.\n\n`;
+      o+=`     per-step ratio   ρ = ${s.p.toFixed(3)} / ${s.b.toFixed(3)} = ${s.per.toFixed(4)}\n`;
+      o+=`     over ${s.h} step${s.h===1?'':'s'}:      ρ^${s.h} = `
+        +(s.tot>1e6?s.tot.toExponential(3):s.tot.toFixed(4))+`\n`;
+      if(s.b<0.05){
+        o+=`
+  COVERAGE HOLDS — AND THE ESTIMATE MAY STILL BE USELESS.
+
+  b(a₁|s) = ${s.b.toFixed(3)} is positive, so the condition is met and the
+  estimator is perfectly VALID. But one such decision multiplies the
+  weight by ${s.per.toFixed(1)}, and ${s.h} of them multiply it by
+  ${s.tot>1e6?s.tot.toExponential(2):s.tot.toFixed(1)}.
+
+  A single trajectory with that weight drowns out every other episode
+  you have. The estimate will swing wildly as such trajectories arrive
+  and don't.
+
+  THIS IS WEAK COVERAGE: a STATISTICAL problem. The information is
+  there; it is just concentrated in events that almost never happen.
+`;
+      } else if(s.per>1){
+        o+=`
+  ρ > 1, so this action is one π favours more than b does. Suffixes
+  containing it are UP-WEIGHTED — b under-produced them relative to
+  what π would have done.
+`;
+      } else if(s.per<1){
+        o+=`
+  ρ < 1, so b over-produces this action relative to π. Suffixes
+  containing it are DOWN-WEIGHTED.
+
+  Note that ρ < 1 is the COMFORTABLE direction. Products of numbers
+  below 1 shrink toward zero, which wastes data but does not explode.
+  It is ρ > 1 compounding over a long horizon that causes the damage.
+`;
+      }
+      o+=`
+  THE SENTENCE THAT SEPARATES THE TWO FAILURES:
+
+    no coverage   b(a|s) = 0 where π(a|s) > 0.  NOT IDENTIFIABLE.
+                  A logical problem. Data cannot help.
+
+    weak coverage b(a|s) tiny but positive.  IDENTIFIABLE, high variance.
+                  A statistical problem. More data helps, slowly.
+
+  Coverage says b(a|s) > 0. IT SAYS NOTHING ABOUT HOW LARGE.
+`;
+    }
+    $('#cvOut').textContent=o;
+  }
+  report();
+});
+/* ===== Lab 2 : the ratio factor by factor ===== */
+window.__demos.push(function(){
+  const S={pi:[0.8,0.7,0.8],b:[0.5,0.4,0.5]};
+  const ids=['p0','p1','p2','b0','b1','b2'];
+  const gets={};
+  [0,1,2].forEach(k=>{
+    gets['p'+k]=makeSlider($('#rtCtl'),
+      {id:'rtp'+k,label:'π(A'+k+')',min:0,max:1,step:0.05,value:S.pi[k]},
+      ()=>{draw();report();});
+    gets['b'+k]=makeSlider($('#rtCtl'),
+      {id:'rtb'+k,label:'b(A'+k+')',min:0.05,max:1,step:0.05,value:S.b[k]},
+      ()=>{draw();report();});
+  });
+  function set6(p,b){[0,1,2].forEach(k=>{setv('#rtp'+k,p[k]);setv('#rtb'+k,b[k]);});}
+  mkbtn($('#rtBtns'),'the notes’ 4.48',()=>set6([0.8,0.7,0.8],[0.5,0.4,0.5]));
+  mkbtn($('#rtBtns'),'review question 4',()=>set6([0.7,0.4,0.9],[0.5,0.8,0.3]));
+  mkbtn($('#rtBtns'),'one factor flips it',()=>set6([0.7,0.1,0.9],[0.5,0.8,0.3]));
+  mkbtn($('#rtBtns'),'π would never (ρ = 0)',()=>set6([0.8,0,0.8],[0.5,0.4,0.5]));
+  mkbtn($('#rtBtns'),'identical policies',()=>set6([0.5,0.4,0.5],[0.5,0.4,0.5]));
+  function V(){const p=[0,1,2].map(k=>gets['p'+k]()),b=[0,1,2].map(k=>gets['b'+k]());
+    const f=p.map((x,i)=>x/b[i]);
+    return {p:p,b:b,f:f,rho:f.reduce((a,c)=>a*c,1)};}
+  const {redraw:draw}=setupCanvas($('#rtCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),am=cv('--amber','#ffb454');
+    const gr=cv('--green','#62e88a'),rd=cv('--red','#ff6b81');
+    const vi=cv('--violet','#9b8cff'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const v=V();ctx.textAlign='center';
+    [0,1,2].forEach(k=>{
+      const x=W*(0.13+k*0.26);
+      ctx.strokeStyle=mu;ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.roundRect(x-W*0.085,H*0.08,W*0.17,H*0.14,6);ctx.stroke();
+      ctx.fillStyle=mu;ctx.font='bold 14px system-ui';ctx.fillText('A'+k,x,H*0.175);
+      ctx.fillStyle=cy2;ctx.font='12px ui-monospace';
+      ctx.fillText('π = '+v.p[k].toFixed(2),x,H*0.31);
+      ctx.fillStyle=am;ctx.fillText('b = '+v.b[k].toFixed(2),x,H*0.40);
+      const f=v.f[k];
+      ctx.fillStyle=f>1?gr:(f<1?rd:dim);
+      ctx.font='bold 14px ui-monospace';
+      ctx.fillText(f.toFixed(3),x,H*0.56);
+      ctx.font='9px system-ui';ctx.fillStyle=dim;
+      ctx.fillText(f>1?'π favours it':(f<1?'b favours it':'equal'),x,H*0.66);
+      if(k<2){ctx.fillStyle=dim;ctx.font='17px system-ui';
+        ctx.fillText('×',x+W*0.13,H*0.55);}
+    });
+    ctx.strokeStyle=dim;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W*0.06,H*0.73);ctx.lineTo(W*0.70,H*0.73);ctx.stroke();
+    const big=v.rho>1;
+    ctx.fillStyle=v.rho===0?rd:(big?gr:am);
+    ctx.font='bold 20px ui-monospace';
+    ctx.fillText('ρ = '+v.rho.toFixed(4),W*0.38,H*0.88);
+    ctx.fillStyle=dim;ctx.font='11px system-ui';
+    ctx.fillText('p(s′,r|s,a) appears in both products and cancels',W*0.38,H*0.98);
+    /* the lever bar */
+    const x0=W*0.78,bt=H*0.85,tp=H*0.12;
+    const lv=Math.max(-3,Math.min(3,Math.log(Math.max(v.rho,1e-6))/Math.log(10)));
+    const mid=(bt+tp)/2;
+    ctx.strokeStyle=dim;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x0-W*0.09,mid);ctx.lineTo(x0+W*0.09,mid);ctx.stroke();
+    const y=mid-(lv/3)*(mid-tp);
+    ctx.fillStyle=v.rho>1?gr:(v.rho<1?rd:dim);ctx.globalAlpha=0.85;
+    ctx.fillRect(x0-W*0.035,Math.min(y,mid),W*0.07,Math.abs(y-mid));ctx.globalAlpha=1;
+    ctx.fillStyle=mu;ctx.font='9.5px system-ui';
+    ctx.fillText('ρ = 1',x0+W*0.075,mid+4);
+    ctx.fillStyle=gr;ctx.fillText('up-weight',x0,H*0.08);
+    ctx.fillStyle=rd;ctx.fillText('down-weight',x0,H*0.93);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const v=V();
+    let o=`  ρ(0:2) = `+v.p.map((p,i)=>`(${p.toFixed(2)}/${v.b[i].toFixed(2)})`).join(' × ')+`\n`;
+    o+=`        = `+v.f.map(f=>f.toFixed(4)).join(' × ')+`\n`;
+    o+=`        = ${v.rho.toFixed(6)}\n\n`;
+    if(v.rho===0){
+      o+=`  ρ = 0.  AT SOME STEP π WOULD NEVER HAVE DONE THAT.
+
+  The whole suffix carries no information about π and contributes
+  nothing — not a small amount, exactly nothing, to both the numerator
+  and the weighted denominator.
+
+  THIS SINGLE FACT IS WHAT MAKES THE BREAK IN THE CONTROL ALGORITHM
+  EXACT. If one decision in a suffix has π(A|S) = 0, every ratio that
+  spans that decision contains the zero factor. Chapter 09 is this
+  observation and nothing more.
+`;
+    } else {
+      o+=`  THE RETURN IS NOT ALTERED. It is WEIGHTED by ${v.rho.toFixed(4)}, because
+  this action sequence is ${v.rho.toFixed(2)}× as likely under π as under b.\n`;
+      const up=v.f.filter(f=>f>1).length, dn=v.f.filter(f=>f<1).length;
+      if(up&&dn){
+        o+=`
+  NOTICE THE FACTORS PULL IN DIFFERENT DIRECTIONS. ${up} above 1, ${dn} below.
+
+  A PRODUCT IS NOT A SUMMARY OF HOW SIMILAR THE POLICIES ARE. One small
+  factor can cancel several large ones. The largest single factor here
+  is ${Math.max(...v.f).toFixed(2)} and the smallest is ${Math.min(...v.f).toFixed(3)};
+  the product lands at ${v.rho.toFixed(3)}.
+`;
+      } else if(up===3){
+        o+=`
+  EVERY FACTOR EXCEEDS 1 — three decisions π favours more than b does.
+  Three MILD preferences compound into ${v.rho.toFixed(2)}.
+
+  That is the whole variance story in miniature. Nothing here is
+  extreme; the horizon is only three steps; and the weight is already
+  ${v.rho.toFixed(1)}×. Make the episode thirty steps long and see Lab 3.
+`;
+      } else if(dn===3){
+        o+=`
+  EVERY FACTOR IS BELOW 1. This suffix will be almost ignored — b
+  over-produced it relative to π at every single step.
+
+  This is the direction that WASTES data rather than destabilising it.
+  Products of numbers below 1 shrink toward zero; they never explode.
+`;
+      } else if(v.rho===1&&v.f.every(f=>f===1)){
+        o+=`
+  EVERY FACTOR IS EXACTLY 1: π = b. This is ON-POLICY learning, and
+  every ratio in the unit collapses to 1.
+
+  Off-policy methods CONTAIN on-policy methods as the special case
+  π = b. The machinery does not switch off; it just stops doing
+  anything.
+`;
+      }
+    }
+    if(Math.abs(v.rho-4.48)<1e-6){
+      o+=`
+  THIS IS THE NOTES’ EXAMPLE, EXACTLY:
+      (0.8/0.5)(0.7/0.4)(0.8/0.5) = 1.6 × 1.75 × 1.6 = 4.48
+`;
+    }
+    if(Math.abs(v.rho-2.1)<1e-6){
+      o+=`
+  REVIEW QUESTION 4, EXACTLY: ρ = 1.4 × 0.5 × 3.0 = 2.1.
+  ρ > 1, so the trajectory is MORE typical under π.
+
+  Now press "one factor flips it": change the middle π from 0.4 to
+  0.1 and the same trajectory becomes LESS typical under π, on the
+  strength of one decision out of three.
+`;
+    }
+    $('#rtOut').textContent=o;
+  }
+  report();
+});
+
+/* ===== Lab 3 : horizon ===== */
+window.__demos.push(function(){
+  const getR=makeSlider($('#hzCtl'),{id:'hzR',label:'per-step ρ',min:0.5,max:2,step:0.01,value:1.1},
+    ()=>{draw();report();});
+  const getT=makeSlider($('#hzCtl'),{id:'hzT',label:'horizon T',min:1,max:120,step:1,value:30},
+    ()=>{draw();report();});
+  mkbtn($('#hzBtns'),'mild disagreement (1.1)',()=>{setv('#hzR',1.1);setv('#hzT',30);});
+  mkbtn($('#hzBtns'),'the notes’ 1.6',()=>{setv('#hzR',1.6);setv('#hzT',30);});
+  mkbtn($('#hzBtns'),'b over-produces (0.9)',()=>{setv('#hzR',0.9);setv('#hzT',30);});
+  mkbtn($('#hzBtns'),'short episodes (T = 5)',()=>{setv('#hzT',5);});
+  const {redraw:draw}=setupCanvas($('#hzCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const am=cv('--amber','#ffb454'),gr=cv('--green','#62e88a');
+    const rd=cv('--red','#ff6b81'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const r=getR(),T=getT();
+    const x0=W*0.08,gw=W*0.68,bt=H*0.84,tp=H*0.12;
+    const vals=[];for(let k=1;k<=120;k++) vals.push(Math.pow(r,k));
+    const mx=Math.max(...vals),mn=Math.min(...vals);
+    const ly=v=>{const a=Math.log(Math.max(v,1e-12)),lo=Math.log(Math.max(mn,1e-12)),hi=Math.log(Math.max(mx,1e-12));
+      return hi===lo?(bt+tp)/2:bt-((a-lo)/(hi-lo))*(bt-tp);};
+    ctx.strokeStyle=am;ctx.lineWidth=2;ctx.beginPath();
+    vals.forEach((v,i)=>{const px=x0+(i/119)*gw;
+      i?ctx.lineTo(px,ly(v)):ctx.moveTo(px,ly(v));});
+    ctx.stroke();
+    if(mn<1&&mx>1){ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(x0,ly(1));ctx.lineTo(x0+gw,ly(1));ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=dim;ctx.font='9px ui-monospace';ctx.textAlign='left';
+      ctx.fillText('ρ = 1',x0+4,ly(1)-4);}
+    const cur=Math.pow(r,T),px=x0+((T-1)/119)*gw;
+    ctx.fillStyle=cur>1e3?rd:(cur<1e-3?dim:gr);
+    ctx.beginPath();ctx.arc(px,ly(cur),6,0,7);ctx.fill();
+    axes(ctx,x0,bt,gw,bt-tp,dim);
+    ctx.textAlign='center';
+    ctx.fillStyle=mu;ctx.font='10px system-ui';
+    ctx.fillText('horizon (log-scaled vertical)',x0+gw/2,H*0.95);
+    ctx.textAlign='left';
+    ctx.fillStyle=mu;ctx.font='12px ui-monospace';
+    ctx.fillText('per-step ρ = '+r.toFixed(2),W*0.79,H*0.22);
+    ctx.fillText('T = '+T,W*0.79,H*0.32);
+    ctx.fillStyle=cur>1e3?rd:(cur<1e-3?dim:gr);
+    ctx.font='bold 13px ui-monospace';
+    ctx.fillText('ρ^T =',W*0.79,H*0.46);
+    ctx.fillText(cur>1e5||cur<1e-4?cur.toExponential(2):cur.toFixed(4),W*0.79,H*0.56);
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    const n=Math.log(1000)/Math.log(r);
+    if(r>1) ctx.fillText('1000× at T = '+Math.ceil(n),W*0.79,H*0.70);
+    else if(r<1) ctx.fillText('weight → 0',W*0.79,H*0.70);
+  });
+  function report(){
+    const r=getR(),T=getT(),cur=Math.pow(r,T);
+    let o=`  per-step ratio ρ = ${r.toFixed(2)},  horizon T = ${T}\n\n`;
+    o+=`     ρ^T = ${cur>1e5||cur<1e-4?cur.toExponential(4):cur.toFixed(6)}\n\n`;
+    if(r>1){
+      const t10=Math.log(10)/Math.log(r), t1k=Math.log(1000)/Math.log(r);
+      o+=`  A WEIGHT OF ${cur>1e5?cur.toExponential(2):cur.toFixed(1)} ON ONE TRAJECTORY.
+
+  Reaching 10× takes ${Math.ceil(t10)} steps; 1000× takes ${Math.ceil(t1k)}.
+
+  THIS IS WHY THE HORIZON IS THE WHOLE PROBLEM. ρ = ${r.toFixed(2)} is a
+  MILD disagreement — the policies differ by ${((r-1)*100).toFixed(0)}% per
+  decision, which you would not notice watching them act. Over ${T}
+  decisions it becomes a factor of ${cur>1e5?cur.toExponential(1):cur.toFixed(0)}.
+
+  Exponentials do not care how small the base's excess is. They care
+  how many times you multiply.
+`;
+      if(cur>1e4){
+        o+=`
+  AT THIS SIZE ORDINARY IS IS ALREADY UNUSABLE. One trajectory with
+  weight ${cur.toExponential(1)} and every other episode is noise around it.
+  N_eff (chapter 08) would read essentially 1.
+`;
+      }
+    } else if(r<1){
+      o+=`  THE WEIGHT COLLAPSES TOWARD ZERO: ${cur.toExponential(3)}.
+
+  This is the SAFE direction, and worth understanding as its own case.
+  b over-produces these trajectories relative to π, so they are
+  down-weighted — and a product of numbers below 1 shrinks. It never
+  explodes.
+
+  WHAT IT COSTS IS DATA, NOT STABILITY. Long trajectories contribute
+  almost nothing, so you are effectively estimating from the short
+  ones. The estimate is poor, but it is poor QUIETLY.
+`;
+    } else {
+      o+=`  ρ = 1 EXACTLY: the policies agree on every decision, so the
+  horizon costs nothing at all. This is on-policy learning.
+`;
+    }
+    o+=`
+  THE DESIGN RULE THIS GIVES YOU.
+
+  Variance in off-policy MC is governed by TWO things, and only one of
+  them is about the policies:
+
+    1. how much π and b disagree PER DECISION
+    2. how many decisions there are
+
+  You usually cannot change (2) — the episode is as long as it is.
+  So controlling off-policy variance means keeping b CLOSE to π, not
+  merely covering it.
+
+  And it is why per-decision and discounting-aware IS (chapter 11)
+  exist: both are attacks on the EXPONENT, not on the base.
+`;
+    $('#hzOut').textContent=o;
+  }
+  report();
+});
+/* ===== Lab 4 : the three episodes ===== */
+window.__demos.push(function(){
+  const getN=makeSlider($('#esCtl'),{id:'esN',label:'episodes used',min:1,max:3,step:1,value:3},
+    ()=>{draw();report();});
+  const getG=makeSlider($('#esCtl'),{id:'esG',label:'γ',min:0.5,max:1,step:0.01,value:0.9},
+    ()=>{draw();report();});
+  mkbtn($('#esBtns'),'the notes’ three episodes',()=>{setv('#esN',3);setv('#esG',0.9);});
+  mkbtn($('#esBtns'),'only the heavy one',()=>{setv('#esN',1);});
+  mkbtn($('#esBtns'),'add the light one',()=>{setv('#esN',2);});
+  mkbtn($('#esBtns'),'γ = 1',()=>{setv('#esG',1);});
+  function S(){
+    const n=getN(),g=getG();
+    const rows=EPS3.slice(0,n).map(ep=>{
+      const G=backward(ep.map(x=>x[2]),g);
+      const r=suffixRatios(ep,PI3,B3);
+      return {G:G[0],rho:r[0],ep:ep};
+    });
+    const sm=rows.map(r=>[r.rho,r.G]);
+    return {rows:rows,sm:sm,ois:ois(sm),wis:wis(sm),
+            lo:Math.min(...rows.map(r=>r.G)),hi:Math.max(...rows.map(r=>r.G))};
+  }
+  const {redraw:draw}=setupCanvas($('#esCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const rd=cv('--red','#ff6b81'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();
+    const all=[s.lo,s.hi,s.ois,s.wis];
+    const lo=Math.min(...all)-0.8,hi=Math.max(...all)+0.8;
+    const py=v=>H*0.86-((v-lo)/(hi-lo))*H*0.74;
+    ctx.fillStyle='rgba(56,240,216,0.10)';
+    ctx.fillRect(W*0.06,py(s.hi),W*0.62,py(s.lo)-py(s.hi));
+    ctx.textAlign='center';
+    s.rows.forEach((r,i)=>{
+      const x=W*(0.16+i*0.19);
+      ctx.fillStyle=cy2;ctx.beginPath();ctx.arc(x,py(r.G),6,0,7);ctx.fill();
+      ctx.font='9.5px ui-monospace';
+      ctx.fillText('G = '+r.G.toFixed(3),x,py(r.G)-22);
+      ctx.fillStyle=mu;
+      ctx.fillText('ρ = '+r.rho.toFixed(4),x,py(r.G)-11);
+      ctx.fillStyle=dim;ctx.font='9px system-ui';
+      ctx.fillText('ep '+(i+1),x,H*0.94);
+      /* weight bar */
+      const bw=Math.min(r.rho/7,1)*H*0.07;
+      ctx.fillStyle=i===0?rd:cy2;ctx.globalAlpha=0.6;
+      ctx.fillRect(x-W*0.025,H*0.90-bw,W*0.05,bw);ctx.globalAlpha=1;
+    });
+    ctx.strokeStyle=gr;ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.moveTo(W*0.06,py(s.wis));ctx.lineTo(W*0.70,py(s.wis));ctx.stroke();
+    ctx.strokeStyle=rd;ctx.lineWidth=2.2;ctx.setLineDash([6,4]);
+    ctx.beginPath();ctx.moveTo(W*0.06,py(s.ois));ctx.lineTo(W*0.70,py(s.ois));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign='left';
+    ctx.fillStyle=gr;ctx.font='11px ui-monospace';
+    ctx.fillText('WIS '+s.wis.toFixed(4),W*0.72,py(s.wis)+4);
+    ctx.fillStyle=rd;
+    ctx.fillText('OIS '+s.ois.toFixed(4),W*0.72,py(s.ois)+4);
+    const inside=s.ois>=s.lo&&s.ois<=s.hi;
+    ctx.fillStyle=inside?gr:rd;ctx.font='9.5px system-ui';
+    ctx.fillText(inside?'inside the observed range':'OUTSIDE the observed range',
+                 W*0.72,py(s.ois)+18);
+    ctx.fillStyle=dim;ctx.font='9px system-ui';
+    ctx.fillText('observed returns',W*0.72,(py(s.lo)+py(s.hi))/2);
+    const sw=s.sm.reduce((a,x)=>a+x[0],0);
+    ctx.fillStyle=mu;ctx.font='10.5px ui-monospace';
+    ctx.fillText('n = '+s.sm.length,W*0.72,H*0.90);
+    ctx.fillText('Σρ = '+sw.toFixed(4),W*0.72,H*0.97);
+  });
+  function report(){
+    const s=S(),g=getG();
+    let o=`  THE THREE EPISODES, γ = ${g.toFixed(2)}\n\n`;
+    s.rows.forEach((r,i)=>{
+      o+=`  EPISODE ${i+1}:  `+r.ep.map(x=>`${x[0]} --${x[1]},${x[2]}-->`).join(' ')+` T\n`;
+      const dec=r.ep.map(x=>`${PI3[x[0]][x[1]]}/${B3[x[0]][x[1]]}`).join(' × ');
+      o+=`     G₀ = ${r.G.toFixed(4)}      ρ = ${dec} = ${r.rho.toFixed(4)}\n`;
+    });
+    const num=s.sm.reduce((a,x)=>a+x[0]*x[1],0), den=s.sm.reduce((a,x)=>a+x[0],0);
+    o+=`\n  THE COMMON NUMERATOR\n     `
+      +s.sm.map(x=>`${x[0].toFixed(4)}(${x[1].toFixed(2)})`).join(' + ')
+      +` = ${num.toFixed(4)}\n\n`;
+    o+=`     V_OIS = ${num.toFixed(4)} / ${s.sm.length}        = ${s.ois.toFixed(4)}\n`;
+    o+=`     V_WIS = ${num.toFixed(4)} / ${den.toFixed(4)}  = ${s.wis.toFixed(4)}\n\n`;
+    o+=`  observed returns span [${s.lo.toFixed(2)}, ${s.hi.toFixed(2)}]\n`;
+    o+=`     WIS inside?  ${s.wis>=s.lo-1e-9&&s.wis<=s.hi+1e-9?'YES':'no'}\n`;
+    o+=`     OIS inside?  ${s.ois>=s.lo-1e-9&&s.ois<=s.hi+1e-9?'YES':'NO — '
+        +(s.ois-s.hi).toFixed(4)+' above the largest return observed'}\n`;
+    if(getN()===3&&Math.abs(g-0.9)<1e-9){
+      o+=`
+  THE NOTES’ NUMBERS, EXACTLY: V_OIS = 10.6960, V_WIS = 3.8699.
+
+  LOOK AT WHAT JUST HAPPENED. The three observed returns were 4.24,
+  2.61 and 2.33. The ordinary estimate is 10.70 — MORE THAN TWICE THE
+  LARGEST RETURN ANYONE EVER OBSERVED.
+
+  It is claiming vπ(X) is a number no episode came close to.
+`;
+    }
+    if(getN()===1){
+      o+=`
+  WITH ONE EPISODE THE TWO ESTIMATORS SAY COMPLETELY DIFFERENT THINGS.
+
+    WIS = ρG/ρ = G = ${s.wis.toFixed(4)}.  The weight cancels ENTIRELY.
+    OIS = ρG/1 = ${s.ois.toFixed(4)}.
+
+  With a single sample, weighted IS can only ever report that sample.
+  That is its bias in its purest form: it is CERTAIN, and it has used
+  none of the information in ρ.
+
+  Ordinary IS does use ρ — and reports ${s.ois.toFixed(2)} from one episode
+  whose return was ${s.wis.toFixed(2)}. That is its variance in its purest form.
+`;
+    }
+    if(getN()===2){
+      o+=`
+  ADDING EPISODE 2 BARELY MOVES THE WEIGHTED ESTIMATE, because its
+  weight is 0.125 — it counts for about 1.9% of the total.
+
+  But it DOES move the ordinary estimate, and in the wrong direction:
+  the denominator went from 1 to 2 while the numerator barely grew, so
+  OIS roughly HALVED on the strength of an episode that carries almost
+  no evidence.
+
+  THAT IS THE STRUCTURAL FLAW. Ordinary IS divides by how many episodes
+  you ran; weighted IS divides by how much they were worth.
+`;
+    }
+    if(Math.abs(g-1)<1e-9){
+      o+=`
+  AT γ = 1 THE RETURNS ARE JUST THE REWARD SUMS: `
+        +s.rows.map(r=>r.G.toFixed(1)).join(', ')+`.
+
+  THE RATIOS DID NOT CHANGE AT ALL. γ affects the returns; the
+  importance ratio is built from policy probabilities only. The two
+  halves of ρG are completely independent of each other — which is
+  exactly what per-decision IS (chapter 11) exploits.
+`;
+    }
+    o+=`
+  THE SURVEY ANALOGY, IF THE ALGEBRA IS NOT ENOUGH.
+
+  You poll 3 people. One represents ${s.rows[0].rho.toFixed(2)} people, the next
+  ${(s.rows[1]?s.rows[1].rho:0).toFixed(3)}, the third ${(s.rows[2]?s.rows[2].rho:0).toFixed(2)}.
+
+  Ordinary IS divides by THE NUMBER OF PEOPLE YOU SPOKE TO.
+  Weighted IS divides by THE NUMBER THEY REPRESENT.
+
+  Only the second is an average of opinions. The first is an average of
+  something that is not an opinion at all.
+`;
+    $('#esOut').textContent=o;
+  }
+  report();
+});
+
+/* ===== Lab 5 : why one is bounded ===== */
+window.__demos.push(function(){
+  const G=[5,2,4];
+  const g1=makeSlider($('#bdCtl'),{id:'bd0',label:'ρ₁ (G=5)',min:0,max:8,step:0.1,value:3},
+    ()=>{draw();report();});
+  const g2=makeSlider($('#bdCtl'),{id:'bd1',label:'ρ₂ (G=2)',min:0,max:8,step:0.1,value:0.5},
+    ()=>{draw();report();});
+  const g3=makeSlider($('#bdCtl'),{id:'bd2',label:'ρ₃ (G=4)',min:0,max:8,step:0.1,value:1.5},
+    ()=>{draw();report();});
+  mkbtn($('#bdBtns'),'review question 5',()=>{setv('#bd0',3);setv('#bd1',0.5);setv('#bd2',1.5);});
+  mkbtn($('#bdBtns'),'weights averaging 1',()=>{setv('#bd0',1);setv('#bd1',1);setv('#bd2',1);});
+  mkbtn($('#bdBtns'),'one dominant weight',()=>{setv('#bd0',8);setv('#bd1',0.1);setv('#bd2',0.1);});
+  mkbtn($('#bdBtns'),'all weights zero',()=>{setv('#bd0',0);setv('#bd1',0);setv('#bd2',0);});
+  function S(){const w=[g1(),g2(),g3()];const sm=w.map((x,i)=>[x,G[i]]);
+    return {w:w,sum:w.reduce((a,b)=>a+b,0),ois:ois(sm),wis:wis(sm),
+            num:sm.reduce((a,x)=>a+x[0]*x[1],0)};}
+  const {redraw:draw}=setupCanvas($('#bdCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const rd=cv('--red','#ff6b81'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();
+    const lo=Math.min(0,s.ois,s.wis)-1,hi=Math.max(6,s.ois,s.wis)+1;
+    const py=v=>H*0.84-((v-lo)/(hi-lo))*H*0.72;
+    ctx.fillStyle='rgba(56,240,216,0.10)';
+    ctx.fillRect(W*0.06,py(5),W*0.60,py(2)-py(5));
+    ctx.textAlign='center';
+    G.forEach((v,i)=>{
+      const x=W*(0.16+i*0.18);
+      ctx.fillStyle=cy2;ctx.beginPath();ctx.arc(x,py(v),6,0,7);ctx.fill();
+      ctx.font='9.5px ui-monospace';ctx.fillText('G='+v,x,py(v)-12);
+      ctx.fillStyle=mu;ctx.fillText('ρ='+s.w[i].toFixed(1),x,py(v)+20);
+    });
+    ctx.strokeStyle=gr;ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.moveTo(W*0.06,py(s.wis));ctx.lineTo(W*0.68,py(s.wis));ctx.stroke();
+    ctx.strokeStyle=rd;ctx.lineWidth=2.2;ctx.setLineDash([6,4]);
+    ctx.beginPath();ctx.moveTo(W*0.06,py(s.ois));ctx.lineTo(W*0.68,py(s.ois));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign='left';
+    ctx.fillStyle=gr;ctx.font='11px ui-monospace';
+    ctx.fillText('WIS '+s.wis.toFixed(4),W*0.70,py(s.wis)+4);
+    ctx.fillStyle=rd;ctx.fillText('OIS '+s.ois.toFixed(4),W*0.70,py(s.ois)+4);
+    /* the coefficient sum */
+    const coefOIS=s.sum/3;
+    ctx.fillStyle=mu;ctx.font='10.5px ui-monospace';
+    ctx.fillText('Σρ = '+s.sum.toFixed(2)+',  n = 3',W*0.70,H*0.16);
+    ctx.fillStyle=Math.abs(coefOIS-1)<1e-9?gr:(coefOIS>1?rd:cv('--amber','#ffb454'));
+    ctx.font='bold 11px ui-monospace';
+    ctx.fillText('OIS coefficients sum to',W*0.70,H*0.28);
+    ctx.fillText('Σρ/n = '+coefOIS.toFixed(3),W*0.70,H*0.36);
+    ctx.fillStyle=gr;ctx.font='bold 11px ui-monospace';
+    ctx.fillText('WIS coefficients sum to',W*0.70,H*0.50);
+    ctx.fillText(s.sum>0?'1.000  always':'(undefined)',W*0.70,H*0.58);
+    ctx.textAlign='center';
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('the observed returns',W*0.36,H*0.95);
+  });
+  function report(){
+    const s=S(),coef=s.sum/3;
+    let o=`  returns (5, 2, 4),  weights (${s.w.map(x=>x.toFixed(2)).join(', ')})\n\n`;
+    o+=`     numerator = ${s.w.map((w,i)=>`${w.toFixed(2)}(${G[i]})`).join(' + ')} = ${s.num.toFixed(3)}\n\n`;
+    if(s.sum===0){
+      o+=`     Σρ = 0, so V_WIS is 0/0.
+
+  THE TEXTBOOK CONVENTION IS TO REPORT THE WEIGHTED ESTIMATE AS ZERO.
+
+  Incrementally the equivalent rule is: MAKE NO UPDATE UNTIL THE
+  CUMULATIVE WEIGHT BECOMES POSITIVE. With zero initialization the two
+  conventions agree, which is why this case is rarely discussed.
+
+  IT IS NOT HYPOTHETICAL. It happens whenever every observed suffix
+  contained an action π would never take — which, in the
+  infinite-variance example of chapter 06, is half of all episodes.
+
+  Note that ORDINARY IS still reports a number here: ${s.ois.toFixed(3)}. It
+  divides by n = 3, and 3 is never zero. It is reporting an estimate
+  built from no usable evidence at all, and nothing in the formula
+  warns you.
+`;
+    } else {
+      o+=`     V_OIS = ${s.num.toFixed(3)} / 3    = ${s.ois.toFixed(4)}\n`;
+      o+=`     V_WIS = ${s.num.toFixed(3)} / ${s.sum.toFixed(2)} = ${s.wis.toFixed(4)}\n\n`;
+      o+=`  THE COEFFICIENTS, WHICH IS WHERE THE ANSWER LIVES\n\n`;
+      o+=`     WIS writes V = Σ (ρᵢ/Σρ) Gᵢ.  Those coefficients are\n`;
+      o+=`       `+s.w.map(w=>(w/s.sum).toFixed(4)).join(', ')+`  — they sum to 1.000\n`;
+      o+=`       nonnegative, summing to 1: a CONVEX COMBINATION.\n\n`;
+      o+=`     OIS writes V = Σ (ρᵢ/n) Gᵢ.  Those coefficients are\n`;
+      o+=`       `+s.w.map(w=>(w/3).toFixed(4)).join(', ')+`  — they sum to ${coef.toFixed(4)}\n\n`;
+      const inside=s.ois>=2-1e-9&&s.ois<=5+1e-9;
+      if(coef>1.0001){
+        o+=`  Σρ/n = ${coef.toFixed(3)} > 1, SO ORDINARY IS IS INFLATED BY CONSTRUCTION.
+
+  It is not averaging the returns. It is averaging them and then
+  multiplying by ${coef.toFixed(3)}. ${inside?'It still happens to land inside the range here.':'That is why it sits outside [2, 5].'}
+`;
+      } else if(coef<0.9999){
+        o+=`  Σρ/n = ${coef.toFixed(3)} < 1, SO ORDINARY IS IS SHRUNK toward zero.
+
+  The failure is symmetric: whenever the weights average away from 1,
+  ordinary IS scales the answer. It just happens to be less alarming
+  in this direction.
+`;
+      } else {
+        o+=`  Σρ/n = 1.000 EXACTLY, so the two estimators AGREE here.
+
+  This is the only circumstance in which they do: when the weights
+  happen to average exactly 1. It is not a condition you can arrange
+  in advance — it is luck.
+`;
+      }
+      o+=`
+  THE SENTENCE FOR THE EXAM.
+
+  Weighted IS is a CONVEX COMBINATION of the observed returns, so it
+  cannot leave their range. Ordinary IS divides by n rather than Σρ,
+  so its coefficients need not sum to 1, and whenever they sum to more
+  than 1 it is pushed outside the range BY CONSTRUCTION.
+`;
+      if(Math.abs(s.w[0]-3)<1e-9&&Math.abs(s.w[1]-0.5)<1e-9&&Math.abs(s.w[2]-1.5)<1e-9){
+        o+=`
+  REVIEW QUESTION 5, EXACTLY: OIS = 22/3 = 7.333, WIS = 22/5 = 4.4.
+`;
+      }
+      if(Math.max(...s.w)/s.sum>0.9){
+        o+=`
+  AND NOTE WHAT ELSE JUST HAPPENED: with one weight carrying
+  ${(100*Math.max(...s.w)/s.sum).toFixed(0)}% of the total, WIS has collapsed onto that single
+  return. N_eff here is ${neff(s.w).toFixed(3)} out of 3.
+
+  WIS being BOUNDED does not make it RELIABLE. It is bounded and
+  resting on one episode. That is what chapter 08 is for.
+`;
+      }
+    }
+    $('#bdOut').textContent=o;
+  }
+  report();
+});
+/* ===== Lab 6 : first visit vs every visit, with ratios ===== */
+window.__demos.push(function(){
+  const g0=makeSlider($('#feCtl'),{id:'fe0',label:'ρ at t=0',min:0.1,max:4,step:0.1,value:2},
+    ()=>{draw();report();});
+  const g1=makeSlider($('#feCtl'),{id:'fe1',label:'ρ at t=1',min:0.1,max:4,step:0.1,value:0.5},
+    ()=>{draw();report();});
+  const g2=makeSlider($('#feCtl'),{id:'fe2',label:'ρ at t=2',min:0.1,max:4,step:0.1,value:1.5},
+    ()=>{draw();report();});
+  const gg=makeSlider($('#feCtl'),{id:'feG',label:'γ',min:0.5,max:1,step:0.01,value:1},
+    ()=>{draw();report();});
+  mkbtn($('#feBtns'),'the notes’ case',()=>{setv('#fe0',2);setv('#fe1',0.5);setv('#fe2',1.5);setv('#feG',1);});
+  mkbtn($('#feBtns'),'make the suffixes differ',()=>{setv('#fe0',3);setv('#fe1',3);setv('#fe2',1.5);setv('#feG',1);});
+  mkbtn($('#feBtns'),'π = b (every ρ = 1)',()=>{setv('#fe0',1);setv('#fe1',1);setv('#fe2',1);});
+  const RW=[1,0,2];
+  function S(){
+    const r=[g0(),g1(),g2()],g=gg();
+    const G=backward(RW,g);
+    const rho0=r[0]*r[1]*r[2], rho2=r[2];
+    const fv=[[rho0,G[0]]], ev=[[rho0,G[0]],[rho2,G[2]]];
+    return {r:r,g:g,G:G,rho0:rho0,rho2:rho2,
+            fvO:ois(fv),fvW:wis(fv),evO:ois(ev),evW:wis(ev)};
+  }
+  const {redraw:draw}=setupCanvas($('#feCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'),rd=cv('--red','#ff6b81');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const nodes=[['A',gr],['B',mu],['A',rd],['T',cy2]];
+    nodes.forEach((n,i)=>{
+      const x=W*(0.11+i*0.17),y=H*0.24;
+      ctx.strokeStyle=n[1];ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(x,y,19,0,7);ctx.stroke();
+      ctx.fillStyle=n[1];ctx.font='bold 14px system-ui';ctx.fillText(n[0],x,y+5);
+      if(i<3){
+        ctx.strokeStyle=dim;ctx.lineWidth=1.2;
+        ctx.beginPath();ctx.moveTo(x+21,y);ctx.lineTo(x+W*0.17-21,y);ctx.stroke();
+        ctx.fillStyle=mu;ctx.font='9.5px ui-monospace';
+        ctx.fillText('r='+RW[i],x+W*0.085,y-14);
+        ctx.fillStyle=cv('--violet','#9b8cff');
+        ctx.fillText('ρ='+s.r[i].toFixed(1),x+W*0.085,y+22);
+      }
+    });
+    ctx.fillStyle=gr;ctx.font='10.5px ui-monospace';
+    ctx.fillText('t=0:  G='+s.G[0].toFixed(3)+'   ρ(0:2)='+s.rho0.toFixed(3),W*0.24,H*0.47);
+    ctx.fillStyle=rd;
+    ctx.fillText('t=2:  G='+s.G[2].toFixed(3)+'   ρ(2:2)='+s.rho2.toFixed(3),W*0.24,H*0.57);
+    const same=Math.abs(s.rho0-s.rho2)<1e-9;
+    ctx.fillStyle=same?am:dim;ctx.font='9px system-ui';
+    ctx.fillText(same?'the two suffix ratios happen to be EQUAL — a coincidence of these numbers'
+                    :'the earlier visit carries a LONGER product',W*0.24,H*0.66);
+    /* the two answers */
+    const vals=[['FIRST visit',s.fvW,gr,0.64],['EVERY visit',s.evW,am,0.85]];
+    const lo=Math.min(s.fvW,s.evW,s.G[2])-0.5,hi=Math.max(s.fvW,s.evW,s.G[0])+0.5;
+    const py=v=>H*0.86-((v-lo)/(hi-lo))*H*0.42;
+    vals.forEach(v=>{
+      const x=W*v[3];
+      ctx.strokeStyle=v[2];ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(x-W*0.07,py(v[1]));ctx.lineTo(x+W*0.07,py(v[1]));ctx.stroke();
+      ctx.fillStyle=v[2];ctx.font='bold 12px ui-monospace';
+      ctx.fillText(v[1].toFixed(4),x,py(v[1])-8);
+      ctx.font='10px system-ui';ctx.fillText(v[0],x,H*0.95);
+    });
+    [[s.G[0],gr],[s.G[2],rd]].forEach(p=>{
+      ctx.fillStyle=p[1];ctx.globalAlpha=0.5;
+      ctx.beginPath();ctx.arc(W*0.745,py(p[0]),4,0,7);ctx.fill();ctx.globalAlpha=1;
+    });
+    ctx.fillStyle=dim;ctx.font='8.5px system-ui';
+    ctx.fillText('returns',W*0.745,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  A --${RW[0]}--> B --${RW[1]}--> A --${RW[2]}--> T,   γ = ${s.g.toFixed(2)}\n`;
+    o+=`  per-decision ratios: ${s.r.map(x=>x.toFixed(2)).join(', ')}\n\n`;
+    o+=`  THE RETURNS\n`;
+    o+=`     G₀ = ${RW[0]} + ${s.g.toFixed(2)}(${RW[1]}) + ${(s.g*s.g).toFixed(3)}(${RW[2]}) = ${s.G[0].toFixed(4)}\n`;
+    o+=`     G₂ = ${s.G[2].toFixed(4)}\n\n`;
+    o+=`  THE SUFFIX RATIOS — each covers the decisions FROM that visit on\n`;
+    o+=`     ρ(0:2) = ${s.r.map(x=>x.toFixed(2)).join(' × ')} = ${s.rho0.toFixed(4)}\n`;
+    o+=`     ρ(2:2) = ${s.r[2].toFixed(2)} = ${s.rho2.toFixed(4)}\n\n`;
+    o+=`  FIRST VISIT TO A — one sample\n`;
+    o+=`     OIS contribution = ${s.rho0.toFixed(4)}(${s.G[0].toFixed(3)}) = ${(s.rho0*s.G[0]).toFixed(4)}\n`;
+    o+=`     WIS = ${(s.rho0*s.G[0]).toFixed(4)} / ${s.rho0.toFixed(4)} = ${s.fvW.toFixed(4)}\n\n`;
+    o+=`  EVERY VISIT TO A — two samples\n`;
+    o+=`     ${(s.rho0*s.G[0]).toFixed(4)}  and  ${s.rho2.toFixed(4)}(${s.G[2].toFixed(3)}) = ${(s.rho2*s.G[2]).toFixed(4)}\n`;
+    o+=`     WIS = (${(s.rho0*s.G[0]).toFixed(3)} + ${(s.rho2*s.G[2]).toFixed(3)}) / (${s.rho0.toFixed(3)} + ${s.rho2.toFixed(3)}) = ${s.evW.toFixed(4)}\n`;
+    if(Math.abs(s.rho0-1.5)<1e-9&&Math.abs(s.g-1)<1e-9){
+      o+=`
+  THE NOTES’ NUMBERS EXACTLY: first visit 4.5 then 3; every visit 2.5.
+
+  AND NOTICE THE COINCIDENCE, because it is worth not being fooled by.
+  ρ(0:2) and ρ(2:2) are BOTH 1.5 — but only because 2 × 0.5 = 1 for
+  the first two decisions. In general the earlier visit carries a
+  LONGER product and the two differ.
+
+  Press "make the suffixes differ" to see the general case.
+`;
+    }
+    if(Math.abs(s.rho0-s.rho2)>1e-6){
+      o+=`
+  HERE THE TWO SUFFIX RATIOS GENUINELY DIFFER: ${s.rho0.toFixed(3)} against ${s.rho2.toFixed(3)}.
+
+  THIS IS THE GENERAL SITUATION, and it is what makes off-policy
+  first-visit/every-visit harder than the on-policy version in D6.
+  There, a repeated visit differed only in its RETURN. Here it differs
+  in its return AND in its weight, and the weight can differ by far
+  more than the return does.
+`;
+    }
+    if(s.r.every(x=>Math.abs(x-1)<1e-9)){
+      o+=`
+  EVERY RATIO IS 1, SO π = b AND THIS IS ON-POLICY LEARNING.
+
+     first visit  = ${s.fvW.toFixed(4)}   (just G₀)
+     every visit  = ${s.evW.toFixed(4)}   (the plain mean of G₀ and G₂)
+
+  The off-policy machinery has collapsed to exactly the D6 formulas.
+  It did not switch off; it just stopped doing anything.
+`;
+    }
+    o+=`
+  WHAT |T(s)| COUNTS, WHICH IS THE EXAMINABLE PART
+
+     every-visit : |T(s)| counts VISITS            -> here 2
+     first-visit : |T(s)| counts CONTRIBUTING      -> here 1
+                   EPISODES, at most one each
+
+  THIS CHANGES THE DENOMINATOR OF ORDINARY IS DIRECTLY. Three episodes
+  with two visits each give 6 or 3 from the SAME DATA. Get it wrong and
+  every OIS number is off by a factor of two.
+
+  WEIGHTED IS IS IMMUNE: its denominator Σρ grows with the number of
+  terms in the numerator automatically.
+
+  AND WHY MORE DATA IS NOT AUTOMATICALLY BETTER DATA.
+
+  The two every-visit returns come from the SAME episode. They share
+  the whole trajectory after t=2 — the reward ${RW[2]} is in both of them.
+  They are CORRELATED, and two correlated samples are worth less than
+  two independent ones.
+
+  That correlation is also exactly what makes every-visit ordinary IS
+  BIASED, while first-visit ordinary IS is unbiased.
+`;
+    $('#feOut').textContent=o;
+  }
+  report();
+});
+
+/* ===== Lab 7 : the second-moment series ===== */
+window.__demos.push(function(){
+  const getP=makeSlider($('#smCtl'),{id:'smP',label:'b(left)',min:0.1,max:0.95,step:0.01,value:0.5},
+    ()=>{draw();report();});
+  const getQ=makeSlider($('#smCtl'),{id:'smQ',label:'P(terminate | left)',min:0.02,max:0.9,step:0.01,value:0.1},
+    ()=>{draw();report();});
+  const getK=makeSlider($('#smCtl'),{id:'smK',label:'terms shown',min:4,max:20,step:1,value:9},
+    ()=>{draw();report();});
+  mkbtn($('#smBtns'),'the notes’ example',()=>{setv('#smP',0.5);setv('#smQ',0.1);setv('#smK',9);});
+  mkbtn($('#smBtns'),'make b greedier',()=>{setv('#smP',0.9);setv('#smQ',0.1);});
+  mkbtn($('#smBtns'),'terminate sooner',()=>{setv('#smP',0.5);setv('#smQ',0.6);});
+  function S(){
+    const p=getP(),q=getQ();
+    /* term(k) = p^(k+1) (1-q)^k q (1/p)^(2(k+1)) = q/p * ((1-q)/p)^k */
+    const r=(1-q)/p, lead=q/p;
+    const terms=[];for(let k=0;k<getK();k++) terms.push(lead*Math.pow(r,k));
+    const first=q/(1-(1-q)/1);   /* placeholder, not used */
+    return {p:p,q:q,r:r,lead:lead,terms:terms,
+            sum:r<1?lead/(1-r):Infinity};
+  }
+  const {redraw:draw}=setupCanvas($('#smCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const rd=cv('--red','#ff6b81'),gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();const div=s.r>=1;
+    const x0=W*0.07,gw=W*0.62,bt=H*0.80,tp=H*0.12;
+    const mx=Math.max(...s.terms),mn=Math.min(...s.terms);
+    const ly=v=>{const lo=Math.log(Math.max(mn,1e-12)),hi=Math.log(Math.max(mx,1e-12));
+      return hi===lo?bt-20:bt-((Math.log(Math.max(v,1e-12))-lo)/(hi-lo))*(bt-tp);};
+    const bw=gw/s.terms.length*0.7;
+    ctx.textAlign='center';
+    s.terms.forEach((t,k)=>{
+      const x=x0+(k+0.5)*(gw/s.terms.length);
+      const y=ly(t);
+      ctx.fillStyle=div?rd:gr;ctx.globalAlpha=0.85;
+      ctx.fillRect(x-bw/2,y,bw,bt-y);ctx.globalAlpha=1;
+      if(k===0||k===s.terms.length-1||k===Math.floor(s.terms.length/2)){
+        ctx.fillStyle=mu;ctx.font='8.5px ui-monospace';
+        ctx.fillText(t>=1000?t.toExponential(1):t.toFixed(3),x,y-5);
+      }
+      if(k%Math.ceil(s.terms.length/8)===0){
+        ctx.fillStyle=dim;ctx.font='8.5px ui-monospace';
+        ctx.fillText('k='+k,x,bt+13);
+      }
+    });
+    axes(ctx,x0,bt,gw,bt-tp,dim);
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('terms of E_b[(ρG)²], log-scaled',x0+gw/2,H*0.95);
+    ctx.textAlign='left';
+    ctx.fillStyle=mu;ctx.font='11px ui-monospace';
+    ctx.fillText('ratio = (1−q)/p',W*0.72,H*0.18);
+    ctx.fillStyle=div?rd:gr;ctx.font='bold 17px ui-monospace';
+    ctx.fillText('= '+s.r.toFixed(3),W*0.72,H*0.30);
+    ctx.font='bold 13px system-ui';
+    ctx.fillText(div?'≥ 1: DIVERGES':'< 1: converges',W*0.72,H*0.42);
+    ctx.fillStyle=mu;ctx.font='11px ui-monospace';
+    ctx.fillText(div?'E[(ρG)²] = ∞':'E[(ρG)²] = '+s.sum.toFixed(4),W*0.72,H*0.56);
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('variance '+(div?'INFINITE':'finite'),W*0.72,H*0.68);
+    ctx.fillText('ρ doubles per step when p = 0.5',W*0.72,H*0.82);
+  });
+  function report(){
+    const s=S(),div=s.r>=1;
+    let o=`  ONE STATE.  π always goes left.  b(left) = ${s.p.toFixed(2)}.\n`;
+    o+=`  left terminates with probability q = ${s.q.toFixed(2)} and reward +1.\n\n`;
+    o+=`  AN EPISODE WITH k NONTERMINATING LEFT STEPS THEN A TERMINATING ONE\n\n`;
+    o+=`     b-probability = (${s.p.toFixed(2)})^(k+1) (${(1-s.q).toFixed(2)})^k (${s.q.toFixed(2)})\n`;
+    o+=`     ratio ρ       = (1/${s.p.toFixed(2)})^(k+1) = ${(1/s.p).toFixed(3)}^(k+1)\n`;
+    o+=`     return G      = 1\n\n`;
+    o+=`     term(k) = ${s.lead.toFixed(4)} × (${s.r.toFixed(4)})^k\n\n`;
+    o+=`     k :  `+s.terms.slice(0,7).map((t,k)=>t>=1e4?t.toExponential(1):t.toFixed(4)).join('  ')+`\n`;
+    const rr=s.terms.slice(0,5).map((t,i)=>i?(t/s.terms[i-1]).toFixed(4):null).filter(Boolean);
+    o+=`     consecutive ratios: ${rr.join(', ')}\n\n`;
+    o+=`  THE GEOMETRIC RATIO IS (1−q)/p = ${(1-s.q).toFixed(2)}/${s.p.toFixed(2)} = ${s.r.toFixed(4)}\n\n`;
+    if(div){
+      o+=`  *** ${s.r.toFixed(3)} ≥ 1, SO THE SERIES DIVERGES. ***
+
+  THE SECOND MOMENT IS INFINITE, and therefore so is the variance.
+
+  WHERE THE RATIO COMES FROM, which is the part to be able to say:
+  each extra left step multiplies the b-probability by
+  (1−q)p = ${((1-s.q)*s.p).toFixed(4)} and multiplies ρ² by (1/p)² = ${(1/(s.p*s.p)).toFixed(3)}.
+  Net: ${((1-s.q)*s.p).toFixed(4)} × ${(1/(s.p*s.p)).toFixed(3)} = ${s.r.toFixed(4)}.
+
+  THE EPISODE GETS RARER, BUT ITS SQUARED WEIGHT GROWS FASTER THAN IT
+  GETS RARER. That sentence IS the proof.
+`;
+      if(Math.abs(s.p-0.5)<1e-9&&Math.abs(s.q-0.1)<1e-9){
+        o+=`
+  THE NOTES’ CASE EXACTLY:
+      E_b[(ρG)²] = Σ (1/2)^(k+1)(0.9)^k(0.1)(2^(k+1))²
+                 = 0.2 Σ (1.8)^k = ∞
+      and 1.8 = 0.9 × 2.
+`;
+      }
+    } else {
+      o+=`  ${s.r.toFixed(3)} < 1, SO THE SERIES CONVERGES to ${s.sum.toFixed(4)} and the
+  variance is FINITE.
+
+  THIS IS WORTH SEEING, because it shows exactly what the notes'
+  example is doing. Infinite variance is not a property of importance
+  sampling. It is a property of THIS COMBINATION of a long-tailed
+  episode length and a ratio above 1.
+
+  Make q small (long episodes) and p small (b rarely does what π does)
+  and you cross the line. Either fix alone is enough to stay off it.
+`;
+    }
+    o+=`
+  AND THE LESSON, WHICH IS THE REASON THIS EXAMPLE EXISTS.
+
+  vπ(s) = 1 EXACTLY. Under π the agent goes left until it terminates,
+  and termination always pays +1. There is nothing subtle about the
+  ANSWER. The whole difficulty is in GETTING there.
+
+  AN ESTIMATOR CAN BE UNBIASED AND STILL UNUSABLE.
+
+  Weighted IS on this same problem is bounded by the observed returns,
+  all of which are 0 or 1 — so it CANNOT produce a wild excursion at
+  all. See the next lab.
+`;
+    $('#smOut').textContent=o;
+  }
+  report();
+});
+/* ===== Lab 8 : run it, watch it refuse to settle ===== */
+window.__demos.push(function(){
+  const getN=makeSlider($('#ivCtl'),{id:'ivN',label:'episodes',min:100,max:20000,step:100,value:5000},
+    ()=>{go();});
+  const getS=makeSlider($('#ivCtl'),{id:'ivS',label:'seed',min:1,max:12,step:1,value:3},
+    ()=>{go();});
+  mkbtn($('#ivBtns'),'the notes’ run',()=>{setv('#ivN',5000);setv('#ivS',3);});
+  mkbtn($('#ivBtns'),'ten times the data',()=>{setv('#ivN',20000);});
+  mkbtn($('#ivBtns'),'another seed',()=>{setv('#ivS',(getS()%12)+1);});
+  let DATA=null;
+  function go(){ DATA=simulate(); draw(); report(); }
+  function simulate(){
+    const N=getN(),runs=3,out=[];
+    let maxw=0,wsum=0,wsq=0,used=0;
+    for(let t=0;t<runs;t++){
+      const rnd=rng(1000*getS()+t*7919);
+      let num=0,den=0;const o=[],w=[];
+      for(let n=1;n<=N;n++){
+        let k=0,rho=0,G=0;
+        for(;;){
+          if(rnd()<0.5){                 /* b goes left */
+            if(rnd()<0.1){G=1;rho=Math.pow(2,k+1);break;}
+            k++;
+            if(k>400){G=0;rho=0;break;}
+          } else {G=0;rho=0;break;}      /* b goes right: pi would never */
+        }
+        num+=rho*G;den+=rho;
+        if(t===0){ if(rho>maxw) maxw=rho; wsum+=rho; wsq+=rho*rho; if(rho>0) used++; }
+        if(n%Math.max(1,Math.floor(N/400))===0||n===N){
+          o.push([n,num/n]); w.push([n,den>0?num/den:0]);
+        }
+      }
+      out.push({ois:o,wis:w});
+    }
+    return {runs:out,N:N,maxw:maxw,
+            neff:wsq>0?wsum*wsum/wsq:0,used:used};
+  }
+  const {redraw:draw}=setupCanvas($('#ivCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    if(!DATA)return;
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const rd=cv('--red','#ff6b81'),vi=cv('--violet','#9b8cff');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const x0=W*0.08,gw=W*0.66,bt=H*0.82,tp=H*0.10;
+    let hi=1.6;
+    DATA.runs.forEach(r=>r.ois.forEach(p=>{if(p[1]>hi)hi=p[1];}));
+    hi=Math.min(hi*1.08,12);
+    const px=n=>x0+(Math.log(n)/Math.log(DATA.N))*gw;
+    const py=v=>bt-(Math.min(v,hi)/hi)*(bt-tp);
+    [rd,cy2,vi].forEach((c,i)=>{
+      ctx.strokeStyle=c;ctx.lineWidth=1.3;ctx.globalAlpha=0.9;ctx.beginPath();
+      DATA.runs[i].ois.forEach((p,j)=>{j?ctx.lineTo(px(p[0]),py(p[1])):ctx.moveTo(px(p[0]),py(p[1]));});
+      ctx.stroke();ctx.globalAlpha=1;
+    });
+    ctx.strokeStyle=gr;ctx.lineWidth=2.2;ctx.beginPath();
+    DATA.runs[0].wis.forEach((p,j)=>{j?ctx.lineTo(px(p[0]),py(p[1])):ctx.moveTo(px(p[0]),py(p[1]));});
+    ctx.stroke();
+    ctx.strokeStyle=mu;ctx.lineWidth=1.4;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(x0,py(1));ctx.lineTo(x0+gw,py(1));ctx.stroke();
+    ctx.setLineDash([]);
+    axes(ctx,x0,bt,gw,bt-tp,dim);
+    ctx.textAlign='left';
+    ctx.fillStyle=mu;ctx.font='10px ui-monospace';
+    ctx.fillText('vπ(s) = 1',x0+gw+5,py(1)+4);
+    ctx.fillStyle=rd;ctx.font='10px system-ui';
+    ctx.fillText('— ordinary IS, 3 runs',W*0.78,H*0.18);
+    ctx.fillStyle=gr;
+    ctx.fillText('— weighted IS, run 1',W*0.78,H*0.28);
+    ctx.fillStyle=mu;ctx.font='10px ui-monospace';
+    ctx.fillText('max ρ   '+(DATA.maxw>1e4?DATA.maxw.toExponential(1):DATA.maxw.toFixed(0)),W*0.78,H*0.46);
+    ctx.fillText('N_eff   '+DATA.neff.toFixed(1),W*0.78,H*0.56);
+    ctx.fillText('usable  '+DATA.used+'/'+DATA.N,W*0.78,H*0.66);
+    ctx.fillStyle=dim;ctx.font='9px system-ui';
+    ctx.fillText('= '+(100*DATA.used/DATA.N).toFixed(1)+'% of episodes',W*0.78,H*0.74);
+    ctx.textAlign='center';
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('episodes (log scale)',x0+gw/2,H*0.94);
+    ctx.textAlign='left';
+  });
+  function report(){
+    if(!DATA)return;
+    const fin=DATA.runs.map(r=>r.ois[r.ois.length-1][1]);
+    const fw=DATA.runs[0].wis[DATA.runs[0].wis.length-1][1];
+    let o=`  THE ONE-STATE EXAMPLE, SIMULATED.  vπ(s) = 1 exactly.\n\n`;
+    o+=`  after ${DATA.N} episodes:\n\n`;
+    o+=`     ordinary IS, three independent runs:\n`;
+    fin.forEach((v,i)=>{o+=`        run ${i+1}:  ${v.toFixed(5)}   (error ${(v-1>=0?'+':'')+(v-1).toFixed(5)})\n`;});
+    o+=`     weighted IS, run 1:  ${fw.toFixed(5)}   (error ${(fw-1>=0?'+':'')+(fw-1).toFixed(5)})\n\n`;
+    const spread=Math.max(...fin)-Math.min(...fin);
+    const lowAll=fin.every(v=>v<0.9), highAny=fin.some(v=>v>1.3);
+    o+=`  THE THREE ORDINARY RUNS SPREAD OVER ${spread.toFixed(4)}, on identical
+  settings, after ${DATA.N} episodes each.\n`;
+    if(lowAll){
+      o+=`
+  AND NOTICE THAT ALL THREE ARE BELOW 1 — by ${(1-Math.max(...fin)).toFixed(2)} to ${(1-Math.min(...fin)).toFixed(2)}.
+
+  THIS IS THE MOST INSTRUCTIVE THING ON THE SCREEN, and it is easy to
+  misread. The runs look CONSISTENT with each other, and they are all
+  WRONG in the same direction.
+
+  The estimator is unbiased, so the mean over ALL POSSIBLE runs is
+  exactly 1. The mass that makes it 1 lives in trajectories so rare
+  that ${DATA.N} episodes usually contain none of them. Most runs
+  therefore sit BELOW the truth, and a small minority sit enormously
+  above it.
+
+  A TIGHT CLUSTER OF AGREEING RUNS IS NOT EVIDENCE OF CONVERGENCE
+  HERE. It is evidence that the rare trajectory has not arrived yet.
+`;
+    } else if(highAny){
+      o+=`
+  AT LEAST ONE RUN HAS BEEN HIT BY A RARE HIGH-WEIGHT TRAJECTORY and
+  sits well above the truth while the others are below it. That
+  asymmetry — many runs a little low, a few enormously high — is what
+  a divergent second moment looks like in practice.
+`;
+    }
+    o+=`
+  WHAT THE DIAGNOSTICS SAY (run 1)
+
+     largest single weight   ${DATA.maxw>1e4?DATA.maxw.toExponential(3):DATA.maxw.toFixed(0)}
+     N_eff                   ${DATA.neff.toFixed(2)} out of ${DATA.N}
+     episodes with ρ > 0     ${DATA.used} of ${DATA.N}  (${(100*DATA.used/DATA.N).toFixed(1)}%)
+
+  ONLY ${(100*DATA.used/DATA.N).toFixed(1)}% OF EPISODES ARE USABLE AT ALL, and that is a
+  smaller number than it first looks like it should be.
+
+  Half of all episodes die at the very first step, when b chooses
+  right: π would NEVER choose right, so ρ = 0 and the episode
+  contributes exactly zero to numerator and denominator alike.
+
+  BUT THE SAME TEST IS APPLIED AT EVERY STEP. An episode survives only
+  if b chooses left EVERY time until it terminates, and
+
+     P(usable) = Σ (1/2)^(k+1)(0.9)^k(0.1) = 0.05/0.55 = 1/11 ≈ 9.1%
+
+  which is what the counter above reads. NINE EPISODES IN TEN TEACH
+  THIS ESTIMATOR NOTHING.
+
+  The estimate is built entirely from the all-left episodes, which are
+  PRECISELY the ones carrying the exploding weights.
+
+  AND LOOK AT N_eff. ${DATA.N} episodes with the statistical strength of
+  ${DATA.neff.toFixed(0)}. That single number would have warned you before any of
+  the curves did.
+`;
+    o+=`
+  NOW COMPARE THE TWO ESTIMATORS ON THE SAME EPISODES.
+
+  WEIGHTED IS (green) READS EXACTLY ${fw.toFixed(5)}, and that is not luck.
+
+  Every episode with ρ > 0 here has G = 1, and every episode with
+  G = 0 has ρ = 0. So the weighted estimate is
+
+     ΣρG / Σρ  =  Σρ(1) / Σρ  =  1
+
+  identically, from the very first usable episode onward. It is
+  bounded by the observed returns — all of which are 0 or 1 — so it
+  has no route to any other value.
+
+  ORDINARY IS (red, cyan, violet) jumps every time a long all-left
+  episode arrives, because that episode's weight is 2^(k+1) and
+  nothing normalizes it.
+
+  THE SAWTOOTH IS THE WHOLE STORY: a vertical jump is one rare
+  trajectory; the slow decay after it is ${DATA.N} episodes failing to
+  dilute that one trajectory.
+
+  AND NOTICE WHAT MORE DATA DOES NOT FIX. Press "ten times the data"
+  and the jumps keep coming — they just get rarer and bigger, which is
+  exactly what a divergent second moment means.
+`;
+    const biasW=Math.abs(fw-1), biasO=Math.abs(fin[0]-1);
+    o+=`
+  THE TRADE, IN TWO NUMBERS FROM THIS RUN.
+
+     weighted  |error| = ${biasW.toFixed(5)}   biased, but stable
+     ordinary  |error| = ${biasO.toFixed(5)}   unbiased, but this is one draw
+
+  The weighted estimator is the BIASED one and it is closer. That is
+  not a contradiction — it is the entire argument of chapter 05, and
+  the blackjack figure is the same argument drawn over many sample
+  sizes at once.
+`;
+    $('#ivOut').textContent=o;
+  }
+  go();
+});
+
+/* ===== Lab 9 : the incremental rule ===== */
+window.__demos.push(function(){
+  let DATA=[[2,5],[1,2],[3,4]];
+  const getW=makeSlider($('#inCtl'),{id:'inW',label:'next W',min:0.1,max:10,step:0.1,value:4},
+    ()=>{draw();report();});
+  const getG=makeSlider($('#inCtl'),{id:'inG',label:'next G',min:-4,max:12,step:0.5,value:9},
+    ()=>{draw();report();});
+  mkbtn($('#inBtns'),'the notes’ three',()=>{DATA=[[2,5],[1,2],[3,4]];draw();report();});
+  mkbtn($('#inBtns'),'append this sample',()=>{DATA=DATA.concat([[getW(),getG()]]);draw();report();});
+  mkbtn($('#inBtns'),'append it ten times',()=>{
+    for(let i=0;i<10;i++) DATA=DATA.concat([[getW(),getG()]]);draw();report();});
+  mkbtn($('#inBtns'),'reset',()=>{DATA=[[2,5],[1,2],[3,4]];draw();report();});
+  function S(){
+    let C=0,V=0;const rows=[[0,0,0,0]];
+    DATA.forEach(p=>{C+=p[0];const step=p[0]/C;V=V+step*(p[1]-V);
+      rows.push([p[0],p[1],C,V,step]);});
+    const num=DATA.reduce((a,p)=>a+p[0]*p[1],0),den=DATA.reduce((a,p)=>a+p[0],0);
+    return {rows:rows,V:V,C:C,batch:den?num/den:0};
+  }
+  const {redraw:draw}=setupCanvas($('#inCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();
+    const vs=s.rows.map(r=>r[3]);
+    const lo=Math.min(...vs)-1,hi=Math.max(...vs)+1.5;
+    const x0=W*0.08,gw=W*0.62,bt=H*0.80,tp=H*0.14;
+    const px=i=>x0+(i/Math.max(s.rows.length-1,1))*gw;
+    const py=v=>bt-((v-lo)/(hi-lo))*(bt-tp);
+    ctx.strokeStyle=cy2;ctx.lineWidth=2.2;ctx.beginPath();
+    s.rows.forEach((r,i)=>{i?ctx.lineTo(px(i),py(r[3])):ctx.moveTo(px(i),py(r[3]));});
+    ctx.stroke();
+    ctx.strokeStyle=gr;ctx.lineWidth=1.4;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(x0,py(s.batch));ctx.lineTo(x0+gw,py(s.batch));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign='center';
+    s.rows.forEach((r,i)=>{
+      if(i===0)return;
+      ctx.fillStyle=cy2;ctx.beginPath();ctx.arc(px(i),py(r[3]),4.5,0,7);ctx.fill();
+      if(s.rows.length<=8){
+        ctx.fillStyle=am;ctx.font='8.5px ui-monospace';
+        ctx.fillText('W/C='+r[4].toFixed(3),px(i),py(r[3])-10);
+      }
+    });
+    axes(ctx,x0,bt,gw,bt-tp,dim);
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('update number',x0+gw/2,H*0.93);
+    ctx.textAlign='left';
+    ctx.fillStyle=gr;ctx.font='10px ui-monospace';
+    ctx.fillText('batch = '+s.batch.toFixed(5),x0+gw+5,py(s.batch)+4);
+    ctx.fillStyle=mu;ctx.font='11px ui-monospace';
+    ctx.fillText('V = '+s.V.toFixed(5),W*0.74,H*0.26);
+    ctx.fillText('C = '+s.C.toFixed(3),W*0.74,H*0.36);
+    const last=s.rows[s.rows.length-1];
+    ctx.fillStyle=am;
+    ctx.fillText('last step',W*0.74,H*0.52);
+    ctx.font='bold 14px ui-monospace';
+    ctx.fillText('W/C = '+(last[4]||0).toFixed(4),W*0.74,H*0.62);
+    ctx.fillStyle=dim;ctx.font='9px system-ui';
+    ctx.fillText(DATA.length+' samples so far',W*0.74,H*0.76);
+  });
+  function report(){
+    const s=S();
+    let o=`  C ← C + W ;   V ← V + (W/C)(G − V)\n\n`;
+    o+=`     update      (W, G)        C          W/C            V\n  ${'-'.repeat(60)}\n`;
+    s.rows.forEach((r,i)=>{
+      if(i===0){o+=`      start                   0.000                 0.000000\n`;return;}
+      if(s.rows.length>12&&i>4&&i<s.rows.length-2) {if(i===5)o+=`      ...\n`;return;}
+      o+=`   ${String(i).padStart(7)}    (${r[0].toFixed(1)}, ${r[1].toFixed(1)})`.padEnd(28)
+       +`${r[2].toFixed(3).padStart(8)}   ${r[4].toFixed(4).padStart(8)}   ${r[3].toFixed(6).padStart(11)}\n`;
+    });
+    const num=DATA.reduce((a,p)=>a+p[0]*p[1],0),den=DATA.reduce((a,p)=>a+p[0],0);
+    o+=`\n  BATCH WEIGHTED AVERAGE = ${num.toFixed(3)} / ${den.toFixed(3)} = ${s.batch.toFixed(6)}\n`;
+    o+=`  INCREMENTAL RESULT     = ${s.V.toFixed(6)}\n`;
+    o+=`  difference             = ${Math.abs(s.V-s.batch).toExponential(2)}  `
+      +(Math.abs(s.V-s.batch)<1e-9?'— EXACT, not approximate':'')+`\n`;
+    if(DATA.length===3&&DATA[0][0]===2&&DATA[2][1]===4){
+      o+=`
+  THE NOTES’ EXAMPLE EXACTLY: V = 5, then 4, then 4, and the batch
+  weighted average (10 + 2 + 12)/6 = 4.
+
+  TWO THINGS IN THAT SEQUENCE ARE WORTH SAYING OUT LOUD.
+
+  UPDATE 1 HAS STEP SIZE EXACTLY 1. With no prior evidence, C = W, so
+  W/C = 1 and the estimate becomes the sample outright. That is the
+  right behaviour: the first sample is all you know.
+
+  UPDATE 3 HAS THE LARGEST WEIGHT IN THE SEQUENCE AND MOVES NOTHING.
+  W = 3 is bigger than either earlier weight, and V does not budge —
+  because G − V = 0. THE STEP SIZE IS IRRELEVANT WHEN THE ERROR IS
+  ZERO. A sample that agrees with you teaches you nothing, however
+  heavily it is weighted.
+`;
+    }
+    const last=s.rows[s.rows.length-1];
+    o+=`
+  WHY W/C IS AN ADAPTIVE STEP SIZE
+
+  The numerator is THIS sample's weight. The denominator is ALL the
+  evidence so far, this sample included. So the step is the SHARE of
+  the total evidence that this one sample represents.
+
+  Here the most recent step was ${(last[4]||0).toFixed(4)}: this sample is worth
+  ${(100*(last[4]||0)).toFixed(1)}% of everything accumulated.
+
+  A LARGE-WEIGHT RETURN MOVES THE ESTIMATE A LONG WAY — it deserves
+  to. But the same absolute weight moves it less and less as C grows.
+  Nobody chose a decay schedule; it falls out of the arithmetic.
+
+  THIS IS A WEIGHTED AVERAGE COMPUTED ONE TERM AT A TIME, NOT A
+  LEARNING-RATE HEURISTIC. That distinction matters in D8, where the
+  step size genuinely IS a free parameter you have to choose.
+`;
+    if(DATA.length>4){
+      o+=`
+  YOU HAVE NOW APPENDED ${DATA.length-3} SAMPLE(S). Watch what happened to the
+  step size: it fell to ${(last[4]||0).toFixed(4)}.
+
+  To move this estimate by 1 unit now, a single new sample would need
+  a weight of about ${den>0?(den/Math.max(1e-9,1)).toFixed(0):'∞'} — roughly as much as
+  everything you have already seen combined.
+`;
+    }
+    $('#inOut').textContent=o;
+  }
+  report();
+});
+/* ===== Lab 10 : effective sample size ===== */
+window.__demos.push(function(){
+  const w1=makeSlider($('#neCtl'),{id:'ne0',label:'ρ₁',min:0,max:10,step:0.05,value:6.6667},
+    ()=>{draw();report();});
+  const w2=makeSlider($('#neCtl'),{id:'ne1',label:'ρ₂',min:0,max:10,step:0.05,value:0.125},
+    ()=>{draw();report();});
+  const w3=makeSlider($('#neCtl'),{id:'ne2',label:'ρ₃',min:0,max:10,step:0.05,value:1.5},
+    ()=>{draw();report();});
+  mkbtn($('#neBtns'),'chapter 04’s weights',()=>{setv('#ne0',6.65);setv('#ne1',0.15);setv('#ne2',1.5);});
+  mkbtn($('#neBtns'),'perfectly balanced',()=>{setv('#ne0',2);setv('#ne1',2);setv('#ne2',2);});
+  mkbtn($('#neBtns'),'one dominates',()=>{setv('#ne0',10);setv('#ne1',0.05);setv('#ne2',0.05);});
+  mkbtn($('#neBtns'),'two of three useless',()=>{setv('#ne0',3);setv('#ne1',0);setv('#ne2',0);});
+  const G=[4.24,2.61,2.33];
+  function S(){const w=[w1(),w2(),w3()];
+    const sm=w.map((x,i)=>[x,G[i]]);
+    return {w:w,ne:neff(w),sum:w.reduce((a,b)=>a+b,0),wis:wis(sm),ois:ois(sm)};}
+  const {redraw:draw}=setupCanvas($('#neCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const rd=cv('--red','#ff6b81'),am=cv('--amber','#ffb454');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const base=H*0.68,bh=H*0.48,mx=Math.max(...s.w,1);
+    s.w.forEach((w,i)=>{
+      const x=W*(0.09+i*0.13);
+      const h=(w/mx)*bh;
+      const dom=s.sum>0&&w/s.sum>0.6;
+      ctx.fillStyle=dom?rd:cy2;ctx.globalAlpha=0.85;
+      ctx.fillRect(x,base-h,W*0.09,Math.max(h,1.5));ctx.globalAlpha=1;
+      ctx.fillStyle=dom?rd:cy2;ctx.font='9.5px ui-monospace';
+      ctx.fillText(w.toFixed(3),x+W*0.045,base-h-7);
+      ctx.fillStyle=dim;ctx.font='9px system-ui';
+      ctx.fillText('ep '+(i+1),x+W*0.045,base+15);
+      ctx.fillStyle=mu;ctx.font='8.5px ui-monospace';
+      ctx.fillText(s.sum>0?(100*w/s.sum).toFixed(0)+'%':'—',x+W*0.045,base+28);
+    });
+    axes(ctx,W*0.07,base,W*0.40,bh,dim);
+    /* the Neff gauge */
+    const gx=W*0.60,gw=W*0.32,gy=H*0.56;
+    ctx.strokeStyle=dim;ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.stroke();
+    [[0,'1'],[1,'3']].forEach(t=>{
+      const x=gx+t[0]*gw;
+      ctx.beginPath();ctx.moveTo(x,gy-6);ctx.lineTo(x,gy+6);ctx.stroke();
+      ctx.fillStyle=dim;ctx.font='9px ui-monospace';ctx.fillText(t[1],x,gy+20);
+    });
+    const frac=Math.max(0,Math.min(1,(s.ne-1)/2));
+    const col=s.ne>2.5?gr:(s.ne>1.6?am:rd);
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(gx+frac*gw,gy,8,0,7);ctx.fill();
+    ctx.fillStyle=col;ctx.font='bold 20px ui-monospace';
+    ctx.fillText('N_eff = '+s.ne.toFixed(3),gx+gw/2,H*0.32);
+    ctx.fillStyle=mu;ctx.font='10.5px system-ui';
+    ctx.fillText('out of 3 episodes run',gx+gw/2,H*0.42);
+    ctx.fillStyle=col;ctx.font='11px system-ui';
+    ctx.fillText(s.ne>2.5?'weights balanced'
+                :(s.ne>1.6?'getting lopsided':'ONE TRAJECTORY DOMINATES'),gx+gw/2,H*0.78);
+    ctx.fillStyle=gr;ctx.font='10.5px ui-monospace';
+    ctx.fillText('V_WIS = '+s.wis.toFixed(4),gx+gw/2,H*0.90);
+    ctx.fillStyle=dim;ctx.font='9px system-ui';
+    ctx.fillText('the headline number, which hides all of the above',gx+gw/2,H*0.98);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  weights (${s.w.map(x=>x.toFixed(3)).join(', ')})\n\n`;
+    o+=`     ΣW   = ${s.sum.toFixed(4)}\n`;
+    o+=`     ΣW²  = ${s.w.reduce((a,b)=>a+b*b,0).toFixed(4)}\n\n`;
+    o+=`     N_eff = (ΣW)² / ΣW² = ${(s.sum*s.sum).toFixed(4)} / `
+      +`${s.w.reduce((a,b)=>a+b*b,0).toFixed(4)} = ${s.ne.toFixed(4)}\n\n`;
+    o+=`     V_WIS = ${s.wis.toFixed(4)}      V_OIS = ${s.ois.toFixed(4)}\n`;
+    if(s.sum===0){
+      o+=`
+  EVERY WEIGHT IS ZERO. N_eff = 0, and the weighted estimate is 0/0 —
+  reported as 0 by convention.
+
+  Note that ORDINARY IS still returns ${s.ois.toFixed(3)}. It divides by n = 3,
+  and 3 is never zero. It will happily report an estimate built from
+  no usable evidence whatsoever.
+`;
+    } else {
+      const share=100*Math.max(...s.w)/s.sum;
+      o+=`\n  the largest weight carries ${share.toFixed(1)}% of the total.\n`;
+      if(s.ne>2.9){
+        o+=`
+  N_eff ≈ n. THE WEIGHTS ARE BALANCED, and your 3 episodes really are
+  worth 3 episodes. This is the situation everyone implicitly assumes
+  and almost never checks.
+`;
+      } else if(s.ne<1.3){
+        o+=`
+  *** N_eff ≈ 1. YOU RAN 3 EPISODES AND HAVE THE STRENGTH OF ONE. ***
+
+  The weighted estimate has essentially collapsed onto a single
+  trajectory's return. It is still BOUNDED — weighted IS always is —
+  but bounded is not the same as reliable.
+
+  THIS IS THE CASE THE DIAGNOSTIC EXISTS FOR, and nothing in the
+  headline number ${s.wis.toFixed(4)} hints at it.
+`;
+      } else {
+        o+=`
+  N_eff = ${s.ne.toFixed(2)} out of 3. The weights are lopsided enough that
+  your effective evidence is noticeably less than your episode count.
+`;
+      }
+      if(s.w.filter(x=>x===0).length){
+        o+=`
+  ${s.w.filter(x=>x===0).length} OF THE 3 EPISODES HAVE WEIGHT EXACTLY 0 — π would never
+  have produced them, so they carry no information about π at all.
+
+  They still count in ORDINARY IS's denominator, which divides by 3.
+  They do not count in weighted IS's, which divides by ΣW. That is
+  another way of seeing why the two estimators diverge.
+`;
+      }
+    }
+    if(Math.abs(s.w[0]-6.65)<0.03&&Math.abs(s.w[2]-1.5)<1e-9){
+      o+=`
+  THESE ARE (CLOSE TO) CHAPTER 04’S WEIGHTS, where the exact values
+  6.6667, 0.125, 1.5 give N_eff = 1.4719.
+
+  REPORT "V_WIS = 3.87" ON ITS OWN AND IT LOOKS LIKE A MEASUREMENT.
+  Report "3.87, from N_eff = 1.5" and everyone immediately knows how
+  much to trust it.
+`;
+    }
+    o+=`
+  THE THREE NUMBERS TO PRINT, ALWAYS
+
+     N_eff          ${s.ne.toFixed(3)} — how many balanced samples this is worth
+     maximum weight ${Math.max(...s.w).toFixed(3)} — is one trajectory 1000× the others?
+     coverage       how small b(a|s) gets where π(a|s) is large
+
+  AN ESTIMATE IS ONE NUMBER AND HIDES HOW IT WAS ASSEMBLED. A
+  numerically stable-looking average may be supported by only a few
+  high-weight trajectories, and these three numbers are what say so.
+`;
+    $('#neOut').textContent=o;
+  }
+  report();
+});
+
+/* ===== Lab 11 : the inner loop, line by line ===== */
+window.__demos.push(function(){
+  let EP=1;
+  const getS=makeSlider($('#lpCtl'),{id:'lpS',label:'steps processed',min:1,max:5,step:1,value:5},
+    ()=>{draw();report();});
+  const getB=makeSlider($('#lpCtl'),{id:'lpB',label:'b(Right)',min:0.3,max:1,step:0.02,value:0.8},
+    ()=>{draw();report();});
+  mkbtn($('#lpBtns'),'episode 1',()=>{EP=1;setv('#lpS',3);});
+  mkbtn($('#lpBtns'),'episode 2 (the break)',()=>{EP=2;setv('#lpS',5);});
+  mkbtn($('#lpBtns'),'b almost greedy',()=>{setv('#lpB',0.98);});
+  mkbtn($('#lpBtns'),'b explores a lot',()=>{setv('#lpB',0.5);});
+  function S(){
+    const bb=getB();
+    const B={x:{R:bb,L:1-bb},y:{R:bb,L:1-bb},z:{Exit:1},w:{Exit:1}};
+    const eps=EP===1?[LEP1]:[LEP1,LEP2];
+    const r=control(eps,0.9,B,LACTS);
+    const steps=r.trace[r.trace.length-1];
+    return {r:r,steps:steps,shown:Math.min(getS(),steps.length),b:bb};
+  }
+  const {redraw:draw}=setupCanvas($('#lpCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'),rd=cv('--red','#ff6b81');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='left';
+    const labs=['(a) G ← γG + R','(b) C ← C + W',
+                '(c) Q ← Q + (W/C)[G−Q]','(d) π(s) ← argmax Q',
+                '(e) if A ≠ π(s): EXIT','(f) W ← W / b(A|s)'];
+    const cols=[cy2,cy2,gr,gr,rd,am];
+    labs.forEach((l,i)=>{
+      const y=H*(0.13+i*0.128);
+      ctx.fillStyle=cols[i];ctx.font='11.5px ui-monospace';
+      ctx.fillText(l,W*0.05,y);
+    });
+    const st=s.steps[s.shown-1];
+    const vals=[`G = ${st.G.toFixed(4)}`,
+                `C = ${st.C.toFixed(4)}`,
+                `Q = ${st.Q.toFixed(4)}   (was ${st.before.toFixed(4)})`,
+                `π(${st.s}) = ${st.pi}`,
+                st.broke?`A = ${st.a} ≠ ${st.pi}  —  STOP`:`A = ${st.a} = π(${st.s})  —  continue`,
+                st.broke?'— never reached'
+                        :`W = ${(st.W*(1/(LACTS(st.s).length>1?s.b:1))).toFixed(4)}`];
+    vals.forEach((v,i)=>{
+      const y=H*(0.13+i*0.128);
+      ctx.fillStyle=(i===4&&st.broke)?rd:mu;ctx.font='11px ui-monospace';
+      ctx.fillText(v,W*0.40,y);
+    });
+    /* step strip */
+    ctx.textAlign='center';
+    s.steps.forEach((x,i)=>{
+      const px=W*(0.76+0.0),py=H*(0.14+i*0.128);
+      const on=i<s.shown;
+      ctx.strokeStyle=x.broke?rd:(on?gr:dim);ctx.lineWidth=on?1.8:1;
+      ctx.globalAlpha=on?1:0.4;
+      ctx.beginPath();ctx.roundRect(W*0.72,py-H*0.045,W*0.22,H*0.085,5);ctx.stroke();
+      ctx.fillStyle=x.broke?rd:(on?gr:dim);ctx.font='10px ui-monospace';
+      ctx.fillText(`t=${x.t}  (${x.s},${x.a})`,W*0.83,py+4);
+      ctx.globalAlpha=1;
+    });
+    ctx.fillStyle=mu;ctx.font='10px system-ui';
+    ctx.fillText('episode '+EP+',  backward',W*0.83,H*0.065);
+    ctx.fillStyle=dim;ctx.font='9px system-ui';
+    ctx.fillText('W entering this step = '+st.W.toFixed(4),W*0.42,H*0.93);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S(),st=s.steps[s.shown-1];
+    let o=`  EPISODE ${EP},  γ = 0.9,  b(Right) = ${s.b.toFixed(2)}\n\n`;
+    o+=`     t   pair        G        W before      C        Q\n  ${'-'.repeat(58)}\n`;
+    s.steps.slice(0,s.shown).forEach(x=>{
+      o+=`  ${String(x.t).padStart(4)}   (${x.s},${x.a})`.padEnd(16)
+       +`${x.G.toFixed(4).padStart(9)}  ${x.W.toFixed(4).padStart(9)}  `
+       +`${x.C.toFixed(4).padStart(8)}  ${x.Q.toFixed(4).padStart(9)}`
+       +(x.broke?'   <-- BREAK':'')+'\n';
+    });
+    o+=`\n  AT THE STEP SHOWN, LINE BY LINE\n\n`;
+    const prevG = s.shown>1 ? s.steps[s.shown-2].G : 0;
+    const epx = (EP===1?LEP1:LEP2);
+    o+=`   (a)  G \u2190 0.9(${prevG.toFixed(4)}) + ${epx[st.t][2]} = ${st.G.toFixed(4)}\n`;
+    o+=`   (b)  C(${st.s},${st.a}) ← + ${st.W.toFixed(4)}  =  ${st.C.toFixed(4)}\n`;
+    o+=`   (c)  Q ← ${st.before.toFixed(4)} + (${st.W.toFixed(4)}/${st.C.toFixed(4)})(${st.G.toFixed(4)} − ${st.before.toFixed(4)})\n`;
+    o+=`          = ${st.Q.toFixed(4)}        step size W/C = ${(st.W/st.C).toFixed(4)}\n`;
+    o+=`   (d)  π(${st.s}) ← ${st.pi}\n`;
+    o+=`   (e)  A = ${st.a}, π(${st.s}) = ${st.pi}  —  `
+      +(st.broke?'DIFFERENT, so the loop EXITS':'same, so continue')+`\n`;
+    if(!st.broke){
+      const div=LACTS(st.s).length>1?s.b:1;
+      o+=`   (f)  W ← ${st.W.toFixed(4)} × 1/${div.toFixed(2)} = ${(st.W/div).toFixed(4)}\n`;
+    } else {
+      o+=`   (f)  never reached\n`;
+    }
+    o+=`
+  WHY LINE (f) HAS NO π IN THE NUMERATOR
+
+  It is there — it is just equal to 1. Line (e) has ALREADY checked
+  that Aₜ = π(Sₜ), and for a deterministic target policy that action
+  has probability exactly 1. So
+
+      π(Aₜ|Sₜ) / b(Aₜ|Sₜ)   becomes   1 / b(Aₜ|Sₜ).
+
+  AND WHY (f) COMES AFTER (c), NOT BEFORE
+
+  Because qπ(s,a) CONDITIONS on taking action a. The ratio used to
+  update Q(Sₜ,Aₜ) must cover decisions AFTER time t only. Folding in
+  the current action's ratio would be correcting for a probability you
+  have already conditioned on.
+
+  This is the v-versus-q distinction from chapter 03, appearing as a
+  single line of code.
+`;
+    if(st.broke){
+      o+=`
+  THE BREAK, AND WHY IT IS EXACT
+
+  Aₜ = ${st.a} but π(${st.s}) = ${st.pi}. For a deterministic π that means
+  π(${st.a}|${st.s}) = 0.
+
+  Any suffix ratio for an EARLIER time t′ < ${st.t} is a product running
+  through k = ${st.t}, so it CONTAINS that zero factor, so it is zero.
+
+  Every earlier update would therefore add 0 to C and apply a step of
+  0/C = 0 to Q. BREAKING IS AN IDENTITY, NOT AN APPROXIMATION —
+  nothing is discarded that was not already zero.
+`;
+      const lost=st.t;
+      if(lost>0) o+=`
+  AND THE PRICE: ${lost} earlier step${lost===1?'':'s'} of this episode get nothing.
+`;
+    }
+    o+=`
+  WHAT KIND OF METHOD IS THIS? Say both halves.
+
+  EVERY-VISIT, because there is no first-visit test anywhere: every
+  encountered pair in the usable suffix is updated.
+
+  WEIGHTED IMPORTANCE SAMPLING, because the update is the incremental
+  W/C rule of chapter 07, not an average of ρG.
+`;
+    if(s.b>0.95){
+      o+=`
+  WITH b(Right) = ${s.b.toFixed(2)} THE WEIGHTS BARELY GROW — 1/${s.b.toFixed(2)} = ${(1/s.b).toFixed(4)}
+  per step. b is almost π, so there is almost nothing to correct.
+
+  THAT IS COMFORTABLE AND ALSO USELESS. A behaviour policy this close
+  to greedy barely explores, so it generates almost no evidence about
+  the non-greedy actions — which is the entire reason for being
+  off-policy. Low variance, no information.
+`;
+    } else if(s.b<0.6){
+      o+=`
+  WITH b(Right) = ${s.b.toFixed(2)} EACH CONSISTENT STEP MULTIPLIES W BY
+  1/${s.b.toFixed(2)} = ${(1/s.b).toFixed(3)}. The weights climb fast, and the loop
+  also breaks sooner, because b disagrees with π more often.
+
+  BOTH EFFECTS PUSH THE SAME WAY: more exploration means heavier
+  weights on shorter usable suffixes. See Lab 13.
+`;
+    }
+    $('#lpOut').textContent=o;
+  }
+  report();
+});
+/* ===== Lab 12 : the line world, episode by episode ===== */
+window.__demos.push(function(){
+  const getK=makeSlider($('#lwCtl'),{id:'lwK',label:'episodes processed',min:1,max:3,step:1,value:2},
+    ()=>{draw();report();});
+  const getB=makeSlider($('#lwCtl'),{id:'lwB',label:'b(Right)',min:0.3,max:1,step:0.02,value:0.8},
+    ()=>{draw();report();});
+  mkbtn($('#lwBtns'),'episode 1 only',()=>{setv('#lwK',1);setv('#lwB',0.8);});
+  mkbtn($('#lwBtns'),'both episodes',()=>{setv('#lwK',2);setv('#lwB',0.8);});
+  mkbtn($('#lwBtns'),'review question 14',()=>{setv('#lwK',3);setv('#lwB',0.8);});
+  function S(){
+    const bb=getB();
+    const B={x:{R:bb,L:1-bb},y:{R:bb,L:1-bb},z:{Exit:1},w:{Exit:1}};
+    const k=getK();
+    const eps=k===1?[LEP1]:(k===2?[LEP1,LEP2]:[LEP1,LEP1]);
+    return {r:control(eps,0.9,B,LACTS),b:bb,k:k,eps:eps};
+  }
+  const POS={x:0.18,y:0.40,z:0.62};
+  const {redraw:draw}=setupCanvas($('#lwCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'),rd=cv('--red','#ff6b81');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const y=H*0.26;
+    ctx.strokeStyle=rd;ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.arc(W*0.06,y,17,0,7);ctx.stroke();
+    ctx.fillStyle=rd;ctx.font='bold 13px system-ui';ctx.fillText('w',W*0.06,y+5);
+    ctx.font='9px ui-monospace';ctx.fillText('−100',W*0.06,y-26);
+    ['x','y','z'].forEach(st=>{
+      const x=W*POS[st];
+      const mid=(st!=='z');
+      ctx.strokeStyle=cy2;ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(x,y,19,0,7);ctx.stroke();
+      ctx.fillStyle=cy2;ctx.font='bold 14px system-ui';ctx.fillText(st,x,y+5);
+      if(mid){ctx.fillStyle=am;ctx.font='8px system-ui';
+        ctx.fillText('L / R',x,y-26);}
+    });
+    ctx.strokeStyle=gr;ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(W*0.62+21,y);ctx.lineTo(W*0.72,y);ctx.stroke();
+    ctx.fillStyle=gr;ctx.font='9.5px ui-monospace';ctx.fillText('+10',W*0.75,y+4);
+    [[0.06,0.18],[0.18,0.40],[0.40,0.62]].forEach(e=>{
+      ctx.strokeStyle=dim;ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(W*e[0]+19,y);ctx.lineTo(W*e[1]-19,y);ctx.stroke();
+    });
+    /* the Q table */
+    const keys=Object.keys(s.r.Q).sort();
+    ctx.textAlign='left';
+    ctx.fillStyle=mu;ctx.font='10px ui-monospace';
+    ctx.fillText('pair',W*0.08,H*0.50);
+    ctx.fillText('Q',W*0.26,H*0.50);
+    ctx.fillText('C',W*0.42,H*0.50);
+    ctx.fillText('why C is what it is',W*0.57,H*0.50);
+    keys.forEach((k,i)=>{
+      const yy=H*(0.58+i*0.072);
+      const [st,a]=k.split('|');
+      const explore=(a==='L');
+      ctx.fillStyle=explore?am:cy2;ctx.font='10px ui-monospace';
+      ctx.fillText(`(${st},${a})`,W*0.08,yy);
+      ctx.fillStyle=mu;
+      ctx.fillText(s.r.Q[k].toFixed(4),W*0.26,yy);
+      ctx.fillStyle=Math.abs(s.r.C[k]-Math.round(s.r.C[k]))>1e-9?am:mu;
+      ctx.fillText(s.r.C[k].toFixed(4),W*0.42,yy);
+      ctx.fillStyle=dim;ctx.font='9px system-ui';
+      const n=s.r.C[k];
+      ctx.fillText(Math.abs(n-Math.round(n))<1e-9?'integer — no correction needed'
+        :'one observation worth '+(n/Math.max(1,Math.round(n/1))).toFixed(2)+' under π',W*0.57,yy);
+    });
+    ctx.textAlign='center';
+  });
+  function report(){
+    const s=S();
+    let o=`  LINE WORLD,  γ = 0.9,  b(Right) = ${s.b.toFixed(2)},  ties break to Right\n\n`;
+    s.r.trace.forEach((steps,i)=>{
+      const ep=s.eps[i];
+      o+=`  EPISODE ${i+1}:  `+ep.map(x=>`${x[0]} --${x[1]},${x[2]}-->`).join(' ')+` T\n`;
+      o+=`     t   pair        G         W         C         Q\n  ${'-'.repeat(56)}\n`;
+      steps.forEach(x=>{
+        o+=`  ${String(x.t).padStart(4)}   (${x.s},${x.a})`.padEnd(16)
+         +`${x.G.toFixed(4).padStart(9)} ${x.W.toFixed(4).padStart(9)} `
+         +`${x.C.toFixed(4).padStart(9)} ${x.Q.toFixed(4).padStart(9)}`
+         +(x.broke?'  <-- BREAK':'')+'\n';
+      });
+      if(i<s.r.trace.length-1) o+='\n';
+    });
+    if(s.k===1&&Math.abs(s.b-0.8)<1e-9){
+      o+=`
+  THE NOTES’ EPISODE 1, EXACTLY:
+     t=2  C = 1,    Q(z,Exit) = 10
+     t=1  C = 1,    Q(y,R)    = 9,  then W ← 1/0.8 = 1.25
+     t=0  C = 1.25, Q(x,R)    = 8.1
+
+  NOW LOOK AT C(x,R) = 1.25, NOT 1.
+
+  The pair was seen ONCE, but its evidence is weighted at 1.25,
+  because reaching it required a decision that b makes only 80% of the
+  time while π makes it ALWAYS.
+
+  ONE OBSERVATION UNDER b IS WORTH 1.25 OBSERVATIONS UNDER π. That is
+  what the whole importance-sampling apparatus is saying, in a single
+  number you can point at.
+
+  AND NOTE THAT Q(x,R) IS STILL EXACTLY 8.1. The weight did not change
+  the estimate at all — with one sample, W/C = 1 regardless of W. The
+  weight affects how much the NEXT sample can move it.
+`;
+    }
+    if(s.k===2){
+      const yl=s.r.Q['y|L'];
+      o+=`
+  EPISODE 2 CONTAINS ONE EXPLORATORY LEFT, AND THAT IS THE WHOLE POINT.
+
+  The suffix from t=4 down to t=2 is target-consistent, so it updates
+  (z,Exit), (y,R) and (x,R) — each already correct, so the ESTIMATES
+  do not move, but the cumulative weights grow:
+     C(z,Exit) = ${s.r.C['z|Exit'].toFixed(4)},  C(y,R) = ${s.r.C['y|R'].toFixed(4)},  C(x,R) = ${s.r.C['x|R'].toFixed(4)}
+
+  AT t=1 THE PAIR IS (y,L). The return has accumulated to 7.29 and the
+  suffix weight is
+     W = (1/${s.b.toFixed(2)})(1/${s.b.toFixed(2)}) = ${(1/(s.b*s.b)).toFixed(4)}
+  giving C(y,L) = ${s.r.C['y|L'].toFixed(4)} and Q(y,L) = ${yl.toFixed(4)}.
+
+  THEN IMPROVEMENT, THEN THE BREAK. Q(y,R) = ${s.r.Q['y|R'].toFixed(2)} > Q(y,L) = ${yl.toFixed(2)},
+  so greedy stays Right — but the OBSERVED action was Left. A₁ ≠ π(S₁),
+  and the loop stops.
+
+  SO THE (x,R) AT t=0 IS NOT UPDATED. It is a perfectly ordinary visit
+  with a perfectly ordinary return, and it gets nothing, because its
+  weight would have contained π(L|y) = 0.
+
+  THREE IDEAS VISIBLE IN ONE EPISODE: action values updated from
+  COMPLETE RETURNS; the target policy improved AFTER EACH UPDATE; and
+  only the TARGET-CONSISTENT SUFFIX able to influence earlier
+  estimates.
+`;
+    }
+    if(s.k===3){
+      o+=`
+  REVIEW QUESTION 14: A SECOND EPISODE IDENTICAL TO THE FIRST.
+
+     C(z,Exit) = ${s.r.C['z|Exit'].toFixed(4)}   C(y,R) = ${s.r.C['y|R'].toFixed(4)}   C(x,R) = ${s.r.C['x|R'].toFixed(4)}
+     Q(y,R)    = ${s.r.Q['y|R'].toFixed(4)}   Q(x,R) = ${s.r.Q['x|R'].toFixed(4)}
+
+  EVERY CUMULATIVE WEIGHT HAS EXACTLY DOUBLED, and both Q values are
+  UNCHANGED.
+
+  AND FOR THE RIGHT REASON. It is not that the step size was small:
+     Q(x,R) = 8.1 + (1.25/2.5)(8.1 − 8.1) = 8.1
+  The step size is 0.5, which is large. The ERROR TERM G − Q is zero.
+
+  A MONTE CARLO ESTIMATE MOVES ONLY WHEN EXPERIENCE DISAGREES WITH IT,
+  and an identical episode disagrees with nothing.
+
+  WHAT DID CHANGE IS C. The estimate is now twice as well supported,
+  so the next SURPRISING episode will move it half as far. That is the
+  only thing a repeated confirmation buys you — and it is not nothing.
+`;
+    }
+    if(Math.abs(s.b-1)<1e-9){
+      o+=`
+  AT b(Right) = 1.00 THE BEHAVIOUR POLICY IS DETERMINISTIC, AND EVERY
+  WEIGHT IS EXACTLY 1.
+
+  Coverage is now VIOLATED for Left: π might want it (if Q ever made
+  it greedy), and b can never produce it. Q(x,L) and Q(y,L) will stay
+  at their initial values forever.
+
+  This is the starvation of D6 in off-policy clothing — and it is why
+  b MUST BE SOFT even though π need not be.
+`;
+    }
+    $('#lwOut').textContent=o;
+  }
+  report();
+});
+
+/* ===== Lab 13 : what exploring costs here ===== */
+window.__demos.push(function(){
+  const getE=makeSlider($('#sfCtl'),{id:'sfE',label:'P(b takes the greedy action)',min:0.3,max:0.99,step:0.01,value:0.8},
+    ()=>{draw();report();});
+  const getT=makeSlider($('#sfCtl'),{id:'sfT',label:'episode length T',min:3,max:60,step:1,value:20},
+    ()=>{draw();report();});
+  mkbtn($('#sfBtns'),'the notes’ b = 0.8',()=>{setv('#sfE',0.8);setv('#sfT',20);});
+  mkbtn($('#sfBtns'),'explore more (0.5)',()=>{setv('#sfE',0.5);});
+  mkbtn($('#sfBtns'),'explore less (0.95)',()=>{setv('#sfE',0.95);});
+  mkbtn($('#sfBtns'),'a long episode (T = 60)',()=>{setv('#sfT',60);});
+  function S(){
+    const p=getE(),T=getT();
+    /* expected processed steps = 1 + sum_{k=1..T-1} p^k, capped at T */
+    let e=1;for(let k=1;k<T;k++) e+=Math.pow(p,k);
+    e=Math.min(e,T);
+    const wEnd=Math.pow(1/p,Math.min(e,T)-1);
+    return {p:p,T:T,exp:e,frac:e/T,wEnd:wEnd};
+  }
+  const {redraw:draw}=setupCanvas($('#sfCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cv('--green','#62e88a'),rd=cv('--red','#ff6b81');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    /* the episode strip */
+    const n=s.T,x0=W*0.06,gw=W*0.60;
+    const bw=gw/n;
+    const used=Math.round(s.exp);
+    for(let i=0;i<n;i++){
+      const x=x0+i*bw, usable=i>=n-used;
+      ctx.fillStyle=usable?gr:dim;ctx.globalAlpha=usable?0.88:0.28;
+      ctx.fillRect(x+bw*0.08,H*0.22,bw*0.84,H*0.20);ctx.globalAlpha=1;
+    }
+    ctx.strokeStyle=rd;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+    const bx=x0+(n-used)*bw;
+    ctx.beginPath();ctx.moveTo(bx,H*0.16);ctx.lineTo(bx,H*0.48);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('thrown away',x0+(n-used)*bw/2,H*0.56);
+    ctx.fillStyle=gr;
+    ctx.fillText('usable suffix',bx+(used*bw)/2,H*0.56);
+    ctx.fillStyle=mu;ctx.font='9px system-ui';
+    ctx.fillText('t = 0',x0,H*0.15);
+    ctx.fillText('t = T−1',x0+gw-bw/2,H*0.15);
+    /* the curve */
+    const cx=W*0.06,cw=W*0.60,bt=H*0.90,tp=H*0.66;
+    ctx.strokeStyle=am;ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<=100;i++){
+      const p=0.3+i*0.0069;
+      let e=1;for(let k=1;k<s.T;k++) e+=Math.pow(p,k);
+      e=Math.min(e,s.T);
+      const px=cx+(i/100)*cw, py=bt-(e/s.T)*(bt-tp);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();
+    const mk=cx+((s.p-0.3)/0.69)*cw, mky=bt-(s.frac)*(bt-tp);
+    ctx.fillStyle=am;ctx.beginPath();ctx.arc(mk,mky,5,0,7);ctx.fill();
+    axes(ctx,cx,bt,cw,bt-tp,dim);
+    ctx.fillStyle=dim;ctx.font='9px system-ui';
+    ctx.fillText('fraction of the episode used, against b’s greediness',cx+cw/2,H*0.99);
+    ctx.textAlign='left';
+    ctx.fillStyle=mu;ctx.font='11px ui-monospace';
+    ctx.fillText('E[steps used]',W*0.70,H*0.26);
+    ctx.fillStyle=s.frac<0.4?rd:(s.frac<0.75?am:gr);
+    ctx.font='bold 19px ui-monospace';
+    ctx.fillText(s.exp.toFixed(2),W*0.70,H*0.40);
+    ctx.fillStyle=mu;ctx.font='10.5px ui-monospace';
+    ctx.fillText('of T = '+s.T,W*0.70,H*0.50);
+    ctx.fillText('= '+(100*s.frac).toFixed(1)+'%',W*0.70,H*0.60);
+    ctx.fillStyle=am;ctx.font='10px ui-monospace';
+    ctx.fillText('W at the far end',W*0.70,H*0.76);
+    ctx.fillText(s.wEnd>1e4?s.wEnd.toExponential(2):s.wEnd.toFixed(2),W*0.70,H*0.88);
+  });
+  function report(){
+    const s=S();
+    let o=`  b takes the greedy action with probability ${s.p.toFixed(2)};  T = ${s.T}\n\n`;
+    o+=`  THE BACKWARD LOOP PROCESSES STEPS UNTIL THE FIRST NON-GREEDY ONE.\n`;
+    o+=`  That step IS updated; everything before it is not.\n\n`;
+    o+=`     E[steps used] = 1 + Σ(k=1..T−1) ${s.p.toFixed(2)}^k = ${s.exp.toFixed(4)}\n`;
+    o+=`     as a fraction of the episode: ${(100*s.frac).toFixed(1)}%\n\n`;
+    if(Math.abs(s.p-0.8)<1e-9&&s.T>=40){
+      o+=`  AT b = 0.8 WITH A LONG EPISODE THE LIMIT IS EXACTLY 5:
+      1 + Σ(k≥1) 0.8^k = 1 + 0.8/0.2 = 5.
+
+  That is the number from the companion, and it does not depend on T
+  at all once T is large. A sixty-step episode contributes five steps.
+`;
+    } else if(Math.abs(s.p-0.8)<1e-9){
+      o+=`  AT b = 0.8 THE LIMIT FOR LONG EPISODES IS EXACTLY 5:
+      1 + 0.8/0.2 = 5.
+  With T = ${s.T} you are at ${s.exp.toFixed(2)}, approaching it from below.
+`;
+    } else {
+      const lim=1+s.p/(1-s.p);
+      o+=`  THE LIMIT FOR LONG EPISODES IS 1 + p/(1−p) = ${lim.toFixed(3)}.
+  It does not grow with T. Past about ${Math.ceil(lim*2)} steps, making the
+  episode longer adds nothing usable at all.
+`;
+    }
+    o+=`
+  THIS IS A DIFFERENT COST FROM D6, AND WORSE IN ONE SPECIFIC WAY.
+
+  In D6 the price of exploring was PERMANENT SUBOPTIMALITY — the
+  ε-soft policy kept walking into the −100. Here the target policy is
+  greedy and suffers no such penalty.
+
+  WHAT YOU PAY HERE IS DATA. One exploratory action discards the
+  ENTIRE EPISODE BEFORE IT — not just that step, everything earlier.
+`;
+    o+=`
+  AND THE SECOND HALF OF THE BILL: THE WEIGHTS.
+
+  Each consistent step multiplies W by 1/${s.p.toFixed(2)} = ${(1/s.p).toFixed(4)}. By the far
+  end of a usable suffix of length ${s.exp.toFixed(1)}, W has reached about
+  ${s.wEnd>1e4?s.wEnd.toExponential(2):s.wEnd.toFixed(2)}.
+
+  SO EXPLORING MORE GIVES YOU SHORTER SUFFIXES WITH HEAVIER WEIGHTS,
+  and exploring less gives you longer suffixes with lighter weights
+  but almost no evidence about the non-greedy actions.
+
+  THERE IS NO SETTING OF b THAT ESCAPES BOTH. That is the honest
+  summary of off-policy Monte Carlo control.
+`;
+    if(s.frac<0.35){
+      o+=`
+  AT ${(100*s.frac).toFixed(0)}% YOU ARE DISCARDING MOST OF EVERY EPISODE. The agent
+  acted ${s.T} times and learned from ${s.exp.toFixed(0)} of them.
+`;
+    }
+    o+=`
+  WHICH IS WHERE D8 COMES IN.
+
+  Temporal-difference learning does not need a complete
+  target-consistent suffix, because it does not need a complete return
+  at all. It bootstraps from the NEXT STATE — one step, not a whole
+  episode — so there is no long product of ratios to explode and no
+  suffix to throw away.
+
+  THIS LAB IS THE REASON TD EXISTS.
+`;
+    $('#sfOut').textContent=o;
+  }
+  report();
+});
+
+/* ===== Lab 14 : per-decision importance sampling ===== */
+window.__demos.push(function(){
+  const getT=makeSlider($('#pdCtl'),{id:'pdT',label:'horizon T',min:2,max:30,step:1,value:12},
+    ()=>{go();});
+  const getR=makeSlider($('#pdCtl'),{id:'pdR',label:'spread of the per-step ratio',min:0,max:0.9,step:0.02,value:0.5},
+    ()=>{go();});
+  const getG=makeSlider($('#pdCtl'),{id:'pdG',label:'γ',min:0.5,max:1,step:0.01,value:0.9},
+    ()=>{go();});
+  mkbtn($('#pdBtns'),'a typical setting',()=>{setv('#pdT',12);setv('#pdR',0.5);setv('#pdG',0.9);});
+  mkbtn($('#pdBtns'),'a long horizon',()=>{setv('#pdT',30);});
+  mkbtn($('#pdBtns'),'π = b (no spread)',()=>{setv('#pdR',0);});
+  mkbtn($('#pdBtns'),'γ = 1 (no discounting)',()=>{setv('#pdG',1);});
+  let D=null;
+  function go(){D=sim();draw();report();}
+  function sim(){
+    const T=getT(),sp=getR(),g=getG(),N=4000;
+    const rnd=rng(20260714);
+    const trajW=[],perW=[];
+    for(let n=0;n<N;n++){
+      const rs=[],rw=[];
+      for(let t=0;t<T;t++){
+        /* a per-step ratio with mean 1 and controllable spread */
+        rs.push(rnd()<0.5?1+sp:1-sp);
+        rw.push(rnd()<0.5?1:0);
+      }
+      let G=0;for(let t=T-1;t>=0;t--) G=g*G+rw[t];
+      let full=1;rs.forEach(r=>full*=r);
+      trajW.push(full*G);
+      let pd=0,acc=1;
+      for(let t=0;t<T;t++){acc*=rs[t];pd+=Math.pow(g,t)*acc*rw[t];}
+      perW.push(pd);
+    }
+    const st=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;
+      const v=a.reduce((x,y)=>x+(y-m)*(y-m),0)/a.length;
+      return {m:m,sd:Math.sqrt(v),mx:Math.max(...a)};};
+    return {T:T,sp:sp,g:g,traj:st(trajW),per:st(perW),N:N,
+            tj:trajW,pr:perW};
+  }
+  const {redraw:draw}=setupCanvas($('#pdCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    if(!D)return;
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const rd=cv('--red','#ff6b81'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const hi=Math.max(D.traj.m+3*D.traj.sd,D.per.m+3*D.per.sd,1);
+    const lo=Math.min(D.traj.m-3*D.traj.sd,D.per.m-3*D.per.sd,0);
+    const bins=46;
+    function hist(a){const h=new Array(bins).fill(0);
+      a.forEach(v=>{const i=Math.floor((v-lo)/(hi-lo)*bins);
+        if(i>=0&&i<bins) h[i]++;});return h;}
+    const h1=hist(D.tj),h2=hist(D.pr);
+    const mx=Math.max(...h1,...h2);
+    const x0=W*0.07,gw=W*0.64,bt=H*0.80,tp=H*0.12;
+    [[h1,rd,'trajectory-wise'],[h2,gr,'per-decision']].forEach((p,k)=>{
+      ctx.fillStyle=p[1];ctx.globalAlpha=0.45;
+      p[0].forEach((c,i)=>{
+        const x=x0+(i/bins)*gw, h=(c/mx)*(bt-tp);
+        ctx.fillRect(x,bt-h,gw/bins*0.92,h);
+      });ctx.globalAlpha=1;
+    });
+    axes(ctx,x0,bt,gw,bt-tp,dim);
+    ctx.textAlign='center';
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui';
+    ctx.fillText('the weighted return, over '+D.N+' simulated episodes',x0+gw/2,H*0.93);
+    ctx.textAlign='left';
+    ctx.fillStyle=rd;ctx.font='10px system-ui';
+    ctx.fillText('■ trajectory-wise',W*0.74,H*0.16);
+    ctx.fillStyle=gr;ctx.fillText('■ per-decision',W*0.74,H*0.26);
+    ctx.fillStyle=mu;ctx.font='10px ui-monospace';
+    ctx.fillText('mean',W*0.74,H*0.42);
+    ctx.fillStyle=rd;ctx.fillText('  '+D.traj.m.toFixed(4),W*0.74,H*0.50);
+    ctx.fillStyle=gr;ctx.fillText('  '+D.per.m.toFixed(4),W*0.74,H*0.58);
+    ctx.fillStyle=mu;ctx.fillText('std dev',W*0.74,H*0.70);
+    ctx.fillStyle=rd;ctx.fillText('  '+D.traj.sd.toFixed(4),W*0.74,H*0.78);
+    ctx.fillStyle=gr;ctx.fillText('  '+D.per.sd.toFixed(4),W*0.74,H*0.86);
+  });
+  function report(){
+    if(!D)return;
+    const ratio=D.per.sd>0?D.traj.sd/D.per.sd:Infinity;
+    let o=`  T = ${D.T},  γ = ${D.g.toFixed(2)},  per-step ratio is ${(1+D.sp).toFixed(2)} or ${(1-D.sp).toFixed(2)}\n`;
+    o+=`  (mean exactly 1, as every importance ratio has under b)\n\n`;
+    o+=`  OVER ${D.N} SIMULATED EPISODES\n\n`;
+    o+=`                      mean        std dev      largest\n  ${'-'.repeat(56)}\n`;
+    o+=`   trajectory-wise  ${D.traj.m.toFixed(5).padStart(9)}  ${D.traj.sd.toFixed(5).padStart(11)}  ${D.traj.mx.toFixed(3).padStart(10)}\n`;
+    o+=`   per-decision     ${D.per.m.toFixed(5).padStart(9)}  ${D.per.sd.toFixed(5).padStart(11)}  ${D.per.mx.toFixed(3).padStart(10)}\n\n`;
+    const se=Math.sqrt(D.traj.sd*D.traj.sd+D.per.sd*D.per.sd)/Math.sqrt(D.N);
+    const gap=Math.abs(D.traj.m-D.per.m);
+    o+=`   difference in means      ${gap.toFixed(5)}\n`;
+    o+=`   standard error of that   ${se.toFixed(5)}   (${(gap/se).toFixed(2)} s.e.)\n`;
+    o+=`   the spread differs by a factor of ${isFinite(ratio)?ratio.toFixed(2):'∞'}\n`;
+    if(D.sp>0){
+      o+=`
+  READ THOSE TWO FACTS TOGETHER BEFORE BELIEVING EITHER. The means
+  differ by ${gap.toFixed(4)}, which is ${(gap/se).toFixed(2)} standard errors — ${gap/se<2?'well inside sampling noise,\n  so this is one expectation measured twice':'more than noise alone explains at\n  this sample size, so do not over-read the agreement'}.
+
+  The SPREAD differs by a factor of ${isFinite(ratio)?ratio.toFixed(2):'∞'}. That is far too large to be
+  noise, and it is the whole effect the technique exists for.
+`;
+    }
+    if(D.sp===0){
+      o+=`
+  WITH NO SPREAD EVERY RATIO IS EXACTLY 1, SO π = b AND THE TWO
+  CORRECTIONS ARE IDENTICAL. Nothing to delete, nothing to gain.
+
+  Turn the spread up and watch them separate.
+`;
+    } else {
+      o+=`
+  THE MEANS AGREE AND THE SPREADS DO NOT. THAT IS THE ENTIRE CLAIM.
+
+  WHY THE MEANS MUST AGREE. For the reward R(t+1), trajectory-wise IS
+  multiplies by every ratio including those from decisions at times
+  t+1, t+2, ... Each of those has EXPECTATION 1 under b and is
+  conditionally independent of R(t+1), which was already banked. So
+  multiplying by them does not change the expectation.
+
+  WHY THE SPREADS DO NOT. Those same factors are RANDOM. Multiplying
+  a fixed quantity by extra mean-1 noise leaves the mean alone and
+  strictly increases the variance.
+
+  PER-DECISION IS DELETES EXACTLY THOSE FACTORS. Each reward is
+  corrected by the decisions that could have affected it, and by no
+  others:
+
+      G̃ₜ = ρ(t:t)Rₜ₊₁ + γρ(t:t+1)Rₜ₊₂ + ... + γ^(T−t−1)ρ(t:T−1)R_T
+
+  The first reward carries ONE ratio, not ${D.T}.
+`;
+      if(D.T>=25){
+        o+=`
+  AT T = ${D.T} THE GAIN IS LARGE, and it should be: the number of
+  deletable factors for the FIRST reward is T−1 = ${D.T-1}. The longer the
+  horizon, the more of the correction was never needed.
+`;
+      }
+      if(D.g<0.95){
+        o+=`
+  AND NOTICE WHAT γ = ${D.g.toFixed(2)} IS DOING HERE. Late rewards are worth
+  γ^k, so by t = ${D.T-1} a reward contributes only ${Math.pow(D.g,D.T-1).toFixed(4)} — yet
+  trajectory-wise IS still applies ALL ${D.T} ratios to it at full
+  strength.
+
+  THAT IS THE SECOND ATTACK: DISCOUNTING-AWARE IS. It rewrites the
+  return as a mixture of shorter-horizon returns and applies only the
+  ratios each horizon needs. Same flaw, approached from the other
+  side.
+`;
+      } else {
+        o+=`
+  AT γ = ${D.g.toFixed(2)} THERE IS ALMOST NO DISCOUNTING, so DISCOUNTING-AWARE
+  IS has nothing to work with here — every reward genuinely matters.
+  Per-decision IS still helps, because its argument is about WHEN each
+  decision happened, not about how heavily its reward is discounted.
+
+  The two techniques attack different parts of the same waste.
+`;
+      }
+    }
+    o+=`
+  WHERE THIS UNIT LEAVES YOU.
+
+  Off-policy MC control discards everything before the first
+  exploratory action, so on long horizons it throws away most of its
+  data (Lab 13). Variance-reduction helps, but the product of ratios
+  is structural.
+
+  TEMPORAL-DIFFERENCE LEARNING DOES NOT NEED A COMPLETE
+  TARGET-CONSISTENT SUFFIX AT ALL. It bootstraps from the next state.
+  That is D8.
+`;
+    $('#pdOut').textContent=o;
+  }
+  go();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M22 — Ensembles and Bagging</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML M22<small>ensembles and bagging</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">One model, or a committee?</a>
+  <a href="#s2">Issue 1: making members different</a>
+  <a href="#s3">Issue 2: combining them</a>
+  <a href="#s4">When does a committee help?</a>
+  <a href="#s5">Bagging: bootstrap aggregating</a>
+  <a href="#s6">The worked example</a>
+  <a href="#s7">The part the deck leaves out</a>
+  <a href="#s8">Bias, variance, and what's next</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+  <h2>1 &middot; One model, or a committee?</h2>
+  <p>Every unit so far has built <i>one</i> model. There is a respectable
+  principle behind that habit, and the deck names it: <b>Occam's razor</b>
+  &mdash; &ldquo;one should not increase, beyond what is necessary, the number
+  of entities required to explain anything.&rdquo; Infinitely many models fit
+  any finite dataset; you might as well take the smallest.</p>
+  <p class="note">Against it the deck sets the <b>No Free Lunch theorem</b>:
+  there is no learning algorithm that is always the most accurate. Every
+  algorithm carries assumptions, and each one <i>fails under different
+  circumstances</i>. A carefully tuned learner will still miss some rows, and
+  some cruder learner will often get exactly those.</p>
+  <p>So: in the absence of a single expert, a <b>committee</b> can do better.
+  The members are <b>base learners</b>, and one that does only slightly better
+  than random guessing is a <b>weak learner</b>.</p>
+  <p>Think of how you actually decide something that matters. You do not find
+  the single wisest person alive and do whatever they say. You ask three or
+  four people whose blind spots are different, and you notice where they
+  agree. That is the whole idea.</p>
+  <p>The recipe has three steps, and everything in this unit and the next two
+  is a variation on it: <b>(1)</b> from the training data \(D\), make several
+  datasets \(D_1 \dots D_t\); <b>(2)</b> build a classifier on each;
+  <b>(3)</b> combine them into one.</p>
+  <p>But first, the problem that makes all of this worth doing. Here is the
+  deck's dataset and a single decision stump. Drag the threshold anywhere you
+  like:</p>
+  <div class="demo" id="d-stump"></div>
+</section>
+
+<section id="s2">
+  <h2>2 &middot; Issue 1: making the members different</h2>
+  <p>The deck is blunt about the failure mode: it does not help if all learners
+  are good or bad at roughly the same thing. You need <b>diverse learners</b>.
+  Four routes:</p>
+  <ul>
+    <li><b>Different algorithms.</b> A tree, a linear model and a \(k\)-NN make
+    genuinely different assumptions, so they fail on different rows.</li>
+    <li><b>Different hyperparameters.</b> The same algorithm retuned &mdash;
+    varying the structure of a neural net, or the depth of a tree.</li>
+    <li><b>Different input representations.</b> The deck's examples are good:
+    the uttered words <i>and</i> the video of the speaker; the image <i>and</i>
+    its text annotation. Each view sees what the other misses.</li>
+    <li><b>Different training sets.</b> Draw different random samples, or
+    partition the input space and let each learner specialise &mdash; a
+    <b>mixture of experts</b>.</li>
+  </ul>
+  <p class="note">Bagging takes the last route in the simplest possible way:
+  same algorithm, same hyperparameters, same features, <b>different random
+  samples</b>. That it works at all is the surprise of this unit.</p>
+</section>
+
+<section id="s3">
+  <h2>3 &middot; Issue 2: combining the members</h2>
+  <p>Once you have the members you must fuse their answers. For classification
+  the default is a <b>majority vote</b>; for regression you average. Both are
+  cases of</p>
+  <p>\[ C^*(x) = \sum_i w_i\, C_i(x), \qquad \sum_i w_i = 1 \]</p>
+  <p>With \(w_i = 1/M\) this is plain averaging, and for \(\pm 1\) labels the
+  <i>sign of the sum</i> is exactly the majority vote. Bagging uses equal
+  weights. Boosting, two units from now, is what happens when you let the
+  weights differ and choose each member to fix the last one's mistakes.</p>
+</section>
+
+<section id="s4">
+  <h2>4 &middot; When does a committee actually help?</h2>
+  <p>This is the most common exam question in the topic, and the deck states it
+  twice. An ensemble beats its own members when <b>two</b> conditions hold:</p>
+  <ul>
+    <li>the base classifiers are <b>independent</b> of each other, and</li>
+    <li>each does <b>better than random guessing</b> &mdash; error \(e &lt;
+    0.5\) for two classes.</li>
+  </ul>
+  <p>Where does the \(0.5\) come from? With \(n\) independent members each at
+  error \(e\), the vote is wrong exactly when more than half of them are, which
+  is a binomial tail:</p>
+  <p>\[ E_{\text{ens}} = \sum_{i=\lfloor n/2\rfloor+1}^{n}
+     \binom{n}{i} e^{i}(1-e)^{\,n-i} \]</p>
+  <div class="demo" id="d-cond"></div>
+  <p>The crossing is at exactly \(e = 0.5\), and it is not a rule of thumb.
+  Below it the vote drives the error toward zero; above it, toward one. Voting
+  <i>amplifies</i> whichever way the members lean.</p>
+  <p>The independence condition is just as sharp and easier to lose sight of.
+  Here are 25 members each at error \(0.35\), made to agree with each other a
+  fraction \(\rho\) of the time:</p>
+  <div class="demo" id="d-rho"></div>
+  <p class="note">Independence is an <i>idealisation</i>. The members of a real
+  bagged ensemble are trained on overlapping samples of the same data by the
+  same algorithm, so they are always correlated to a degree. The honest
+  statement is that an ensemble helps <i>to the extent</i> its members are
+  diverse &mdash; which is why every method here is really a different trick
+  for manufacturing diversity.</p>
+</section>
+
+<section id="s5">
+  <h2>5 &middot; Bagging: bootstrap aggregating</h2>
+  <p>The name is the algorithm. A <b>bootstrap sample</b> \(D_m\) is drawn from
+  a training set of size \(N\) by picking \(N\) rows <b>with replacement</b>.
+  Because rows are replaced, some get picked twice and others not at all.</p>
+  <p>Then: for \(m = 1 \dots M\) draw \(D_m\), train \(G_m\) on it (the models
+  are independent and can be built in parallel), and at test time combine
+  &mdash; average for regression, vote for classification.</p>
+  <p>Bagging is what a polling aggregator does. No single poll of 800 people is
+  reliable; each samples a different slice and each has its own quirks. Average
+  thirty and the quirks cancel while the signal survives. The individual polls
+  do not get better; the average gets steadier.</p>
+  <p>Draw some bags yourself and watch what a bootstrap sample really looks
+  like:</p>
+  <div class="demo" id="d-bag"></div>
+  <p>The chance that a particular row is <i>never</i> picked in \(N\) draws is
+  \((1-1/N)^N\), and that settles down fast:</p>
+  <p>\[ \lim_{N\to\infty}\left(1 - \frac{1}{N}\right)^{N} = \frac{1}{e}
+     = 0.3679 \]</p>
+  <div class="demo" id="d-boot"></div>
+  <p class="note">A bootstrap sample is <b>not</b> a subset. It has the same
+  number of rows as the original, with repeats &mdash; a blurred copy, not a
+  smaller clean one. Writing &ldquo;take a random 63% of the data&rdquo; in an
+  exam loses the point, because it is the <i>duplication</i> that makes two
+  bags disagree.</p>
+</section>
+
+<section id="s6">
+  <h2>6 &middot; The worked example, in full</h2>
+  <p>The base learner is a <b>decision stump</b>: a tree with exactly one
+  internal node, testing one feature against a threshold. Sometimes called a
+  <b>1-rule</b>. The split is chosen by entropy, as in the tree units.</p>
+  <p>Here is each bootstrap sample with its entropy-optimal split worked out.
+  Every split the deck prints is confirmed:</p>
+  <div class="demo" id="d-fit"></div>
+  <p>Now add the members to the vote one at a time and watch the ensemble
+  accuracy move:</p>
+  <div class="demo" id="d-vote"></div>
+  <p class="note">This is the moment the topic earns its keep. No stump can
+  represent the true shape of this data &mdash; the shape is simply not in a
+  stump's hypothesis space. But a <i>sum</i> of stumps can. Averaging weak
+  models does not only reduce their noise; it enlarges what the model is
+  capable of expressing at all.</p>
+</section>
+
+<section id="s7">
+  <h2>7 &middot; The part the deck leaves out</h2>
+  <p>Look again at rounds 2 and 10. Each predicts \(+1\) everywhere. Each
+  scores \(6/10\), worse than every other member. By any sensible measure they
+  are the two worst classifiers in the committee, and a reasonable person
+  pruning the ensemble would drop them first.</p>
+  <p>Try it. Switch members on and off and watch what happens:</p>
+  <div class="demo" id="d-prune"></div>
+  <p class="note">The two members that look worthless on their own are exactly
+  the ones breaking the deadlock at the ends. A member's value inside an
+  ensemble is not its own accuracy &mdash; it is what it contributes that the
+  others do not. A biased, nearly useless model that is wrong in a
+  <i>different direction</i> from everyone else can be the most valuable member
+  of the committee.</p>
+  <p>Do not over-generalise this into &ldquo;add bad models, it helps.&rdquo;
+  The two degenerate stumps work here because they break a symmetric tie in the
+  correct direction, and that is partly luck of the draw. The transferable
+  lesson is the weaker and more useful one: <b>do not prune ensemble members by
+  their individual accuracy.</b> Judge a member by how the ensemble scores with
+  and without it.</p>
+</section>
+
+<section id="s8">
+  <h2>8 &middot; Bias, variance, and what comes next</h2>
+  <p><b>On variance, bagging helps.</b> A decision tree is <b>unstable</b>:
+  change a few training rows and you get a visibly different tree. That
+  instability is variance. Train many trees on many bootstrap samples and
+  average, and the parts that depended on the particular sample cancel while
+  the parts reflecting real structure survive.</p>
+  <p><b>On bias, bagging does little &mdash; and can hurt.</b> The deck's
+  wording is precise: if a base classifier is <i>stable</i>, robust to minor
+  perturbations of the training set, then the ensemble's error is mostly bias
+  and bagging will not improve it much. It may even make things worse,
+  &ldquo;because the effective size of each training set is about 37% smaller
+  than the original data.&rdquo;</p>
+  <p>Averaging thirty shaky bathroom scales gives you a good weight. Averaging
+  thirty scales that are all calibrated five kilos heavy gives you a very
+  precise wrong answer. Bagging fixes shakiness, not a systematic lean.</p>
+  <p class="note">So bag <b>unstable, low-bias</b> learners &mdash; deep trees
+  are the classic choice &mdash; and do not bother bagging a stable, high-bias
+  one like a linear regression. You pay the 37% data cost and get almost
+  nothing back. It is also why the next unit's random forest bags
+  <i>fully-grown</i> trees rather than pruned ones: pruning buys stability, and
+  bagging has already bought it for you.</p>
+  <p>The deck closes by sorting ensemble methods by what they manipulate: the
+  <b>training set</b> (bagging, boosting, random forests) or the <b>input
+  features</b> (random forests). Random forests appear in both because they do
+  both at once &mdash; bootstrap the rows <i>and</i> restrict each split to a
+  random subset of features. That is the next unit, along with boosting, which
+  abandons independence entirely and builds its members in sequence.</p>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {b:"Occam's razor says take the smallest model. No Free Lunch says no single algorithm is always best. The committee is the compromise.", t:"the tension"},
+ {b:"A committee needs DIVERSE members. Different algorithms, different hyperparameters, different views of the input, or different samples.", t:"issue 1"},
+ {b:"Two conditions, both needed: members independent of each other, and each better than a coin (e < 0.5). Above 0.5 voting makes things WORSE.", t:"the conditions"},
+ {b:"Bagging = bootstrap aggregating. Sample N rows WITH replacement, fit a model to each bag, vote. A bag misses about 37% of the rows: that is 1/e.", t:"bagging"},
+ {b:"The deck's example: no stump can score above 7/10 on this data. The vote of ten stumps gets 10/10. The sum can express what no member can.", t:"the payoff"},
+ {b:"The two members that look worthless \u2014 6/10, one class everywhere \u2014 are exactly what breaks the 4\u20134 ties. Never prune by individual accuracy.", t:"the twist"},
+ {b:"Bagging cuts VARIANCE, not bias. Bag unstable learners like deep trees; bagging a stable one just costs you 37% of the data.", t:"the limits"},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ---- helpers the template does not export past the splice point ---- */
+function cv(name,o){o=o||{};const c=document.createElement('canvas');
+  c.className='demo-canvas';c.width=(o.w||820);c.height=(o.h||300);
+  c.style.width='100%';c.style.maxWidth=(o.w||820)+'px';return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(x,n){return (typeof n==='number'?x.toFixed(n):x.toFixed(4));}
+function pad(s,n){s=String(s);while(s.length<n)s=' '+s;return s;}
+function rpad(s,n){s=String(s);while(s.length<n)s=s+' ';return s;}
+function bar(v,max,w){const k=Math.max(0,Math.min(w,Math.round(w*v/max)));
+  return '#'.repeat(k)+'.'.repeat(w-k);}
+
+/* ---- house palette ---- */
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+/* ---- slide 25's dataset ---- */
+const X=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0];
+const Y=[1,1,1,-1,-1,-1,-1,1,1,1];
+
+/* ---- slides 26-27: the ten bootstrap samples ---- */
+const BAGS=[
+ [[0.1,0.2,0.2,0.3,0.4,0.4,0.5,0.6,0.9,0.9],[1,1,1,1,-1,-1,-1,-1,1,1]],
+ [[0.1,0.2,0.3,0.4,0.5,0.5,0.9,1.0,1.0,1.0],[1,1,1,-1,-1,-1,1,1,1,1]],
+ [[0.1,0.2,0.3,0.4,0.4,0.5,0.7,0.7,0.8,0.9],[1,1,1,-1,-1,-1,-1,-1,1,1]],
+ [[0.1,0.1,0.2,0.4,0.4,0.5,0.5,0.7,0.8,0.9],[1,1,1,-1,-1,-1,-1,-1,1,1]],
+ [[0.1,0.1,0.2,0.5,0.6,0.6,0.6,1.0,1.0,1.0],[1,1,1,-1,-1,-1,-1,1,1,1]],
+ [[0.2,0.4,0.5,0.6,0.7,0.7,0.7,0.8,0.9,1.0],[1,-1,-1,-1,-1,-1,-1,1,1,1]],
+ [[0.1,0.4,0.4,0.6,0.7,0.8,0.9,0.9,0.9,1.0],[1,-1,-1,-1,-1,1,1,1,1,1]],
+ [[0.1,0.2,0.5,0.5,0.5,0.7,0.7,0.8,0.9,1.0],[1,1,-1,-1,-1,-1,-1,1,1,1]],
+ [[0.1,0.3,0.4,0.4,0.6,0.7,0.7,0.8,1.0,1.0],[1,1,-1,-1,-1,-1,-1,1,1,1]],
+ [[0.1,0.1,0.1,0.1,0.3,0.3,0.8,0.8,0.9,0.9],[1,1,1,1,1,1,1,1,1,1]]];
+/* what the deck prints for each round */
+const DECK=[[0.35,1,-1],[0.70,1,1],[0.35,1,-1],[0.30,1,-1],[0.35,1,-1],
+            [0.75,-1,1],[0.75,-1,1],[0.75,-1,1],[0.75,-1,1],[0.05,1,1]];
+
+function entropy(ys){if(!ys.length)return 0;
+  let p=ys.filter(v=>v===1).length/ys.length,h=0;
+  for(const q of [p,1-p]) if(q>0) h-=q*Math.log2(q);
+  return h;}
+function wEntropy(xs,ys,k){
+  const L=[],R=[];
+  for(let i=0;i<xs.length;i++)(xs[i]<=k?L:R).push(ys[i]);
+  return (L.length*entropy(L)+R.length*entropy(R))/ys.length;}
+function cands(xs){const u=[...new Set(xs)].sort((a,b)=>a-b);
+  const out=[Math.round((u[0]-0.05)*1e4)/1e4];
+  for(let i=0;i<u.length-1;i++) out.push(Math.round((u[i]+u[i+1])/2*1e4)/1e4);
+  out.push(Math.round((u[u.length-1]+0.05)*1e4)/1e4);
+  return out;}
+function maj(ys,tie){if(!ys.length)return (tie===undefined?1:tie);
+  const p=ys.filter(v=>v===1).length,n=ys.length-p;
+  return p===n?(tie===undefined?1:tie):(p>n?1:-1);}
+function bestStump(xs,ys){
+  let bh=Infinity,bs=null;
+  for(const k of cands(xs)){
+    const h=wEntropy(xs,ys,k);
+    if(h<bh-1e-12){
+      const L=[],R=[];
+      for(let i=0;i<xs.length;i++)(xs[i]<=k?L:R).push(ys[i]);
+      bh=h; bs=[k,maj(L),maj(R)];
+    }
+  }
+  return [bh,bs];}
+function predict(st,xs){const [k,lc,rc]=st; return xs.map(x=>x<=k?lc:rc);}
+function acc(row){let a=0;for(let i=0;i<Y.length;i++) if(row[i]===Y[i])a++;return a;}
+const STUMPS=BAGS.map(b=>bestStump(b[0],b[1])[1]);
+const ROWS=STUMPS.map(st=>predict(st,X));
+const DEG=ROWS.map((r,i)=>[r,i]).filter(([r])=>new Set(r).size===1).map(([,i])=>i);
+function voteOf(members){
+  const idx=members||ROWS.map((_,i)=>i);
+  const sums=X.map((_,j)=>idx.reduce((a,i)=>a+ROWS[i][j],0));
+  return [sums, sums.map(s=>s>0?1:(s<0?-1:0))];}
+function bestSingleStump(){
+  let b=[-1,null];
+  for(const k of cands(X)) for(const lc of [1,-1]) for(const rc of [1,-1]){
+    const a=acc(predict([k,lc,rc],X)); if(a>b[0]) b=[a,[k,lc,rc]];}
+  return b;}
+const BEST=bestSingleStump();
+
+function comb(n,k){let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r);}
+function ensErr(n,e){let s=0;
+  for(let i=Math.floor(n/2)+1;i<=n;i++) s+=comb(n,i)*Math.pow(e,i)*Math.pow(1-e,n-i);
+  return s;}
+function mkrng(s){let a=s>>>0;return function(){a^=a<<13;a>>>=0;a^=a>>>17;
+  a^=a<<5;a>>>=0;return a/4294967296;};}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-stump'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getK=makeSlider(host,{id:'m22k',label:'threshold k (\u00d70.01)',
+      min:0,max:110,step:5,value:35},()=>{draw();});
+  const getF=makeSlider(host,{id:'m22f',label:'flip the labels: 0 = (+ left), 1 = (\u2212 left)',
+      min:0,max:1,step:1,value:0},()=>{draw();});
+  const c=cv('stump',{w:820,h:200}); host.appendChild(c); host.appendChild(out);
+  function draw(){
+    const k=getK()/100, flip=getF();
+    const lc=flip?-1:1, rc=flip?1:-1;
+    const row=predict([k,lc,rc],X), a=acc(row);
+    let o='';
+    o+=('  rule:  x <= '+f(k,2)+'  \u2192  '+(lc>0?'+1':'-1')+
+        '        x > '+f(k,2)+'  \u2192  '+(rc>0?'+1':'-1')+'\n\n');
+    o+=('  x       '+X.map(v=>pad(f(v,1),5)).join('')+'\n');
+    o+=('  truth   '+Y.map(v=>pad(v>0?'+':'-',5)).join('')+'\n');
+    o+=('  stump   '+row.map(v=>pad(v>0?'+':'-',5)).join('')+'\n');
+    o+=('          '+row.map((v,i)=>pad(v===Y[i]?'':'X',5)).join('')+'\n\n');
+    o+=('  correct: '+a+'/10\n\n');
+    if(a===BEST[0]){
+      o+=('  That is the BEST a single stump can do. Try every other\n');
+      o+=('  threshold and every label assignment \u2014 nothing beats 7/10.\n\n');
+    } else {
+      o+=('  Best possible for a single stump: '+BEST[0]+'/10 (at k = '+
+          f(BEST[1][0],2)+').\n\n');
+    }
+    o+=('  The labels run + + + - - - - + + +: positive at both ends,\n');
+    o+=('  negative in the middle. A stump cuts the line in ONE place, so\n');
+    o+=('  it can only say "positive left, negative right" or the reverse.\n');
+    o+=('  Neither shape carves out a middle block. 7/10 is the ceiling\n');
+    o+=('  for every member of the ensemble we are about to build \u2014 and\n');
+    o+=('  the ensemble will score 10/10.');
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const k=getK()/100, flip=getF();
+    const lc=flip?-1:1, rc=flip?1:-1;
+    const row=predict([k,lc,rc],X);
+    ctx.clearRect(0,0,w,h);
+    const L=56,R=w-30,T=30,B=h-46;
+    const Xp=v=>L+(R-L)*(v-0.02)/(1.06-0.02);
+    /* the two regions */
+    ctx.fillStyle=(lc>0?GRN:PINK); ctx.globalAlpha=0.10;
+    ctx.fillRect(L,T,Xp(k)-L,B-T);
+    ctx.fillStyle=(rc>0?GRN:PINK);
+    ctx.fillRect(Xp(k),T,R-Xp(k),B-T); ctx.globalAlpha=1;
+    ctx.strokeStyle=INK; ctx.lineWidth=2.4; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(Xp(k),T); ctx.lineTo(Xp(k),B); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK; ctx.font='12px system-ui';
+    ctx.fillText('k = '+f(k,2),Xp(k)+6,T+14);
+    const mid=(T+B)/2;
+    for(let i=0;i<X.length;i++){
+      ctx.fillStyle=Y[i]>0?GRN:PINK;
+      ctx.beginPath(); ctx.arc(Xp(X[i]),mid,13,0,7); ctx.fill();
+      ctx.fillStyle='white'; ctx.font='bold 13px system-ui';
+      ctx.fillText(Y[i]>0?'+':'\u2212',Xp(X[i])-4,mid+5);
+      if(row[i]!==Y[i]){
+        ctx.strokeStyle=PINK; ctx.lineWidth=3;
+        const x=Xp(X[i]), y=mid+30;
+        ctx.beginPath(); ctx.moveTo(x-7,y-7); ctx.lineTo(x+7,y+7);
+        ctx.moveTo(x+7,y-7); ctx.lineTo(x-7,y+7); ctx.stroke();
+      }
+      ctx.fillStyle=DIM; ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(f(X[i],1),Xp(X[i])-8,B+16);
+    }
+    const a=acc(row);
+    ctx.fillStyle=a===BEST[0]?GRN:DIM; ctx.font='bold 13px system-ui';
+    ctx.fillText(a+' / 10 correct',L,T-10);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cond'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getN=makeSlider(host,{id:'m22n',label:'number of members (odd)',
+      min:1,max:51,step:2,value:25},()=>{draw();});
+  const getE=makeSlider(host,{id:'m22e',label:'error of each member (\u00d70.01)',
+      min:5,max:95,step:1,value:35},()=>{draw();});
+  const c=cv('cond',{w:820,h:260}); host.appendChild(c); host.appendChild(out);
+  function draw(){
+    const n=getN(), e=getE()/100, E=ensErr(n,e);
+    let o='';
+    o+=('  '+n+' independent members, each wrong with probability '+f(e,2)+'\n\n');
+    o+=('  the vote is wrong when MORE THAN HALF are wrong:\n');
+    o+=('  ensemble error = '+f(E,6)+'\n');
+    o+=('  a single member = '+f(e,6)+'\n\n');
+    if(E<e-1e-9){
+      o+=('  --> the ensemble is BETTER, by a factor of '+f(e/E,2)+'\n\n');
+    } else if(E>e+1e-9){
+      o+=('  --> the ensemble is WORSE, by a factor of '+f(E/e,2)+'\n\n');
+    } else {
+      o+=('  --> exactly the same. Nothing gained, nothing lost.\n\n');
+    }
+    o+=('  '+pad('e',6)+pad('ensemble',12)+pad('ratio',10)+'\n');
+    o+=('  '+'-'.repeat(30)+'\n');
+    for(const ee of [0.1,0.2,0.3,0.4,0.45,0.5,0.55,0.6,0.7]){
+      const EE=ensErr(n,ee);
+      o+=('  '+pad(f(ee,2),6)+pad(f(EE,6),12)+pad(f(EE/ee,3),10)+
+          (Math.abs(ee-e)<0.005?'  <-- you are here':'')+'\n');
+    }
+    o+='\n';
+    if(e<0.5){
+      o+=('  Below 0.5 the vote drives the error toward ZERO, and it does so\n');
+      o+=('  faster the more members you add. With n='+n+' at e='+f(e,2)+
+          ' the error\n  is '+f(E,6)+'.\n');
+    } else if(e>0.5){
+      o+=('  Above 0.5 the vote drives the error toward ONE. Majority voting\n');
+      o+=('  does not "fix" anything \u2014 it AMPLIFIES whichever way the\n');
+      o+=('  members lean, and here they lean wrong.\n');
+    } else {
+      o+=('  At exactly 0.5 each member is a coin, and n coins are still a\n');
+      o+=('  coin. This is the crossing, and it is exact, not approximate.\n');
+    }
+    o+=('\n  more members, at e = 0.35:\n');
+    for(const nn of [1,3,5,11,25,101]){
+      const v=ensErr(nn,0.35);
+      o+=('    n='+rpad(nn,5)+bar(100*v,36,24)+'  '+f(v,6)+'\n');
+    }
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const n=getN(), e=getE()/100;
+    ctx.clearRect(0,0,w,h);
+    const L=56,R=w-26,T=22,B=h-42;
+    const Xp=v=>L+(R-L)*v, Yp=v=>B-(B-T)*v;
+    ctx.fillStyle=GRN; ctx.globalAlpha=0.07;
+    ctx.fillRect(L,T,Xp(0.5)-L,B-T);
+    ctx.fillStyle=PINK; ctx.fillRect(Xp(0.5),T,R-Xp(0.5),B-T);
+    ctx.globalAlpha=1;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(L,T); ctx.lineTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    /* the diagonal: a single member */
+    ctx.strokeStyle=INK; ctx.lineWidth=1.6; ctx.beginPath();
+    ctx.moveTo(Xp(0),Yp(0)); ctx.lineTo(Xp(1),Yp(1)); ctx.stroke();
+    /* the ensemble curve */
+    ctx.strokeStyle=GRN; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let i=0;i<=200;i++){const v=i/200;
+      const px=Xp(v),py=Yp(ensErr(n,v));
+      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+    ctx.stroke();
+    ctx.strokeStyle=PINK; ctx.lineWidth=2.0; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(Xp(0.5),T); ctx.lineTo(Xp(0.5),B); ctx.stroke();
+    ctx.setLineDash([]);
+    /* where you are */
+    const E=ensErr(n,e);
+    ctx.fillStyle=AMB; ctx.beginPath(); ctx.arc(Xp(e),Yp(E),6,0,7); ctx.fill();
+    ctx.strokeStyle=AMB; ctx.lineWidth=1.4; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(Xp(e),B); ctx.lineTo(Xp(e),Yp(E));
+    ctx.lineTo(L,Yp(E)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='bold 12px system-ui';
+    ctx.fillText('voting helps',Xp(0.14),T+20);
+    ctx.fillStyle=PINK; ctx.fillText('voting hurts',Xp(0.63),T+20);
+    ctx.fillStyle=INK; ctx.font='11px system-ui';
+    ctx.fillText('a single member',Xp(0.74),Yp(0.80));
+    ctx.fillStyle=DIM;
+    ctx.fillText('error of each member, e',Xp(0.36),h-10);
+    ctx.fillText('0',L-14,B+4); ctx.fillText('1',L-14,T+4);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-rho'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  const bar2=document.createElement('div'); bar2.className='btnrow';
+  host.appendChild(bar2); host.appendChild(out);
+  let trials=40000;
+  function sim(n,e,rho,seed){
+    const r=mkrng(seed); let wrong=0;
+    for(let t=0;t<trials;t++){
+      if(r()<rho){ if(r()<e) wrong++; }
+      else { let k=0; for(let i=0;i<n;i++) if(r()<e) k++;
+             if(k>n/2) wrong++; }
+    }
+    return wrong/trials;
+  }
+  function draw(){
+    const n=25,e=0.35;
+    let o='';
+    o+=('  '+n+' members, each with error '+f(e,2)+'.\n');
+    o+=('  rho = how often they all make the SAME call instead of deciding\n');
+    o+=('  independently. '+trials+' simulated elections per row.\n\n');
+    o+=('  '+pad('rho',6)+pad('ens error',12)+pad('2 s.e.',10)+'  verdict\n');
+    o+=('  '+'-'.repeat(58)+'\n');
+    let seed=1234567;
+    const res=[];
+    for(const rho of [0.0,0.25,0.5,0.75,1.0]){
+      const v=sim(n,e,rho,seed+=9871);
+      const se=2*Math.sqrt(v*(1-v)/trials);
+      let verd;
+      if(v+se<e) verd='better than its members';
+      else if(v-se>e) verd='WORSE';
+      else verd='no gain \u2014 '+f(e,2)+' is inside the bar';
+      res.push([rho,v,se,verd]);
+      o+=('  '+pad(f(rho,2),6)+pad(f(v,5),12)+pad('\u00b1'+f(se,5),10)+'  '+verd+'\n');
+    }
+    o+='\n';
+    o+=('  rho = 0 should reproduce the exact binomial value '+f(ensErr(n,e),5)+'.\n');
+    o+=('  we measured '+f(res[0][1],5)+' \u00b1 '+f(res[0][2],5)+
+        '  \u2014 '+(Math.abs(res[0][1]-ensErr(n,e))<res[0][2]?'agrees':
+                     'OUTSIDE the error bar')+'\n\n');
+    const last=res[4];
+    if(Math.abs(last[1]-e)<=last[2]){
+      o+=('  rho = 1 means every member makes the same call: they are copies\n');
+      o+=('  of one another. The measured error '+f(last[1],5)+' sits inside one\n');
+      o+=('  error bar of the members\u2019 own '+f(e,2)+
+          ', which is exactly what theory\n  says. A committee of identical twins is one person with extra\n');
+      o+=('  steps. Independence is not a nicety \u2014 it IS the mechanism.\n');
+    } else {
+      o+=('  rho = 1: measured '+f(last[1],5)+' vs the expected '+f(e,2)+'.\n');
+    }
+    o+=('\n  Note how gradual it is: even at rho = 0.75 the ensemble still\n');
+    o+=('  beats its members. You do not need true independence, only\n');
+    o+=('  enough disagreement.');
+    out.textContent=o;
+  }
+  mkbtn(bar2,'run again (more trials)',()=>{trials=Math.min(240000,trials*2);draw();});
+  mkbtn(bar2,'reset',()=>{trials=40000;draw();});
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bag'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  const bar2=document.createElement('div'); bar2.className='btnrow';
+  host.appendChild(bar2); host.appendChild(out);
+  let seed=20250801;
+  function draw(){
+    const r=mkrng(seed);
+    let o='';
+    o+=('  Draw 10 rows from 10, WITH replacement:\n\n');
+    const picks=[]; for(let i=0;i<10;i++) picks.push(Math.floor(r()*10));
+    const cnt=new Array(10).fill(0); for(const p of picks) cnt[p]++;
+    o+=('  row      '+X.map(v=>pad(f(v,1),5)).join('')+'\n');
+    o+=('  label    '+Y.map(v=>pad(v>0?'+':'-',5)).join('')+'\n');
+    o+=('  copies   '+cnt.map(v=>pad(v,5)).join('')+'\n');
+    o+=('           '+cnt.map(v=>pad(v===0?'gone':(v>1?'x'+v:''),5)).join('')+'\n\n');
+    const miss=cnt.filter(v=>v===0).length;
+    const dist=10-miss;
+    const dup=cnt.filter(v=>v>1).length;
+    o+=('  distinct original rows in this bag : '+dist+' of 10\n');
+    o+=('  rows missing entirely              : '+miss+'\n');
+    o+=('  rows appearing more than once      : '+dup+'\n\n');
+    o+=('  the bag, sorted:\n');
+    const bx=[],by=[];
+    picks.slice().sort((a,b)=>a-b).forEach(p=>{bx.push(X[p]);by.push(Y[p]);});
+    o+=('    x  '+bx.map(v=>pad(f(v,1),5)).join('')+'\n');
+    o+=('    y  '+by.map(v=>pad(v>0?'+':'-',5)).join('')+'\n\n');
+    const [h,st]=bestStump(bx,by);
+    o+=('  entropy-best stump on THIS bag: x <= '+f(st[0],2)+' \u2192 '+
+        (st[1]>0?'+1':'-1')+',  x > '+f(st[0],2)+' \u2192 '+(st[2]>0?'+1':'-1')+'\n');
+    o+=('  weighted entropy '+f(h,4)+'\n');
+    const row=predict(st,X);
+    o+=('  it scores '+acc(row)+'/10 on the ORIGINAL data\n');
+    if(new Set(row).size===1)
+      o+=('  *** and it predicts one class everywhere \u2014 a degenerate stump\n');
+    o+='\n';
+    o+=('  Notice: the bag is the same SIZE as the original (10 rows), but\n');
+    o+=('  it is not the same data. '+miss+' row'+(miss===1?' is':'s are')+
+        ' missing and '+dup+' '+(dup===1?'is':'are')+' duplicated.\n');
+    o+=('  That is why two bags disagree, and the disagreement is the whole\n');
+    o+=('  point. Press the button a few times \u2014 you will occasionally get\n');
+    o+=('  a bag with only one class in it.');
+    out.textContent=o;
+  }
+  mkbtn(bar2,'draw a new bag',()=>{seed=(seed*1664525+1013904223)>>>0;draw();});
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-boot'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getN=makeSlider(host,{id:'m22N',label:'training-set size N',
+      min:2,max:200,step:1,value:10},()=>{draw();});
+  const c=cv('boot',{w:820,h:230}); host.appendChild(c); host.appendChild(out);
+  function draw(){
+    const N=getN(), p=Math.pow(1-1/N,N);
+    let o='';
+    o+=('  P(a given row MISSES a bootstrap sample of size N)\n');
+    o+=('    = (1 - 1/N)^N\n\n');
+    o+=('  N = '+N+'   \u2192   (1 - 1/'+N+')^'+N+' = '+f(p,6)+
+        '   ('+f(100*p,1)+'%)\n');
+    o+=('  1/e                              = '+f(1/Math.E,6)+
+        '   ('+f(100/Math.E,1)+'%)\n');
+    o+=('  difference                       = '+f(Math.abs(p-1/Math.E),6)+'\n\n');
+    o+=('  expected DISTINCT original rows in a bag: '+f(N*(1-p),2)+
+        ' of '+N+'  ('+f(100*(1-p),1)+'%)\n\n');
+    o+=('  '+pad('N',8)+pad('(1-1/N)^N',14)+'\n');
+    o+=('  '+'-'.repeat(22)+'\n');
+    for(const n of [2,5,10,25,100,1000,100000])
+      o+=('  '+pad(n,8)+pad(f(Math.pow(1-1/n,n),6),14)+
+          (n===N?'  <-- you are here':'')+'\n');
+    o+=('  '+pad('limit',8)+pad(f(1/Math.E,6),14)+'  = 1/e\n\n');
+    if(N<=12){
+      o+=('  At small N the value is still climbing toward 1/e. With N='+N+
+          ' it is\n  '+f(p,4)+', so a bag holds about '+f(N*(1-p),1)+
+          ' distinct rows.\n\n');
+    } else {
+      o+=('  By N='+N+' it has essentially converged: '+f(p,4)+' against 1/e =\n');
+      o+=('  '+f(1/Math.E,4)+'. For any realistic dataset the answer is just 37%.\n\n');
+    }
+    o+=('  THIS is where slide 31\u2019s "about 37% smaller" comes from. About\n');
+    o+=('  37% of the rows are missing from any given bag, and the rest\n');
+    o+=('  appear with duplicates. That loss is the price paid for the\n');
+    o+=('  diversity that makes voting work \u2014 and it is also why bagging a\n');
+    o+=('  STABLE learner can make things worse: you pay the 37% and get\n');
+    o+=('  nothing back.');
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const N=getN();
+    ctx.clearRect(0,0,w,h);
+    const L=66,R=w-26,T=22,B=h-42;
+    const lo=0.22,hi=0.40;
+    const Xp=v=>L+(R-L)*(v-2)/198, Yp=v=>B-(B-T)*(v-lo)/(hi-lo);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(L,T); ctx.lineTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    ctx.strokeStyle=PINK; ctx.lineWidth=1.8; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(L,Yp(1/Math.E)); ctx.lineTo(R,Yp(1/Math.E));
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=PINK; ctx.font='bold 11px system-ui';
+    ctx.fillText('1/e = 0.3679',R-96,Yp(1/Math.E)-8);
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let n=2;n<=200;n++){
+      const px=Xp(n),py=Yp(Math.pow(1-1/n,n));
+      if(n===2)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+    ctx.stroke();
+    const p=Math.pow(1-1/N,N);
+    ctx.fillStyle=AMB; ctx.beginPath(); ctx.arc(Xp(N),Yp(p),6,0,7); ctx.fill();
+    ctx.strokeStyle=AMB; ctx.lineWidth=1.4; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(Xp(N),B); ctx.lineTo(Xp(N),Yp(p));
+    ctx.lineTo(L,Yp(p)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=AMB; ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('N='+N+': '+f(p,4),Xp(N)+9,Yp(p)+4);
+    ctx.fillStyle=DIM; ctx.font='11px system-ui';
+    ctx.fillText('training-set size N',L+(R-L)/2-54,h-10);
+    ctx.fillText(f(hi,2),L-34,T+4); ctx.fillText(f(lo,2),L-34,B+4);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-fit'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getR=makeSlider(host,{id:'m22r',label:'bagging round',
+      min:1,max:10,step:1,value:1},()=>{draw();});
+  const c=cv('fit',{w:820,h:210}); host.appendChild(c); host.appendChild(out);
+  function draw(){
+    const i=getR()-1, xs=BAGS[i][0], ys=BAGS[i][1];
+    const [h,st]=bestStump(xs,ys), d=DECK[i];
+    let o='';
+    o+=('  Bagging round '+(i+1)+'\n\n');
+    o+=('    x  '+xs.map(v=>pad(f(v,1),5)).join('')+'\n');
+    o+=('    y  '+ys.map(v=>pad(v>0?'+':'-',5)).join('')+'\n\n');
+    o+=('  weighted entropy at every candidate threshold:\n');
+    const cs=cands(xs), hs=cs.map(k=>wEntropy(xs,ys,k));
+    const hmin=Math.min(...hs);
+    for(let j=0;j<cs.length;j++){
+      const mark=Math.abs(hs[j]-hmin)<1e-12?'  <-- lowest':'';
+      o+=('    k = '+pad(f(cs[j],3),7)+'   H = '+pad(f(hs[j],4),8)+
+          '  '+bar(hs[j],1.05,22)+mark+'\n');
+    }
+    o+='\n';
+    o+=('  chosen stump: x <= '+f(st[0],2)+' \u2192 '+(st[1]>0?'+1':'-1')+
+        ',   x > '+f(st[0],2)+' \u2192 '+(st[2]>0?'+1':'-1')+'\n');
+    o+=('  the deck prints: x <= '+f(d[0],2)+' \u2192 '+(d[1]>0?'+1':'-1')+
+        ',   x > '+f(d[0],2)+' \u2192 '+(d[2]>0?'+1':'-1')+'\n');
+    const same=Math.abs(st[0]-d[0])<1e-9 && st[1]===d[1] && st[2]===d[2];
+    o+=('  MATCH: '+(same?'yes':'NO')+'\n\n');
+    const row=predict(st,X);
+    o+=('  on the ORIGINAL data this stump scores '+acc(row)+'/10\n');
+    const ties=cs.filter((k,j)=>Math.abs(hs[j]-hmin)<1e-12);
+    if(new Set(row).size===1){
+      o+=('\n  Both sides carry the same class, so this stump predicts one\n');
+      o+=('  class EVERYWHERE. Round '+(i+1)+'\u2019s bag happened not to contain\n');
+      o+=('  enough of the other class to be worth splitting on. It looks\n');
+      o+=('  useless. Section 7 is about why it is not.\n');
+    } else if(ties.length>1){
+      o+=('\n  '+ties.length+' thresholds tie for lowest entropy here ('+
+          ties.map(v=>f(v,2)).join(', ')+');\n');
+      o+=('  the first one found is taken. The ties exist because this bag\n');
+      o+=('  has repeated x values with identical labels.\n');
+    } else {
+      o+=('\n  A single clear winner. The split puts as much label purity as\n');
+      o+=('  possible on each side, weighted by how many rows land there.\n');
+    }
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const i=getR()-1, xs=BAGS[i][0], ys=BAGS[i][1];
+    const st=bestStump(xs,ys)[1];
+    ctx.clearRect(0,0,w,h);
+    const L=56,R=w-30,T=46,B=h-40;
+    const Xp=v=>L+(R-L)*(v-0.02)/(1.06-0.02);
+    ctx.fillStyle=(st[1]>0?GRN:PINK); ctx.globalAlpha=0.10;
+    ctx.fillRect(L,T,Xp(st[0])-L,B-T);
+    ctx.fillStyle=(st[2]>0?GRN:PINK);
+    ctx.fillRect(Xp(st[0]),T,R-Xp(st[0]),B-T); ctx.globalAlpha=1;
+    ctx.strokeStyle=INK; ctx.lineWidth=2.4; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(Xp(st[0]),T); ctx.lineTo(Xp(st[0]),B); ctx.stroke();
+    ctx.setLineDash([]);
+    /* stack duplicates vertically */
+    const seen={};
+    for(let j=0;j<xs.length;j++){
+      const key=f(xs[j],2); seen[key]=(seen[key]||0)+1;
+      const y=B-16-(seen[key]-1)*24;
+      ctx.fillStyle=ys[j]>0?GRN:PINK;
+      ctx.beginPath(); ctx.arc(Xp(xs[j]),y,10,0,7); ctx.fill();
+      ctx.fillStyle='white'; ctx.font='bold 11px system-ui';
+      ctx.fillText(ys[j]>0?'+':'\u2212',Xp(xs[j])-3,y+4);
+    }
+    for(const v of [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0]){
+      ctx.fillStyle=DIM; ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(f(v,1),Xp(v)-8,B+16);
+    }
+    ctx.fillStyle=INK; ctx.font='bold 12px system-ui';
+    ctx.fillText('round '+(i+1)+'  \u2014  split at '+f(st[0],2)+
+                 '   (stacked circles are duplicated rows)',L,T-16);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-vote'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getM=makeSlider(host,{id:'m22m',label:'members included so far',
+      min:0,max:10,step:1,value:10},()=>{draw();});
+  const c=cv('vote',{w:820,h:200}); host.appendChild(c); host.appendChild(out);
+  function draw(){
+    const m=getM();
+    const idx=[]; for(let i=0;i<m;i++) idx.push(i);
+    const [sums,pred]=voteOf(idx);
+    let o='';
+    o+=('  rounds 1..'+m+' in the vote\n\n');
+    o+=('  x       '+X.map(v=>pad(f(v,1),5)).join('')+'\n');
+    o+=('  '+'-'.repeat(58)+'\n');
+    for(let i=0;i<m;i++)
+      o+=('  rnd '+rpad(i+1,4)+ROWS[i].map(v=>pad(v>0?'+1':'-1',5)).join('')+
+          '   '+acc(ROWS[i])+'/10'+(DEG.indexOf(i)>=0?'  *':'')+'\n');
+    o+=('  '+'-'.repeat(58)+'\n');
+    o+=('  sum     '+sums.map(v=>pad(v,5)).join('')+'\n');
+    o+=('  pred    '+pred.map(v=>pad(v===0?'tie':(v>0?'+1':'-1'),5)).join('')+'\n');
+    o+=('  truth   '+Y.map(v=>pad(v>0?'+1':'-1',5)).join('')+'\n\n');
+    const a=m?acc(pred):0, ties=sums.filter(v=>v===0).length;
+    o+=('  ensemble accuracy: '+a+'/10');
+    if(ties) o+=('   ('+ties+' tie'+(ties>1?'s':'')+', counted as wrong)');
+    o+='\n';
+    o+=('  best any single stump can do: '+BEST[0]+'/10\n\n');
+    if(m===0){
+      o+=('  No members yet. Drag the slider to add them one at a time.\n');
+    } else if(m===10){
+      o+=('  All ten in. The sum row is 2 2 2 -6 -6 -6 -6 2 2 2, exactly what\n');
+      o+=('  the deck prints, and the prediction matches the truth at every\n');
+      o+=('  single point.\n\n');
+      o+=('  10/10 \u2014 on data where NO member can score above '+BEST[0]+'/10, and\n');
+      o+=('  the average member scores 6.8. The shape of this data is not in\n');
+      o+=('  a stump\u2019s hypothesis space at all. A SUM of stumps can express\n');
+      o+=('  it. Averaging weak models does not only cancel noise; it\n');
+      o+=('  enlarges what the model can represent.\n');
+    } else {
+      o+=('  Partway there. Watch the accuracy as you add members \u2014 it does\n');
+      o+=('  NOT climb smoothly. The first five rounds are nearly the same\n');
+      o+=('  stump, so they add nothing to each other; the gain arrives when\n');
+      o+=('  round 6 brings a stump that disagrees with them.\n');
+    }
+    o+=('\n  * marks a member that predicts one class everywhere.');
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const m=getM();
+    ctx.clearRect(0,0,w,h);
+    const L=56,R=w-26,T=24,B=h-40;
+    const Xp=j=>L+(R-L)*(j+0.5)/10, Yp=v=>(T+B)/2-((B-T)/2)*v/10;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(L,T); ctx.lineTo(L,B); ctx.stroke();
+    ctx.strokeStyle=INK; ctx.lineWidth=1.6; ctx.beginPath();
+    ctx.moveTo(L,Yp(0)); ctx.lineTo(R,Yp(0)); ctx.stroke();
+    const idx=[]; for(let i=0;i<m;i++) idx.push(i);
+    const [sums,pred]=voteOf(idx);
+    const bw=(R-L)/10*0.55;
+    for(let j=0;j<10;j++){
+      const v=sums[j];
+      ctx.fillStyle=(v===0)?AMB:(v>0?GRN:PINK);
+      const y0=Yp(0), y1=Yp(v);
+      if(v===0){ ctx.fillRect(Xp(j)-bw/2,y0-2,bw,4); }
+      else ctx.fillRect(Xp(j)-bw/2,Math.min(y0,y1),bw,Math.abs(y1-y0));
+      const right=(m>0 && pred[j]===Y[j]);
+      ctx.fillStyle=right?GRN:(v===0?AMB:PINK);
+      ctx.font='bold 11px system-ui';
+      ctx.fillText(m===0?'':(right?'\u2713':'\u2717'),Xp(j)-4,B-4);
+      ctx.fillStyle=DIM; ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(f(X[j],1),Xp(j)-8,B+16);
+      if(v!==0){ ctx.fillStyle=INK; ctx.font='10px ui-monospace,monospace';
+        ctx.fillText(String(v),Xp(j)-6,y1+(v>0?-6:14)); }
+    }
+    ctx.fillStyle=INK; ctx.font='bold 12px system-ui';
+    ctx.fillText('vote total after '+m+' member'+(m===1?'':'s')+
+                 '  \u2014  '+(m?acc(pred):0)+'/10 correct',L,T-6);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-prune'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  const bar2=document.createElement('div'); bar2.className='btnrow';
+  host.appendChild(bar2); host.appendChild(out);
+  const on=new Array(10).fill(true);
+  const toggles=[];
+  function draw(){
+    const idx=[]; for(let i=0;i<10;i++) if(on[i]) idx.push(i);
+    const [sums,pred]=voteOf(idx);
+    const a=idx.length?acc(pred):0, ties=sums.filter(v=>v===0).length;
+    for(let i=0;i<10;i++){
+      toggles[i].textContent=(on[i]?'\u2713 ':'\u2717 ')+'rnd '+(i+1)+
+        ' ('+acc(ROWS[i])+'/10'+(DEG.indexOf(i)>=0?'*':'')+')';
+      toggles[i].style.opacity=on[i]?'1':'0.45';
+    }
+    let o='';
+    o+=('  members in: '+(idx.length?idx.map(i=>i+1).join(', '):'none')+
+        '   ('+idx.length+' of 10)\n\n');
+    o+=('  x       '+X.map(v=>pad(f(v,1),5)).join('')+'\n');
+    o+=('  sum     '+sums.map(v=>pad(v,5)).join('')+'\n');
+    o+=('  pred    '+pred.map(v=>pad(v===0?'tie':(v>0?'+1':'-1'),5)).join('')+'\n');
+    o+=('  truth   '+Y.map(v=>pad(v>0?'+1':'-1',5)).join('')+'\n');
+    o+=('          '+pred.map((v,i)=>pad(idx.length?(v===Y[i]?'':'X'):'',5)).join('')+'\n\n');
+    o+=('  ENSEMBLE: '+a+'/10');
+    if(ties) o+=('      ties: '+ties+'  (a tie has no majority, so it counts as wrong)');
+    o+='\n\n';
+    const full=acc(voteOf(null)[1]);
+    o+=('  for comparison, all ten members:   '+full+'/10\n');
+    o+=('  best any single stump can do:      '+BEST[0]+'/10\n\n');
+    const degOff=DEG.every(i=>!on[i]), degOn=DEG.every(i=>on[i]);
+    const othersOn=[0,2,3,4,5,6,7,8].every(i=>on[i]);
+    if(degOff && othersOn){
+      o+=('  *** THIS IS THE POINT OF THE UNIT ***\n\n');
+      o+=('  You dropped the two members that score worst on their own\n');
+      o+=('  (6/10 each, one class everywhere). Accuracy fell from '+full+
+          '/10 to '+a+'/10,\n  and six points became 4-4 TIES.\n\n');
+      o+=('  The remaining eight split cleanly into two camps of four, and\n');
+      o+=('  at the ends those camps cancel exactly. The two "useless"\n');
+      o+=('  members were breaking the deadlock all along.\n\n');
+      o+=('  A member\u2019s value inside an ensemble is not its own accuracy.\n');
+      o+=('  It is what it contributes that the others do not.\n');
+    } else if(idx.length===0){
+      o+=('  No members at all. Switch some back on.\n');
+    } else if(a>=full && idx.length<10){
+      o+=('  This subset does as well as the full ensemble. Not every member\n');
+      o+=('  is pulling its weight \u2014 but you cannot tell which ones from\n');
+      o+=('  their individual scores. Try switching off just rounds 2 and 10,\n');
+      o+=('  the two that look worst.\n');
+    } else if(ties>0){
+      o+=('  Ties appear when the members split evenly. With an EVEN number\n');
+      o+=('  of members that is always possible, which is why ensembles are\n');
+      o+=('  usually built with an odd count.\n');
+    } else {
+      o+=('  Keep going. The interesting experiment is to switch off rounds\n');
+      o+=('  2 and 10 \u2014 the two members with the WORST individual scores \u2014\n');
+      o+=('  and leave the other eight on.\n');
+    }
+    o+=('\n  * marks a member that predicts one class everywhere.');
+    out.textContent=o;
+  }
+  for(let i=0;i<10;i++){
+    toggles.push(mkbtn(bar2,'',()=>{on[i]=!on[i];draw();}));
+  }
+  const bar3=document.createElement('div'); bar3.className='btnrow';
+  host.insertBefore(bar3,out);
+  mkbtn(bar3,'all on',()=>{on.fill(true);draw();});
+  mkbtn(bar3,'drop the two weakest',()=>{on.fill(true);
+    for(const i of DEG) on[i]=false; draw();});
+  draw();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

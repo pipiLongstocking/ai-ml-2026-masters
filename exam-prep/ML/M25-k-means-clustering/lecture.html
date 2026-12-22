@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M25 — K-Means Clustering</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML M25<small>K-MEANS CLUSTERING</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">Learning with no answers</a>
+  <a href="#s2">Turning “group similar things” into J</a>
+  <a href="#s3">The E-step</a>
+  <a href="#s4">The M-step</a>
+  <a href="#s5">The worked example</a>
+  <a href="#s6">Why it always stops</a>
+  <a href="#s7">Where you start decides the answer</a>
+  <a href="#s8">Choosing K</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+<h2>Learning with no answers</h2>
+<p>Every method so far has had a column of answers beside the data. Take it
+away and you have <strong>unsupervised learning</strong>. The lecture frames
+the task in three lines: structured features in, similarity measured across
+those features, groups out.</p>
+<p>Nobody tells you what the groups should be, how many there are, or
+whether yours are right. Here are eight people — weight and blood glucose —
+and nothing else. Try to split them yourself before reading on.</p>
+<div class="demo" id="d-eyeball"></div>
+<p>Most people put the same two together. The rest of this unit is about
+making that instinct precise enough to compute.</p>
+</section>
+
+<section id="s2">
+<h2>Turning &ldquo;group similar things&rdquo; into \(J\)</h2>
+<p>To compute anything we need a number that scores a grouping. Give each
+cluster a <strong>centroid</strong> \(\boldsymbol\mu_k\) standing for the
+whole group, and let \(r_{nk}\) be 1 if point \(n\) belongs to cluster \(k\)
+and 0 otherwise. Then</p>
+<p>\[ J = \sum_{n=1}^{N}\sum_{k=1}^{K} r_{nk}\,\|\mathbf{x}_n - \boldsymbol\mu_k\|^2 \]</p>
+<p>Read it aloud and it says almost nothing clever: <em>for every point,
+measure how far it is from its own cluster's centre; add it all up.</em>
+Because \(r_{nk}\) is zero for every cluster the point does not belong to,
+the inner sum collapses to a single term.</p>
+<p>Drag the centroids and watch \(J\) respond.</p>
+<div class="demo" id="d-objective"></div>
+<p>\(J\) depends on two unknowns — where the centroids are, and who belongs
+to whom. Minimising over both at once is NP-hard. Minimising over either one
+alone is easy. That is the entire algorithm.</p>
+</section>
+
+<section id="s3">
+<h2>The E-step</h2>
+<p>Hold the centroids still. Which \(r_{nk}\) makes \(J\) smallest?</p>
+<p>Each point contributes its own term, and that term involves no other
+point. So minimise each separately — and a point's contribution is just its
+distance to whichever centroid it picks. Pick the nearest:</p>
+<p>\[ r_{nk} = \begin{cases} 1 & \text{if } k = \arg\min_j \|\mathbf{x}_n - \boldsymbol\mu_j\|^2 \\ 0 & \text{otherwise}\end{cases} \]</p>
+<p>That is not an approximation. Given the centroids, this is
+<em>exactly</em> the best assignment, found by looking at each point once.</p>
+<div class="demo" id="d-estep"></div>
+<p>The boundary between two centroids is the perpendicular bisector of the
+line joining them — always straight. That single fact explains most of what
+k-means can and cannot do.</p>
+</section>
+
+<section id="s4">
+<h2>The M-step</h2>
+<p>Now the other way round: hold the memberships still, and move each
+centroid wherever it does most good. Differentiate and set to zero:</p>
+<p>\[ \frac{\partial J}{\partial \boldsymbol\mu_k} = -2\sum_n r_{nk}(\mathbf{x}_n - \boldsymbol\mu_k) = 0
+\qquad\Longrightarrow\qquad
+\boldsymbol\mu_k = \frac{\sum_n r_{nk}\mathbf{x}_n}{\sum_n r_{nk}} \]</p>
+<p>The numerator adds the points belonging to \(k\); the denominator counts
+them. It is the <strong>mean</strong> — which is where the name comes from.</p>
+<p>Move a centroid away from the mean and watch what happens to \(J\).</p>
+<div class="demo" id="d-mstep"></div>
+<p>The mean is the point minimising the sum of <em>squared</em> distances —
+exactly what \(J\) asked for. Write \(J\) with absolute distances and this
+step would return the median instead. The objective picks the
+representative; you do not choose them independently.</p>
+</section>
+
+<section id="s5">
+<h2>The worked example</h2>
+<p>Eight candidates, \(K=2\), candidates 1 and 2 as the starting centroids.
+Step through it and check every distance against the slide.</p>
+<div class="demo" id="d-run"></div>
+<p>Two iterations: the first produces the clustering, the second confirms
+nothing changes. You always need that confirming pass — you cannot know you
+have converged until a sweep moves nothing.</p>
+<p>One trap when reading the slides: they write candidate 3 as
+\((60, 168)\) — weight first — but candidate 8 as \((183, 84)\) — glucose
+first — and the second iteration switches to glucose-first throughout. The
+arithmetic survives, because squared distance adds the two coordinates and
+addition does not care about order. But pin down which coordinate is which
+before you start subtracting.</p>
+</section>
+
+<section id="s6">
+<h2>Why it always stops</h2>
+<p>Two facts settle it. <strong>\(J\) never increases:</strong> both steps
+minimise the same \(J\), each over its own variable. <strong>There are
+finitely many assignments:</strong> at most \(K^N\), and \(J\) strictly
+falls whenever the assignment changes, so none is visited twice.</p>
+<p>Watch both halves of every sweep.</p>
+<div class="demo" id="d-monotone"></div>
+<p>So k-means <em>always</em> converges, in finite steps, with no learning
+rate to tune. What it does not promise is the <em>best</em> answer: it finds
+a local minimum, and which one depends entirely on where it started.</p>
+</section>
+
+<section id="s7">
+<h2>Where you start decides the answer</h2>
+<p>The lecture gives two whole slides to &ldquo;Importance of Choosing
+Initial Centroids&rdquo;. Its own example cannot show the problem: all 28
+possible pairs of starting points converge to the same answer, which is also
+the best of all 127 possible partitions.</p>
+<p>So here is a dataset that can. Three blobs of 60, two of them close
+together. Press the button repeatedly and watch where it lands.</p>
+<div class="demo" id="d-init"></div>
+<p>The common failure is not random flailing: it swallows the near pair into
+one cluster of 120 and spends its two spare centroids splitting the far blob
+in half. Fully converged — no step can improve it. That is what a local
+minimum looks like.</p>
+</section>
+
+<section id="s8">
+<h2>Choosing K</h2>
+<p>SSE falls every time you add a cluster, and must: any \(K\)-cluster
+solution becomes a \((K{+}1)\)-cluster one by splitting a cluster, which
+cannot increase the total. At \(K = N\) every point is its own centroid and
+the SSE is zero.</p>
+<p>So SSE alone can never choose \(K\) — asked for the lowest, it always
+answers \(N\).</p>
+<div class="demo" id="d-k"></div>
+<p>The usual compromise is the <strong>elbow</strong>: look for where the
+curve stops falling steeply. It is a judgement call, not a calculation, and
+sometimes there is no visible elbow at all.</p>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {s:"s1", t:"No answer column. Just points, and the instinct that some belong together."},
+ {s:"s2", t:"J = total squared distance from each point to its own centre. That is all."},
+ {s:"s3", t:"Fix the centres, pick the nearest for each point. Exactly optimal, one pass."},
+ {s:"s4", t:"Fix the memberships, move each centre to the mean. Also exactly optimal."},
+ {s:"s5", t:"Eight candidates, two iterations, and every distance checked against the slide."},
+ {s:"s6", t:"Neither step can raise J, and assignments are finite. So it always stops."},
+ {s:"s7", t:"Always stops is not always right. A quarter of starts find a worse answer."},
+ {s:"s8", t:"SSE always falls as K rises, so SSE alone can never choose K."}
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+function cv(name,o){o=o||{};const c=document.createElement('canvas');
+  c.width=o.w||820;c.height=o.h||300;c.style.width='100%';
+  c.style.maxWidth=(o.w||820)+'px';c.style.display='block';
+  c.style.margin='10px auto';c.dataset.demo=name;return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(){}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+
+const WT=[72,56,60,68,72,77,70,84];
+const GL=[185,170,168,179,182,188,180,183];
+const PTS=WT.map((w,i)=>[w,GL[i]]);
+const NN=8;
+const NAMES=['1','2','3','4','5','6','7','8'];
+const CCOL=[BLU,AMB,GRN,VIO];
+
+function d2(a,b){const dx=a[0]-b[0],dy=a[1]-b[1];return dx*dx+dy*dy;}
+function eStep(pts,cen){return pts.map(p=>{
+  let bi=0,bv=Infinity;
+  for(let k=0;k<cen.length;k++){const v=d2(p,cen[k]);if(v<bv){bv=v;bi=k;}}
+  return bi;});}
+function mStep(pts,lbl,K,cen){const out=[];
+  for(let k=0;k<K;k++){
+    const m=pts.filter((p,i)=>lbl[i]===k);
+    if(!m.length){out.push(cen[k].slice());continue;}
+    out.push([m.reduce((a,p)=>a+p[0],0)/m.length,
+              m.reduce((a,p)=>a+p[1],0)/m.length]);}
+  return out;}
+function Jof(pts,lbl,cen){let s=0;
+  for(let i=0;i<pts.length;i++)s+=d2(pts[i],cen[lbl[i]]);return s;}
+function kmeans(pts,init,iters){iters=iters||300;
+  let cen=init.map(c=>c.slice()); const K=cen.length; const hist=[];
+  for(let t=0;t<iters;t++){
+    const lbl=eStep(pts,cen);
+    const Je=Jof(pts,lbl,cen);
+    const nc=mStep(pts,lbl,K,cen);
+    const Jm=Jof(pts,lbl,nc);
+    hist.push({lbl:lbl,before:cen,cen:nc,Je:Je,Jm:Jm});
+    let same=true;
+    for(let k=0;k<K;k++)
+      if(Math.abs(nc[k][0]-cen[k][0])>1e-12||Math.abs(nc[k][1]-cen[k][1])>1e-12)same=false;
+    cen=nc;
+    if(same)break;}
+  return hist;}
+function grp(lbl,K){const o=[];
+  for(let k=0;k<K;k++)o.push('{'+NAMES.filter((n,i)=>lbl[i]===k).join(',')+'}');
+  return o;}
+
+// a simple seeded generator so the page and the companion agree
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rnd){let u=0,v=0;
+  while(!u)u=rnd(); while(!v)v=rnd();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function blobs(seed){const rnd=mulberry(seed||1);const out=[];
+  for(const c of [[0,0],[1.6,0],[9,0]])
+    for(let i=0;i<60;i++)out.push([c[0]+0.33*gauss(rnd),c[1]+0.33*gauss(rnd)]);
+  return out;}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-eyeball'); if(!host)return;
+  const c=cv('eyeball',{w:820,h:330}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  const bl=document.createElement('div'); bl.style.textAlign='center';
+  host.appendChild(bl);
+  let show=0, api=null;
+  mkbtn(bl,'just the points',function(){show=0; if(api)api.redraw();});
+  mkbtn(bl,'what k-means finds',function(){show=1; if(api)api.redraw();});
+  mkbtn(bl,'the distances it used',function(){show=2; if(api)api.redraw();});
+  host.appendChild(out);
+  const H=kmeans(PTS,[PTS[0].slice(),PTS[1].slice()]);
+  const LBL=H[H.length-1].lbl, CEN=H[H.length-1].cen;
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const x0=w*0.10,x1=w*0.95,yb=h*0.84,yt=h*0.10;
+    const lox=52,hix=89,loy=164,hiy=192;
+    const X=v=>x0+(x1-x0)*(v-lox)/(hix-lox);
+    const Y=v=>yb-(yb-yt)*(v-loy)/(hiy-loy);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    for(let v=55;v<=85;v+=5){ctx.fillText(v,X(v),yb+16);}
+    ctx.textAlign='right';
+    for(let v=165;v<=190;v+=5){ctx.fillText(v,x0-6,Y(v)+4);}
+    ctx.textAlign='center'; ctx.fillText('weight',w*0.53,h*0.97);
+    ctx.save();ctx.translate(w*0.025,h*0.46);ctx.rotate(-Math.PI/2);
+    ctx.fillText('glucose level',0,0);ctx.restore();
+    if(show===2){
+      for(let i=0;i<NN;i++){
+        ctx.strokeStyle=CCOL[LBL[i]]; ctx.lineWidth=1.1; ctx.globalAlpha=0.6;
+        ctx.beginPath(); ctx.moveTo(X(PTS[i][0]),Y(PTS[i][1]));
+        ctx.lineTo(X(CEN[LBL[i]][0]),Y(CEN[LBL[i]][1])); ctx.stroke();
+        ctx.globalAlpha=1;}
+    }
+    for(let i=0;i<NN;i++){
+      ctx.fillStyle = show===0?DIM:CCOL[LBL[i]];
+      ctx.beginPath(); ctx.arc(X(PTS[i][0]),Y(PTS[i][1]),7,0,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='11px ui-sans-serif,system-ui';
+      ctx.textAlign='left';
+      ctx.fillText(NAMES[i],X(PTS[i][0])+10,Y(PTS[i][1])-7);}
+    if(show>0){
+      for(let k=0;k<2;k++){
+        ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+        const cx=X(CEN[k][0]),cy=Y(CEN[k][1]);
+        ctx.beginPath();ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+        ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8);ctx.stroke();
+        ctx.lineWidth=1;}
+    }
+    let o='';
+    if(show===0){
+      o+='Eight people. Weight and blood glucose. No labels.\n\n';
+      o+='  '+rpad('candidate',11)+pad('weight',8)+pad('glucose',9)+'\n';
+      o+='  '+'-'.repeat(28)+'\n';
+      for(let i=0;i<NN;i++)
+        o+='  '+rpad(NAMES[i],11)+pad(WT[i],8)+pad(GL[i],9)+'\n';
+      o+='\n  Which ones belong together? There is no answer key.\n';
+      o+='  Decide for yourself, then press the next button.\n';
+    } else {
+      const g=grp(LBL,2);
+      o+='k-means with K = 2, started from candidates 1 and 2:\n\n';
+      o+='  C1 = '+g[0]+'   centroid ('+CEN[0][0].toFixed(2)+', '
+        +CEN[0][1].toFixed(2)+')\n';
+      o+='  C2 = '+g[1]+'   centroid ('+CEN[1][0].toFixed(2)+', '
+        +CEN[1][1].toFixed(2)+')\n\n';
+      o+='  J = '+Jof(PTS,LBL,CEN).toFixed(2)+'   reached in '+H.length
+        +' iterations\n\n';
+      if(show===2){
+        o+='  '+rpad('candidate',11)+pad('d2 to its centre',19)+'\n';
+        o+='  '+'-'.repeat(30)+'\n';
+        for(let i=0;i<NN;i++)
+          o+='  '+rpad(NAMES[i],11)+pad(d2(PTS[i],CEN[LBL[i]]).toFixed(2),19)+'\n';
+        o+='  '+'-'.repeat(30)+'\n';
+        o+='  '+rpad('total J',11)+pad(Jof(PTS,LBL,CEN).toFixed(2),19)+'\n\n';
+        o+='  Every line drawn above is one term of J. That sum IS the\n';
+        o+='  objective -- there is nothing else in it.\n';
+      } else {
+        o+='  Two groups, six and two. Nothing in J rewards equal sizes;\n';
+        o+='  it minimises total squared distance and takes whatever\n';
+        o+='  split does that.\n';
+      }
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-objective'); if(!host)return;
+  const c=cv('objective',{w:820,h:330}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const g1=makeSlider(host,{id:'ob-x',label:'centroid 1 weight',
+    min:54,max:88,step:1,value:74},()=>{if(api)api.redraw();});
+  const g2=makeSlider(host,{id:'ob-y',label:'centroid 1 glucose',
+    min:165,max:191,step:1,value:183},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  const BEST=kmeans(PTS,[PTS[0].slice(),PTS[1].slice()]);
+  const BCEN=BEST[BEST.length-1].cen, BJ=Jof(PTS,BEST[BEST.length-1].lbl,BCEN);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const cen=[[g1(),g2()],BCEN[1].slice()];
+    const lbl=eStep(PTS,cen);
+    const J=Jof(PTS,lbl,cen);
+    const x0=w*0.10,x1=w*0.95,yb=h*0.84,yt=h*0.10;
+    const lox=52,hix=89,loy=164,hiy=192;
+    const X=v=>x0+(x1-x0)*(v-lox)/(hix-lox);
+    const Y=v=>yb-(yb-yt)*(v-loy)/(hiy-loy);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    for(let i=0;i<NN;i++){
+      ctx.strokeStyle=CCOL[lbl[i]]; ctx.lineWidth=1.4; ctx.globalAlpha=0.65;
+      ctx.beginPath(); ctx.moveTo(X(PTS[i][0]),Y(PTS[i][1]));
+      ctx.lineTo(X(cen[lbl[i]][0]),Y(cen[lbl[i]][1])); ctx.stroke();
+      ctx.globalAlpha=1; ctx.lineWidth=1;
+      ctx.fillStyle=CCOL[lbl[i]];
+      ctx.beginPath(); ctx.arc(X(PTS[i][0]),Y(PTS[i][1]),7,0,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='11px ui-sans-serif,system-ui';
+      ctx.textAlign='left'; ctx.fillText(NAMES[i],X(PTS[i][0])+10,Y(PTS[i][1])-7);}
+    for(let k=0;k<2;k++){
+      ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+      const cx=X(cen[k][0]),cy=Y(cen[k][1]);
+      ctx.beginPath();ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+      ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8);ctx.stroke();ctx.lineWidth=1;}
+    // the best position, marked
+    ctx.strokeStyle=GRN; ctx.setLineDash([3,3]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.arc(X(BCEN[0][0]),Y(BCEN[0][1]),13,0,7); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth=1;
+    ctx.fillStyle=GRN; ctx.font='10px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('best spot',X(BCEN[0][0]),Y(BCEN[0][1])-18);
+    let o='';
+    o+='centroid 1 at ('+cen[0][0].toFixed(0)+', '+cen[0][1].toFixed(0)+')';
+    o+='   centroid 2 held at ('+cen[1][0].toFixed(0)+', '+cen[1][1].toFixed(0)+')\n\n';
+    o+='  J = '+J.toFixed(2)+'\n';
+    o+='  best possible J for this data = '+BJ.toFixed(2)+'\n';
+    o+='  you are '+(J-BJ).toFixed(2)+' above it.\n\n';
+    const g=grp(lbl,2);
+    o+='  C1 = '+g[0]+'\n  C2 = '+g[1]+'\n\n';
+    if(Math.abs(J-BJ)<0.6){
+      o+='  *** THAT IS THE MINIMUM ***\n';
+      o+='  Every line is as short as it can be made. Note that J is a\n';
+      o+='  SUM over points -- no single point has a veto, and the best\n';
+      o+='  spot is a compromise none of them sits on.\n';
+    } else if(g[0]==='{}'||g[1]==='{}'){
+      o+='  One cluster is EMPTY -- every point is nearer the other\n';
+      o+='  centroid. The M-step would have no points to average: a\n';
+      o+='  division by zero. Real implementations need a rule for this.\n';
+    } else {
+      o+='  Drag toward the dashed circle and watch J fall. Notice the\n';
+      o+='  memberships SNAP as you cross a boundary: J is continuous in\n';
+      o+='  the centroid position but the assignment is not.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-estep'); if(!host)return;
+  const c=cv('estep',{w:820,h:340}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getK=makeSlider(host,{id:'es-k',label:'how many centroids',
+    min:2,max:4,step:1,value:2},()=>{if(api)api.redraw();});
+  const getA=makeSlider(host,{id:'es-a',label:'move centroid 2 (weight)',
+    min:54,max:88,step:1,value:58},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const K=getK();
+    const base=[[73.83,182.83],[getA(),169],[62,186],[82,172]];
+    const cen=base.slice(0,K);
+    const lbl=eStep(PTS,cen);
+    const x0=w*0.10,x1=w*0.95,yb=h*0.84,yt=h*0.09;
+    const lox=52,hix=89,loy=164,hiy=192;
+    const X=v=>x0+(x1-x0)*(v-lox)/(hix-lox);
+    const Y=v=>yb-(yb-yt)*(v-loy)/(hiy-loy);
+    // paint the decision regions -- this is what makes the point
+    const step=5;
+    for(let px=x0;px<x1;px+=step)for(let py=yt;py<yb;py+=step){
+      const wv=lox+(hix-lox)*(px-x0)/(x1-x0);
+      const gv=loy+(hiy-loy)*(yb-py)/(yb-yt);
+      let bi=0,bv=Infinity;
+      for(let k=0;k<K;k++){const v=d2([wv,gv],cen[k]);if(v<bv){bv=v;bi=k;}}
+      ctx.fillStyle=CCOL[bi]; ctx.globalAlpha=0.13;
+      ctx.fillRect(px,py,step,step);
+    }
+    ctx.globalAlpha=1;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    for(let i=0;i<NN;i++){
+      ctx.fillStyle=CCOL[lbl[i]];
+      ctx.beginPath(); ctx.arc(X(PTS[i][0]),Y(PTS[i][1]),7,0,7); ctx.fill();
+      ctx.strokeStyle='white'; ctx.lineWidth=1.4; ctx.stroke(); ctx.lineWidth=1;
+      ctx.fillStyle=INK; ctx.font='11px ui-sans-serif,system-ui';
+      ctx.textAlign='left'; ctx.fillText(NAMES[i],X(PTS[i][0])+10,Y(PTS[i][1])-7);}
+    for(let k=0;k<K;k++){
+      ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+      const cx=X(cen[k][0]),cy=Y(cen[k][1]);
+      ctx.beginPath();ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+      ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8);ctx.stroke();ctx.lineWidth=1;}
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('shaded = the region assigned to each centroid',w*0.53,h*0.96);
+    let o='';
+    o+='K = '+K+'   centroid 2 at weight '+getA().toFixed(0)+'\n\n';
+    o+='  '+rpad('candidate',11);
+    for(let k=0;k<K;k++)o+=pad('d2 to C'+(k+1),13);
+    o+=pad('goes',7)+'\n';
+    o+='  '+'-'.repeat(11+13*K+7)+'\n';
+    for(let i=0;i<NN;i++){
+      o+='  '+rpad(NAMES[i]+' ('+WT[i]+','+GL[i]+')',11);
+      for(let k=0;k<K;k++)o+=pad(d2(PTS[i],cen[k]).toFixed(1),13);
+      o+=pad('C'+(lbl[i]+1),7)+'\n';}
+    o+='\n';
+    const g=grp(lbl,K);
+    for(let k=0;k<K;k++)o+='  C'+(k+1)+' = '+g[k]+'\n';
+    o+='\n  J = '+Jof(PTS,lbl,cen).toFixed(2)+'\n\n';
+    const empty=g.filter(s=>s==='{}').length;
+    if(empty){
+      o+='  '+empty+' cluster(s) EMPTY: no point has that centroid as its\n';
+      o+='  nearest. Ask for K clusters and you can still get fewer.\n';
+    } else {
+      o+='  Every boundary in the picture is STRAIGHT -- the perpendicular\n';
+      o+='  bisector of the line joining two centroids, because the test is\n';
+      o+='  simply "which is nearer". That single fact is why k-means can\n';
+      o+='  only carve out straight-sided regions, and why it fails on\n';
+      o+='  clusters shaped like rings or stripes however well you start it.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mstep'); if(!host)return;
+  const c=cv('mstep',{w:820,h:320}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getD=makeSlider(host,{id:'ms-d',label:'move centroid 1 off the mean (weight)',
+    min:-18,max:18,step:1,value:8},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  // fix the memberships at the converged answer; only the centroid moves
+  const H=kmeans(PTS,[PTS[0].slice(),PTS[1].slice()]);
+  const LBL=H[H.length-1].lbl;
+  const MEAN=mStep(PTS,LBL,2,[[0,0],[0,0]]);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const off=getD();
+    const cen=[[MEAN[0][0]+off,MEAN[0][1]],MEAN[1].slice()];
+    const J=Jof(PTS,LBL,cen);
+    const J0=Jof(PTS,LBL,MEAN);
+    const x0=w*0.08,x1=w*0.58,yb=h*0.80,yt=h*0.10;
+    const lox=52,hix=89,loy=164,hiy=192;
+    const X=v=>x0+(x1-x0)*(v-lox)/(hix-lox);
+    const Y=v=>yb-(yb-yt)*(v-loy)/(hiy-loy);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    for(let i=0;i<NN;i++){
+      ctx.strokeStyle=CCOL[LBL[i]]; ctx.globalAlpha=0.6;
+      ctx.beginPath(); ctx.moveTo(X(PTS[i][0]),Y(PTS[i][1]));
+      ctx.lineTo(X(cen[LBL[i]][0]),Y(cen[LBL[i]][1])); ctx.stroke();
+      ctx.globalAlpha=1;
+      ctx.fillStyle=CCOL[LBL[i]];
+      ctx.beginPath(); ctx.arc(X(PTS[i][0]),Y(PTS[i][1]),6,0,7); ctx.fill();}
+    for(let k=0;k<2;k++){
+      ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+      const cx=X(cen[k][0]),cy=Y(cen[k][1]);
+      ctx.beginPath();ctx.moveTo(cx-7,cy-7);ctx.lineTo(cx+7,cy+7);
+      ctx.moveTo(cx+7,cy-7);ctx.lineTo(cx-7,cy+7);ctx.stroke();ctx.lineWidth=1;}
+    ctx.strokeStyle=GRN; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.arc(X(MEAN[0][0]),Y(MEAN[0][1]),12,0,7); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='10px ui-sans-serif,system-ui';
+    ctx.textAlign='center'; ctx.fillText('the mean',X(MEAN[0][0]),Y(MEAN[0][1])-16);
+    // right panel: J as the centroid slides
+    const px0=w*0.66,px1=w*0.97,pyb=h*0.80,pyt=h*0.12;
+    let jmax=0; const curve=[];
+    for(let o2=-18;o2<=18;o2+=0.5){
+      const v=Jof(PTS,LBL,[[MEAN[0][0]+o2,MEAN[0][1]],MEAN[1]]);
+      curve.push([o2,v]); if(v>jmax)jmax=v;}
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(px0,pyb);ctx.lineTo(px1,pyb);ctx.moveTo(px0,pyb);ctx.lineTo(px0,pyt);ctx.stroke();
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.2; ctx.beginPath();
+    curve.forEach((q,i)=>{const xx=px0+(px1-px0)*(q[0]+18)/36;
+      const yy=pyb-(pyb-pyt)*q[1]/jmax;
+      if(i===0)ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);});
+    ctx.stroke(); ctx.lineWidth=1;
+    const cx2=px0+(px1-px0)*(off+18)/36, cy2=pyb-(pyb-pyt)*J/jmax;
+    ctx.fillStyle=AMB; ctx.beginPath(); ctx.arc(cx2,cy2,6,0,7); ctx.fill();
+    const mx=px0+(px1-px0)*0.5, my=pyb-(pyb-pyt)*J0/jmax;
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(mx,my,5,0,7); ctx.fill();
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('J as centroid 1 slides',(px0+px1)/2,h*0.90);
+    ctx.fillText('(memberships held fixed)',(px0+px1)/2,h*0.96);
+    let o='';
+    o+='centroid 1 moved '+(off>0?'+':'')+off.toFixed(0)
+      +' in weight, away from the mean\n\n';
+    o+='  the mean of C1 = ('+MEAN[0][0].toFixed(2)+', '+MEAN[0][1].toFixed(2)+')\n';
+    o+='  centroid now at ('+cen[0][0].toFixed(2)+', '+cen[0][1].toFixed(2)+')\n\n';
+    o+='  J at the mean   = '+J0.toFixed(2)+'\n';
+    o+='  J where you are = '+J.toFixed(2)+'\n';
+    o+='  difference      = +'+(J-J0).toFixed(2)+'\n\n';
+    if(Math.abs(off)<0.5){
+      o+='  *** THE MEAN IS THE MINIMUM ***\n';
+      o+='  Move it ANY distance in EITHER direction and J rises. That is\n';
+      o+='  the whole content of the M-step: the mean is the point that\n';
+      o+='  minimises the sum of SQUARED distances to a fixed set.\n\n';
+      o+='  Had J used absolute distances instead, this step would return\n';
+      o+='  the MEDIAN. The objective picks the representative -- you do\n';
+      o+='  not get to choose them independently.\n';
+    } else {
+      const n=NN;
+      o+='  Shifting by d raises J by exactly n*d^2, where n is the\n';
+      o+='  cluster size. Check: n = '+LBL.filter(v=>v===0).length
+        +', d = '+off.toFixed(0)+', so n*d^2 = '
+        +(LBL.filter(v=>v===0).length*off*off).toFixed(2)+'.\n';
+      o+='  The curve on the right is that parabola. It has ONE minimum,\n';
+      o+='  and it sits at the mean.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-run'); if(!host)return;
+  const c=cv('run',{w:820,h:330}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getS=makeSlider(host,{id:'rn-s',label:'step  (0 start, 1 E, 2 M, 3 confirm)',
+    min:0,max:3,step:1,value:1},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  const H=kmeans(PTS,[PTS[0].slice(),PTS[1].slice()]);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const S=getS();
+    let cen,lbl,shown;
+    if(S===0){cen=[PTS[0].slice(),PTS[1].slice()];lbl=null;shown=false;}
+    else if(S===1){cen=[PTS[0].slice(),PTS[1].slice()];lbl=H[0].lbl;shown=true;}
+    else if(S===2){cen=H[0].cen;lbl=H[0].lbl;shown=true;}
+    else {cen=H[0].cen;lbl=H[1].lbl;shown=true;}
+    const x0=w*0.10,x1=w*0.95,yb=h*0.84,yt=h*0.09;
+    const lox=52,hix=89,loy=164,hiy=192;
+    const X=v=>x0+(x1-x0)*(v-lox)/(hix-lox);
+    const Y=v=>yb-(yb-yt)*(v-loy)/(hiy-loy);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    if(shown)for(let i=0;i<NN;i++){
+      ctx.strokeStyle=CCOL[lbl[i]]; ctx.globalAlpha=0.55;
+      ctx.beginPath(); ctx.moveTo(X(PTS[i][0]),Y(PTS[i][1]));
+      ctx.lineTo(X(cen[lbl[i]][0]),Y(cen[lbl[i]][1])); ctx.stroke();
+      ctx.globalAlpha=1;}
+    for(let i=0;i<NN;i++){
+      ctx.fillStyle = shown?CCOL[lbl[i]]:DIM;
+      ctx.beginPath(); ctx.arc(X(PTS[i][0]),Y(PTS[i][1]),7,0,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='11px ui-sans-serif,system-ui';
+      ctx.textAlign='left'; ctx.fillText(NAMES[i],X(PTS[i][0])+10,Y(PTS[i][1])-7);}
+    for(let k=0;k<2;k++){
+      ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+      const cx=X(cen[k][0]),cy=Y(cen[k][1]);
+      ctx.beginPath();ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+      ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8);ctx.stroke();ctx.lineWidth=1;}
+    const TT=['start: candidates 1 and 2 as the centroids',
+              'iteration 1, E-step: assign to the nearest',
+              'iteration 1, M-step: move to the means',
+              'iteration 2, E-step: nothing moves -- converged'];
+    ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui';
+    ctx.textAlign='left'; ctx.fillText(TT[S],x0,h*0.05);
+    let o='';
+    if(S===0){
+      o+='The two starting centroids are just two of the data points:\n';
+      o+='  mu1 = candidate 1 = (72, 185)\n';
+      o+='  mu2 = candidate 2 = (56, 170)\n\n';
+      o+='  Nothing has been assigned yet. Drag the slider to run it.\n';
+    } else if(S===1){
+      o+='E-STEP: squared distance from every point to both centroids.\n';
+      o+='Squared -- never take the root. It costs time and cannot change\n';
+      o+='which centroid is nearest.\n\n';
+      o+='  '+rpad('candidate',13)+pad('d2 to mu1',22)+pad('d2 to mu2',22)
+        +pad('goes',7)+'\n';
+      o+='  '+'-'.repeat(64)+'\n';
+      for(let i=0;i<NN;i++){
+        const a=d2(PTS[i],cen[0]),b=d2(PTS[i],cen[1]);
+        const sa=Math.abs(PTS[i][0]-cen[0][0]).toFixed(0)+'^2+'
+                +Math.abs(PTS[i][1]-cen[0][1]).toFixed(0)+'^2 = '+pad(a.toFixed(0),4);
+        const sb=Math.abs(PTS[i][0]-cen[1][0]).toFixed(0)+'^2+'
+                +Math.abs(PTS[i][1]-cen[1][1]).toFixed(0)+'^2 = '+pad(b.toFixed(0),4);
+        o+='  '+rpad(NAMES[i]+' ('+WT[i]+','+GL[i]+')',13)+pad(sa,22)+pad(sb,22)
+          +pad('C'+(lbl[i]+1),7)+'\n';}
+      const g=grp(lbl,2);
+      o+='\n  C1 = '+g[0]+'   C2 = '+g[1]+'\n';
+      o+='  the slide says C1{1,4,5,6,7,8} and C2{2,3}\n\n';
+      o+='  Every comparison is lopsided -- the nearer centroid is 3x to\n';
+      o+='  20x closer. This data separates cleanly.\n';
+    } else if(S===2){
+      o+='M-STEP: each centroid moves to the mean of its members.\n\n';
+      const m0=[0,3,4,5,6,7], m1=[1,2];
+      o+='  mu1 = ( ['+m0.map(i=>WT[i]).join('+')+'] / 6 ,\n';
+      o+='          ['+m0.map(i=>GL[i]).join('+')+'] / 6 )\n';
+      o+='      = ( '+(m0.reduce((a,i)=>a+WT[i],0))+'/6 , '
+        +(m0.reduce((a,i)=>a+GL[i],0))+'/6 ) = ('
+        +cen[0][0].toFixed(2)+', '+cen[0][1].toFixed(2)+')\n\n';
+      o+='  mu2 = ( ['+m1.map(i=>WT[i]).join('+')+'] / 2 , ['
+        +m1.map(i=>GL[i]).join('+')+'] / 2 ) = ('
+        +cen[1][0].toFixed(0)+', '+cen[1][1].toFixed(0)+')\n\n';
+      o+='  the slide says (73.83, 182.83) and (58, 169)\n\n';
+      o+='  J = '+Jof(PTS,lbl,cen).toFixed(2)+'\n';
+    } else {
+      o+='ITERATION 2, E-STEP: redo every distance against the new centroids.\n\n';
+      o+='  '+rpad('candidate',13)+pad('d2 to mu1',14)+pad('d2 to mu2',14)
+        +pad('goes',7)+pad('before',9)+'\n';
+      o+='  '+'-'.repeat(57)+'\n';
+      for(let i=0;i<NN;i++){
+        o+='  '+rpad(NAMES[i]+' ('+WT[i]+','+GL[i]+')',13)
+          +pad(d2(PTS[i],cen[0]).toFixed(2),14)
+          +pad(d2(PTS[i],cen[1]).toFixed(2),14)
+          +pad('C'+(lbl[i]+1),7)+pad('C'+(H[0].lbl[i]+1),9)+'\n';}
+      let moved=0; for(let i=0;i<NN;i++)if(lbl[i]!==H[0].lbl[i])moved++;
+      o+='\n  points that changed cluster: '+moved+'\n\n';
+      if(moved===0){
+        o+='  *** CONVERGED ***  The assignment is identical, so the means\n';
+        o+='  will be identical, so nothing will ever move again.\n\n';
+        o+='  ANSWER: 2 iterations. The first produces the clustering; the\n';
+        o+='  second confirms it. You always need that confirming pass --\n';
+        o+='  you cannot know you have converged until a sweep moves nothing.\n\n';
+        o+='  final J = '+Jof(PTS,lbl,cen).toFixed(2)+'\n';
+      }
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-monotone'); if(!host)return;
+  const c=cv('monotone',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  const bl=document.createElement('div'); bl.style.textAlign='center';
+  host.appendChild(bl);
+  let seed=1, api=null;
+  mkbtn(bl,'try another random start',function(){seed=(seed*7+13)%9973; if(api)api.redraw();});
+  host.appendChild(out);
+  const P=blobs(4);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const rnd=mulberry(seed);
+    const idx=[]; while(idx.length<3){const j=Math.floor(rnd()*P.length);
+      if(idx.indexOf(j)<0)idx.push(j);}
+    const H=kmeans(P,idx.map(i=>P[i].slice()));
+    // build the half-step series: J after E, J after M, alternating
+    const xs=[],ys=[],kind=[];
+    for(let t=0;t<H.length;t++){
+      xs.push(t+0.0); ys.push(H[t].Je); kind.push('E');
+      xs.push(t+0.5); ys.push(H[t].Jm); kind.push('M');}
+    const jmax=Math.max.apply(null,ys), jmin=Math.min.apply(null,ys);
+    const x0=w*0.10,x1=w*0.95,yb=h*0.78,yt=h*0.13;
+    const X=i=>x0+(x1-x0)*i/Math.max(1,ys.length-1);
+    const Y=v=>yb-(yb-yt)*(v-jmin*0.9)/(jmax-jmin*0.9+1e-9);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.4; ctx.beginPath();
+    for(let i=0;i<ys.length;i++){const xx=X(i),yy=Y(ys[i]);
+      if(i===0)ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);}
+    ctx.stroke(); ctx.lineWidth=1;
+    for(let i=0;i<ys.length;i++){
+      ctx.fillStyle = kind[i]==='E'?AMB:GRN;
+      ctx.beginPath(); ctx.arc(X(i),Y(ys[i]),5,0,7); ctx.fill();}
+    ctx.fillStyle=AMB; ctx.font='bold 12px ui-sans-serif,system-ui';
+    ctx.textAlign='left'; ctx.fillText('after an E-step',x0+10,yt+2);
+    ctx.fillStyle=GRN; ctx.fillText('after an M-step',x0+10,yt+20);
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+    ctx.textAlign='center'; ctx.fillText('half-step',w*0.53,h*0.92);
+    ctx.save();ctx.translate(w*0.028,h*0.45);ctx.rotate(-Math.PI/2);
+    ctx.fillText('J',0,0);ctx.restore();
+    let o='';
+    o+='a random start on 180 points, K = 3\n\n';
+    o+='  '+rpad('sweep',8)+pad('J after E',14)+pad('J after M',14)
+      +pad('moved',9)+'\n';
+    o+='  '+'-'.repeat(45)+'\n';
+    let bad=0, prev=Infinity, prevLbl=null;
+    for(let t=0;t<H.length;t++){
+      let moved=0;
+      if(prevLbl)for(let i=0;i<P.length;i++)if(H[t].lbl[i]!==prevLbl[i])moved++;
+      prevLbl=H[t].lbl;
+      if(H[t].Je>prev+1e-9)bad++;
+      if(H[t].Jm>H[t].Je+1e-9)bad++;
+      prev=H[t].Jm;
+      o+='  '+rpad(t+1,8)+pad(H[t].Je.toFixed(3),14)+pad(H[t].Jm.toFixed(3),14)
+        +pad(t===0?'--':moved,9)+'\n';}
+    o+='\n  half-steps where J ROSE: '+bad+'\n\n';
+    if(bad===0){
+      o+='  Never. Not once, from any start. The E-step gives every point\n';
+      o+='  the best centroid available, so it cannot raise J. The M-step\n';
+      o+='  puts every centroid at the mean, which minimises squared\n';
+      o+='  distance to a fixed set, so it cannot raise J either.\n\n';
+      o+='  J >= 0 and there are finitely many assignments, so k-means\n';
+      o+='  ALWAYS terminates -- no learning rate, no tolerance to tune.\n';
+      o+='  It converged here in '+H.length+' sweeps at J = '
+        +H[H.length-1].Jm.toFixed(3)+'.\n\n';
+      o+='  But press the button a few times and watch that final J. It is\n';
+      o+='  not always the same number. Always stopping is not the same as\n';
+      o+='  always being right.\n';
+    } else {
+      o+='  *** J ROSE -- that should be impossible. ***\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-init'); if(!host)return;
+  const c=cv('init',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  const bl=document.createElement('div'); bl.style.textAlign='center';
+  host.appendChild(bl);
+  const P=blobs(4);
+  let seed=1, mode=0, api=null;
+  // tally 400 random starts once, so the quoted shares are real
+  const TALLY={}; const REP={};
+  (function(){
+    const r=mulberry(99);
+    for(let t=0;t<400;t++){
+      const idx=[]; while(idx.length<3){const j=Math.floor(r()*P.length);
+        if(idx.indexOf(j)<0)idx.push(j);}
+      const H=kmeans(P,idx.map(i=>P[i].slice()));
+      // key on 4 dp: 2 dp rounds distinct optima together AND makes the
+      // reported "best" slightly LOWER than the J actually achieved, so a
+      // fresh run appears to beat it.  Keep the true J alongside.
+      const key=H[H.length-1].Jm.toFixed(4);
+      TALLY[key]=(TALLY[key]||0)+1;
+      if(!REP[key])REP[key]={lbl:H[H.length-1].lbl,cen:H[H.length-1].cen,
+                             J:H[H.length-1].Jm};}
+  })();
+  const KEYS=Object.keys(TALLY).sort((a,b)=>+a-+b);
+  const BESTK=KEYS[0];
+  mkbtn(bl,'another random start',function(){seed=(seed*31+7)%9973;mode=0;
+    if(api)api.redraw();});
+  mkbtn(bl,'show the best outcome',function(){mode=1; if(api)api.redraw();});
+  mkbtn(bl,'show the common failure',function(){mode=2; if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    let lbl,cen,J,note;
+    if(mode===0){
+      const rnd=mulberry(seed);
+      const idx=[]; while(idx.length<3){const j=Math.floor(rnd()*P.length);
+        if(idx.indexOf(j)<0)idx.push(j);}
+      const H=kmeans(P,idx.map(i=>P[i].slice()));
+      lbl=H[H.length-1].lbl; cen=H[H.length-1].cen; J=H[H.length-1].Jm;
+      note='one random start';
+    } else {
+      const key = mode===1 ? BESTK
+                : KEYS.filter(k=>k!==BESTK).sort((a,b)=>TALLY[b]-TALLY[a])[0];
+      lbl=REP[key].lbl; cen=REP[key].cen; J=REP[key].J;
+      note = mode===1 ? 'the best outcome' : 'the most common failure';
+    }
+    const x0=w*0.07,x1=w*0.96,yb=h*0.74,yt=h*0.16;
+    const X=v=>x0+(x1-x0)*(v+2)/13.5;
+    const Y=v=>(yb+yt)/2-(yb-yt)*v/3.4;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.stroke();
+    const order=[0,1,2].sort((a,b)=>cen[a][0]-cen[b][0]);
+    for(let r=0;r<3;r++){const k=order[r];
+      ctx.fillStyle=CCOL[r];
+      for(let i=0;i<P.length;i++) if(lbl[i]===k){
+        ctx.beginPath(); ctx.arc(X(P[i][0]),Y(P[i][1]),2.6,0,7); ctx.fill();}
+      ctx.strokeStyle=CCOL[r]; ctx.lineWidth=3;
+      const cx=X(cen[k][0]),cy=Y(cen[k][1]);
+      ctx.beginPath();ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+      ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8);ctx.stroke();ctx.lineWidth=1;
+      const n=lbl.filter(v=>v===k).length;
+      ctx.fillStyle=CCOL[r]; ctx.font='bold 11px ui-sans-serif,system-ui';
+      ctx.textAlign='center';
+      ctx.fillText(n+' pts',cx, r%2 ? yt-6 : yt-20);}
+    ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui';
+    ctx.textAlign='left'; ctx.fillText(note+':  J = '+J.toFixed(2),x0,h*0.09);
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('three blobs of 60: two close together at x=0 and x=1.6, one far at x=9',
+                 w*0.53,h*0.93);
+    const sizes=[0,1,2].map(k=>lbl.filter(v=>v===k).length).sort((a,b)=>b-a);
+    const best=REP[BESTK].J;
+    let o='';
+    o+=note+'\n\n';
+    o+='  final J      = '+J.toFixed(3)+'\n';
+    o+='  best known J = '+best.toFixed(3)+'\n';
+    o+='  cluster sizes = ['+sizes.join(', ')+']\n\n';
+    o+='  400 random starts on this data:\n';
+    o+='  '+pad('final J',12)+pad('starts',9)+pad('share',9)+'   sizes\n';
+    o+='  '+'-'.repeat(48)+'\n';
+    for(const k of KEYS.slice(0,6)){
+      const l=REP[k].lbl;
+      const sz=[0,1,2].map(q=>l.filter(v=>v===q).length).sort((a,b)=>b-a);
+      o+='  '+pad(REP[k].J.toFixed(3),12)+pad(TALLY[k],9)
+        +pad((100*TALLY[k]/400).toFixed(1)+'%',9)+'   ['+sz.join(', ')+']\n';}
+    o+='  ... '+KEYS.length+' distinct local optima in all\n\n';
+    const share=100*TALLY[BESTK]/400;
+    o+='  starts reaching the best: '+share.toFixed(1)+'%\n\n';
+    if(Math.abs(J-best)<1e-6){
+      o+='  This run found the real structure: three clusters of 60.\n';
+      o+='  About '+share.toFixed(0)+'% of starts do.\n';
+    } else {
+      o+='  *** A WORSE LOCAL MINIMUM, '+(J/best).toFixed(2)+'x the best ***\n';
+      if(sizes[0]>=100){
+        o+='  Look at the sizes. It swallowed the two NEAR blobs into one\n';
+        o+='  cluster of '+sizes[0]+', then had two centroids left over and\n';
+        o+='  spent them splitting the FAR blob in half ('+sizes[1]+' and '
+          +sizes[2]+').\n';
+      } else {
+        o+='  The sizes show which blobs it merged and which it split.\n';
+      }
+      o+='\n  And it is FULLY CONVERGED. No E-step and no M-step can improve\n';
+      o+='  it. k-means is not stuck because it is broken -- a local\n';
+      o+='  minimum is exactly what it promised to find.\n';
+    }
+    o+='\n  The lecture\'s own eight candidates cannot show any of this:\n';
+    o+='  all 28 possible starts there land on the same answer, which is\n';
+    o+='  also the best of all 127 partitions.\n';
+    o+='\n  (This page drew its OWN sample of 180 points from the same\n';
+    o+='  recipe, so its shares differ from the companion\'s in the last\n';
+    o+='  digit or two. The pattern is what matters, and it is the same\n';
+    o+='  every time you resample: about three runs in four get it right,\n';
+    o+='  and the failures all merge the near pair and split the far blob.)\n';
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-k'); if(!host)return;
+  const c=cv('kchoice',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getK=makeSlider(host,{id:'kc-k',label:'K',
+    min:1,max:8,step:1,value:2},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  // best achievable SSE at each K, by exhaustive search over assignments
+  function bestAt(K){
+    if(K===1){const m=mStep(PTS,new Array(NN).fill(0),1,[[0,0]]);
+      return {s:Jof(PTS,new Array(NN).fill(0),m),lbl:new Array(NN).fill(0)};}
+    let bs=Infinity, bl=null;
+    const a=new Array(NN).fill(0);
+    const rec=function(i){
+      if(i===NN){
+        const seen=new Set(a); if(seen.size<K)return;
+        const m=mStep(PTS,a,K,new Array(K).fill([0,0]));
+        const v=Jof(PTS,a,m);
+        if(v<bs){bs=v;bl=a.slice();}
+        return;}
+      for(let k=0;k<K;k++){a[i]=k;rec(i+1);}};
+    rec(0);
+    return {s:bs,lbl:bl};
+  }
+  const BEST=[]; for(let K=1;K<=8;K++)BEST.push(bestAt(K));
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const K=getK();
+    const x0=w*0.10,x1=w*0.95,yb=h*0.78,yt=h*0.13;
+    const smax=BEST[0].s;
+    const X=k=>x0+(x1-x0)*(k-1)/7;
+    const Y=v=>yb-(yb-yt)*v/smax;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.6; ctx.beginPath();
+    for(let k=1;k<=8;k++){const xx=X(k),yy=Y(BEST[k-1].s);
+      if(k===1)ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);}
+    ctx.stroke(); ctx.lineWidth=1;
+    for(let k=1;k<=8;k++){
+      ctx.fillStyle = k===K?AMB:BLU;
+      ctx.beginPath(); ctx.arc(X(k),Y(BEST[k-1].s),k===K?7:4.5,0,7); ctx.fill();
+      ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+      ctx.textAlign='center'; ctx.fillText(k,X(k),yb+17);}
+    ctx.fillStyle=INK; ctx.font='bold 12px ui-monospace,monospace';
+    ctx.textAlign='center';
+    ctx.fillText(BEST[K-1].s.toFixed(2),X(K),Y(BEST[K-1].s)-13);
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+    ctx.fillText('K  (number of clusters)',w*0.53,h*0.93);
+    ctx.save();ctx.translate(w*0.028,h*0.45);ctx.rotate(-Math.PI/2);
+    ctx.fillText('best achievable SSE',0,0);ctx.restore();
+    let o='';
+    o+='best achievable SSE at each K, by checking every partition:\n\n';
+    o+='  '+rpad('K',5)+pad('best SSE',12)+pad('drop',12)+'\n';
+    o+='  '+'-'.repeat(29)+'\n';
+    let rose=0;
+    for(let k=1;k<=8;k++){
+      const d = k===1 ? null : BEST[k-2].s-BEST[k-1].s;
+      if(k>1 && BEST[k-1].s > BEST[k-2].s+1e-9)rose++;
+      o+='  '+rpad(k===K?('> '+k):(''+k),5)+pad(BEST[k-1].s.toFixed(2),12)
+        +pad(d===null?'--':d.toFixed(2),12)+'\n';}
+    o+='\n  times the SSE ROSE as K grew: '+rose+'\n\n';
+    const g=grp(BEST[K-1].lbl,K).filter(s=>s!=='{}');
+    o+='  the best K = '+K+' clustering: '+g.join(' | ')+'\n\n';
+    if(K===NN){
+      o+='  *** SSE = 0 ***  Every point is its own centroid, at distance\n';
+      o+='  zero from itself. Perfect, and completely useless.\n\n';
+      o+='  This is why SSE alone can NEVER choose K: asked for the lowest,\n';
+      o+='  it will always answer N.\n';
+    } else if(K===2){
+      o+='  The drop from K=1 to K=2 is '+(BEST[0].s-BEST[1].s).toFixed(2)
+        +'; the next is '+(BEST[1].s-BEST[2].s).toFixed(2)+'.\n';
+      o+='  After that the improvements are small. That bend is the ELBOW,\n';
+      o+='  and here it says K = 2 -- two clusters capture the real\n';
+      o+='  structure and anything more is slicing up noise.\n\n';
+      o+='  The elbow is a judgement call, not a calculation. Sometimes\n';
+      o+='  there is no visible bend at all.\n';
+    } else if(K===1){
+      o+='  One cluster: every point measured from the overall mean. This\n';
+      o+='  is the total variance in the data, the number every other K\n';
+      o+='  is improving on.\n';
+    } else {
+      o+='  Still falling -- it always does. Any K-cluster solution becomes\n';
+      o+='  a (K+1)-cluster one by splitting a cluster, which cannot raise\n';
+      o+='  the total. So "lowest SSE" is not a rule for choosing K.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

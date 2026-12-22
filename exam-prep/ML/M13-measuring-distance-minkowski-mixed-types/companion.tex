@@ -1,0 +1,997 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{CS 9}                 % e.g. "6"
+\newcommand{\LectureTitle}{Measuring Distance: Minkowski, Mixed Types and the Curse of Dimensionality}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{The thing every algorithm so far has assumed}
+
+M12 ended on an uncomfortable note. Every number in that unit rested on a
+distance, and we computed distances as though that were obvious. It is not.
+
+What is the distance between ``Doctor'' and ``Carpenter''? Between a salary of
+70{,}000 and a house with three bedrooms? Between two patients who tested
+negative for all four tests? The algorithm has no opinion. You supply the
+distance function, and \textbf{what you supply determines the answer.}
+
+This unit is about supplying it well.
+
+\begin{intuition}
+Before the formulas, notice how much of the work is already done by the time
+you write one down.
+
+Suppose you are matching people for a study and you have their age, income, job
+title and home town. To say that two people are ``close'' you have to decide
+how many rupees of income are worth one year of age. That is not a mathematical
+question. It is a judgement about the problem, and if you skip it the units
+your data happened to be recorded in will make the judgement for you.
+
+A distance function is where your beliefs about the problem get written down.
+Most of the failures in this unit are failures to notice that you were writing
+any down at all.
+\end{intuition}
+
+\subsection{Two matrices}
+
+The deck opens with a piece of bookkeeping worth knowing by name.
+
+The \vocab{data matrix} is what you normally think of as the dataset: $n$ rows
+of objects, $p$ columns of attributes. Rows are things, columns are properties,
+and the two axes mean different kinds of thing.
+
+The \vocab{dissimilarity matrix} is different: $n$ rows and $n$ columns, both
+indexed by the same objects, holding $d(i,j)$ in each cell. Both axes mean the
+same thing. It records only distances, and the original attributes are gone.
+
+Three consequences follow immediately.
+
+\textbf{It is symmetric with a zero diagonal}, so it is normally written as a
+lower triangle --- $d(i,i)=0$ and $d(i,j)=d(j,i)$, so the upper half is
+redundant.
+
+\textbf{It is $O(n^2)$}, where the data matrix is $O(np)$. For 100{,}000
+objects that is five billion entries, which is why no real kNN implementation
+ever builds one.
+
+\textbf{It is the only input some algorithms need.} Hierarchical clustering and
+k-medoids (M24) never look at the attributes at all --- hand them a
+dissimilarity matrix and they are satisfied. That is genuinely useful when your
+objects are things like DNA sequences or documents, where a sensible distance
+exists but a sensible attribute table does not.
+
+\section{The Minkowski family}
+
+For numeric attributes, nearly every distance you will meet is one member of a
+single family. Let $i=(x_{i1},\ldots,x_{ip})$ and $j=(x_{j1},\ldots,x_{jp})$ be
+two objects. The \vocab{Minkowski distance} of order $h$ is
+
+\begin{equation}
+d(i,j) \;=\; \left( \sum_{f=1}^{p} |x_{if} - x_{jf}|^{\,h} \right)^{1/h}
+\end{equation}
+
+also called the \vocab{$L_h$ norm}. Three values of $h$ have names.
+
+\begin{center}
+\begin{tabular}{llc}
+\toprule
+$h$ & name & what it measures \\
+\midrule
+1 & Manhattan, city-block, $L_1$ & the sum of the gaps \\
+2 & Euclidean, $L_2$ & straight-line distance \\
+$\infty$ & supremum, Chebyshev, $L_{\max}$ & the single largest gap \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The first two are the formula with $h$ substituted in. The third is a limit,
+and it is worth seeing why it collapses to a maximum. As $h$ grows, raising
+each gap to the power $h$ exaggerates the largest one more and more, until it
+swamps everything else; the outer root then undoes the exaggeration and leaves
+the largest gap standing alone. So
+
+\begin{equation}
+\lim_{h\to\infty} \left( \sum_{f} |x_{if}-x_{jf}|^{\,h} \right)^{1/h}
+  \;=\; \max_f \; |x_{if} - x_{jf}|
+\end{equation}
+
+\begin{everyday}
+Manhattan distance is named for the street grid. To walk from one corner to
+another you go so many blocks east and so many blocks north; you cannot cut
+through the buildings, so your walk is the \emph{sum} of the two.
+
+Euclidean distance is the helicopter's route --- straight over the buildings.
+
+Supremum distance is the answer to a different question: ``what is the worst
+single thing about this journey?'' If you are checking whether a manufactured
+part is within tolerance, you do not care about the total of all its errors.
+You care whether \emph{any} measurement is off by too much. That is $L_\infty$.
+\end{everyday}
+
+\housefig{figures/minkowski.png}{Left: the set of points at distance exactly 1
+from the origin, under each norm. $L_1$ gives a diamond, $L_2$ a circle,
+$L_\infty$ a square, and every other $h$ interpolates between them. Right: all
+three norms on the deck's four points.}
+
+The picture on the left is the one to remember, because it explains the rest.
+The $L_1$ ball is pinched in along the diagonals, so a point that is a little
+wrong in every direction is penalised heavily. The $L_\infty$ ball bulges out
+to the corners, so the same point is treated gently. $L_2$ sits between them.
+That is the whole difference between the norms, drawn.
+
+\begin{watchout}
+\textbf{On the deck's own data, the choice of norm does not matter --- and it
+is worth saying so rather than implying otherwise.}
+
+Look at the table in the figure. The magnitudes differ by up to a factor of
+two, but the \emph{ordering} of the six pairs is identical under all three
+norms. All three call $x_2$--$x_4$ the closest pair and $x_3$--$x_4$ the
+furthest. If you were running 1-NN on these four points, the norm you chose
+would make no difference whatsoever.
+
+That is not a coincidence of this data; it is common. The norms agree far more
+often than lecture slides suggest, because they are all monotone in the same
+underlying gaps.
+
+But \emph{common} is not \emph{always}. Here is a case where they disagree.
+Take a query at the origin in four dimensions, and two candidates:
+$$A = (3,3,3,3) \qquad B = (6,1,1,1)$$
+$$L_1: \quad A = 12, \; B = 9 \quad \Rightarrow \quad B \text{ is nearer}$$
+$$L_\infty: \quad A = 3, \; B = 6 \quad \Rightarrow \quad A \text{ is nearer}$$
+$L_1$ adds the gaps up, so four medium errors beat one large one. $L_\infty$
+looks only at the worst gap, so the candidate that is never badly wrong wins.
+\textbf{Same two points, opposite verdicts.}
+
+So the honest summary is: the norm usually does not change your answer, and
+when it does, it is because your attributes differ in whether \emph{total}
+error or \emph{worst} error is the thing you care about. Decide that from the
+problem, not from habit.
+\end{watchout}
+
+\subsection{What makes a distance a metric}
+
+The deck lists the properties a distance should satisfy, and they are worth
+more than a glance because they are what let algorithms take shortcuts.
+
+\begin{enumerate}
+\item \textbf{Positive definiteness:} $d(i,j) > 0$ when $i \neq j$, and
+      $d(i,i) = 0$. Distinct things are a positive distance apart; a thing is
+      zero distance from itself.
+\item \textbf{Symmetry:} $d(i,j) = d(j,i)$.
+\item \textbf{Triangle inequality:} $d(i,j) \le d(i,k) + d(k,j)$. Going via a
+      third point can never be a short cut.
+\end{enumerate}
+
+A distance satisfying all three is a \vocab{metric}. Every Minkowski distance
+is one.
+
+\begin{watchout}
+\textbf{Why the triangle inequality earns its keep.} It is the property that
+makes fast nearest-neighbour search possible at all.
+
+If you know $d(q,k) = 10$ and $d(k,j) = 2$, the triangle inequality guarantees
+$d(q,j) \ge 8$. So if you have already found a neighbour at distance 5, you can
+\emph{discard $j$ without ever computing its distance}. That single deduction
+is what kd-trees, ball trees and metric trees are built on.
+
+Break the triangle inequality and all of them break with it. Which matters,
+because some perfectly sensible similarity measures are not metrics. Cosine
+\emph{distance} ($1 - \cos\theta$) violates it. So does squared Euclidean
+distance --- a useful reminder that if you skip the square root to save time,
+you have left the world where these guarantees hold, even though the
+\emph{ranking} of neighbours is unchanged.
+\end{watchout}
+
+\section{Scale, and why it is not optional}
+
+Here is the single most common way a distance function goes wrong, and it has
+nothing to do with which norm you picked.
+
+\begin{worked}{The same three people, two answers}
+Three candidates, described by annual salary and age. The query is someone
+earning 55{,}000 at age 28.
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+person & salary & age \\
+\midrule
+A & 52{,}000 & 26 \\
+B & 54{,}000 & 58 \\
+C & 71{,}000 & 27 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Raw Euclidean distance.}
+$$d(A) = \sqrt{3000^2 + 2^2} = 3000.0007$$
+$$d(B) = \sqrt{1000^2 + 30^2} = 1000.4499$$
+$$d(C) = \sqrt{16000^2 + 1^2} = 16000.0000$$
+Nearest: \textbf{B}.
+
+\textbf{Now z-score both columns.} Over these four people (the three candidates
+and the query), salary has mean 58{,}000 and standard deviation 7{,}582.9; age
+has mean 34.75 and standard deviation 13.44. Each value becomes
+$z = (x - \mu)/\sigma$:
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+person & salary ($z$) & age ($z$) & distance \\
+\midrule
+query & $-0.396$ & $-0.502$ & --- \\
+A & $-0.791$ & $-0.651$ & $\mathbf{0.4227}$ \\
+C & $\phantom{-}1.714$ & $-0.577$ & $2.1113$ \\
+B & $-0.528$ & $\phantom{-}1.730$ & $2.2357$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Nearest: \textbf{A}. And B, which was nearest on raw numbers, is now
+\emph{last}.
+
+\textbf{Why.} Raw, salary runs in tens of thousands and age in tens, so the
+salary term is about a thousand times larger and the distance is, for practical
+purposes, the salary gap alone. Age contributed nothing at all.
+
+B differs from the query by 1{,}000 in salary and 30 in age. A differs by
+3{,}000 and 2. Raw, B wins on salary alone, and a thirty-year age gap is
+invisible. Standardised, that thirty-year gap is more than two standard
+deviations --- enormous --- and A wins.
+\end{worked}
+
+\housefig{figures/scale.png}{The same three people, before and after
+standardising. Notice that the left panel is almost one-dimensional: every
+point sits at roughly the same height, because the age axis spans 32 years
+while the salary axis spans 19{,}000 units.}
+
+\begin{watchout}
+\textbf{Neither answer is wrong. But only one of them was a decision.}
+
+The raw answer is what you get if you never think about scale --- and it is
+determined by the units your data happened to be recorded in. Had salary been
+stored in thousands rather than rupees, the raw answer would have been A as
+well. \emph{The nearest neighbour changed because of a storage convention.}
+
+That is the argument for standardising, and it is stronger than ``it usually
+helps''. Standardising does not give you the right answer. It gives you an
+answer that depends on your judgement rather than on an accident.
+\end{watchout}
+
+The deck gives the \vocab{z-score}:
+$$z = \frac{x - \mu}{\sigma}$$
+measuring each value as a number of standard deviations from the mean ---
+negative below, positive above. The alternative, which the deck uses in its own
+worked examples, is \vocab{min--max normalisation}:
+$$x' = \frac{x - \min}{\max - \min}$$
+which squeezes everything into $[0,1]$.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & z-score & min--max \\
+\midrule
+range & unbounded & exactly $[0,1]$ \\
+outliers & tolerated & one outlier squashes everything \\
+needs & $\mu$ and $\sigma$ & the observed min and max \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Min--max is the more fragile of the two: a single extreme value stretches the
+range and crushes all the ordinary values into a narrow band near zero. Its
+advantage is that it produces a guaranteed $[0,1]$ output, which is exactly
+what Gower distance needs --- which is why the deck reaches for it.
+
+\begin{watchout}
+\textbf{Compute $\mu$ and $\sigma$ on the training set only, then apply those
+same numbers to the test set.} Re-computing them on the combined data lets
+information about the test set leak into training, and your reported accuracy
+becomes optimistic for reasons that have nothing to do with your model.
+
+This is a real and common bug, not a technicality --- and it is invisible,
+because nothing errors out and the numbers simply come back better than they
+should be. M15 is where this gets its proper treatment.
+\end{watchout}
+
+\section{Attributes that are not numbers}
+
+Everything above assumed you could subtract two values. Often you cannot.
+
+\subsection{Nominal attributes}
+
+A \vocab{nominal} attribute takes one of several unordered states: red, yellow,
+blue, green. There is no sense in which green $-$ red means anything.
+
+The deck gives two approaches.
+
+\textbf{Simple matching.} Count the attributes that agree:
+$$d(i,j) = \frac{p - m}{p}$$
+where $m$ is the number of matches and $p$ the number of attributes. Two
+objects agreeing on all attributes are at distance 0; agreeing on none, at
+distance 1.
+
+\textbf{Binarisation.} Replace one nominal attribute having $M$ states with $M$
+binary attributes, one per state, exactly one of them set. This is what the
+rest of machine learning calls \vocab{one-hot encoding}, and it lets you feed
+nominal data to anything that expects numbers.
+
+\begin{watchout}
+\textbf{One-hot encoding quietly changes the weights.} Replace a 4-state
+colour attribute with four binary columns and colour now contributes four
+columns' worth of distance, while a numeric attribute beside it still
+contributes one. The attribute you split has silently become four times as
+important.
+
+Worse, the effect depends on how many states each attribute happens to have.
+Your 50-state ``country'' attribute will dominate everything.
+
+Standard fixes: divide each group of indicator columns by $\sqrt{M}$ so the
+group contributes one column's worth, or use simple matching instead, or use
+Gower, which handles nominal attributes directly without expanding them.
+\end{watchout}
+
+\subsection{Binary attributes}
+
+A binary attribute has two states, and the deck makes a distinction that is
+easy to skim past and genuinely matters.
+
+A \vocab{symmetric} binary attribute is one where both outcomes are equally
+informative. Gender, in the deck's example: knowing two people are both male
+tells you as much as knowing they are both female.
+
+An \vocab{asymmetric} binary attribute is one where the two outcomes are not
+equally informative --- typically a rare positive against a common negative.
+A medical test is the example. Two patients who both tested \emph{positive}
+share something notable. Two who both tested \emph{negative} share almost
+nothing, because nearly everyone tests negative.
+
+Lay the two objects out in a contingency table, counting attributes:
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+ & object $j$ is 1 & object $j$ is 0 \\
+\midrule
+object $i$ is 1 & $q$ & $r$ \\
+object $i$ is 0 & $s$ & $t$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+So $q$ counts attributes where both are 1, $t$ where both are 0, and $r$ and
+$s$ the two kinds of disagreement. Then:
+
+$$\text{symmetric:} \quad d(i,j) = \frac{r+s}{q+r+s+t}
+  \qquad\qquad
+  \text{asymmetric:} \quad d(i,j) = \frac{r+s}{q+r+s}$$
+
+\textbf{The only difference is that $t$ disappears from the denominator.} That
+one deletion is the whole idea: shared negatives are not counted as evidence
+of similarity.
+
+The matching similarity is the \vocab{Jaccard coefficient}:
+$$J(i,j) = \frac{q}{q+r+s} = 1 - d_{\text{asym}}(i,j)$$
+
+\begin{worked}{The deck's three patients, worked both ways}
+Three patients, seven attributes. Gender is symmetric; Fever, Cough and
+Test-1 through Test-4 are asymmetric. Y and P count as 1, N as 0.
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & Jack & Mary & Jim \\
+\midrule
+Gender & M & F & M \\
+Fever & Y & Y & Y \\
+Cough & N & N & P \\
+Test-1 & P & P & N \\
+Test-2 & N & N & N \\
+Test-3 & N & P & N \\
+Test-4 & N & N & N \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Working on the six asymmetric attributes only:
+
+\textbf{Jack and Mary.} Both 1 on Fever and Test-1, so $q=2$. Jack has nothing
+Mary lacks, so $r=0$. Mary has Test-3, so $s=1$. Both 0 on Cough, Test-2 and
+Test-4, so $t=3$.
+$$d = \frac{0+1}{2+0+1} = \frac{1}{3} = \mathbf{0.3333}$$
+
+\textbf{Jack and Jim.} Both 1 on Fever, so $q=1$. Jack has Test-1, $r=1$. Jim
+has Cough, $s=1$. $t=3$.
+$$d = \frac{1+1}{1+1+1} = \frac{2}{3} = \mathbf{0.6667}$$
+
+\textbf{Jim and Mary.} Both 1 on Fever, $q=1$. Jim has Cough, $r=1$. Mary has
+Test-1 and Test-3, $s=2$. $t=2$.
+$$d = \frac{1+2}{1+1+2} = \frac{3}{4} = \mathbf{0.7500}$$
+
+So Jack and Mary are much the most similar pair, and Jim and Mary the least.
+
+\medskip
+\textbf{Now do it wrong, on purpose.} Treat the same six attributes as
+symmetric --- that is, put $t$ back in the denominator, which is always 6:
+\begin{align*}
+d(\text{Jack},\text{Mary}) &= \tfrac{1}{6} = 0.1667 \\
+d(\text{Jack},\text{Jim})  &= \tfrac{2}{6} = 0.3333 \\
+d(\text{Jim},\text{Mary})  &= \tfrac{3}{6} = 0.5000
+\end{align*}
+
+Every distance has roughly halved. The \emph{ordering} survived here, so a 1-NN
+would still pick the same neighbour --- but every pair now looks far more
+similar than it is, because the six attributes on which both patients tested
+negative are being counted as agreement.
+
+Three patients who all tested negative for a rare disease are not thereby
+alike. That is precisely what asymmetry refuses to concede.
+\end{worked}
+
+\housefig{figures/binary.png}{The contingency table, and the deck's three
+patients scored both ways. The asymmetric column is the correct one for medical
+tests; the symmetric column is what you get by forgetting the distinction.}
+
+\subsection{Ordinal attributes}
+
+An \vocab{ordinal} attribute has ordered categories with no meaningful
+arithmetic: small $<$ medium $<$ large; Village $<$ Small Town $<$ Suburban
+$<$ Metropolitan. You can rank them, but ``Suburban minus Village'' is not a
+quantity.
+
+The deck's recipe treats them as interval-scaled after a two-step conversion.
+Replace each value by its \vocab{rank} $r_{if} \in \{1,\ldots,M_f\}$, then map
+onto $[0,1]$:
+
+\begin{equation}
+z_{if} = \frac{r_{if} - 1}{M_f - 1}
+\end{equation}
+
+The lowest rank becomes 0 and the highest 1, whatever $M_f$ is. Then use any
+numeric distance.
+
+\begin{watchout}
+\textbf{This assumes the ranks are evenly spaced, and that is a real
+assumption.} It says the step from Village to Small Town is exactly as large as
+the step from Suburban to Metropolitan.
+
+Sometimes that is harmless. Sometimes it is badly wrong --- consider a disease
+staged I, II, III, IV, where the step from III to IV may matter enormously more
+than I to II. The conversion silently flattens that.
+
+There is no fix inside the formula. If you know the spacing is uneven, encode
+the spacing you believe in: assign 0, 0.2, 0.4, 1.0 rather than
+0, 0.33, 0.67, 1.0. Doing so is a modelling decision and it should be written
+down, which is the recurring theme of this entire unit.
+\end{watchout}
+
+\section{Mixed types: Gower distance}
+
+Real datasets have all of these at once. \vocab{Gower distance} is the standard
+way to combine them, and after the preceding sections it needs almost no
+machinery.
+
+For each attribute $f$, compute a per-attribute distance
+$d_{ij}^{(f)} \in [0,1]$ using the right rule for its type:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+attribute type & per-attribute distance \\
+\midrule
+numeric & $|x_{if} - x_{jf}|$, after normalising to $[0,1]$ \\
+nominal & 0 if equal, 1 if not \\
+ordinal & rank distance, after mapping to $[0,1]$ \\
+asymmetric binary & 0 or 1, the shared-negative case excluded \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Then average:
+
+\begin{equation}
+d(i,j) \;=\; \frac{\sum_{f=1}^{p} \delta_{ij}^{(f)} \, d_{ij}^{(f)}}
+                  {\sum_{f=1}^{p} \delta_{ij}^{(f)}}
+\end{equation}
+
+where $\delta_{ij}^{(f)}$ is 1 if attribute $f$ can be compared for this pair
+and 0 otherwise. With equal weights and no missing values that denominator is
+just $p$, and the formula is a plain average --- which is how the deck writes
+it.
+
+\begin{keytake}
+Two properties fall straight out of the construction, and both are the reason
+Gower is worth knowing.
+
+\textbf{The result is always in $[0,1]$}, because it averages quantities that
+are each in $[0,1]$. Distances are comparable across datasets.
+
+\textbf{Missing values cost nothing extra.} If attribute $f$ is missing for
+either object, set $\delta_{ij}^{(f)} = 0$ and it drops out of both sums. The
+pair is compared on whatever they do share. Almost no other distance handles
+missing data this gracefully.
+\end{keytake}
+
+\begin{worked}{The deck's four people}
+Find the most and least similar pair among four people described by income
+(numeric), profession (nominal), mother tongue (nominal) and native place
+(ordinal: Village $<$ Small Town $<$ Suburban $<$ Metropolitan).
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+name & income & profession / tongue & native place \\
+\midrule
+Ram    & 70{,}000 & Doctor / Bengali        & Village \\
+Balram & 50{,}000 & Data Scientist / Hindi  & Small Town \\
+Bharat & 60{,}000 & Carpenter / Hindi       & Suburban \\
+Kishan & 80{,}000 & Doctor / Bhojpuri       & Metropolitan \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Step 1 --- normalise income} by min--max over $[50{,}000,\,80{,}000]$:
+Ram $0.67$, Balram $0$, Bharat $0.33$, Kishan $1$.
+
+\textbf{Step 2 --- rank the native places} 1 to 4. Ram 1, Balram 2, Bharat 3,
+Kishan 4; the ordinal distance is $|r_i - r_j| / (4-1)$.
+
+\textbf{Step 3 --- all six pairs.} Each is the sum of four terms: the income
+gap, 1 or 0 for profession, 1 or 0 for tongue, and the rank gap over 3.
+
+$$d(\text{Ram},\text{Balram}) = 0.67 + 1 + 1 + \tfrac{2-1}{3} = 3.0000$$
+$$d(\text{Ram},\text{Bharat}) = 0.33 + 1 + 1 + \tfrac{3-1}{3} = 3.0000$$
+$$d(\text{Ram},\text{Kishan}) = 0.33 + 0 + 1 + \tfrac{4-1}{3} = 2.3333$$
+$$d(\text{Balram},\text{Bharat}) = 0.33 + 1 + 0 + \tfrac{3-2}{3} = \mathbf{1.6667}$$
+$$d(\text{Balram},\text{Kishan}) = 1.00 + 1 + 1 + \tfrac{4-2}{3} = \mathbf{3.6667}$$
+$$d(\text{Bharat},\text{Kishan}) = 0.67 + 1 + 1 + \tfrac{4-3}{3} = 3.0000$$
+
+Note where the zeros come from: Ram and Kishan are both Doctors, so profession
+contributes 0; Balram and Bharat both speak Hindi, so tongue contributes 0.
+
+\textbf{Step 4 --- the answer.}
+Most similar: \textbf{Balram and Bharat} at $1.6667$. Most dissimilar:
+\textbf{Balram and Kishan} at $3.6667$.
+
+\textbf{Step 5 --- divide by 4 for Gower proper.} Balram--Bharat $0.4167$,
+Balram--Kishan $0.9167$. The ranking is unchanged --- dividing every distance
+by the same constant cannot reorder them --- but the numbers are now on the
+$[0,1]$ scale that makes them comparable to any other Gower distance.
+\end{worked}
+
+\housefig{figures/gower.png}{All six pairs, each bar split into its four
+per-attribute contributions. Balram and Bharat are closest because they agree
+on mother tongue and are near in income and native place; Balram and Kishan
+differ on every single attribute.}
+
+\begin{watchout}
+\textbf{Two things to carry into an exam.}
+
+First, \textbf{say whether you are reporting the sum or the Gower average}.
+The deck's own solution slide computes sums (3, 3, 2.33, 1.67, 3.67, 3) and
+then remarks almost in passing that Gower's distance is $d(i,j)/4$. Both are
+defensible; being unclear which you mean is not.
+
+Second, and this is the one that catches people: the ordinal term here is
+divided by $(M-1) = 3$, not by 4. The normalisation is over the number of
+\emph{steps} between ranks, not the number of ranks. Four categories have three
+gaps.
+\end{watchout}
+
+\section{The curse of dimensionality}
+
+Everything so far has been about getting the distance right. This section is
+about a problem you cannot fix by getting it right, because it is a property of
+high-dimensional space itself.
+
+\begin{intuition}
+Imagine scattering 100 people randomly along a one-kilometre road. Someone will
+be close to you.
+
+Now scatter the same 100 people randomly over a one-kilometre square. The
+nearest is further away, because they have more room to spread out.
+
+Now a one-kilometre cube. Now imagine twenty dimensions, and the thing that
+breaks is not that the nearest person is far --- it is that \emph{everyone is
+about equally far}. The nearest and the furthest are at almost the same
+distance, and ``nearest neighbour'' stops picking out anybody in particular.
+\end{intuition}
+
+The deck states the problem in one line: ``nearest neighbour is easily misled
+when instance space is high-dimensional''. That is correct and it understates
+it. Here are three ways to see what is actually going on, all measured.
+
+\housefig{figures/curse.png}{Three readings of the same phenomenon. Left: with
+1000 points scattered uniformly in a unit cube, how much further is the
+furthest point than the nearest? Centre: what fraction of a cube's volume is
+within 10\% of a face? Right: a measured experiment --- two classes separated
+on two useful attributes, then buried in noise.}
+
+\textbf{One: contrast collapses.} Scatter 1000 points uniformly in a unit cube
+and measure from the centre. In 3 dimensions the furthest point is about 9.5
+times further away than the nearest. In 20 dimensions, 1.1 times. In 100
+dimensions, 0.37 times --- the furthest point is only about a third further
+away than the nearest. The ratio keeps falling. ``Nearest'' stops being a
+meaningful distinction because everything is at roughly the same distance.
+
+\textbf{Two: there is no middle.} Take the ``middle'' of a cube to be the
+region at least 10\% in from every face. In one dimension that middle holds
+$0.8$ of the volume. In 10 dimensions, $0.8^{10} = 0.107$. In 20 dimensions,
+$0.0115$ --- \textbf{99\% of the volume is in the outer shell}. In high
+dimensions, essentially every point is near a face in some direction. There is
+no interior left to be in.
+
+\textbf{Three: irrelevant attributes drown the signal.} This is the deck's own
+framing --- ``if the target concept depends on only a few of the many available
+attributes, then the instances that are truly most similar may well be a large
+distance apart'' --- and it is worth measuring rather than asserting.
+
+Take two classes separated on two genuinely useful attributes, then add columns
+of pure noise and measure 1-NN accuracy:
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+noise columns added & $4\sigma$ apart & $2\sigma$ apart & $1\sigma$ apart \\
+\midrule
+0   & 0.998 & 0.848 & 0.681 \\
+20  & 0.989 & 0.837 & 0.607 \\
+100 & 0.964 & 0.687 & 0.578 \\
+200 & 0.920 & 0.643 & 0.533 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{watchout}
+\textbf{Read that table across the rows, and notice what it does \emph{not}
+say.}
+
+It is tempting to summarise this as ``irrelevant attributes destroy kNN''. The
+first column refutes that: with the classes a full four standard deviations
+apart, 200 columns of noise cost only eight points of accuracy. The signal was
+loud enough to be heard over the din.
+
+The honest statement is that \textbf{noise competes with signal inside the
+distance, and which one wins depends on how strong the signal was}. A $2\sigma$
+separation --- entirely ordinary in real data --- falls from $0.848$ to
+$0.643$. A $1\sigma$ separation ends at $0.533$, which is barely better than
+guessing.
+
+Most real problems have marginal signal, not four-sigma signal. That is why
+this matters.
+\end{watchout}
+
+\subsection{What to do about it}
+
+The deck gives two remedies, and they are the same idea at two strengths.
+
+\textbf{Weight the attributes differently.} Replace plain Euclidean distance
+with
+$$d(i,j) = \sqrt{\sum_f w_f \, (x_{if} - x_{jf})^2}$$
+and learn the $w_f$ by cross-validation. The deck describes this with a nice
+geometric image: you are \emph{stretching the axes} that matter and
+\emph{shrinking} the ones that do not.
+
+\textbf{Eliminate the least relevant attributes}, again choosing which by
+cross-validation. This is the same operation with the weights restricted to 0
+or 1 --- which makes it a special case, but a useful one, because it is easier
+to search and it actually reduces the cost of each query.
+
+Both say ``use cross-validation to decide'', which is M15.
+
+\begin{keytake}
+\textbf{What to be able to produce from memory.}
+
+\textbf{1.} The Minkowski formula, and the three named cases: $h=1$ Manhattan,
+$h=2$ Euclidean, $h\to\infty$ supremum, which is the single largest gap.
+
+\textbf{2.} The three metric properties, and why the triangle inequality is the
+one that matters: it is what lets a search prune without computing.
+
+\textbf{3.} Why scale matters, with the mechanism: the attribute with the
+largest raw range dominates the distance, so the nearest neighbour can be
+decided by a unit convention. Both fixes: z-score
+$(x-\mu)/\sigma$, min--max $(x-\min)/(\max-\min)$.
+
+\textbf{4.} Symmetric versus asymmetric binary, and that the \emph{only}
+difference is whether $t$ --- the shared-zero count --- appears in the
+denominator. Jaccard is $q/(q+r+s)$.
+
+\textbf{5.} The deck's three patients: $0.3333$, $0.6667$, $0.7500$.
+
+\textbf{6.} Ordinal: rank, then $(r-1)/(M-1)$. Four categories, three gaps.
+
+\textbf{7.} Gower: per-attribute distance in $[0,1]$ by type, then average. It
+is bounded in $[0,1]$ and handles missing values by dropping them from both
+sums.
+
+\textbf{8.} The four people: most similar Balram and Bharat ($1.6667$, Gower
+$0.4167$); most dissimilar Balram and Kishan ($3.6667$, Gower $0.9167$).
+
+\textbf{9.} The curse of dimensionality, with one concrete number --- at 20
+dimensions, 99\% of a cube's volume is in the outer 10\% shell --- and the two
+fixes: weight the attributes, or drop the irrelevant ones, choosing by
+cross-validation.
+\end{keytake}
+
+\begin{intuition}
+\textbf{Where this goes next.}
+
+M12 gave you an algorithm that depends entirely on a distance. This unit gave
+you the distance, and the uncomfortable discovery that nearly every choice in
+it is yours --- which norm, which scaling, which encoding for categories, which
+attributes to keep.
+
+Every one of those choices needs a way to be \emph{evaluated}, and ``it looked
+reasonable'' is not one. The deck's answer, repeated three separate times in
+this lecture, is cross-validation. That is M15.
+
+Before it, M14 takes M12's weighting idea to its conclusion. If a kernel can
+decide how loudly each neighbour votes, why stop at voting? Let it weight an
+entire regression, fitted fresh for every single query.
+\end{intuition}
+
+\end{document}

@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M15 — Model Selection and Cross-Validation</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML · M15<small>Model Selection and Cross-Validation</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-two">1 · Two jobs that look like one</a>
+  <a href="#s-three">2 · Three sets, three jobs</a>
+  <a href="#s-curse">3 · Where the deck's 5% came from</a>
+  <a href="#s-hold">4 · Holdout, step by step</a>
+  <a href="#s-size">5 · How big should validation be?</a>
+  <a href="#s-cv">6 · Cross-validation</a>
+  <a href="#s-k">7 · Choosing k, and the cost</a>
+  </nav>
+</aside>
+
+
+<section id="s-two">
+<h2>1 &middot; Two jobs that look like one</h2>
+
+<p>Three units have now ended with the same shrug. M12 chose \(k\) and said the
+choice mattered. M13 chose a distance, a scaling and an encoding, and showed
+that each one changed the answer. M14 chose a bandwidth, a learning rate and a
+stopping point &mdash; and the learning rate turned out to be three times too
+large.</p>
+
+<p>Every one of those was a judgement call. <b>This unit is where the judgement
+stops being a matter of taste.</b></p>
+
+<p>The deck opens by separating two things that sound identical:</p>
+
+<ul>
+<li><b>Model selection</b> &mdash; estimating the performance of different
+models in order to <i>choose the best one</i>.</li>
+<li><b>Model assessment</b> &mdash; having chosen a final model, estimating its
+prediction error on new data. That quantity is the <b>generalization
+error</b>.</li>
+</ul>
+
+<p>Read quickly, those are the same sentence twice. They are not, and the whole
+unit turns on the difference.</p>
+
+<div class="callout intuition">
+<p><b>Choosing a restaurant is not the same as reviewing one.</b></p>
+<p>You try six restaurants and pick your favourite. That is <i>selection</i>
+&mdash; a comparison, and all it needs is to be fair.</p>
+<p>Now someone asks how good your favourite actually is, and you answer with
+the meal that made it your favourite. That number is no longer honest. You
+picked that restaurant <i>because</i> that meal went well &mdash; possibly the
+kitchen was having a good night. To say how good it really is, you need a meal
+you have not already used to decide.</p>
+<p>Selection needs a comparison. Assessment needs a number nobody has optimised
+against. Reuse the comparison as the number and you have reported the kitchen's
+best night as its average.</p>
+</div>
+</section>
+
+<section id="s-three">
+<h2>2 &middot; Three sets, three jobs</h2>
+
+<p>The deck states the consequence directly: <i>&ldquo;To estimate
+generalization error we need data unseen during training.&rdquo;</i> So the
+data gets split three ways, one part per job.</p>
+
+<div class="demo" id="d-split"></div>
+
+<ul>
+<li><b>Training set</b> &mdash; used to fit the models.</li>
+<li><b>Validation set</b> &mdash; used to estimate prediction error for model
+selection, tune hyperparameters, select features.</li>
+<li><b>Test set</b> (the deck also calls it the <i>publication</i> set) &mdash;
+used for assessment of the generalization error of the final chosen model.</li>
+</ul>
+
+<div class="callout watchout">
+<p><b>&ldquo;Publication set&rdquo; is the better name, and worth keeping in
+mind.</b></p>
+<p>A test is something you can sit twice. A publication is something you do
+once, in public, and cannot take back. The second is the right mental model:
+the test set answers one question, once, at the very end, and then it is
+spent.</p>
+<p>Look at it a second time and it has quietly become a validation set &mdash;
+and you no longer have anything left that can tell you the truth.</p>
+</div>
+</section>
+
+<section id="s-curse">
+<h2>3 &middot; Where the deck's 5% came from</h2>
+
+<p>Slide 49 tells a short story in three problems. It is the most instructive
+thing in the unit.</p>
+
+<p><b>Problem 1.</b> Hesitating between two models &mdash; say linear and
+polynomial. <i>Solution:</i> train both, compare how well they generalize using
+the test set. The linear one generalizes better but looks like overfitting, so
+apply some regularization.</p>
+
+<p><b>Problem 2.</b> How to choose the regularization hyperparameter?
+<i>Solution:</i> train 100 different models using 100 different values, keep the
+one with the lowest generalization error &mdash; 5%. Excellent. Launch into
+production.</p>
+
+<p><b>Problem 3.</b> In production, performance is worse than that 5% promised.
+Why?</p>
+
+<blockquote>Generalization error was measured multiple times on the test set, so
+model and hyperparameters are adapted to produce the best model for that
+particular set, unlikely to perform as well on new data.</blockquote>
+
+<p><b>Learning: the test data can't be used for parameter tuning.</b></p>
+
+<p>The deck stops there. But <i>why</i> does measuring repeatedly make the
+number wrong, when nothing about the test set changed? Try it yourself
+below &mdash; with models that are <b>all exactly equally good</b>.</p>
+
+<div class="demo" id="d-curse"></div>
+
+<div class="callout intuition">
+<p><b>Why the minimum lies.</b></p>
+<p>Measure one thing a hundred times and the <i>average</i> of your
+measurements is about right &mdash; the errors cancel.</p>
+<p>But you did not take the average. You took the <b>minimum</b>. And the
+minimum of a hundred noisy numbers is not an estimate of anything except how
+low the noise happened to go. Every candidate got one roll of the dice; you
+kept the luckiest roll and wrote it down as a property of the model.</p>
+<p>The model did not improve. Your <i>search</i> got luckier. In production
+there is a fresh roll of the dice, the luck does not come along, and the error
+returns to 10%.</p>
+</div>
+
+<p>And it is worse than a wrong number &mdash; the <i>choice</i> degrades too.
+Below, twenty candidates that genuinely differ.</p>
+
+<div class="demo" id="d-pick"></div>
+
+<div class="callout watchout">
+<p>On 50 rows you pick the genuinely best model about a third of the time. The
+set you select on is not a passive observer writing down scores &mdash; it is
+<b>making the decision</b>, and a small one decides badly.</p>
+<p>So the rule is not &ldquo;use a big test set&rdquo;. It is: <b>don't select
+on the set you report</b>.</p>
+</div>
+</section>
+
+<section id="s-hold">
+<h2>4 &middot; Holdout, step by step</h2>
+
+<p>The fix is to do the choosing on a set that is not the test set. The deck
+gives four steps, and step 3 is the one people skip.</p>
+
+<ol>
+<li>Train multiple models with various hyperparameters on the <b>reduced</b>
+training set &mdash; the full training set minus the validation set.</li>
+<li>Select the model that performs best on the validation set.</li>
+<li><b>Retrain that best model on the full training set</b> (including the
+validation set) to get the final model.</li>
+<li>Evaluate this final model on the test set to get an estimate of the
+generalization error.</li>
+</ol>
+
+<div class="callout everyday">
+<p>It is the way a sensible hiring process works.</p>
+<p>You interview candidates and compare them &mdash; that is the validation
+set, and you can be ruthless with it, because comparing is all it is for.</p>
+<p>You pick one, and they start the job with everything available to them, not
+just the material from the interview. That is step 3: the chosen approach gets
+retrained on all the data, not only the reduced set it was compared on.</p>
+<p>Then there is the first real performance review on a fresh project. That is
+the test set, and it means something precisely because nobody used it to make
+the hiring decision.</p>
+</div>
+</section>
+
+<section id="s-size">
+<h2>5 &middot; How big should the validation set be?</h2>
+
+<p>Slide 52 poses a genuine squeeze. If the validation set is <b>too
+small</b>, evaluations are imprecise and the choice goes wrong. If it is
+<b>too large</b>, the remaining training set is much smaller &mdash; and more
+training data makes a better model.</p>
+
+<p>So there should be a sweet spot. There is &mdash; but it is far shallower
+than you would expect, and the reason is step 3.</p>
+
+<div class="demo" id="d-size"></div>
+
+<div class="callout keytake">
+<p><b>Step 3 is doing the work, and skipping it is expensive.</b></p>
+<p>With a small validation set, retraining makes almost no difference &mdash;
+there was barely any data to give back. With a large one it is the difference
+between a usable model and a bad one: at \(v = 102\) of 120 rows, skipping the
+retrain costs over <b>3 MSE</b>.</p>
+<p>So the training-set cost of a large validation set is <b>mostly
+refundable</b>, and step 3 is how you claim the refund. Which means you are
+much freer to make the validation set big enough to actually choose well.</p>
+</div>
+</section>
+
+<section id="s-cv">
+<h2>6 &middot; Cross-validation</h2>
+
+<p>Holdout still forces one uncomfortable decision: every row used for choosing
+is a row not used for fitting. The deck's answer is to stop deciding.</p>
+
+<div class="callout intuition">
+<p><b>Rotate the job rather than assigning it.</b></p>
+<p>Five people share a flat and one has to miss the weekly dinner to cook it.
+Appointing someone permanently is the holdout approach &mdash; simple, and that
+person never gets to eat.</p>
+<p>Rotating is better: five weeks, everybody cooks once and eats four times.
+Nobody is permanently excluded, and by the end you have five independent
+opinions of the cooking instead of one.</p>
+<p>That is \(k\)-fold cross-validation. Every row is validated exactly once and
+trained on \(k-1\) times.</p>
+</div>
+
+<div class="demo" id="d-cv"></div>
+
+<p>The deck names four techniques, and they form a single family:</p>
+
+<table>
+<thead><tr><th>technique</th><th>what it does</th></tr></thead>
+<tbody>
+<tr><td><b>Hold Out method</b></td><td>one split, one validation set</td></tr>
+<tr><td><b>K-Fold Cross-Validation</b></td><td>\(k\) rotations, each fold held out once</td></tr>
+<tr><td><b>Leave One Out (LOOCV)</b></td><td>the extreme \(k = n\): each fold is a single example</td></tr>
+<tr><td><b>Stratified K-Fold</b></td><td>\(k\)-fold with each fold forced to the same class mix</td></tr>
+</tbody>
+</table>
+
+<p>Does the rotation actually choose better? Same 120 rows, same ten candidate
+degrees &mdash; only the way the estimate is formed changes.</p>
+
+<div class="demo" id="d-compare"></div>
+
+<p>Cross-validation roughly <b>doubles</b> the chance of making the right
+choice, from the same data, with no extra labels. And note what it is
+<i>not</i>: it is not a compromise between the two bad ends of slide 52. It
+<b>escapes</b> the trade-off &mdash; every row is used for training and every
+row for validation, just never at the same time.</p>
+
+<h3>Why stratification is not a refinement</h3>
+
+<div class="demo" id="d-strat"></div>
+
+<div class="callout watchout">
+<p>More than one plain fold in ten contains <b>no positive example at all</b>.
+On such a fold recall is undefined &mdash; zero true positives out of zero
+actual positives &mdash; and most libraries hand back a \(0\) with a warning
+nobody reads.</p>
+<p>That \(0\) then enters the average with the same weight as a real
+measurement, and your cross-validated recall is quietly wrong, with nothing in
+the output to tell you so.</p>
+<p>Stratifying costs nothing and removes the failure mode entirely. On
+imbalanced data it is not optional.</p>
+</div>
+</section>
+
+<section id="s-k">
+<h2>7 &middot; Choosing k, and the cost</h2>
+
+<p>Since more folds chose better, why not always use LOOCV? Because of what it
+costs &mdash; and that cost is <i>per hyperparameter setting</i>.</p>
+
+<table>
+<thead><tr><th>method</th><th>fits per setting</th><th>for slide 49's 100 values</th></tr></thead>
+<tbody>
+<tr><td>holdout</td><td>1</td><td>100 fits</td></tr>
+<tr><td>5-fold</td><td>5</td><td>500 fits</td></tr>
+<tr><td>10-fold</td><td>10</td><td>1,000 fits</td></tr>
+<tr><td>LOOCV (\(n=1000\))</td><td>1000</td><td>100,000 fits</td></tr>
+</tbody>
+</table>
+
+<div class="callout keytake">
+<p><b>Why 5 or 10 is the usual answer.</b> Look again at the selection
+accuracies: 5-fold 65%, 10-fold 71%, LOOCV 74%.</p>
+<p>Going from holdout to 5-fold <i>doubles</i> the hit rate for 5&times; the
+compute. Going from 10-fold to LOOCV buys about 3 more points for 12&times; the
+compute. The returns flatten fast and the cost does not.</p>
+<p>LOOCV earns its place when \(n\) is small enough that you cannot spare a
+single row &mdash; which is exactly when \(n\) fits are cheap anyway.</p>
+</div>
+
+<p>The deck closes with the practical notes, worth copying down as given:</p>
+
+<ul>
+<li>Training-set performance is <b>not</b> a good indicator of generalization
+error &mdash; a more complex model overfits, a less complex one underfits, and
+the training score prefers the overfitter every time.</li>
+<li>A test split is typically 80/20, but it <i>wastes valuable labelled
+data</i> &mdash; those rows are used once, for a single number.</li>
+<li>In <code>sklearn</code>: <code>cross_val_score()</code> (the default metric
+is accuracy). It splits the data, fits on the training part and scores on the
+held-out part automatically. For 10 folds it returns 10 scores; take the
+average.</li>
+</ul>
+
+<div class="callout watchout">
+<p><b>The average is not the whole story &mdash; look at the spread.</b></p>
+<p><code>cross_val_score</code> hands back \(k\) numbers and it is tempting to
+call <code>.mean()</code> and move on. The spread of those numbers is free
+information about how stable the estimate is.</p>
+<p>Ten folds reading 0.81, 0.83, 0.80, 0.82, 0.81 mean something quite
+different from 0.95, 0.62, 0.88, 0.71 &mdash; same average, completely
+different confidence. A wide spread says the answer depends heavily on which
+rows landed where, which usually means you do not have enough data for the
+model you are fitting.</p>
+</div>
+
+<div class="callout keytake">
+<p><b>What to be able to produce from memory.</b></p>
+<p><b>1.</b> <b>Selection</b> chooses between models; <b>assessment</b> reports
+how good the chosen one is. Different jobs, different data.</p>
+<p><b>2.</b> Three sets: <b>training</b> (fit), <b>validation</b> (choose,
+tune, select features), <b>test</b>/publication (one final number).</p>
+<p><b>3.</b> <b>The test set cannot be used for tuning.</b> Measuring on it
+repeatedly adapts the choice to that particular set.</p>
+<p><b>4.</b> Why: the <i>minimum</i> of \(N\) noisy measurements is biased low.
+100 identical models with true error 10%, on 200 rows, read <b>5.1%</b>
+&mdash; the deck's 5%, from pure noise.</p>
+<p><b>5.</b> A small selection set chooses <i>wrongly</i>, not just
+imprecisely: 50 rows picks the best of 20 candidates only 33% of the time.</p>
+<p><b>6.</b> Holdout's four steps &mdash; and <b>step 3 is not optional</b>.</p>
+<p><b>7.</b> The four techniques: <b>holdout</b>, <b>\(k\)-fold</b>,
+<b>LOOCV</b> (\(k=n\)), <b>stratified \(k\)-fold</b>.</p>
+<p><b>8.</b> Cross-validation roughly <b>doubles</b> selection accuracy over
+holdout (33% &rarr; 65% at \(k=5\)). \(k=5\) or 10 is standard.</p>
+<p><b>9.</b> On imbalanced data, <b>stratify</b> &mdash; plain 10-fold leaves
+10.9% of folds with no positive at all.</p>
+<p><b>10.</b> <code>cross_val_score()</code> returns \(k\) scores. Take the
+mean, and look at the spread.</p>
+</div>
+
+<div class="callout intuition">
+<p><b>Where this leaves M12 through M15.</b></p>
+<p>Four units ago kNN needed a \(k\) and the honest answer was &ldquo;it
+depends&rdquo;. Then a distance metric, a scaling, an encoding, a bandwidth, a
+learning rate. Every one deferred.</p>
+<p>They are all answered now, and all by the same move: <b>hold data back, try
+the options, and let performance on data the model has never seen decide.</b>
+Not intuition, not the textbook default, not whatever the last paper used.</p>
+<p>That is the one genuinely general technique in this course. It does not care
+whether the thing being chosen is \(k\), a bandwidth, a polynomial degree, a
+regularization strength or an entire model family &mdash; the procedure is
+identical.</p>
+<p>Which is also why the discipline around the test set matters so much.
+Cross-validation is what makes the choices in M12&ndash;M14 defensible. Reusing
+the test set is what quietly makes them meaningless again.</p>
+</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {id:"s-two",   t:"Two jobs that look like one",
+  s:"Selection chooses between models. Assessment says how good the chosen one is. Reuse one set for both and the number stops being honest."},
+ {id:"s-three", t:"Three sets, three jobs",
+  s:"Training fits, validation chooses, test reports once. The deck calls the last one the publication set \u2014 a better name."},
+ {id:"s-curse", t:"Where the deck's 5% came from",
+  s:"100 models of IDENTICAL quality, true error 10%, measured on 200 rows: the best reads 5.1%. The deck's number, from pure noise."},
+ {id:"s-hold",  t:"Holdout, step by step",
+  s:"Four steps. Step 3 \u2014 retrain the winner on the full training set \u2014 is the one people skip, and it is worth 3 MSE."},
+ {id:"s-size",  t:"How big should validation be?",
+  s:"Too small chooses wrongly; too large starves training. But step 3 refunds most of the second cost, so the squeeze is shallower than it looks."},
+ {id:"s-cv",    t:"Cross-validation",
+  s:"Rotate the job instead of assigning it. Every row validated once, trained on k-1 times \u2014 and selection accuracy roughly doubles."},
+ {id:"s-k",     t:"Choosing k, and the cost",
+  s:"5-fold doubles the hit rate for 5x the compute; LOOCV buys 3 more points for 12x. Returns flatten, cost does not."},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){if(typeof v!=='number'||!isFinite(v))return '\u2014';
+  const x=Math.round(v*Math.pow(10,n))/Math.pow(10,n);
+  return (Object.is(x,-0)?0:x).toFixed(n);}
+function pad(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function com(v){return (''+v).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff';
+
+/* ---- a small deterministic RNG so every reader sees the same numbers ---- */
+function mkrng(seed){let s=seed>>>0;return function(){
+  s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+/* Box-Muller */
+function gauss(r){let u=0,v=0;while(u===0)u=r();while(v===0)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+/* number of successes in n trials at probability p */
+function binom(r,n,p){
+  if(n>400){ /* normal approximation, plenty accurate for our purposes */
+    const m=n*p, sd=Math.sqrt(n*p*(1-p));
+    return Math.max(0,Math.min(n,Math.round(m+sd*gauss(r))));
+  }
+  let k=0;for(let i=0;i<n;i++)if(r()<p)k++;return k;
+}
+
+/* ---- least squares polynomial fit, normal equations with a tiny ridge ---- */
+function polyfit(x,y,deg){
+  const m=deg+1, A=[], b=[];
+  for(let i=0;i<m;i++){A.push(new Array(m).fill(0));b.push(0);}
+  for(let s=0;s<x.length;s++){
+    const pw=[1];for(let j=1;j<2*m;j++)pw.push(pw[j-1]*x[s]);
+    for(let i=0;i<m;i++){
+      b[i]+=pw[i]*y[s];
+      for(let j=0;j<m;j++)A[i][j]+=pw[i+j];
+    }
+  }
+  for(let i=0;i<m;i++)A[i][i]+=1e-7;
+  /* gaussian elimination with partial pivoting */
+  for(let i=0;i<m;i++){
+    let p=i;for(let r2=i+1;r2<m;r2++)if(Math.abs(A[r2][i])>Math.abs(A[p][i]))p=r2;
+    const t=A[i];A[i]=A[p];A[p]=t;const tb=b[i];b[i]=b[p];b[p]=tb;
+    if(Math.abs(A[i][i])<1e-12)return null;
+    for(let r2=i+1;r2<m;r2++){
+      const fac=A[r2][i]/A[i][i];
+      for(let c2=i;c2<m;c2++)A[r2][c2]-=fac*A[i][c2];
+      b[r2]-=fac*b[i];
+    }
+  }
+  const c=new Array(m).fill(0);
+  for(let i=m-1;i>=0;i--){
+    let s=b[i];for(let j=i+1;j<m;j++)s-=A[i][j]*c[j];
+    c[i]=s/A[i][i];
+  }
+  return c;   /* c[0] + c[1] x + c[2] x^2 ... */
+}
+function polyval(c,x){let s=0;for(let i=c.length-1;i>=0;i--)s=s*x+c[i];return s;}
+function mseOf(c,x,y){let s=0;for(let i=0;i<x.length;i++){
+  const d=polyval(c,x[i])-y[i];s+=d*d;}return s/x.length;}
+
+/* the data really is cubic, so degree 3 is the right answer */
+const TRUE_DEG=3;
+function makeData(n,seed){
+  const r=mkrng(seed), x=[], y=[];
+  for(let i=0;i<n;i++){
+    const xi=-3+6*r();
+    x.push(xi);
+    y.push(0.6*xi*xi*xi-2.0*xi+1.5+4.0*gauss(r));
+  }
+  return {x:x,y:y};
+}
+const WORLD=makeData(1200,999);   /* stands in for "the real world" */
+function shuffled(n,r){
+  const a=[];for(let i=0;i<n;i++)a.push(i);
+  for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));const t=a[i];a[i]=a[j];a[j]=t;}
+  return a;
+}
+function sub(arr,idx){return idx.map(i=>arr[i]);}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-split');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('split',{w:640,h:200});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const getTr=makeSlider(ctl,{id:'sptr',label:'training %',min:40,max:90,step:5,value:60},
+    ()=>{if(api)api.redraw();});
+  const getVa=makeSlider(ctl,{id:'spva',label:'validation %',min:5,max:40,step:5,value:20},
+    ()=>{if(api)api.redraw();});
+  function parts(){
+    let tr=getTr(), va=getVa();
+    let te=100-tr-va;
+    return {tr:tr,va:va,te:te};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const p=parts(), P=40, W=w-2*P, top=56, bh=48;
+    if(p.te<0){
+      ctx.fillStyle=PINK;ctx.font='13px ui-monospace,monospace';
+      ctx.fillText('training + validation exceed 100% \u2014 nothing left to test on',P,top+24);
+      return;
+    }
+    const segs=[[p.tr,BLU,'TRAINING','fit the models'],
+                [p.va,AMB,'VALIDATION','choose between them'],
+                [p.te,PINK,'TEST','report once']];
+    let x=P;
+    for(const s of segs){
+      const sw=W*s[0]/100;
+      if(sw>0.5){
+        ctx.fillStyle=s[1];
+        ctx.fillRect(x+1,top,sw-2,bh);
+        if(sw>66){
+          ctx.fillStyle='white';ctx.font='bold 11px ui-monospace,monospace';
+          ctx.textAlign='center';
+          ctx.fillText(s[2],x+sw/2,top+22);
+          ctx.font='10px ui-monospace,monospace';
+          ctx.fillText(s[0]+'%',x+sw/2,top+38);
+          ctx.textAlign='left';
+        }
+        ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+        ctx.textAlign='center';
+        if(sw>66)ctx.fillText(s[3],x+sw/2,top+bh+18);
+        ctx.textAlign='left';
+      }
+      x+=sw;
+    }
+    ctx.fillStyle=INK;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('1000 labelled rows, split three ways',P,30);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('each part does exactly one job \u2014 and the test part does its job once',
+                 P,h-14);
+  });
+  function render(){
+    const p=parts(), N=1000;
+    let o='';
+    if(p.te<0){
+      o+='  training '+p.tr+'% + validation '+p.va+'% = '+(p.tr+p.va)+'%\n\n';
+      o+='  There is nothing left for the test set.\n\n';
+      o+='  You can still CHOOSE a model this way. What you cannot do is\n';
+      o+='  say how good it is \u2014 every row has now been used to make the\n';
+      o+='  choice, so no honest number remains. Selection without\n';
+      o+='  assessment.\n';
+      ro.textContent=o;return;
+    }
+    o+='  of 1000 labelled rows:\n\n';
+    o+='    training     '+rpad(Math.round(N*p.tr/100),5)+' rows   fit the models\n';
+    o+='    validation   '+rpad(Math.round(N*p.va/100),5)+' rows   choose between them\n';
+    o+='    test         '+rpad(Math.round(N*p.te/100),5)+' rows   one final number\n\n';
+    if(p.te===0)
+      o+='  No test set at all. You can still CHOOSE a model this way \u2014 but\n'+
+         '  every row has now been used to make the choice, so no honest\n'+
+         '  number is left to report. Selection without assessment.\n';
+    else if(p.te<=5)
+      o+='  A '+Math.round(N*p.te/100)+'-row test set gives a very shaky final number. An\n'+
+         '  accuracy measured on '+Math.round(N*p.te/100)+' rows moves by whole percentage points\n'+
+         '  when one example flips.\n';
+    else if(p.va<=5)
+      o+='  A '+Math.round(N*p.va/100)+'-row validation set is too small to CHOOSE with. As the\n'+
+         '  next section shows, a small selection set does not merely\n'+
+         '  report noisily \u2014 it picks the wrong model.\n';
+    else if(p.tr<=45)
+      o+='  Only '+Math.round(N*p.tr/100)+' rows to learn from. You will choose well between\n'+
+         '  models that were all trained badly.\n';
+    else
+      o+='  A reasonable split. The usual starting point is 60/20/20, and\n'+
+         '  the deck mentions 80/20 when there is no separate validation\n'+
+         '  set (cross-validation then does the choosing).\n';
+    o+='\n  Whatever the sizes: the test slice answers ONE question, ONCE,\n';
+    o+='  at the end. Look at it twice and it has become a validation set.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-curse');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('curse',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, lastDraw=null;
+  const getN=makeSlider(ctl,{id:'cuN',label:'candidate models tried',min:1,max:200,step:1,value:100},
+    ()=>{if(api)api.redraw();});
+  const getT=makeSlider(ctl,{id:'cuT',label:'rows in the test set',min:50,max:2000,step:50,value:200},
+    ()=>{if(api)api.redraw();});
+  mkbtn(ctl,'draw again',function(){seed=(seed*7919+13)>>>0;if(api)api.redraw();});
+  let seed=4242;
+  const TRUE=0.10;
+  function draw(){
+    const N=getN(), n=getT(), r=mkrng(seed);
+    const rates=[];for(let i=0;i<N;i++)rates.push(binom(r,n,TRUE)/n);
+    const best=Math.min.apply(null,rates);
+    const mean=rates.reduce((a,b)=>a+b,0)/N;
+    /* expected best, averaged over many redraws */
+    const r2=mkrng(seed^0x9e37);
+    let acc=0;const REP=300;
+    for(let q=0;q<REP;q++){
+      let mn=1;for(let i=0;i<N;i++){const v=binom(r2,n,TRUE)/n;if(v<mn)mn=v;}
+      acc+=mn;
+    }
+    return {N:N,n:n,rates:rates,best:best,mean:mean,expBest:acc/REP};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const d=draw();lastDraw=d;
+    const P=52, lo=0.0, hi=0.22;
+    const X=v=>P+(v-lo)/(hi-lo)*(w-1.5*P);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let g=0;g<=0.20001;g+=0.05){
+      ctx.beginPath();ctx.moveTo(X(g),46);ctx.lineTo(X(g),h-54);ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';ctx.textAlign='center';
+      ctx.fillText((g*100).toFixed(0)+'%',X(g),h-38);ctx.textAlign='left';
+    }
+    /* each candidate as a dot on the error axis */
+    const yTop=70, yBot=h-66;
+    d.rates.forEach(function(v,i){
+      const y=yTop+((i*37)%(yBot-yTop));
+      ctx.fillStyle=(v===d.best)?PINK:DIM;
+      ctx.globalAlpha=(v===d.best)?1:0.5;
+      ctx.beginPath();ctx.arc(X(v),y,(v===d.best)?5.5:3,0,2*Math.PI);ctx.fill();
+      ctx.globalAlpha=1;
+    });
+    /* the truth */
+    ctx.strokeStyle=INK;ctx.setLineDash([5,4]);ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(X(TRUE),52);ctx.lineTo(X(TRUE),h-56);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK;ctx.font='11px ui-monospace,monospace';ctx.textAlign='center';
+    ctx.fillText('the TRUE error of every one of them: 10%',X(TRUE),42);
+    ctx.fillStyle=PINK;
+    ctx.fillText('you keep this one: '+(d.best*100).toFixed(1)+'%',X(d.best),h-18);
+    ctx.textAlign='left';
+    ctx.strokeStyle=PINK;ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.moveTo(X(d.best),h-50);ctx.lineTo(X(d.best),h-30);ctx.stroke();
+  });
+  function render(){
+    const d=lastDraw;if(!d)return;
+    let o='';
+    o+='  '+d.N+' candidate models, every one with a TRUE error of 10.0%\n';
+    o+=('  measured on the same test set of '+d.n+' rows\n\n');
+    o+='    '+pad('average of all '+d.N+' measurements',34)+rpad(f(100*d.mean,2)+'%',7)+'   <- about right\n';
+    o+='    '+pad('the BEST measurement',34)+rpad(f(100*d.best,2)+'%',7)+'   <- what you keep\n';
+    o+='    '+pad('expected best, over many draws',34)+rpad(f(100*d.expBest,2)+'%',7)+'\n\n';
+    const gap=100*(TRUE-d.expBest);
+    if(d.N===1)
+      o+='  With one candidate there is nothing to pick from, so the\n'+
+         '  measurement is honest. Push the slider up.\n';
+    else if(gap>3.5)
+      o+='  *** THE DECK\u2019S 5% ***\n'+
+         '  '+d.N+' models of IDENTICAL quality, and the best of them reads about\n'+
+         '  '+f(100*d.expBest,1)+'%. Nothing improved. You took the MINIMUM of '+d.N+' noisy\n'+
+         '  numbers, and the minimum is not an estimate of quality \u2014 it is\n'+
+         '  a measure of how low the noise happened to go.\n\n'+
+         '  The average, '+f(100*d.mean,2)+'%, was telling the truth the whole time.\n';
+    else if(gap>1.0)
+      o+='  The best-of reading is already '+f(gap,1)+' points below the truth, and\n'+
+         '  every candidate is equally good. Keep going \u2014 or shrink the\n'+
+         '  test set, which has the same effect.\n';
+    else
+      o+='  Barely any optimism here: either few candidates or a large test\n'+
+         '  set. The problem is the RATIO of how much you searched to how\n'+
+         '  much you measured on.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-pick');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('pick',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, stats=null;
+  /* 20 candidates that GENUINELY differ */
+  const TRUTH=[0.06,0.07,0.08,0.08,0.09,0.09,0.10,0.10,0.10,0.11,
+               0.11,0.12,0.12,0.13,0.13,0.14,0.15,0.16,0.18,0.20];
+  const BEST=Math.min.apply(null,TRUTH);
+  const getN=makeSlider(ctl,{id:'pkN',label:'rows you select on',min:25,max:3000,step:25,value:50},
+    ()=>{if(api)api.redraw();});
+  function run(){
+    const n=getN(), r=mkrng(991);
+    let hit=0, tot=0;const REP=600;
+    let lastMeas=null,lastPick=0;
+    for(let q=0;q<REP;q++){
+      const meas=TRUTH.map(p=>binom(r,n,p)/n);
+      let j=0;for(let i=1;i<meas.length;i++)if(meas[i]<meas[j])j=i;
+      hit+=(TRUTH[j]===BEST); tot+=TRUTH[j];
+      if(q===0){lastMeas=meas;lastPick=j;}
+    }
+    return {n:n,hit:100*hit/REP,avg:tot/REP,meas:lastMeas,pick:lastPick};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const s=run();stats=s;
+    const P=46, lo=0, hi=0.26, yTop=56, yBot=h-70;
+    const Y=v=>yBot-(v-lo)/(hi-lo)*(yBot-yTop);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let g=0;g<=0.25001;g+=0.05){
+      ctx.beginPath();ctx.moveTo(P,Y(g));ctx.lineTo(w-P*0.5,Y(g));ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText((g*100).toFixed(0)+'%',10,Y(g)+3);
+    }
+    const bw=(w-1.5*P)/TRUTH.length;
+    TRUTH.forEach(function(t,i){
+      const x=P+i*bw;
+      /* true error: the solid bar */
+      ctx.fillStyle=(t===BEST)?GRN:DIM;ctx.globalAlpha=0.45;
+      ctx.fillRect(x+1,Y(t),bw-2,yBot-Y(t));ctx.globalAlpha=1;
+      /* one sample measurement: the marker */
+      const m=s.meas[i];
+      ctx.fillStyle=(i===s.pick)?PINK:INK;
+      ctx.beginPath();ctx.arc(x+bw/2,Y(m),(i===s.pick)?5:2.8,0,2*Math.PI);ctx.fill();
+    });
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('bars = true error   dots = one measurement on '+s.n+' rows',P,32);
+    ctx.fillStyle=GRN;ctx.fillText('green bar = the genuinely best candidate',P,46);
+    ctx.fillStyle=PINK;
+    ctx.fillText('pink dot = the one this sample picked',P+330,46);
+  });
+  function render(){
+    const s=stats;if(!s)return;
+    let o='';
+    o+='  20 candidates with true error rates from 6% to 20%.\n';
+    o+='  Selecting on '+s.n+' rows, 600 repetitions:\n\n';
+    o+='    picks the genuinely best model    '+f(s.hit,1)+'%\n';
+    o+=('    true error of the model picked    '+f(100*s.avg,2)+'%\n');
+    o+=('    true error of the best available  '+f(100*BEST,2)+'%\n');
+    o+=('    so you lose                       '+f(100*(s.avg-BEST),2)+' points\n\n');
+    if(s.hit<45)
+      o+='  *** THE SELECTION ITSELF IS FAILING ***\n'+
+         '  Barely better than a coin toss among the top few. The set you\n'+
+         '  select on is not a passive observer writing down scores \u2014 it\n'+
+         '  is MAKING the decision, and a small one decides badly.\n';
+    else if(s.hit<85)
+      o+='  Better, but still wrong a good fraction of the time. Notice the\n'+
+         '  loss shrinks faster than the hit rate rises: when it misses, it\n'+
+         '  usually picks something close to the best, not something awful.\n';
+    else
+      o+='  With this many rows the ranking is essentially reliable \u2014 the\n'+
+         '  noise is now much smaller than the real differences between\n'+
+         '  candidates.\n\n'+
+         '  But note what it took. Getting here needed '+s.n+' rows devoted to\n'+
+         '  CHOOSING. That is the cost cross-validation is designed to avoid.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-size');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('size',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, cache=null, retrain=true;
+  const getV=makeSlider(ctl,{id:'szv',label:'rows held out for validation (of 120)',
+    min:12,max:102,step:6,value:24},()=>{if(api)api.redraw();});
+  mkbtn(ctl,'skip step 3',function(){
+    retrain=!retrain;
+    this.textContent=retrain?'skip step 3':'do step 3 (retrain on all)';
+    if(api)api.redraw();});
+
+  const DEGS=[1,2,3,4,5,6,7,8,9,10];
+  function trial(v,rep,doRetrain){
+    const d=makeData(120,1000+rep), r=mkrng(50000+rep);
+    const idx=shuffled(120,r), vi=idx.slice(0,v), ti=idx.slice(v);
+    const xt=sub(d.x,ti), yt=sub(d.y,ti), xv=sub(d.x,vi), yv=sub(d.y,vi);
+    let best=null,bd=null,bc=null;
+    for(const deg of DEGS){
+      if(deg+1>xt.length)break;
+      const cc=polyfit(xt,yt,deg);if(!cc)continue;
+      const e=mseOf(cc,xv,yv);
+      if(best===null||e<best){best=e;bd=deg;bc=cc;}
+    }
+    const fin=doRetrain?polyfit(d.x,d.y,bd):bc;
+    return {deg:bd, mse:mseOf(fin,WORLD.x,WORLD.y)};
+  }
+  function sweep(){
+    const out=[];
+    for(let v=12;v<=102;v+=6){
+      let hit=0,sa=0,sb=0;const REP=40;
+      for(let rep=0;rep<REP;rep++){
+        const a=trial(v,rep,true), b=trial(v,rep,false);
+        hit+=(a.deg===TRUE_DEG); sa+=a.mse; sb+=b.mse;
+      }
+      out.push({v:v,hit:100*hit/REP,retr:sa/REP,keep:sb/REP});
+    }
+    return out;
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    if(!cache)cache=sweep();
+    const P=52, yTop=52, yBot=h-74;
+    const X=v=>P+(v-12)/90*(w-1.6*P);
+    const hiM=Math.max.apply(null,cache.map(o=>Math.max(o.retr,o.keep)));
+    const loM=Math.min.apply(null,cache.map(o=>Math.min(o.retr,o.keep)));
+    const Ym=v=>yBot-(v-loM)/(hiM-loM+1e-9)*(yBot-yTop);
+    const Yh=v=>yBot-(v/100)*(yBot-yTop);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let g=12;g<=102;g+=18){
+      ctx.beginPath();ctx.moveTo(X(g),yTop);ctx.lineTo(X(g),yBot);ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';ctx.textAlign='center';
+      ctx.fillText(g,X(g),yBot+16);ctx.textAlign='left';
+    }
+    /* hit rate */
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.2;ctx.beginPath();
+    cache.forEach((o,i)=>{if(i===0)ctx.moveTo(X(o.v),Yh(o.hit));else ctx.lineTo(X(o.v),Yh(o.hit));});
+    ctx.stroke();
+    /* final mse, both ways */
+    ctx.strokeStyle=BLU;ctx.lineWidth=2;ctx.beginPath();
+    cache.forEach((o,i)=>{if(i===0)ctx.moveTo(X(o.v),Ym(o.retr));else ctx.lineTo(X(o.v),Ym(o.retr));});
+    ctx.stroke();
+    ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();
+    cache.forEach((o,i)=>{if(i===0)ctx.moveTo(X(o.v),Ym(o.keep));else ctx.lineTo(X(o.v),Ym(o.keep));});
+    ctx.stroke();ctx.setLineDash([]);
+    /* the cursor */
+    const v=getV();
+    ctx.strokeStyle=AMB;ctx.lineWidth=1.4;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(X(v),yTop);ctx.lineTo(X(v),yBot);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=GRN;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('% that pick the right degree',P,26);
+    ctx.fillStyle=BLU;ctx.fillText('final error, retrained on all 120',P,40);
+    ctx.fillStyle=PINK;ctx.fillText('final error, step 3 skipped',P+300,40);
+    ctx.fillStyle=DIM;ctx.textAlign='center';
+    ctx.fillText('rows held out for validation',w/2,h-42);
+    ctx.textAlign='left';
+  });
+  function render(){
+    if(!cache)return;
+    const v=getV();
+    const row=cache.reduce((a,b)=>Math.abs(b.v-v)<Math.abs(a.v-v)?b:a);
+    let o='';
+    o+='  holding out '+row.v+' of 120 rows  \u2192  trains on '+(120-row.v)+'\n\n';
+    o+='    picks the right degree          '+f(row.hit,1)+'%\n';
+    o+=('    final error, retrained on all   '+f(row.retr,2)+'\n');
+    o+=('    final error, step 3 skipped     '+f(row.keep,2)+'\n');
+    o+=('    cost of skipping step 3         '+(row.keep>row.retr?'+':'')+f(row.keep-row.retr,2)+'\n\n');
+    const lowV=cache[0], highV=cache[cache.length-1];
+    o+='  across the whole sweep:\n';
+    o+=('    at v=12   picks '+f(lowV.hit,0)+'%   skipping costs '+f(lowV.keep-lowV.retr,2)+'\n');
+    o+=('    at v=102  picks '+f(highV.hit,0)+'%   skipping costs '+f(highV.keep-highV.retr,2)+'\n\n');
+    if(!retrain)
+      o+='  You are looking at the dashed line. Without step 3 a big\n'+
+         '  validation set genuinely wrecks the model \u2014 it was trained on\n'+
+         '  whatever was left over.\n';
+    else
+      o+='  The blue line barely moves while the green one climbs, and the\n'+
+         '  gap to the dashed line grows. That gap IS step 3: retraining on\n'+
+         '  everything at the end gives the training data back.\n\n'+
+         '  So the cost of a large validation set is mostly refundable \u2014\n'+
+         '  which means you are free to make it big enough to choose well.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cv');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('cv',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, run=0, playing=false, timer=null;
+  const getK=makeSlider(ctl,{id:'cvk',label:'number of folds k',min:2,max:10,step:1,value:5},
+    ()=>{run=0;if(api)api.redraw();});
+  mkbtn(ctl,'step \u25b6',function(){run=(run+1)%getK();if(api)api.redraw();});
+  mkbtn(ctl,'run all',function(){
+    if(timer){clearInterval(timer);timer=null;playing=false;this.textContent='run all';return;}
+    playing=true;this.textContent='stop';
+    const self=this;
+    timer=setInterval(function(){
+      run=(run+1)%getK();
+      if(api)api.redraw();
+      if(run===0){clearInterval(timer);timer=null;playing=false;self.textContent='run all';}
+    },600);
+  });
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const k=getK(), P=46, top=58;
+    const rowH=Math.min(26,(h-top-56)/k);
+    const bw=(w-1.9*P)/k;
+    for(let r=0;r<k;r++){
+      const y=top+r*rowH;
+      const active=(r===run);
+      for(let fdx=0;fdx<k;fdx++){
+        const held=(fdx===r);
+        ctx.globalAlpha=active?1:0.33;
+        ctx.fillStyle=held?AMB:BLU;
+        ctx.fillRect(P+fdx*bw+1,y,bw-2,rowH-5);
+        ctx.globalAlpha=1;
+        if(active&&bw>42){
+          ctx.fillStyle='white';ctx.font='9px ui-monospace,monospace';
+          ctx.textAlign='center';
+          ctx.fillText(held?'TEST':'train',P+fdx*bw+bw/2,y+rowH/2+1);
+          ctx.textAlign='left';
+        }
+      }
+      ctx.fillStyle=active?INK:DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.textAlign='right';
+      ctx.fillText('run '+(r+1),P-6,y+rowH/2+2);
+      ctx.textAlign='left';
+    }
+    ctx.fillStyle=INK;ctx.font='12px ui-monospace,monospace';
+    ctx.fillText(k+'-fold cross-validation \u2014 run '+(run+1)+' of '+k,P,32);
+    ctx.fillStyle=AMB;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('amber = held out and scored',P,h-30);
+    ctx.fillStyle=BLU;
+    ctx.fillText('blue = trained on',P+230,h-30);
+    ctx.fillStyle=DIM;
+    ctx.fillText('every row is scored exactly once, and trained on k\u22121 times',P,h-14);
+  });
+  function render(){
+    const k=getK(), n=120;
+    const fold=Math.round(n/k);
+    let o='';
+    o+='  k = '+k+'   on 120 rows\n\n';
+    o+='    rows per fold          '+rpad(fold,5)+'\n';
+    o+=('    trained on each run    '+rpad(n-fold,5)+'   ('+f(100*(n-fold)/n,1)+'% of the data)\n');
+    o+=('    validated on each run  '+rpad(fold,5)+'\n');
+    o+=('    models fitted          '+rpad(k,5)+'   per candidate setting\n\n');
+    o+='    each row is TRAINED on '+(k-1)+' times and SCORED exactly once\n\n';
+    if(k===2)
+      o+='  k=2 is two half-sized trainings. Each model sees only 50% of\n'+
+         '  the data, so every fit is weak and the estimate is biased\n'+
+         '  PESSIMISTIC \u2014 it measures a model trained on half your data,\n'+
+         '  not the one you will ship.\n';
+    else if(k>=9)
+      o+='  Each model now trains on '+f(100*(n-fold)/n,0)+'% of the data, so the estimate\n'+
+         '  closely reflects the model you will actually ship. The price is\n'+
+         '  '+k+' fits per setting instead of one.\n\n'+
+         '  Push k all the way to n and this becomes LOOCV: 120 fits, each\n'+
+         '  on 119 rows.\n';
+    else
+      o+='  The standard range. Each model trains on '+f(100*(n-fold)/n,0)+'% of the data \u2014\n'+
+         '  close enough to the final model for the estimate to mean\n'+
+         '  something, at a cost of only '+k+' fits per setting.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-compare');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('compare',{w:640,h:290});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, timer=null;
+  const DEGS=[1,2,3,4,5,6,7,8,9,10];
+
+  function holdoutPick(d,v,r){
+    const idx=shuffled(120,r), vi=idx.slice(0,v), ti=idx.slice(v);
+    const xt=sub(d.x,ti),yt=sub(d.y,ti),xv=sub(d.x,vi),yv=sub(d.y,vi);
+    let best=null,bd=null;
+    for(const deg of DEGS){
+      const cc=polyfit(xt,yt,deg);if(!cc)continue;
+      const e=mseOf(cc,xv,yv);
+      if(best===null||e<best){best=e;bd=deg;}
+    }
+    return bd;
+  }
+  function kfoldPick(d,k,r){
+    const idx=shuffled(120,r);
+    const folds=[];const per=Math.floor(120/k);let p=0;
+    for(let i=0;i<k;i++){
+      const extra=(i<120%k)?1:0;
+      folds.push(idx.slice(p,p+per+extra));p+=per+extra;
+    }
+    let best=null,bd=null;
+    for(const deg of DEGS){
+      let acc=0,cnt=0;
+      for(const fd of folds){
+        const inF={};fd.forEach(i=>inF[i]=1);
+        const tr=idx.filter(i=>!inF[i]);
+        const cc=polyfit(sub(d.x,tr),sub(d.y,tr),deg);if(!cc)continue;
+        acc+=mseOf(cc,sub(d.x,fd),sub(d.y,fd));cnt++;
+      }
+      if(!cnt)continue;
+      const e=acc/cnt;
+      if(best===null||e<best){best=e;bd=deg;}
+    }
+    return bd;
+  }
+  /* Accumulate trials over time instead of guessing a rep count. A handful of
+     repetitions is pure noise -- an early reading can even put 10-fold BELOW
+     5-fold, which is the opposite of the truth. So the demo keeps running and
+     shows how many trials each bar rests on. */
+  const M=[{name:'holdout v=24',k:null,fits:1,hit:0,n:0,mse:0},
+           {name:'5-fold',      k:5,   fits:5,  hit:0,n:0,mse:0},
+           {name:'10-fold',     k:10,  fits:10, hit:0,n:0,mse:0},
+           {name:'LOOCV k=n',   k:120, fits:120,hit:0,n:0,mse:0}];
+  const TARGET=240;
+  function oneTrial(m){
+    const rep=m.n;
+    const d=makeData(120,2000+rep), r=mkrng(77000+rep);
+    const bd=(m.k===null)?holdoutPick(d,24,r):kfoldPick(d,m.k,r);
+    m.hit+=(bd===TRUE_DEG);
+    m.mse+=mseOf(polyfit(d.x,d.y,bd),WORLD.x,WORLD.y);
+    m.n++;
+  }
+  function tick(){
+    /* cheap methods advance faster, so every bar reaches a usable count */
+    for(const m of M){
+      if(m.n>=TARGET) continue;
+      const budget=(m.k===120)?1:(m.k===10?3:8);
+      for(let q=0;q<budget&&m.n<TARGET;q++) oneTrial(m);
+    }
+    if(api)api.redraw();
+    if(M.every(m=>m.n>=TARGET)){clearInterval(timer);timer=null;}
+  }
+  mkbtn(ctl,'restart the trials',function(){
+    for(const m of M){m.hit=0;m.n=0;m.mse=0;}
+    if(timer)clearInterval(timer);
+    timer=setInterval(tick,60);
+  });
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=56, yTop=66, yBot=h-78;
+    const bw=(w-1.7*P)/M.length;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let g=0;g<=100;g+=20){
+      const y=yBot-(g/100)*(yBot-yTop);
+      ctx.beginPath();ctx.moveTo(P,y);ctx.lineTo(w-P*0.7,y);ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(g+'%',16,y+3);
+    }
+    M.forEach(function(o,i){
+      const pct=o.n?100*o.hit/o.n:0;
+      const x=P+i*bw, bh=(pct/100)*(yBot-yTop);
+      ctx.fillStyle=(o.k===null)?PINK:(o.k===120?VIO:GRN);
+      ctx.globalAlpha=o.n<30?0.45:1;          /* faded until it means something */
+      ctx.fillRect(x+bw*0.18,yBot-bh,bw*0.64,bh);
+      ctx.globalAlpha=1;
+      ctx.fillStyle=INK;ctx.font='bold 11px ui-monospace,monospace';
+      ctx.textAlign='center';
+      ctx.fillText(o.n?f(pct,0)+'%':'\u2014',x+bw/2,yBot-bh-7);
+      ctx.font='10px ui-monospace,monospace';ctx.fillStyle=DIM;
+      ctx.fillText(o.name,x+bw/2,yBot+16);
+      ctx.fillText(o.fits+' fit'+(o.fits>1?'s':''),x+bw/2,yBot+29);
+      ctx.fillStyle=o.n<30?AMB:DIM;
+      ctx.fillText(o.n+' trials',x+bw/2,yBot+42);
+      ctx.textAlign='left';
+    });
+    ctx.fillStyle=INK;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('% of trials that pick the right degree \u2014 same 120 rows each time',P,34);
+    const done=M.every(m=>m.n>=TARGET);
+    ctx.fillStyle=done?GRN:AMB;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText(done?'all bars settled at '+TARGET+' trials'
+                     :'still accumulating \u2014 faded bars do not mean anything yet',P,50);
+  });
+  function render(){
+    let o='';
+    o+='  method          picks d=3    final MSE    fits/setting   trials\n';
+    for(const m of M){
+      const pct=m.n?100*m.hit/m.n:0;
+      o+='  '+pad(m.name,15)+' '+rpad(m.n?f(pct,1)+'%':'\u2014',8)+'   '+
+        rpad(m.n?f(m.mse/m.n,2):'\u2014',9)+'    '+rpad(m.fits,8)+'    '+rpad(m.n,5)+'\n';
+    }
+    const ho=M[0], k5=M[1], k10=M[2], lo=M[3];
+    const settled=M.every(m=>m.n>=30);
+    o+='\n';
+    if(!settled){
+      o+='  Still accumulating. With only a handful of trials these numbers\n';
+      o+='  are noise \u2014 an early reading can even put 10-fold BELOW 5-fold,\n';
+      o+='  which is the opposite of the truth. Wait for the bars to settle.\n';
+      o+='  (That is this unit\u2019s own lesson, applied to this unit\u2019s own demo:\n';
+      o+='   a number from too few measurements is not an estimate.)\n';
+      ro.textContent=o;return;
+    }
+    const hp=100*ho.hit/ho.n, p5=100*k5.hit/k5.n,
+          p10=100*k10.hit/k10.n, pl=100*lo.hit/lo.n;
+    o+='  holdout \u2192 5-fold :  '+f(p5-hp,0)+' points better, for 5\u00d7 the compute\n';
+    o+='  10-fold \u2192 LOOCV  :  '+f(pl-p10,0)+' points better, for 12\u00d7 the compute\n\n';
+    if(p5>hp+15)
+      o+='  Cross-validation roughly DOUBLES the chance of choosing right,\n'+
+         '  from the same 120 rows, with no extra labels and no change to\n'+
+         '  the candidates. The only difference is that the estimate is now\n'+
+         '  an average over k folds instead of one noisy reading.\n\n';
+    o+='  And it is not a COMPROMISE between the two bad ends of the last\n'+
+       '  section. Every row is used for training and every row for\n'+
+       '  validation \u2014 just never at the same time. It escapes the\n'+
+       '  trade-off rather than balancing it.\n\n';
+    o+='  The companion reports 32.8 / 65.2 / 70.8 / 73.6 from a separate\n'+
+       '  Python run with more repetitions. These should land near those.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  timer=setInterval(tick,60);
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-strat');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('strat',{w:640,h:290});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, strat=false, seed=31337;
+  const getP=makeSlider(ctl,{id:'stp',label:'positive class %',min:2,max:50,step:1,value:10},
+    ()=>{if(api)api.redraw();});
+  const getK=makeSlider(ctl,{id:'stk',label:'folds k',min:3,max:12,step:1,value:10},
+    ()=>{if(api)api.redraw();});
+  mkbtn(ctl,'stratify',function(){
+    strat=!strat;this.textContent=strat?'use plain k-fold':'stratify';
+    if(api)api.redraw();});
+  mkbtn(ctl,'reshuffle',function(){seed=(seed*2654435761+1)>>>0;if(api)api.redraw();});
+
+  const N=200;
+  function split(doStrat,r){
+    const pos=Math.round(N*getP()/100), k=getK();
+    const lab=[];for(let i=0;i<N;i++)lab.push(i<pos?1:0);
+    let folds=[];
+    if(doStrat){
+      const ip=[],ineg=[];
+      for(let i=0;i<N;i++)(lab[i]?ip:ineg).push(i);
+      const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));
+        const t=a[i];a[i]=a[j];a[j]=t;}return a;};
+      sh(ip);sh(ineg);
+      for(let i=0;i<k;i++)folds.push([]);
+      ip.forEach((v,i)=>folds[i%k].push(v));
+      ineg.forEach((v,i)=>folds[i%k].push(v));
+    } else {
+      const idx=shuffled(N,r);
+      for(let i=0;i<k;i++)folds.push([]);
+      idx.forEach((v,i)=>folds[i%k].push(v));
+    }
+    return folds.map(fd=>fd.reduce((s,i)=>s+lab[i],0));
+  }
+  function stats(doStrat){
+    const r=mkrng(seed^(doStrat?0x5bf03635:0)), REP=400, all=[];
+    for(let q=0;q<REP;q++) all.push.apply(all,split(doStrat,r));
+    const mean=all.reduce((a,b)=>a+b,0)/all.length;
+    const sd=Math.sqrt(all.reduce((s,v)=>s+(v-mean)*(v-mean),0)/all.length);
+    return {all:all,mean:mean,sd:sd,
+            zero:100*all.filter(v=>v===0).length/all.length,
+            min:Math.min.apply(null,all),max:Math.max.apply(null,all)};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const r=mkrng(seed), counts=split(strat,r), k=getK();
+    const want=N*getP()/100/k;
+    const P=50, yTop=70, yBot=h-80;
+    const hi=Math.max(Math.max.apply(null,counts),Math.ceil(want)+2);
+    const Y=v=>yBot-(v/hi)*(yBot-yTop);
+    const bw=(w-1.7*P)/k;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let g=0;g<=hi;g+=Math.max(1,Math.ceil(hi/5))){
+      ctx.beginPath();ctx.moveTo(P,Y(g));ctx.lineTo(w-P*0.7,Y(g));ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(g,16,Y(g)+3);
+    }
+    counts.forEach(function(v,i){
+      const x=P+i*bw;
+      ctx.fillStyle=(v===0)?PINK:(strat?GRN:AMB);
+      ctx.fillRect(x+bw*0.16,Y(v),bw*0.68,yBot-Y(v));
+      if(v===0){
+        ctx.fillStyle=PINK;ctx.font='bold 9px ui-monospace,monospace';
+        ctx.textAlign='center';ctx.fillText('0',x+bw/2,yBot-6);ctx.textAlign='left';
+      }
+      ctx.fillStyle=DIM;ctx.font='9px ui-monospace,monospace';ctx.textAlign='center';
+      ctx.fillText(i+1,x+bw/2,yBot+15);ctx.textAlign='left';
+    });
+    ctx.strokeStyle=INK;ctx.setLineDash([5,4]);ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(P,Y(want));ctx.lineTo(w-P*0.7,Y(want));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('what every fold should hold: '+f(want,1),P+4,Y(want)-6);
+    ctx.fillStyle=INK;ctx.font='12px ui-monospace,monospace';
+    ctx.fillText((strat?'stratified ':'plain ')+k+'-fold \u2014 positives per fold',P,34);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('fold number',w/2-30,h-44);
+  });
+  function render(){
+    const a=stats(strat), b=stats(!strat), k=getK();
+    const pos=Math.round(N*getP()/100), want=pos/k;
+    let o='';
+    o+='  200 rows, '+pos+' positives ('+getP()+'%), '+k+' folds of '+Math.round(N/k)+'\n';
+    o+=('  every fold should hold '+f(want,2)+' positives\n\n');
+    o+='  currently showing: '+(strat?'STRATIFIED':'PLAIN')+' k-fold\n\n';
+    o+='    range per fold        '+a.min+' to '+a.max+'\n';
+    o+=('    standard deviation    '+f(a.sd,3)+'\n');
+    o+=('    folds with NO positives  '+f(a.zero,2)+'%\n\n');
+    o+='  the other method, same settings:\n';
+    o+=('    range '+b.min+' to '+b.max+'   sd '+f(b.sd,3)+'   zero-positive folds '+f(b.zero,2)+'%\n\n');
+    const plainZero = strat? b.zero : a.zero;
+    if(plainZero>1)
+      o+='  *** '+f(plainZero,1)+'% OF PLAIN FOLDS HAVE NO POSITIVE AT ALL ***\n'+
+         '  On such a fold recall is undefined \u2014 zero true positives out\n'+
+         '  of zero actual positives. Most libraries hand back a 0 and a\n'+
+         '  warning nobody reads. That 0 enters the average with full\n'+
+         '  weight, and your cross-validated recall is quietly wrong.\n\n'+
+         '  Stratifying costs nothing and removes the failure mode.\n';
+    else
+      o+='  At this class balance plain splitting rarely empties a fold, so\n'+
+         '  stratification matters less. Drag the positive % down, or the\n'+
+         '  fold count up, and watch the pink zeros appear.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

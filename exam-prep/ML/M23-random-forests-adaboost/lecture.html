@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M23 — Random Forests and AdaBoost</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML M23<small>RANDOM FORESTS AND ADABOOST</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">Why bagging is not enough</a>
+  <a href="#s2">The random forest</a>
+  <a href="#s3">Measuring the trade-off</a>
+  <a href="#s4">Boosting: sequential, not parallel</a>
+  <a href="#s5">AdaBoost, one symbol at a time</a>
+  <a href="#s6">The invariant nobody tells you</a>
+  <a href="#s7">The worked example</a>
+  <a href="#s8">Where the lecture's numbers go wrong</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+  <h2>Why bagging is not enough</h2>
+  <p>Last unit ended somewhere slightly unreasonable. Ten decision stumps,
+  none of which could score better than seven out of ten alone, voted
+  together and got all ten right.</p>
+
+  <p>It also ended with two conditions. The members must be <b>better than
+  chance</b>, and their mistakes must be <b>at least somewhat
+  independent</b>. The first is easy. The second is the hard one, and it is
+  the thread this unit picks up.</p>
+
+  <p>Bagging decorrelates its members by giving each one a different
+  <i>sample of the rows</i>. That helps, but only so far. If one feature in
+  your data is strongly predictive, every bootstrap sample still contains
+  it, every tree still splits on it first, and your ten trees end up looking
+  remarkably like each other &mdash; different in their details, identical
+  in their big decisions, and therefore <b>wrong in the same places</b>. You
+  have ten members and the diversity of about three.</p>
+
+  <p>There are two major answers, and they are genuinely different ideas:
+  <b>random forests</b> hide features from each tree so no single strong
+  feature can dominate; <b>boosting</b> abandons the parallel structure
+  entirely and trains members in sequence.</p>
+</section>
+
+<section id="s2">
+  <h2>The random forest</h2>
+  <p>A random forest is bagging with one extra move, small enough to state
+  in a sentence: <b>at every split in every tree, the tree may only consider
+  a random handful of the features.</b></p>
+
+  <p>That is it. Everything else is bagging with decision trees. Two details
+  surprise people:</p>
+  <ul>
+    <li><b>The features are resampled at every node</b>, not once per tree.
+    Draw \(p\) features once and build a whole tree from them and you get a
+    tree blind to most of the data. Resampling at each node means every tree
+    <i>can</i> use every feature &mdash; it just cannot use the same one at
+    every opportunity.</li>
+    <li><b>The trees are not pruned.</b> An unpruned tree is low-bias and
+    high-variance. Averaging a hundred of them kills the variance and leaves
+    the low bias. Prune first and you throw away the low bias in exchange
+    for a variance reduction the ensemble was going to give you free.</li>
+  </ul>
+
+  <p>The usual default is \(p = \lfloor\sqrt{d}\rfloor\) for classification.
+  For \(d = 30\), that is five or six features out of thirty &mdash; an
+  aggressive handicap, and deliberately so. Here is the question that
+  handicap raises, and you can answer it exactly before training anything:
+  <b>how often does a split end up with no useful feature to choose
+  from?</b></p>
+
+  <div class="demo" id="d-blind"></div>
+
+  <p>If \(k\) of the \(d\) features carry signal, the chance a random draw of
+  \(p\) contains none of them is a straight counting argument:
+  \[P(\text{blind}) = \binom{d-k}{p} \Big/ \binom{d}{p}\]
+  &mdash; choose all \(p\) from the \(d-k\) useless ones, over choosing any
+  \(p\) at all. Play with it above. The number moves fast, and it is about to
+  explain an experiment.</p>
+</section>
+
+<section id="s3">
+  <h2>Measuring the trade-off</h2>
+  <p>The claim is that smaller \(p\) buys diversity at the cost of member
+  quality. That is easy to state and easy to believe, so let us check it
+  instead of believing it.</p>
+
+  <p>2400 rows, 800 held out, forests of 100 unpruned trees, <b>25 repeats on
+  25 different datasets</b>, every value of \(p\) run on the <i>same</i>
+  datasets so the comparisons are paired. Pairing matters enormously here:
+  the variation between datasets dwarfs the difference between settings, and
+  an unpaired test drowns the signal entirely.</p>
+
+  <div class="demo" id="d-forest"></div>
+
+  <p>Watch the three numbers move against each other. The average tree gets
+  <b>monotonically worse</b> all the way down. The correlation falls
+  monotonically too. And the forest, living off the difference, rises and
+  then falls &mdash; or, on the second dataset, never rises at all.</p>
+
+  <p>That split is the honest finding, and the blind-split formula from the
+  last section predicts it: at \(p=\sqrt{d}\), dataset A leaves 18% of splits
+  with nothing useful to pick, and dataset B leaves <b>72%</b>. No amount of
+  decorrelation repairs a tree that is splitting on noise.</p>
+</section>
+
+<section id="s4">
+  <h2>Boosting: sequential, not parallel</h2>
+  <p>Everything so far has been parallel. Ten bootstrap samples, ten trees,
+  and nothing any tree learned ever reached any other tree. They were
+  siblings, raised separately, asked to vote.</p>
+
+  <p>Boosting is <b>sequential</b>, and that one word changes everything.
+  Each model is trained <i>after</i> the one before it, and trained
+  specifically to fix what that one got wrong. Not siblings &mdash; a relay
+  team, where each runner starts from exactly where the last one
+  stumbled.</p>
+
+  <p>Think about a good tutor with a struggling student. They do not
+  re-explain the whole chapter every session. They notice which three
+  questions the student keeps getting wrong and spend the next session
+  almost entirely on those. Bagging is ten tutors who never speak to each
+  other. Boosting is one tutor across ten sessions, each aimed at the
+  wreckage of the last.</p>
+
+  <p>The mechanism is a <b>weight</b> on each training row. Every row starts
+  equally important. After each round, rows the current model got wrong get
+  heavier and rows it got right get lighter.</p>
+</section>
+
+<section id="s5">
+  <h2>AdaBoost, one symbol at a time</h2>
+  <p><b>AdaBoost</b> is short for <i>adaptive boosting</i> &mdash; adaptive
+  because the distribution over rows adapts after every round. Four steps,
+  and only one has any subtlety.</p>
+
+  <p><b>Step 0.</b> \(w_j^{(1)} = 1/N\) for every row. The weights sum to 1.
+  Keep that in your pocket.</p>
+
+  <p><b>Step 1.</b> Fit a weak learner to the data as currently weighted.
+  "Weak" has a precise meaning: better than chance. A stump will do.</p>
+
+  <p><b>Step 2.</b> Measure the weighted error:
+  \[\varepsilon_i = \sum_{j} w_j\,\mathbb{I}\left[C_i(x_j) \neq y_j\right]\]
+  In words: the total weight sitting on the mistakes. Because the weights
+  already sum to 1, this <i>is</i> a proportion &mdash; it needs no further
+  division. Remember that sentence.</p>
+
+  <p><b>Step 3.</b> Turn the error into a vote:
+  \[\alpha_i = \tfrac{1}{2}\ln\frac{1-\varepsilon_i}{\varepsilon_i}\]
+  This is the heart of it. \((1-\varepsilon)/\varepsilon\) is the
+  <b>odds</b> of being right, and \(\alpha\) is half their logarithm.</p>
+
+  <div class="demo" id="d-alpha"></div>
+
+  <p><b>Step 4.</b> Move the weights by \(e^{\pm\alpha}\): up for the rows it
+  got wrong, down for the rows it got right, then divide by \(Z\) to make
+  them sum to 1 again. Since \(\alpha>0\) for anything better than a coin,
+  \(e^{+\alpha}>1\) and \(e^{-\alpha}<1\).</p>
+</section>
+
+<section id="s6">
+  <h2>The invariant nobody tells you</h2>
+  <p>Here is a fact about that weight update that is on no slide, and is the
+  single best way to check your arithmetic.</p>
+
+  <p>The wrong rows carried \(\varepsilon\) and got multiplied by
+  \(e^{\alpha}\). The right rows carried \(1-\varepsilon\) and got multiplied
+  by \(e^{-\alpha}\). Substituting
+  \(e^{\alpha}=\sqrt{(1-\varepsilon)/\varepsilon}\):
+  \[\varepsilon e^{\alpha} = \sqrt{\varepsilon(1-\varepsilon)}
+    = (1-\varepsilon)e^{-\alpha}\]
+  The two are <b>identical</b>. So each group ends up with exactly half the
+  weight, whatever \(\varepsilon\) was.</p>
+
+  <div class="demo" id="d-half"></div>
+
+  <p>That is not a coincidence or an approximation. It is what this
+  particular \(\alpha\) is <i>for</i>: it makes the next round's problem
+  perfectly balanced between what we just fixed and what we just broke. Drag
+  the slider to any error rate you like and the answer stays 0.5000.</p>
+
+  <p>It also gives you a free correctness check. Compute your new weights,
+  add up the ones on the rows you just got wrong, and look for 0.5. If it is
+  not there, your \(\alpha\) is wrong &mdash; which means your
+  \(\varepsilon\) is wrong.</p>
+</section>
+
+<section id="s7">
+  <h2>The worked example</h2>
+  <p>The lecture runs AdaBoost on the same ten points we used for bagging:
+  positives at both ends, negatives in the middle. No single threshold can
+  carve them apart, so the best any stump manages is seven out of ten.</p>
+
+  <p>Three rounds are run, fitting stumps \(x \le 0.75\), \(x \le 0.05\) and
+  \(x \le 0.30\). Round 2 deserves a remark: <i>every</i> data point is above
+  0.05, so \(C_2\) predicts \(+1\) on all ten rows. It is the "always say
+  yes" model, a classifier with no split in it at all.</p>
+
+  <div class="demo" id="d-round"></div>
+
+  <p>Step through the rounds and watch two things: the weights piling onto
+  whatever the last round missed, and the half-and-half invariant holding at
+  every step.</p>
+
+  <p>The final classifier is a weighted vote,
+  \(C^*(x) = \operatorname{sign}\left(\sum_i \alpha_i C_i(x)\right)\). Here
+  it is across the whole line:</p>
+
+  <div class="demo" id="d-vote"></div>
+
+  <p>Ten out of ten, from three stumps, where the best single stump gets
+  seven. Look closely at \(x = 0.8, 0.9, 1.0\): the margin there is
+  <b>0.0145</b>. \(C_3\) votes against those points at 0.8673 and it takes
+  both other classifiers together to just barely outvote it.</p>
+</section>
+
+<section id="s8">
+  <h2>Where the lecture's numbers go wrong</h2>
+  <p>Now the uncomfortable part, and the most instructive thing here.</p>
+
+  <p>Every number above is correct AdaBoost. The lecture's own slides print
+  <b>different</b> numbers: \(\varepsilon_1 = 0.03\) and
+  \(\alpha_1 = 1.7380\), where we got 0.3 and 0.4236. That is not rounding.
+  It comes from the formula as the slide writes it &mdash;
+  \(\varepsilon_i = \frac{1}{N}\sum_j w_j\,\delta(\cdot)\) &mdash; which is
+  our formula with an extra \(1/N\) in front. The weights already sum to one,
+  so that divides the error rate by \(N\) a second time.</p>
+
+  <div class="demo" id="d-bug"></div>
+
+  <p>The deck is <i>internally consistent</i>: it carries its own
+  \(\varepsilon\) faithfully through every later formula. It is exactly wrong
+  in one place and exactly right everywhere after. And here is the part worth
+  remembering: <b>the bug changes no answer in the lecture.</b> Both
+  conventions call \(x=0.65\) negative and both score 10/10 on the training
+  data, because only the <i>sign</i> of the weighted sum matters and scaling
+  every \(\alpha\) up by roughly the same factor does not change a sign.</p>
+
+  <p>A wrong intermediate quantity can give right final answers for a long
+  time. "It worked on the example" is weak evidence.</p>
+
+  <p>One last thing boosting does that bagging never will: it chases noise.
+  Its whole mechanism is "put more weight on what we keep getting wrong," and
+  a mislabelled row is something you will keep getting wrong forever.</p>
+
+  <div class="demo" id="d-noise"></div>
+
+  <p>If your labels are dirty, that difference matters more than any accuracy
+  comparison on clean data.</p>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {t:"Ten stumps voted and got 10/10. But bagging only varies the ROWS.",
+  d:"If one feature dominates, every tree splits on it first and they all fail together."},
+ {t:"A random forest hides features: each split sees only p of the d.",
+  d:"Resampled at EVERY node, not once per tree. And the trees are never pruned."},
+ {t:"Smaller p makes every tree worse AND makes them less alike.",
+  d:"The forest lives on the difference. Which way it goes depends on your data."},
+ {t:"Boosting throws out the parallel structure entirely.",
+  d:"Each model is trained AFTER the last, aimed at exactly what it got wrong."},
+ {t:"AdaBoost in three formulas: measure the error, turn it into a vote, move the weights.",
+  d:"alpha = half the log-odds of being right. Zero at eps = 0.5, negative above it."},
+ {t:"After every round, the missed rows carry EXACTLY half the weight.",
+  d:"Not approximately. That is what the alpha formula is for -- and it is your free check."},
+ {t:"Three stumps, none better than 7/10, score 10/10 together.",
+  d:"And at x = 0.9 the margin is 0.0145. It only just works."},
+ {t:"The lecture divides the error by N twice, inflating every alpha fourfold.",
+  d:"Every answer still comes out right -- which is exactly why nobody notices."}
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+function cv(name,o){o=o||{};const c=document.createElement('canvas');
+  c.width=(o.w||820); c.height=(o.h||300);
+  c.style.width='100%'; c.style.maxWidth=(o.w||820)+'px'; c.style.height='auto';
+  c.style.display='block'; c.style.margin='10px 0'; c.dataset.name=name; return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn'; b.textContent=label; b.onclick=fn; host.appendChild(b); return b;}
+function f(v,n){return Number(v).toFixed(n===undefined?3:n);}
+function pad(s,n){s=String(s); while(s.length<n)s=' '+s; return s;}
+function rpad(s,n){s=String(s); while(s.length<n)s=s+' '; return s;}
+function bar(v,max,w){const k=Math.max(0,Math.round(w*v/max));
+  return '#'.repeat(k)+'.'.repeat(Math.max(0,w-k));}
+
+/* ---- the lecture's ten points ---- */
+const XS=[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0];
+const YS=[1,1,1,-1,-1,-1,-1,1,1,1];
+const NN=10;
+/* the three stumps the deck fits: [threshold, leftClass, rightClass] */
+const RULES=[[0.75,-1,1],[0.05,1,1],[0.30,1,-1]];
+function stump(r,xs){xs=xs||XS; return xs.map(function(x){return x<=r[0]?r[1]:r[2];});}
+function werr(w,pred,y){let e=0; for(let j=0;j<w.length;j++) if(pred[j]!==y[j]) e+=w[j]; return e;}
+function alphaOf(e){return 0.5*Math.log((1-e)/e);}
+function reweight(w,pred,y,a){
+  const o=w.map(function(wj,j){return wj*Math.exp(pred[j]!==y[j]?a:-a);});
+  const Z=o.reduce(function(s,v){return s+v;},0);
+  return o.map(function(v){return v/Z;});}
+/* run R rounds; divideByN reproduces the deck */
+function runAda(divideByN,labels){
+  const y=labels||YS;
+  let w=new Array(NN).fill(1/NN); const out=[];
+  for(let i=0;i<RULES.length;i++){
+    const pred=stump(RULES[i]);
+    let e=werr(w,pred,y); if(divideByN) e=e/NN;
+    const a=alphaOf(e);
+    const wn=reweight(w,pred,y,a);
+    const wrong=[]; for(let j=0;j<NN;j++) if(pred[j]!==y[j]) wrong.push(j);
+    let mass=0; for(const j of wrong) mass+=wn[j];
+    out.push({wIn:w,pred:pred,eps:e,alpha:a,wOut:wn,wrong:wrong,mass:mass});
+    w=wn;
+  }
+  return out;}
+function ensembleSum(alphas,x){
+  let s=0; for(let i=0;i<RULES.length;i++) s+=alphas[i]*(x<=RULES[i][0]?RULES[i][1]:RULES[i][2]);
+  return s;}
+/* exact binomial-style blind-split probability C(d-k,p)/C(d,p) */
+function blindP(d,k,p){
+  if(p>d-k) return 0;
+  let r=1;
+  for(let i=0;i<p;i++) r=r*(d-k-i)/(d-i);
+  return r;}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-blind'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const gd=makeSlider(host,{id:'m23d',label:'d  (total features)',min:5,max:60,step:1,value:30},
+    function(){if(api)api.redraw(); draw();});
+  const gk=makeSlider(host,{id:'m23k',label:'k  (how many carry signal)',min:1,max:20,step:1,value:8},
+    function(){if(api)api.redraw(); draw();});
+  const gp=makeSlider(host,{id:'m23p',label:'p  (offered at each split)',min:1,max:60,step:1,value:5},
+    function(){if(api)api.redraw(); draw();});
+  host.appendChild(out);
+
+  function draw(){
+    const d=Math.round(gd()), k=Math.min(Math.round(gk()),d), p=Math.min(Math.round(gp()),d);
+    const b=blindP(d,k,p);
+    const sq=Math.round(Math.sqrt(d));
+    const bsq=blindP(d,k,Math.min(sq,d));
+    let o='';
+    o+=('d = '+d+' features, '+k+' of them informative, '+p+' offered at each split\n');
+    o+=('\n');
+    o+=('  P(a split sees NO informative feature)\n');
+    o+=('    = C('+(d-k)+','+p+') / C('+d+','+p+')\n');
+    o+=('    = '+f(b,4)+'   ('+f(100*b,1)+'% of splits)\n');
+    o+=('\n');
+    o+=('  '+bar(b,1,46)+'\n');
+    o+=('\n');
+    if(b<0.05)       o+=('  Nearly every split gets a real choice. Subsampling here is\n  almost free: you lose very little and you still decorrelate.\n');
+    else if(b<0.25)  o+=('  About one split in '+Math.round(1/Math.max(b,1e-9))+' is wasted. That is the comfortable\n  zone -- the decorrelation is worth the occasional blind split.\n');
+    else if(b<0.55)  o+=('  A quarter to a half of splits have nothing useful to pick from.\n  You are starting to pay real money for the diversity.\n');
+    else             o+=('  More than half of all splits are blind -- the tree is forced to\n  split on noise. No amount of decorrelation repairs that.\n');
+    o+=('\n');
+    o+=('  the usual default p = sqrt(d) = '+sq+'  gives P(blind) = '+f(bsq,4)+'\n');
+    if(bsq>0.5)      o+=('  ** on data like this, the DEFAULT is on the wrong side of the\n     trade-off. This is exactly dataset B in the next section. **\n');
+    else if(bsq<0.25)o+=('  the default looks reasonable on data like this.\n');
+    else             o+=('  the default is borderline here -- worth tuning.\n');
+    o+=('\n');
+    o+=('  p   P(blind)\n');
+    o+=('  --------------------------------------------------\n');
+    const ps=[1,2,3,5,8,12,20,30,40,60].filter(function(v){return v<=d;});
+    for(const v of ps){
+      const bb=blindP(d,k,v);
+      o+=('  '+pad(v,3)+'  '+pad(f(bb,4),7)+'  '+bar(bb,1,30)+(v===p?'  <-- you are here':'')+'\n');
+    }
+    out.textContent=o;
+  }
+
+  const c=cv('blind',{w:820,h:250}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h){
+    const d=Math.round(gd()), k=Math.min(Math.round(gk()),d), p=Math.min(Math.round(gp()),d);
+    const L=56,R=w-18,T=18,B=h-34;
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    for(let i=0;i<=5;i++){const y=T+(B-T)*i/5;
+      ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(R,y); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText(f(1-i/5,1),L-7,y+4);}
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.6; ctx.beginPath();
+    for(let v=1;v<=d;v++){
+      const x=L+(R-L)*(v-1)/Math.max(1,d-1), y=B-(B-T)*blindP(d,k,v);
+      if(v===1)ctx.moveTo(x,y); else ctx.lineTo(x,y);}
+    ctx.stroke();
+    /* the chosen p */
+    const px=L+(R-L)*(p-1)/Math.max(1,d-1), py=B-(B-T)*blindP(d,k,p);
+    ctx.strokeStyle=AMB; ctx.lineWidth=1.4; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(px,T); ctx.lineTo(px,B); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=AMB; ctx.beginPath(); ctx.arc(px,py,5.5,0,7); ctx.fill();
+    /* sqrt(d) */
+    const sq=Math.min(Math.round(Math.sqrt(d)),d);
+    const sx=L+(R-L)*(sq-1)/Math.max(1,d-1), sy=B-(B-T)*blindP(d,k,sq);
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(sx,sy,5,0,7); ctx.fill();
+    ctx.font='11px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText('sqrt(d)',sx,sy-11);
+    ctx.fillStyle=DIM; ctx.textAlign='center';
+    ctx.fillText('p  (features offered at each split)',(L+R)/2,h-9);
+    ctx.save(); ctx.translate(13,(T+B)/2); ctx.rotate(-Math.PI/2);
+    ctx.fillText('P(blind)',0,0); ctx.restore();
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-forest'); if(!host)return;
+  /* measured: 25 paired repeats, 100 trees, 2400 rows. lab/forest_experiment.txt */
+  const DATA={
+    A:{name:'8 informative of 30', d:30, k:8,
+       p:[30,15,8,5,3,2,1],
+       tree:[0.8050,0.7937,0.7678,0.7362,0.6962,0.6627,0.6123],
+       forest:[0.8940,0.9032,0.9030,0.8943,0.8794,0.8641,0.8353],
+       err:[0.0000,0.0033,0.0045,0.0061,0.0080,0.0102,0.0128],
+       corr:[0.2905,0.2310,0.1826,0.1425,0.1059,0.0747,0.0429]},
+    B:{name:'2 informative of 40', d:40, k:2,
+       p:[40,20,10,6,3,2,1],
+       tree:[0.8753,0.8627,0.8270,0.7814,0.7012,0.6590,0.5997],
+       forest:[0.9243,0.9250,0.9178,0.9117,0.9045,0.9025,0.8848],
+       err:[0.0000,0.0024,0.0047,0.0064,0.0090,0.0093,0.0141],
+       corr:[0.4255,0.3669,0.2688,0.1863,0.0847,0.0522,0.0238]}};
+  let which='A';
+  const row=document.createElement('div'); row.style.margin='8px 0'; host.appendChild(row);
+  mkbtn(row,'dataset A: 8 of 30',function(){which='A'; gi(0); if(api)api.redraw(); draw();});
+  mkbtn(row,'dataset B: 2 of 40',function(){which='B'; gi(0); if(api)api.redraw(); draw();});
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const gidx=makeSlider(host,{id:'m23i',label:'which p (left = most features)',min:0,max:6,step:1,value:2},
+    function(){if(api)api.redraw(); draw();});
+  function gi(v){const s=document.getElementById('m23i'); if(s){s.value=v;
+    s.dispatchEvent(new Event('input',{bubbles:true}));}}
+  host.appendChild(out);
+
+  function draw(){
+    const D=DATA[which], i=Math.round(gidx());
+    const base=0;
+    let o='';
+    o+=('dataset '+which+': '+D.name+'    (25 paired repeats, 100 trees)\n\n');
+    o+=('  p    avg TREE   the FOREST   tree corr   vs using all '+D.d+'\n');
+    o+=('  ----------------------------------------------------------------\n');
+    for(let j=0;j<D.p.length;j++){
+      const diff=D.forest[j]-D.forest[base], se=D.err[j];
+      let verd='';
+      if(j===base) verd='--';
+      else if(diff>se) verd='+'+f(diff,4)+' +-'+f(se,4)+'  BETTER';
+      else if(-diff>se) verd=f(diff,4)+' +-'+f(se,4)+'  worse';
+      else verd=(diff>=0?'+':'')+f(diff,4)+' +-'+f(se,4)+'  no difference';
+      o+=('  '+pad(D.p[j],3)+'   '+f(D.tree[j],4)+'      '+f(D.forest[j],4)+'       '
+          +f(D.corr[j],4)+'    '+verd+(j===i?'   <--':'')+'\n');
+    }
+    o+=('\n');
+    o+=('at p = '+D.p[i]+':\n');
+    o+=('  the average TREE scores  '+f(D.tree[i],4)+'   ('+(D.tree[i]<D.tree[base]?'worse':'better')
+        +' than at p='+D.p[base]+' by '+f(Math.abs(D.tree[i]-D.tree[base]),4)+')\n');
+    o+=('  the FOREST scores        '+f(D.forest[i],4)+'\n');
+    o+=('  tree correlation         '+f(D.corr[i],4)+'   (was '+f(D.corr[base],4)+')\n');
+    o+=('  P(a split is blind)      '+f(blindP(D.d,D.k,D.p[i]),4)+'\n');
+    o+=('\n');
+    const dd=D.forest[i]-D.forest[base], se=D.err[i];
+    if(i===base){
+      o+=('  This is plain BAGGING -- every split sees every feature.\n');
+    } else if(dd>se){
+      o+=('  *** The trade PAID. Each tree is '+f(D.tree[base]-D.tree[i],4)+' worse and the\n');
+      o+=('      forest is '+f(dd,4)+' BETTER (+-'+f(se,4)+'). You deliberately damaged\n');
+      o+=('      every member and the committee improved.\n');
+    } else if(-dd>se){
+      o+=('  The trade LOST. Correlation did fall ('+f(D.corr[base],4)+' -> '+f(D.corr[i],4)+'),\n');
+      o+=('  but the members are now too weak for it to matter.\n');
+    } else {
+      o+=('  A wash: '+(dd>=0?'+':'')+f(dd,4)+' +- '+f(se,4)+'. The decorrelation and the\n');
+      o+=('  damage to each tree cancel out, within the error bar.\n');
+    }
+    const sq=Math.round(Math.sqrt(D.d));
+    let near=0, bd=99;
+    for(let j=0;j<D.p.length;j++){if(Math.abs(D.p[j]-sq)<bd){bd=Math.abs(D.p[j]-sq);near=j;}}
+    o+=('\n');
+    o+=('  sqrt('+D.d+') = '+sq+', so the DEFAULT sits at p = '+D.p[near]+', scoring '+f(D.forest[near],4)+'\n');
+    const dn=D.forest[near]-D.forest[base];
+    if(-dn>D.err[near]) o+=('  -- which is significantly WORSE than using all '+D.d+' features.\n     The default is on the wrong side of the trade-off here.\n');
+    else if(dn>D.err[near]) o+=('  -- which beats using all '+D.d+' features.\n');
+    else o+=('  -- indistinguishable from using all '+D.d+' features.\n');
+    let bi=0; for(let j=0;j<D.p.length;j++) if(D.forest[j]>D.forest[bi]) bi=j;
+    o+=('  the BEST setting measured was p = '+D.p[bi]+' at '+f(D.forest[bi],4)+'\n');
+    out.textContent=o;
+  }
+
+  const c=cv('forest',{w:820,h:290}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h){
+    const D=DATA[which], i=Math.round(gidx());
+    const L=52,R=w-54,T=20,B=h-40, n=D.p.length;
+    const lo=0.55, hi=0.96;
+    const yy=function(v){return B-(B-T)*(v-lo)/(hi-lo);};
+    const yc=function(v){return B-(B-T)*v/0.52;};
+    const xx=function(j){return L+(R-L)*j/(n-1);};
+    ctx.strokeStyle=LINE; ctx.lineWidth=1; ctx.font='11px ui-monospace,monospace';
+    for(let v=0.6;v<=0.95;v+=0.1){ctx.beginPath(); ctx.moveTo(L,yy(v)); ctx.lineTo(R,yy(v)); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.textAlign='right'; ctx.fillText(f(v,1),L-7,yy(v)+4);}
+    /* baseline */
+    ctx.strokeStyle=DIM; ctx.setLineDash([3,4]); ctx.beginPath();
+    ctx.moveTo(L,yy(D.forest[0])); ctx.lineTo(R,yy(D.forest[0])); ctx.stroke(); ctx.setLineDash([]);
+    /* tree */
+    ctx.strokeStyle=PINK; ctx.lineWidth=2.0; ctx.setLineDash([6,4]); ctx.beginPath();
+    for(let j=0;j<n;j++){const x=xx(j),y=yy(D.tree[j]); if(j===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);}
+    ctx.stroke(); ctx.setLineDash([]);
+    /* correlation on its own scale */
+    ctx.strokeStyle=AMB; ctx.lineWidth=1.8; ctx.setLineDash([2,3]); ctx.beginPath();
+    for(let j=0;j<n;j++){const x=xx(j),y=yc(D.corr[j]); if(j===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);}
+    ctx.stroke(); ctx.setLineDash([]);
+    /* forest with error bars */
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let j=0;j<n;j++){const x=xx(j),y=yy(D.forest[j]); if(j===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);}
+    ctx.stroke();
+    for(let j=0;j<n;j++){
+      const x=xx(j), y=yy(D.forest[j]);
+      if(D.err[j]>0){ctx.strokeStyle=BLU; ctx.lineWidth=1.3; ctx.beginPath();
+        ctx.moveTo(x,yy(D.forest[j]-D.err[j])); ctx.lineTo(x,yy(D.forest[j]+D.err[j])); ctx.stroke();}
+      ctx.fillStyle=(j===i)?AMB:BLU; ctx.beginPath(); ctx.arc(x,y,(j===i)?6.5:4.5,0,7); ctx.fill();
+      ctx.fillStyle=DIM; ctx.textAlign='center'; ctx.fillText(D.p[j],x,B+15);
+    }
+    /* right axis for correlation */
+    ctx.fillStyle=AMB; ctx.textAlign='left';
+    for(let v=0;v<=0.5;v+=0.25){ctx.fillText(f(v,2),R+6,yc(v)+4);}
+    ctx.fillStyle=DIM; ctx.textAlign='center';
+    ctx.fillText('p  (features offered at each split)',(L+R)/2,h-7);
+    /* legend */
+    ctx.textAlign='left'; ctx.font='11px ui-monospace,monospace';
+    ctx.fillStyle=BLU;  ctx.fillText('--- the FOREST',L+6,T+12);
+    ctx.fillStyle=PINK; ctx.fillText('--- its average TREE',L+6,T+26);
+    ctx.fillStyle=AMB;  ctx.fillText('--- tree correlation (right axis)',L+6,T+40);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-alpha'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const ge=makeSlider(host,{id:'m23e',label:'weighted error eps (x1000)',min:5,max:995,step:5,value:300},
+    function(){if(api)api.redraw(); draw();});
+  host.appendChild(out);
+  function draw(){
+    const e=ge()/1000, a=alphaOf(e);
+    let o='';
+    o+=('eps = '+f(e,3)+'\n\n');
+    o+=('  odds of being right  (1-eps)/eps = '+f((1-e)/e,4)+'\n');
+    o+=('  alpha = 0.5 * ln('+f((1-e)/e,4)+')  = '+f(a,4)+'\n');
+    o+=('\n');
+    o+=('  the weight multipliers it produces:\n');
+    o+=('    rows it got WRONG  x e^+alpha = '+f(Math.exp(a),4)+'\n');
+    o+=('    rows it got RIGHT  x e^-alpha = '+f(Math.exp(-a),4)+'\n');
+    o+=('\n');
+    if(Math.abs(e-0.5)<1e-9){
+      o+=('  *** eps = 0.5 exactly: alpha = 0.0000 ***\n');
+      o+=('  A coin gets NO VOTE AT ALL -- not a small vote, exactly zero.\n');
+      o+=('  And both multipliers are 1.0000, so the weights do not move.\n');
+      o+=('  A classifier with no information changes nothing. Perfect.\n');
+    } else if(e<0.5){
+      o+=('  Better than a coin, so alpha > 0: this classifier gets a say,\n');
+      o+=('  and it is listened to the right way round.\n');
+      if(e<0.02) o+=('\n  At this error the vote is enormous ('+f(a,2)+'). As eps -> 0 it runs\n  away to infinity -- which is why a round that achieves eps = 0 has\n  to be special-cased in any real implementation.\n');
+    } else {
+      o+=('  *** WORSE than a coin, so alpha = '+f(a,4)+' is NEGATIVE. ***\n');
+      o+=('  The ensemble listens to this classifier BACKWARDS: whatever it\n');
+      o+=('  says, believe the opposite. Which is the right thing to do with\n');
+      o+=('  a reliably wrong source.\n');
+      o+=('\n');
+      o+=('  Note the multipliers have swapped: the rows it got "wrong" are\n');
+      o+=('  now scaled DOWN by '+f(Math.exp(a),4)+'. The lecture avoids this case\n');
+      o+=('  with a rule: if a round scores eps > 0.5, reset all weights to\n');
+      o+=('  1/n and resample.\n');
+    }
+    o+=('\n');
+    o+=('  eps      alpha     e^alpha\n');
+    o+=('  --------------------------------\n');
+    for(const v of [0.001,0.05,0.2,0.35,0.49,0.5,0.51,0.7,0.95]){
+      const aa=alphaOf(v);
+      o+=('  '+pad(f(v,3),5)+'  '+pad(f(aa,4),8)+'  '+pad(f(Math.exp(aa),4),8)
+          +(Math.abs(v-e)<0.0005?'   <--':'')+'\n');
+    }
+    out.textContent=o;
+  }
+  const c=cv('alpha',{w:820,h:260}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h){
+    const L=54,R=w-18,T=16,B=h-32;
+    const xx=function(v){return L+(R-L)*v;};
+    const yy=function(v){return (T+B)/2-(B-T)*v/7.4;};
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    for(let v=-3;v<=3;v+=1){ctx.beginPath(); ctx.moveTo(L,yy(v)); ctx.lineTo(R,yy(v)); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText(v,L-7,yy(v)+4);}
+    ctx.strokeStyle=INK; ctx.lineWidth=1.5; ctx.beginPath();
+    ctx.moveTo(L,yy(0)); ctx.lineTo(R,yy(0)); ctx.stroke();
+    ctx.strokeStyle=DIM; ctx.setLineDash([4,4]); ctx.beginPath();
+    ctx.moveTo(xx(0.5),T); ctx.lineTo(xx(0.5),B); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let i=0;i<=400;i++){
+      const v=0.002+0.996*i/400, y=Math.max(T,Math.min(B,yy(alphaOf(v))));
+      if(i===0)ctx.moveTo(xx(v),y); else ctx.lineTo(xx(v),y);}
+    ctx.stroke();
+    const e=ge()/1000, a=alphaOf(e);
+    ctx.fillStyle=(e<0.5)?GRN:((Math.abs(e-0.5)<1e-9)?AMB:PINK);
+    ctx.beginPath(); ctx.arc(xx(e),Math.max(T,Math.min(B,yy(a))),7,0,7); ctx.fill();
+    ctx.font='12px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText('alpha = '+f(a,3),xx(e),Math.max(T+16,Math.min(B-8,yy(a)-14)));
+    ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('eps = 0.5',xx(0.5),B+14);
+    ctx.fillText('weighted error  eps',(L+R)/2,h-6);
+    ctx.textAlign='left'; ctx.fillStyle=GRN; ctx.fillText('better than a coin',L+6,T+12);
+    ctx.textAlign='right'; ctx.fillStyle=PINK; ctx.fillText('worse than a coin',R-6,B-6);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-half'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const ge=makeSlider(host,{id:'m23h',label:'this round\u2019s error eps (x1000)',min:10,max:990,step:10,value:300},
+    function(){if(api)api.redraw(); draw();});
+  const gn=makeSlider(host,{id:'m23hn',label:'rows N',min:4,max:40,step:1,value:10},
+    function(){if(api)api.redraw(); draw();});
+  host.appendChild(out);
+  function draw(){
+    const e=ge()/1000, N=Math.round(gn()), a=alphaOf(e);
+    /* build a weight vector with exactly mass e on the "wrong" rows */
+    /* both groups must stay non-empty: with N=10 and eps=0.98 the naive
+       round(N*eps) is 10, leaving nothing in the "right" group and making
+       the mass trivially 1. The invariant depends only on each GROUP's
+       total mass, not on how many rows carry it, so clamping is exact. */
+    const nw=Math.min(Math.max(1,Math.round(N*e)),N-1); const actualE=e;
+    const wWrongEach=actualE/nw, wRightEach=(1-actualE)/(N-nw);
+    let tw=0, tr=0;
+    for(let j=0;j<nw;j++)   tw+=wWrongEach*Math.exp(a);
+    for(let j=nw;j<N;j++)   tr+=wRightEach*Math.exp(-a);
+    const Z=tw+tr, massWrong=tw/Z;
+    let o='';
+    o+=('eps = '+f(e,3)+',  N = '+N+',  alpha = '+f(a,4)+'\n\n');
+    o+=('  BEFORE the update\n');
+    o+=('    weight on the rows this round got WRONG : '+f(actualE,4)+'\n');
+    o+=('    weight on the rows it got RIGHT         : '+f(1-actualE,4)+'\n');
+    o+=('\n');
+    o+=('  the update multiplies them by e^+alpha and e^-alpha:\n');
+    o+=('    wrong group:  '+f(actualE,4)+' x '+f(Math.exp(a),4)+' = '+f(tw,6)+'\n');
+    o+=('    right group:  '+f(1-actualE,4)+' x '+f(Math.exp(-a),4)+' = '+f(tr,6)+'\n');
+    o+=('    Z = '+f(Z,6)+'\n');
+    o+=('\n');
+    o+=('  AFTER normalising\n');
+    o+=('    weight on the rows it got WRONG : '+f(massWrong,6)+'\n');
+    o+=('    weight on the rows it got RIGHT : '+f(1-massWrong,6)+'\n');
+    o+=('\n');
+    if(Math.abs(massWrong-0.5)<1e-9){
+      o+=('  *** EXACTLY ONE HALF. ***\n');
+      o+=('\n');
+      o+=('  Move either slider anywhere. It stays 0.500000. The two group\n');
+      o+=('  totals above are the SAME NUMBER -- both equal sqrt(eps(1-eps)):\n');
+      o+=('     eps * e^+alpha     = '+f(tw,6)+'\n');
+      o+=('     (1-eps) * e^-alpha = '+f(tr,6)+'\n');
+      o+=('     sqrt(eps(1-eps))   = '+f(Math.sqrt(actualE*(1-actualE)),6)+'\n');
+      o+=('\n');
+      o+=('  That is not a coincidence. It is what this particular alpha is\n');
+      o+=('  FOR: it hands the next classifier a problem perfectly balanced\n');
+      o+=('  between what we just fixed and what we just broke.\n');
+    } else {
+      o+=('  (that should read 0.500000 -- if it does not, something is wrong)\n');
+    }
+    o+=('\n');
+    o+=('  eps      alpha     mass on the missed rows afterwards\n');
+    o+=('  --------------------------------------------------------\n');
+    for(const v of [0.05,0.15,0.3,0.45,0.49]){
+      const aa=alphaOf(v);
+      const m=(v*Math.exp(aa))/(v*Math.exp(aa)+(1-v)*Math.exp(-aa));
+      o+=('  '+pad(f(v,3),5)+'  '+pad(f(aa,4),8)+'  '+f(m,6)+'\n');
+    }
+    out.textContent=o;
+  }
+  const c=cv('half',{w:820,h:210}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h){
+    const e=ge()/1000, a=alphaOf(e);
+    const massWrong=(e*Math.exp(a))/(e*Math.exp(a)+(1-e)*Math.exp(-a));
+    const L=70,R=w-20;
+    function stack(y,label,wrongFrac,note){
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText(label,L-10,y+16);
+      const W=R-L, wx=W*wrongFrac;
+      ctx.fillStyle=PINK; ctx.fillRect(L,y,wx,26);
+      ctx.fillStyle=BLU;  ctx.fillRect(L+wx,y,W-wx,26);
+      ctx.fillStyle='#0b1220'; ctx.font='bold 12px ui-monospace,monospace';
+      ctx.textAlign='center';
+      if(wx>52) ctx.fillText(f(wrongFrac,4),L+wx/2,y+18);
+      if(W-wx>52) ctx.fillText(f(1-wrongFrac,4),L+wx+(W-wx)/2,y+18);
+      if(note){ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace';
+        ctx.textAlign='left'; ctx.fillText(note,L,y+42);}
+    }
+    stack(24,'before',e,'the rows this round got wrong carry eps = '+f(e,3));
+    stack(96,'after',massWrong,'after the update they carry exactly one half');
+    /* the halfway marker */
+    ctx.strokeStyle=GRN; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo((L+R)/2,88); ctx.lineTo((L+R)/2,132); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=GRN; ctx.font='bold 11px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText('exactly half',(L+R)/2,150);
+    ctx.fillStyle=PINK; ctx.textAlign='left'; ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('rows it got WRONG',L,176);
+    ctx.fillStyle=BLU; ctx.textAlign='right';
+    ctx.fillText('rows it got RIGHT',R,176);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-round'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const gr=makeSlider(host,{id:'m23r',label:'after round',min:0,max:3,step:1,value:1},
+    function(){if(api)api.redraw(); draw();});
+  host.appendChild(out);
+  const H=runAda(false);
+  function draw(){
+    const r=Math.round(gr());
+    let o='';
+    if(r===0){
+      o+=('Before any round: every row weighs 1/10 = 0.1000\n\n');
+      o+=('  x      '+XS.map(function(x){return pad(f(x,1),6);}).join('')+'\n');
+      o+=('  y      '+YS.map(function(y){return pad((y>0?'+1':'-1'),6);}).join('')+'\n');
+      o+=('  w      '+XS.map(function(){return pad('0.1000',6);}).join('')+'\n');
+      o+=('\n  Positives at BOTH ends, negatives in the middle. No single\n');
+      o+=('  threshold separates them, so no stump can beat 7/10.\n');
+      o+=('  Drag the slider to run the rounds.\n');
+      out.textContent=o; return;
+    }
+    const h=H[r-1], R=RULES[r-1];
+    o+=('ROUND '+r+':  stump  x <= '+f(R[0],2)+'  ->  '+(R[1]>0?'+1':'-1')
+        +'   /   x > '+f(R[0],2)+'  ->  '+(R[2]>0?'+1':'-1')+'\n');
+    if(r===2) o+=('  (every x is above 0.05, so C2 says +1 on EVERYTHING)\n');
+    o+=('\n');
+    o+=('  x      '+XS.map(function(x){return pad(f(x,1),8);}).join('')+'\n');
+    o+=('  y      '+YS.map(function(y){return pad((y>0?'+1':'-1'),8);}).join('')+'\n');
+    o+=('  w in   '+h.wIn.map(function(v){return pad(f(v,4),8);}).join('')+'\n');
+    o+=('  C'+r+'(x)  '+h.pred.map(function(v){return pad((v>0?'+1':'-1'),8);}).join('')+'\n');
+    o+=('  ok?    '+h.pred.map(function(v,j){return pad(v===YS[j]?'y':'NO',8);}).join('')+'\n');
+    o+=('  w out  '+h.wOut.map(function(v){return pad(f(v,4),8);}).join('')+'\n');
+    o+=('\n');
+    o+=('  missed '+h.wrong.length+' rows, at x = '+h.wrong.map(function(j){return f(XS[j],1);}).join(', ')+'\n');
+    o+=('  eps   = '+h.wrong.map(function(j){return f(h.wIn[j],4);}).join(' + ')+' = '+f(h.eps,6)+'\n');
+    o+=('  alpha = 0.5 * ln('+f(1-h.eps,4)+' / '+f(h.eps,4)+') = '+f(h.alpha,4)+'\n');
+    o+=('\n');
+    o+=('  weight now on the rows this round MISSED: '+f(h.mass,6));
+    o+=(Math.abs(h.mass-0.5)<1e-9?'   <-- exactly one half\n':'\n');
+    o+=('\n');
+    if(r===1){
+      o+=('  The three left-hand positives are swept into the -1 region.\n');
+      o+=('  They were worth 0.1 each; they are now worth 1/6 = 0.1667 each.\n');
+      o+=('  Those exact fractions (1/6 and 1/14) are always a good sign.\n');
+    } else if(r===2){
+      o+=('  Look at what the weighting just did. C2 gets FOUR of ten rows\n');
+      o+=('  wrong -- a plain error rate of 0.4, worse than C1\u2019s 0.3. But its\n');
+      o+=('  WEIGHTED error is '+f(h.eps,4)+', better than 0.3, because the four rows\n');
+      o+=('  it misses are cheap ones at 1/14 while it nails the three\n');
+      o+=('  expensive ones at 1/6. A model is scored on the problem AS IT\n');
+      o+=('  CURRENTLY STANDS, not on the original problem.\n');
+    } else {
+      o+=('  C3 solves the expensive part -- the three left positives AND the\n');
+      o+=('  four middle negatives that the first two rounds fought over. It\n');
+      o+=('  misses only x = 0.8, 0.9, 1.0, which are the cheapest rows on the\n');
+      o+=('  board at 0.05 each (correctly classified twice running). So it\n');
+      o+=('  gets the clearest vote of the three: '+f(h.alpha,4)+'.\n');
+    }
+    out.textContent=o;
+  }
+  const c=cv('round',{w:820,h:230}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h2){
+    const r=Math.round(gr());
+    const wts=(r===0)?new Array(NN).fill(1/NN):H[r-1].wOut;
+    const wrong=(r===0)?[]:H[r-1].wrong;
+    const L=46,R=w-18,T=18,B=h2-38;
+    const mx=Math.max(0.36,Math.max.apply(null,wts)*1.12);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    for(let i=0;i<=4;i++){const y=T+(B-T)*i/4;
+      ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(R,y); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText(f(mx*(1-i/4),2),L-7,y+4);}
+    const bw=(R-L)/NN;
+    for(let j=0;j<NN;j++){
+      const x=L+bw*j+bw*0.16, bh=(B-T)*wts[j]/mx;
+      ctx.fillStyle=(wrong.indexOf(j)>=0)?PINK:BLU;
+      ctx.fillRect(x,B-bh,bw*0.68,bh);
+      ctx.fillStyle=DIM; ctx.font='10px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText(f(XS[j],1),x+bw*0.34,B+14);
+      ctx.fillStyle=(YS[j]>0)?GRN:AMB;
+      ctx.fillText(YS[j]>0?'+':'\u2212',x+bw*0.34,B+26);
+    }
+    /* the starting weight */
+    ctx.strokeStyle=DIM; ctx.setLineDash([3,4]); ctx.beginPath();
+    const y0=B-(B-T)*0.1/mx; ctx.moveTo(L,y0); ctx.lineTo(R,y0); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=DIM; ctx.textAlign='left'; ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('1/10',L+3,y0-4);
+    if(r>0){
+      ctx.fillStyle=PINK; ctx.font='bold 12px ui-monospace,monospace'; ctx.textAlign='left';
+      ctx.fillText('red = missed by round '+r+'  (they now carry '+f(H[r-1].mass,3)+' between them)',L+4,T+12);
+    }
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-vote'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const gx=makeSlider(host,{id:'m23x',label:'test point x (x100)',min:2,max:108,step:1,value:65},
+    function(){if(api)api.redraw(); draw();});
+  host.appendChild(out);
+  const A=runAda(false).map(function(h){return h.alpha;});
+  function draw(){
+    const x=gx()/100;
+    let o='';
+    o+=('x = '+f(x,2)+'\n\n');
+    o+=('  classifier                                 says    alpha    contributes\n');
+    o+=('  ---------------------------------------------------------------------\n');
+    const names=['C1:  x <= 0.75 -> -1, else +1',
+                 'C2:  +1 everywhere',
+                 'C3:  x <= 0.30 -> +1, else -1'];
+    let pos=0,neg=0;
+    for(let i=0;i<3;i++){
+      const p=(x<=RULES[i][0])?RULES[i][1]:RULES[i][2];
+      if(p>0) pos+=A[i]; else neg+=A[i];
+      o+=('  '+rpad(names[i],42)+'  '+(p>0?'+1':'-1')+'   '+f(A[i],4)+'    '
+          +(p>0?'+':'')+f(A[i]*p,4)+'\n');
+    }
+    const s=ensembleSum(A,x);
+    o+=('\n');
+    o+=('  votes for +1 : '+f(pos,4)+'\n');
+    o+=('  votes for -1 : '+f(neg,4)+'\n');
+    o+=('  signed sum   : '+(s>0?'+':'')+f(s,4)+'   ->  C*(x) = '+(s>0?'+1':'-1')+'\n');
+    o+=('\n');
+    /* is x a training point? */
+    let ti=-1; for(let j=0;j<NN;j++) if(Math.abs(XS[j]-x)<1e-9) ti=j;
+    if(ti>=0){
+      o+=('  x = '+f(x,1)+' IS a training point, with true label '+(YS[ti]>0?'+1':'-1')+'.\n');
+      o+=('  margin  y*F(x) = '+f(s*YS[ti],4)+'  ->  '+((s>0)===(YS[ti]>0)?'correct':'WRONG')+'\n');
+      if(Math.abs(s)<0.05){
+        o+=('\n  *** Look how small that is. ***\n');
+        o+=('  C3 votes against this point at '+f(A[2],4)+', and it takes BOTH\n');
+        o+=('  other classifiers together ('+f(A[0]+A[1],4)+') to just barely\n');
+        o+=('  outvote it. Shave a little off alpha_1 or alpha_2 and these\n');
+        o+=('  three points flip. The ensemble only just works here.\n');
+      }
+    } else if(Math.abs(x-0.65)<1e-9){
+      o+=('  This is the test point the lecture asks about, and -1 is right:\n');
+      o+=('  0.65 sits squarely in the middle region where y = -1.\n');
+    } else {
+      o+=('  Not a training point -- this is the ensemble generalising.\n');
+    }
+    o+=('\n');
+    let acc=0; for(let j=0;j<NN;j++) if((ensembleSum(A,XS[j])>0)===(YS[j]>0)) acc++;
+    o+=('  across all ten training points the ensemble scores '+acc+'/10,\n');
+    o+=('  where the best single stump on this data manages 7/10.\n');
+    o+=('\n');
+    o+=('  x     sum      pred   true\n');
+    o+=('  -----------------------------\n');
+    for(let j=0;j<NN;j++){
+      const ss=ensembleSum(A,XS[j]);
+      o+=('  '+f(XS[j],1)+'  '+pad((ss>0?'+':'')+f(ss,4),8)+'    '+(ss>0?'+1':'-1')
+          +'     '+(YS[j]>0?'+1':'-1')+(Math.abs(XS[j]-x)<1e-9?'   <--':'')+'\n');
+    }
+    out.textContent=o;
+  }
+  const c=cv('vote',{w:820,h:250}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h){
+    const L=52,R=w-18,T=18,B=h-34;
+    const xx=function(v){return L+(R-L)*(v-0.02)/1.06;};
+    const yy=function(v){return (T+B)/2-(B-T)*v/4.2;};
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    for(let v=-2;v<=2;v+=1){ctx.beginPath(); ctx.moveTo(L,yy(v)); ctx.lineTo(R,yy(v)); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText(v,L-7,yy(v)+4);}
+    /* the three contributions, stacked */
+    const cols=[BLU,AMB,VIO];
+    let prev=new Array(220).fill(0);
+    for(let i=0;i<3;i++){
+      ctx.fillStyle=cols[i]; ctx.globalAlpha=0.5; ctx.beginPath();
+      for(let t=0;t<220;t++){
+        const v=0.02+1.06*t/219;
+        const c0=prev[t];
+        const c1=c0+A[i]*((v<=RULES[i][0])?RULES[i][1]:RULES[i][2]);
+        if(t===0)ctx.moveTo(xx(v),yy(c0)); else ctx.lineTo(xx(v),yy(c0));
+      }
+      for(let t=219;t>=0;t--){
+        const v=0.02+1.06*t/219;
+        const c1=prev[t]+A[i]*((v<=RULES[i][0])?RULES[i][1]:RULES[i][2]);
+        ctx.lineTo(xx(v),yy(c1));
+      }
+      ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+      for(let t=0;t<220;t++){
+        const v=0.02+1.06*t/219;
+        prev[t]=prev[t]+A[i]*((v<=RULES[i][0])?RULES[i][1]:RULES[i][2]);}
+    }
+    /* the running total */
+    ctx.strokeStyle=INK; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let t=0;t<220;t++){const v=0.02+1.06*t/219;
+      if(t===0)ctx.moveTo(xx(v),yy(prev[t])); else ctx.lineTo(xx(v),yy(prev[t]));}
+    ctx.stroke();
+    ctx.strokeStyle=DIM; ctx.setLineDash([4,4]); ctx.beginPath();
+    ctx.moveTo(L,yy(0)); ctx.lineTo(R,yy(0)); ctx.stroke(); ctx.setLineDash([]);
+    /* the training points */
+    for(let j=0;j<NN;j++){
+      ctx.fillStyle=(YS[j]>0)?GRN:PINK;
+      ctx.beginPath(); ctx.arc(xx(XS[j]),yy(0),6,0,7); ctx.fill();
+      ctx.strokeStyle='#0b1220'; ctx.lineWidth=1.4; ctx.stroke();
+    }
+    /* the chosen x */
+    const x=gx()/100, s=ensembleSum(A,x);
+    ctx.strokeStyle=AMB; ctx.lineWidth=1.8; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(xx(x),T); ctx.lineTo(xx(x),B); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=AMB; ctx.beginPath(); ctx.arc(xx(x),yy(s),6.5,0,7); ctx.fill();
+    ctx.font='bold 12px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText((s>0?'+':'')+f(s,3),xx(x),yy(s)+(s>0?-13:22));
+    ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('x',(L+R)/2,h-8);
+    ctx.textAlign='left';
+    ctx.fillStyle=BLU; ctx.fillText('a1*C1',L+6,T+12);
+    ctx.fillStyle=AMB; ctx.fillText('a2*C2',L+62,T+12);
+    ctx.fillStyle=VIO; ctx.fillText('a3*C3',L+118,T+12);
+    ctx.fillStyle=INK; ctx.fillText('sum',L+174,T+12);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bug'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let divN=false;
+  const row=document.createElement('div'); row.style.margin='8px 0'; host.appendChild(row);
+  let api=null;
+  mkbtn(row,'correct AdaBoost',function(){divN=false; if(api)api.redraw(); draw();});
+  mkbtn(row,'the deck\u2019s extra 1/N',function(){divN=true; if(api)api.redraw(); draw();});
+  host.appendChild(out);
+  const HT=runAda(false), HD=runAda(true);
+  const DECK_PRINTS=[1.7380,2.7784,4.1195];
+  function draw(){
+    const H=divN?HD:HT;
+    let o='';
+    o+=(divN?'THE DECK\u2019S ARITHMETIC:  eps = (1/N) * SUM w_j * 1[wrong]\n'
+            :'CORRECT ADABOOST:  eps = SUM w_j * 1[wrong]\n');
+    o+=('\n');
+    o+=('  round   missed   eps        alpha     mass on the missed rows\n');
+    o+=('  -------------------------------------------------------------\n');
+    for(let i=0;i<3;i++){
+      const h=H[i];
+      o+=('    '+(i+1)+'       '+h.wrong.length+'     '+pad(f(h.eps,6),9)+'  '+pad(f(h.alpha,4),8)
+          +'     '+f(h.mass,4)
+          +(Math.abs(h.mass-0.5)<1e-9?'  <-- exactly half':'  <-- BROKEN')+'\n');
+    }
+    o+=('\n');
+    if(divN){
+      o+=('  the deck prints alpha = '+DECK_PRINTS.map(function(v){return f(v,4);}).join(', ')+'\n');
+      o+=('  we compute      alpha = '+H.map(function(h){return f(h.alpha,4);}).join(', ')+'\n');
+      let m=true; for(let i=0;i<3;i++) if(Math.abs(H[i].alpha-DECK_PRINTS[i])>5e-4) m=false;
+      o+=('  '+(m?'-> an exact match. The deck is INTERNALLY CONSISTENT: it carries\n     its own eps faithfully through every later formula. It is\n     exactly wrong in one place and exactly right everywhere after.'
+                :'-> MISMATCH')+'\n');
+      o+=('\n');
+      o+=('  Round 1 missed 3 rows of 10, each weighing 0.1. So eps should be\n');
+      o+=('  0.3 -- the plain error rate, as it must be when weights are\n');
+      o+=('  uniform. The extra 1/N makes it 0.03, and a classifier that\n');
+      o+=('  misses 30% of the data is not 97% right.\n');
+      o+=('\n');
+      o+=('  The symptom is in the last column: over 90% of the weight lands\n');
+      o+=('  on the missed rows instead of exactly 50%. alpha is about four\n');
+      o+=('  times too large, so e^alpha is enormous and the update is wildly\n');
+      o+=('  over-aggressive. After round 1 the seven correctly classified\n');
+      o+=('  rows together hold under 7% of the weight.\n');
+    } else {
+      o+=('  Every round lands at exactly 0.500000, as Section 6 proves.\n');
+      o+=('  eps on round 1 is 0.3 = the plain error rate, which is what it\n');
+      o+=('  must be when every weight is 1/N.\n');
+    }
+    o+=('\n');
+    o+=('  AND YET -- both conventions give the same answers:\n');
+    o+=('\n');
+    const AT=HT.map(function(h){return h.alpha;}), AD=HD.map(function(h){return h.alpha;});
+    o+=('     x        correct      deck\n');
+    o+=('     ------------------------------\n');
+    for(const x of [0.15,0.45,0.65,0.95]){
+      o+=('     '+f(x,2)+'        '+(ensembleSum(AT,x)>0?'+1':'-1')+'        '
+          +(ensembleSum(AD,x)>0?'+1':'-1')+'\n');
+    }
+    let a1=0,a2=0;
+    for(let j=0;j<NN;j++){
+      if((ensembleSum(AT,XS[j])>0)===(YS[j]>0)) a1++;
+      if((ensembleSum(AD,XS[j])>0)===(YS[j]>0)) a2++;}
+    o+=('\n');
+    o+=('     training accuracy:  correct '+a1+'/10,  deck '+a2+'/10\n');
+    o+=('\n');
+    if(a1===a2){
+      o+=('  Identical. Only the SIGN of the weighted sum matters, and scaling\n');
+      o+=('  every alpha up by roughly the same factor does not change a sign.\n');
+      o+=('  The deck\u2019s example works perfectly and the formula is still wrong.\n');
+      o+=('\n');
+      o+=('  A wrong intermediate quantity can give right final answers for a\n');
+      o+=('  long time. "It worked on the example" is weak evidence.\n');
+    }
+    out.textContent=o;
+  }
+  const c=cv('bug',{w:820,h:250}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h){
+    const H=divN?HD:HT;
+    const L=58,R=w-18,T=26,B=h-30;
+    const pw=(R-L)/3;
+    for(let i=0;i<3;i++){
+      const x0=L+pw*i+8, ww=pw-18;
+      const hh=H[i];
+      const mx=Math.max.apply(null,hh.wOut)*1.15;
+      const bw=ww/NN;
+      for(let j=0;j<NN;j++){
+        const bh=(B-T)*hh.wOut[j]/mx;
+        ctx.fillStyle=(hh.wrong.indexOf(j)>=0)?PINK:BLU;
+        ctx.fillRect(x0+bw*j+bw*0.14,B-bh,bw*0.72,bh);
+      }
+      ctx.strokeStyle=LINE; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(x0,B); ctx.lineTo(x0+ww,B); ctx.stroke();
+      const exact=Math.abs(hh.mass-0.5)<1e-9;
+      ctx.fillStyle=exact?GRN:PINK;
+      ctx.font='bold 11px ui-monospace,monospace'; ctx.textAlign='center';
+      ctx.fillText('round '+(i+1)+':  '+f(hh.mass,3),x0+ww/2,T-10);
+      ctx.fillStyle=DIM; ctx.font='10px ui-monospace,monospace';
+      ctx.fillText('alpha = '+f(hh.alpha,3),x0+ww/2,B+14);
+    }
+    ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText(divN?'the deck: over 90% piled on the missed rows'
+                     :'correct: exactly half on the missed rows, every round',L,h-8);
+    ctx.textAlign='right'; ctx.fillStyle=PINK;
+    ctx.fillText('red = missed that round',R,h-8);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-noise'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const gR=makeSlider(host,{id:'m23nr',label:'boosting rounds',min:4,max:40,step:1,value:30},
+    function(){if(api)api.redraw(); draw();});
+  const gj=makeSlider(host,{id:'m23nj',label:'which row to mislabel (index)',min:0,max:9,step:1,value:4},
+    function(){if(api)api.redraw(); draw();});
+  host.appendChild(out);
+  const KS=[0.05]; for(let i=0;i<NN-1;i++) KS.push((XS[i]+XS[i+1])/2); KS.push(1.05);
+
+  function greedy(labels,R){
+    let w=new Array(NN).fill(1/NN); const hist=[];
+    for(let r=0;r<R;r++){
+      let be=2, br=null;
+      for(const k of KS) for(const lc of [1,-1]) for(const rc of [1,-1]){
+        const e=werr(w,stump([k,lc,rc]),labels);
+        if(e<be){be=e; br=[k,lc,rc];}
+      }
+      be=Math.min(Math.max(be,1e-10),1-1e-10);
+      w=reweight(w,stump(br),labels,alphaOf(be));
+      hist.push(w.slice());
+    }
+    return hist;
+  }
+  function draw(){
+    const R=Math.round(gR()), j=Math.round(gj());
+    const Yn=YS.slice(); Yn[j]=-Yn[j];
+    const noisy=greedy(Yn,R), clean=greedy(YS,R);
+    let o='';
+    o+=('Flip the label at x = '+f(XS[j],1)+' from '+(YS[j]>0?'+1':'-1')+' to '+(Yn[j]>0?'+1':'-1')+'.\n');
+    o+=('That row now contradicts its neighbours -- a mislabelled row, the\n');
+    o+=('kind that exists in every real dataset. Run '+R+' rounds.\n\n');
+    o+=('  first ten rounds:\n');
+    o+=('  round   w[x='+f(XS[j],1)+']   max other   heaviest?\n');
+    o+=('  -----------------------------------------------\n');
+    for(let r=0;r<Math.min(10,R);r++){
+      const w=noisy[r];
+      let mo=0; for(let q=0;q<NN;q++) if(q!==j) mo=Math.max(mo,w[q]);
+      o+=('  '+pad(r+1,5)+'   '+pad(f(w[j],4),8)+'   '+pad(f(mo,4),9)+'   '
+          +(w[j]>=mo?'yes':'')+'\n');
+    }
+    let ab=0, ao=0, ac=0, heaviest=0;
+    for(const w of noisy){
+      ab+=w[j];
+      let s=0; for(let q=0;q<NN;q++) if(q!==j) s+=w[q];
+      ao+=s/(NN-1);
+      let mx=Math.max.apply(null,w); if(w[j]===mx) heaviest++;
+    }
+    for(const w of clean) ac+=w[j];
+    ab/=R; ao/=R; ac/=R;
+    o+=('\n');
+    o+=('  averaged over all '+R+' rounds:\n');
+    o+=('    the flipped row                   '+f(ab,4)+'   ('+f(ab/(1/NN),1)+'x the uniform '+f(1/NN,1)+')\n');
+    o+=('    the other nine rows               '+f(ao,4)+'\n');
+    o+=('    the SAME row with its TRUE label  '+f(ac,4)+'   ('+f(ac/(1/NN),1)+'x uniform)\n');
+    o+=('\n');
+    const ratio=ab/ac, share=100*heaviest/R;
+    if(ratio>1.3){
+      o+=('  *** Flipping this label made that row '+f(ratio,1)+'x HEAVIER than it\n');
+      o+=('      would otherwise be, and the single heaviest row in '+heaviest+' of '+R+'\n');
+      o+=('      rounds ('+f(share,0)+'%) where chance would give '+f(100/NN,0)+'%. ***\n');
+      o+=('\n');
+      o+=('  It does not climb steadily -- it oscillates. Each time the bad row\n');
+      o+=('  gets heavy, the next stump is chosen to get it right, which makes\n');
+      o+=('  it light again. Then it is wrong once more. Boosting never\n');
+      o+=('  resolves it; it is stuck in a tug-of-war, spending a fifth of its\n');
+      o+=('  attention on a row that is simply wrong in the data.\n');
+    } else if(ratio>0.95){
+      o+=('  Flipping this label changed that row\u2019s average weight barely at\n');
+      o+=('  all ('+f(ratio,2)+'x). Try x = 0.5 or x = 0.6 instead.\n');
+    } else {
+      o+=('  *** Interesting: flipping THIS label made the row '+f(1/ratio,1)+'x LIGHTER,\n');
+      o+=('      not heavier. Boosting resolved it instead of chasing it. ***\n');
+      o+=('\n');
+      o+=('  x = '+f(XS[j],1)+' sits at the EDGE of a block, so the flipped label lines\n');
+      o+=('  up with a threshold a stump can actually use. Once a split gets it\n');
+      o+=('  right it keeps getting it right, and the weight drains away.\n');
+      o+=('\n');
+      o+=('  Compare x = 0.5 or x = 0.6, in the MIDDLE of the negative block:\n');
+      o+=('  no threshold can separate those from their neighbours, so the\n');
+      o+=('  weight piles up and never leaves.\n');
+    }
+    o+=('\n');
+    o+=('  So "boosting chases noise" is sharper than it sounds: boosting\n');
+    o+=('  chases whatever it CANNOT FIT. A mislabelled row that happens to be\n');
+    o+=('  fittable costs nothing. One that is not costs a large, permanent\n');
+    o+=('  share of the ensemble. You cannot tell which you have by looking.\n');
+    o+=('\n');
+    o+=('  Bagging has no mechanism that can do either: a bad row is just one\n');
+    o+=('  row in each bootstrap sample, and the other members never hear\n');
+    o+=('  about it.\n');
+    out.textContent=o;
+  }
+  const c=cv('noise',{w:820,h:250}); host.appendChild(c);
+  api=setupCanvas(c,function(ctx,w,h){
+    const R=Math.round(gR()), j=Math.round(gj());
+    const Yn=YS.slice(); Yn[j]=-Yn[j];
+    const noisy=greedy(Yn,R);
+    const L=52,R2=w-18,T=18,B=h-34;
+    let mx=0; for(const ww of noisy) mx=Math.max(mx,Math.max.apply(null,ww));
+    mx=Math.max(mx*1.1,0.3);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    for(let i=0;i<=4;i++){const y=T+(B-T)*i/4;
+      ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(R2,y); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText(f(mx*(1-i/4),2),L-7,y+4);}
+    const xx=function(r){return L+(R2-L)*r/Math.max(1,R-1);};
+    const yy=function(v){return B-(B-T)*v/mx;};
+    /* the nine clean rows */
+    for(let q=0;q<NN;q++){
+      if(q===j) continue;
+      ctx.strokeStyle=LINE; ctx.lineWidth=1.3; ctx.beginPath();
+      for(let r=0;r<R;r++){const x=xx(r),y=yy(noisy[r][q]);
+        if(r===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);}
+      ctx.stroke();
+    }
+    /* the uniform line */
+    ctx.strokeStyle=DIM; ctx.setLineDash([3,4]); ctx.beginPath();
+    ctx.moveTo(L,yy(1/NN)); ctx.lineTo(R2,yy(1/NN)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=DIM; ctx.textAlign='left'; ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('1/10',L+3,yy(1/NN)-4);
+    /* the flipped row */
+    ctx.strokeStyle=PINK; ctx.lineWidth=2.8; ctx.beginPath();
+    for(let r=0;r<R;r++){const x=xx(r),y=yy(noisy[r][j]);
+      if(r===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);}
+    ctx.stroke();
+    let ab=0; for(const ww of noisy) ab+=ww[j]; ab/=R;
+    ctx.strokeStyle=PINK; ctx.lineWidth=1.4; ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(L,yy(ab)); ctx.lineTo(R2,yy(ab)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=PINK; ctx.font='bold 11px ui-monospace,monospace'; ctx.textAlign='left';
+    ctx.fillText('the mislabelled row at x = '+f(XS[j],1)+'   (mean '+f(ab,3)+')',L+6,T+12);
+    ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText('boosting round',(L+R2)/2,h-8);
+    ctx.textAlign='right'; ctx.fillStyle=DIM;
+    ctx.fillText('grey = the nine correctly labelled rows',R2-4,T+12);
+  });
+  draw();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

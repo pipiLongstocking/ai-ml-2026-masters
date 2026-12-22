@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M3 — Preprocessing, Sampling and Feature Engineering</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML &middot; Unit M3<small>Preprocessing and Features</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-two">1 · Two halves of one job</a>
+  <a href="#s-agg">2 · Aggregation</a>
+  <a href="#s-clean">3 · Cleansing: the kinds of dirt</a>
+  <a href="#s-out">4 · Two outlier rules</a>
+  <a href="#s-samp">5 · Sampling</a>
+  <a href="#s-scale">6 · Feature scaling</a>
+  <a href="#s-feat">7 · Feature engineering</a>
+  <a href="#s-ex">8 · Exam checklist</a>
+  </nav>
+</aside>
+
+
+<section id="s-two"><h2>1 · Two halves of one job</h2>
+<p>The deck splits preprocessing cleanly. <b>Data engineering</b> is the process of converting raw data into <i>prepared</i> data. <b>Feature engineering</b> tunes the prepared data to create <i>the features that are expected by the ML model</i>.</p>
+<p>Hold that last phrase: expected <i>by the model</i>. A decision tree wants something different from what kNN wants, and both differ from what logistic regression wants. There is no universally correct preparation — only preparation correct for a stated method. Which is why this step cannot be done once and reused forever.</p>
+<div id="d-two"></div></section>
+
+<section id="s-agg"><h2>2 · Aggregation</h2>
+<p>Combining two or more objects into one. The deck's example: transactions recording the daily sales of products in various store locations over a year. <i>How can we aggregate this data?</i></p>
+<p>The answer depends on the question, and the choice is permanent. Pick a grain below and watch what you buy and what you give up.</p>
+<div id="d-agg"></div></section>
+
+<section id="s-clean"><h2>3 · Cleansing: the kinds of dirt</h2>
+<p>Removing or correcting records of corrupted or invalid values. Most of it is not clever; it is careful. The difficulty is never the fixing — it is the noticing.</p>
+<p>The deck's taxonomy has a trap in it: one of these five is invisible to every type check, range check and null check you could write. Click through and find which.</p>
+<div id="d-clean"></div></section>
+
+<section id="s-out"><h2>4 · Two outlier rules</h2>
+<p>M2 said what an outlier is. This is how you find one. Both rules here are <b>univariate</b> — they look at one column at a time. The <b>interquartile range</b> uses quartiles; the <b>three-sigma rule</b> uses the mean and standard deviation.</p>
+<p>They behave very differently when the data is dirty, and the lab below shows you exactly how. Drag the corrupt reading and watch both sets of fences.</p>
+<div id="d-out"></div></section>
+
+<section id="s-samp"><h2>5 · Sampling</h2>
+<p>The key principle, as the deck states it: using a sample works almost as well as using the whole dataset <i>if the sample is representative</i> — if it has approximately the same properties of interest as the original.</p>
+<p>Two different failures hide behind that. <b>Sampling noise</b> is the sample being too small; more data fixes it. <b>Sampling bias</b> is the sampling <i>process</i> being flawed, and more data does not fix it at all.</p>
+<div id="d-samp"></div></section>
+
+<section id="s-scale"><h2>6 · Feature scaling</h2>
+<p>Map continuous values from one range into a target range, so they can be compared and fitted into a distribution suited to statistical processing. The deck's note that students miss: <b>scaling the target values is generally not required</b>.</p>
+<p>Three formulas, one number. Drag the skew below and watch which scaler survives it.</p>
+<div id="d-scale"></div></section>
+
+<section id="s-feat"><h2>7 · Feature engineering</h2>
+<p>Four activities: <b>extraction</b> (fewer, lower-dimensional features), <b>selection</b> (a subset of the existing ones), <b>construction</b> (combine them into something better), and <b>transformation</b> (change their form — discretise, encode).</p>
+<p>The curse of dimensionality motivates the first; the last two are where domain knowledge beats algorithm choice. Work through all four below.</p>
+<div id="d-feat"></div></section>
+
+<section id="s-ex"><h2>8 · Exam checklist</h2>
+<p>The formulas you must be able to write from memory, the numbers from the worked examples, and the four answers that reliably lose marks on this unit.</p>
+<div id="d-ex"></div></section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-two",k:"Frame",t:"Two halves of one job",
+  s:"Data engineering makes data usable. Feature engineering makes it useful to one model."},
+ {id:"s-agg",k:"Stage 1",t:"Aggregation",
+  s:"Pick a grain, and see what it buys you and what it destroys forever."},
+ {id:"s-clean",k:"Stage 2",t:"The kinds of dirt",
+  s:"Five kinds — and one of them no automatic check will ever catch."},
+ {id:"s-out",k:"Core",t:"Two outlier rules",
+  s:"IQR and three sigma, both worked. Then break them and see which survives."},
+ {id:"s-samp",k:"Stage 3",t:"Sampling",
+  s:"The deck's own IRIS split going wrong, and the three schemes that fix it."},
+ {id:"s-scale",k:"Stage 4",t:"Feature scaling",
+  s:"Three formulas on one income. Then crank the skew and watch min-max fail."},
+ {id:"s-feat",k:"Build",t:"Feature engineering",
+  s:"Extraction, selection, construction, transformation — and the curse of dimensionality."},
+ {id:"s-ex",k:"Revision",t:"Exam checklist",
+  s:"The formulas, the numbers, and the four answers that lose marks."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rnd(seed){let x=seed>>>0||1;return function(){x^=x<<13;x>>>=0;
+  x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+function gauss(r){let u=0,v=0;while(u===0)u=r();while(v===0)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function wrap(s,n){return s.replace(new RegExp('(.{1,'+n+'})(\\s|$)','g'),'$1\n  ');}
+function med(a){const m=a.length;return m%2?a[(m-1)/2]:(a[m/2-1]+a[m/2])/2;}
+function quart(s){const n=s.length,h=n>>1;
+  return [med(s.slice(0,h)), med(s), med(s.slice(h+(n%2)))];}
+function mean(a){return a.reduce((x,y)=>x+y,0)/a.length;}
+function sd(a){const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)*(x-m),0)/a.length);}
+const INK='#e8eeff', DIM='#93a4c8', LINE='#2a3a5c', TEAL='#38f0d8',
+      PINK='#ff6b81', AMB='#ffb454', VIO='#9b8cff', GRN='#62e88a';
+
+/* ===== 1. the two halves ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-two');if(!host)return;
+  const S=[
+   {n:'1  Data aggregation',half:'DATA ENGINEERING',c:TEAL,
+    w:'Combine two or more objects into one. Group the transactions by month, or by store, or by product.',
+    why:'Less memory, less compute, and -- the real prize -- LESS VARIABILITY, because aggregated numbers are averages and averages are more stable than the values behind them.',
+    cost:'Interesting detail, permanently. This is one of the very few preprocessing steps you cannot undo later.'},
+   {n:'2  Data cleansing',half:'DATA ENGINEERING',c:TEAL,
+    w:'Remove or correct corrupted and invalid records: noisy, inconsistent, intentional, missing, duplicate.',
+    why:'A model trained on dirty data is not a slightly worse model. It is a model answering a different question from the one you asked.',
+    cost:'Time, and judgement calls you cannot make from inside the data. "A mistake or a millionaire?" is answered by asking someone, not by computing.'},
+   {n:'3  Instance selection\n   and partitioning',half:'DATA ENGINEERING',c:TEAL,
+    w:'Sampling, and the split into training, evaluation (validation) and test sets.',
+    why:'A sample works almost as well as the whole dataset IF it is representative -- if it has approximately the same properties of interest.',
+    cost:'Get the split wrong and every number you report afterwards is fiction. This is where leakage enters.'},
+   {n:'4  Feature tuning',half:'FEATURE ENGINEERING',c:VIO,
+    w:'Feature scaling: map continuous values into a target range so they can be compared and fitted.',
+    why:'Without it, the column with the biggest numbers wins every distance calculation regardless of whether it matters.',
+    cost:'Nothing, if you fit the scaler on the training set only. Everything, if you do not.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('stages',{w:640,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    const s=S[cur];
+    let t=s.n.replace(/\s+/g,' ').toUpperCase()+'   ('+s.half+')\n\n';
+    t+='  WHAT IT DOES\n  '+wrap(s.w,58)+'\n\n';
+    t+='  WHY IT MATTERS\n  '+wrap(s.why,58)+'\n\n';
+    t+='  WHAT IT COSTS\n  '+wrap(s.cost,58)+'\n\n';
+    t+='-'.repeat(62)+'\n\n';
+    t+='  THE SPLIT, as the deck states it:\n\n';
+    t+='    DATA ENGINEERING     raw data  ->  prepared data\n';
+    t+='    FEATURE ENGINEERING  prepared data  ->  the features\n';
+    t+='                         that are EXPECTED BY THE MODEL\n\n';
+    t+='  That last phrase is the one to hold. A decision tree expects\n';
+    t+='  something different from what kNN expects, and both differ\n';
+    t+='  from what logistic regression expects. There is no\n';
+    t+='  universally correct preparation -- only preparation that is\n';
+    t+='  correct for a stated method. So this step cannot be done\n';
+    t+='  once and reused forever.\n\n';
+    t+='-'.repeat(62)+'\n\n';
+    t+='  CHALLENGE 1 FROM THE DECK: insufficient training data.\n';
+    t+='  Idea: a TRADE-OFF -- algorithm versus data readiness.\n\n';
+    t+='  With little data you are pushed towards simpler algorithms:\n';
+    t+='  a flexible model has nothing constraining it and will fit\n';
+    t+='  the noise. With a lot of clean data a simple algorithm\n';
+    t+='  leaves information on the table. So "which algorithm is\n';
+    t+='  best?" is never the question. "Which algorithm is best for\n';
+    t+='  the amount and quality of data I actually have?" is.\n';
+    t+='  M6 makes this precise, under the name bias-variance.';
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  S.forEach((s,i)=>mkbtn(bar,s.n.trim().split(/\s+/).slice(0,3).join(' '),()=>{cur=i;render();}));
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    const hw=(w-34)/2;
+    [['DATA ENGINEERING','raw data  →  prepared data',TEAL,14],
+     ['FEATURE ENGINEERING','prepared data  →  what the model expects',VIO,22+hw]]
+     .forEach(b=>{
+      g.strokeStyle=b[2];g.lineWidth=1.6;
+      g.beginPath();g.roundRect(b[3],12,hw,38,6);g.stroke();
+      g.fillStyle=b[2];g.font='bold 9.8px system-ui';g.fillText(b[0],b[3]+hw/2,28);
+      g.fillStyle=DIM;g.font='8.6px system-ui';g.fillText(b[1],b[3]+hw/2,42);});
+    S.forEach((s,i)=>{
+      const bw=(w-40)/4, x=20+i*bw, on=i===cur;
+      g.strokeStyle=on?s.c:LINE;g.lineWidth=on?2:1;
+      g.beginPath();g.roundRect(x+2,62,bw-7,76,6);g.stroke();
+      if(on){g.fillStyle='rgba(56,240,216,.08)';g.fill();}
+      g.fillStyle=on?s.c:DIM;g.font='bold 8.8px system-ui';
+      s.n.split('\n').forEach((ln,k)=>g.fillText(ln.trim(),x+bw/2-2,82+k*12));
+      if(i<3){g.fillStyle=DIM;g.font='12px system-ui';g.fillText('→',x+bw-2,104);}
+    });
+    g.fillStyle=DIM;g.font='italic 9.2px system-ui';
+    g.fillText('stages 1–3 are data engineering · stage 4 straddles the line',w/2,160);
+    g.fillStyle=VIO;g.font='bold 9.2px system-ui';
+    g.fillText('then: extraction · selection · construction · transformation',w/2,178);
+  });
+  render();
+});
+
+/* ===== 2. aggregation ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-agg');if(!host)return;
+  const G=[
+   {n:'raw',rows:36500000,lab:'product × store × day',keep:[1,1,1],
+    can:'anything at all',lost:'nothing yet'},
+   {n:'by month',rows:1200000,lab:'product × store × MONTH',keep:[1,1,0],
+    can:'seasonal patterns per product per store',
+    lost:'daily fluctuation, and any day-of-week effect, permanently'},
+   {n:'by store',rows:365000,lab:'product × day',keep:[1,0,1],
+    can:'national demand for each product, day by day',
+    lost:'whether Paris behaves differently from Chicago'},
+   {n:'by product',rows:36500,lab:'store × day',keep:[0,1,1],
+    can:'store performance, which is a completely different question',
+    lost:'which products drive it'},
+   {n:'by both',rows:12,lab:'MONTH only',keep:[0,0,0],
+    can:'put a number on a board slide',
+    lost:'essentially everything. Twelve rows will not train anything'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('agg',{w:640,h:176});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    const g=G[cur];
+    let s='GRAIN:  '+g.lab+'\n\n';
+    s+='  rows    '+g.rows.toLocaleString()+'\n';
+    s+='  vs raw  '+(cur?('1 / '+Math.round(G[0].rows/g.rows)):'—')+'\n\n';
+    s+='  YOU CAN STILL ASK:  '+g.can+'\n';
+    s+='  YOU HAVE LOST:      '+wrap(g.lost,40)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  The deck’s example: transactions recording the daily sales\n';
+    s+='  of products in various store locations (Minneapolis,\n';
+    s+='  Chicago, Paris, ...) for different days over a year.\n';
+    s+='  100 stores x 1000 products x 365 days = 36.5 million rows.\n\n';
+    s+='  WHAT AGGREGATION BUYS YOU:\n';
+    s+='    - less memory and less computation time\n';
+    s+='    - and the real prize: LESS VARIABILITY. Aggregated\n';
+    s+='      numbers are averages, and averages are more stable\n';
+    s+='      than the individual values that make them up.\n\n';
+    s+='  WHAT IT COSTS:\n';
+    s+='    interesting detail, PERMANENTLY. Aggregation is one of\n';
+    s+='    the very few preprocessing steps you cannot undo later,\n';
+    s+='    so the grain you choose is a commitment, not a setting.\n\n';
+    s+='  In code this is a groupby: group by the columns you want to\n';
+    s+='  keep, and apply a summary (sum, mean, count) to the rest.\n\n';
+    s+='  And notice what this really is: the RESOLUTION choice from\n';
+    s+='  M2, made deliberately. "Patterns depend on the scale" --\n';
+    s+='  aggregation is you choosing the scale, and therefore\n';
+    s+='  choosing which patterns are allowed to exist.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  G.forEach((g,i)=>mkbtn(bar,g.n,()=>{cur=i;render();}));
+  api=setupCanvas(c,(gx,w,h)=>{
+    gx.clearRect(0,0,w,h);
+    const g=G[cur];
+    gx.textAlign='center';gx.fillStyle=INK;gx.font='bold 11.5px system-ui';
+    gx.fillText('one transaction table, five grains',w/2,18);
+    ['product','store','day'].forEach((d,i)=>{
+      const bw=120, x=w/2-200+i*140, on=g.keep[i];
+      gx.strokeStyle=on?TEAL:LINE;gx.lineWidth=on?2:1;
+      gx.beginPath();gx.roundRect(x,36,bw,40,6);gx.stroke();
+      if(on){gx.fillStyle='rgba(56,240,216,.12)';gx.fill();}
+      gx.fillStyle=on?TEAL:DIM;gx.font='bold 10px system-ui';
+      gx.fillText(d,x+bw/2,54);
+      gx.fillStyle=on?GRN:PINK;gx.font='8.4px system-ui';
+      gx.fillText(on?'kept':'summed away',x+bw/2,68);
+    });
+    const frac=Math.max(0.004,Math.log10(g.rows+1)/Math.log10(G[0].rows+1));
+    gx.fillStyle=LINE;gx.beginPath();gx.roundRect(w/2-230,96,460,16,4);gx.fill();
+    gx.fillStyle=AMB;gx.beginPath();gx.roundRect(w/2-230,96,460*frac,16,4);gx.fill();
+    gx.fillStyle=INK;gx.font='bold 10.4px ui-monospace';
+    gx.fillText(g.rows.toLocaleString()+'  rows',w/2,128);
+    gx.fillStyle=DIM;gx.font='italic 9px system-ui';
+    gx.fillText('(bar is log scale — the real drop is far steeper than it looks)',w/2,144);
+    gx.fillStyle=PINK;gx.font='bold 9.2px system-ui';
+    gx.fillText('every step down this list is irreversible',w/2,164);
+  });
+  render();
+});
+
+/* ===== 3. cleansing ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-clean');if(!host)return;
+  const D=[
+   {n:'NOISY',ex:'Salary = "−10"',caught:'yes',col:AMB,
+    d:'Containing noise, errors or outliers. A salary cannot be negative, so this one is catchable by a rule you can write in advance -- a range check.'},
+   {n:'INCONSISTENT',ex:'Age = "42",  Birthday = "03/07/2010"',caught:'only in pairs',col:AMB,
+    d:'Discrepancies in codes or names. Neither column is wrong on its own -- only the PAIR is. The deck gives two more: a rating that WAS "1,2,3" and is NOW "A,B,C", so the same column means two things in different rows; and a disagreement between duplicate records, where you must decide which to believe.'},
+   {n:'INTENTIONAL',ex:'January 1 as everyone’s birthday',caught:'NO',col:PINK,
+    d:'Disguised missing data. THIS IS THE TRAP. Nobody typed a wrong date -- a form demanded one and a default got used. The value is syntactically perfect, inside every valid range, and completely fictional. No type check, null check or range check will ever catch it. You catch it by noticing that one value is far more common than it has any right to be.'},
+   {n:'MISSING IN BULK',ex:'a row that is 80% empty',caught:'yes',col:AMB,
+    d:'Records missing a large number of columns. The deck says remove them, and that is usually right: such a row tells you almost nothing and forces you to invent most of it.'},
+   {n:'DUPLICATE',ex:'the same customer, twice',caught:'yes, with effort',col:AMB,
+    d:'The same object recorded twice. It silently gives that object TWO VOTES in every statistic and every fitted parameter, and nothing announces it.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('dirt',{w:640,h:168});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    const d=D[cur];
+    let s=d.n+'\n\n';
+    s+='  example        '+d.ex+'\n';
+    s+='  auto-catchable '+d.caught.toUpperCase()+'\n\n';
+    s+='-'.repeat(62)+'\n\n  '+wrap(d.d,58)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE DECK ASKS, beside this slide:  "A mistake or a\n';
+    s+='  millionaire?"\n\n';
+    s+='  A salary of $8,500,000 in a table of ordinary employees is\n';
+    s+='  either a data entry error or the founder. YOU CANNOT TELL\n';
+    s+='  FROM THE NUMBER. You tell by going back to the source, or\n';
+    s+='  by asking someone who knows the business.\n\n';
+    s+='  Cleansing decisions made purely from inside the data are\n';
+    s+='  guesses. Good ones sometimes -- but guesses.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  MISSING VALUES: the options, cheapest first.\n\n';
+    s+='    drop the row        honest, but expensive -- 10 columns\n';
+    s+='                        at 5% missing loses ~40% of rows --\n';
+    s+='                        and biased if the missingness relates\n';
+    s+='                        to what you are predicting\n';
+    s+='    drop the column     right when it is mostly empty\n';
+    s+='    mean / median       keeps the row, but SHRINKS the\n';
+    s+='                        column’s variance: every filled value\n';
+    s+='                        sits exactly at the centre\n';
+    s+='    mode                the categorical equivalent\n';
+    s+='    a "missing" level   makes the absence itself a value\n';
+    s+='    model-based         most accurate, most work, and it\n';
+    s+='                        leaks if done before the split\n\n';
+    s+='  WHATEVER YOU CHOOSE, add an indicator column:\n';
+    s+='      was_missing = 1 / 0\n\n';
+    s+='  Then the model can learn from the FACT of the absence as\n';
+    s+='  well as from your guess at the value -- and M2’s point,\n';
+    s+='  that WHY a value is missing carries information, stops\n';
+    s+='  being thrown away.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  D.forEach((d,i)=>mkbtn(bar,d.n.toLowerCase(),()=>{cur=i;render();}));
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.5px system-ui';
+    g.fillText('five kinds of dirt — and which ones a check can find',w/2,18);
+    D.forEach((d,i)=>{
+      const bw=(w-40)/5, x=20+i*bw, on=i===cur;
+      const bad=d.caught==='NO';
+      g.strokeStyle=on?(bad?PINK:d.col):LINE;g.lineWidth=on?2:1;
+      g.beginPath();g.roundRect(x+2,34,bw-7,86,6);g.stroke();
+      if(on){g.fillStyle=bad?'rgba(255,107,129,.12)':'rgba(255,180,84,.08)';g.fill();}
+      g.fillStyle=on?(bad?PINK:d.col):DIM;g.font='bold 8.2px system-ui';
+      d.n.split(' ').forEach((ln,k)=>g.fillText(ln,x+bw/2-2,52+k*11));
+      g.fillStyle=bad?PINK:GRN;g.font='bold 13px system-ui';
+      g.fillText(bad?'✗':'✓',x+bw/2-2,104);
+    });
+    g.fillStyle=DIM;g.font='italic 9.2px system-ui';
+    g.fillText('✓ a check can find it     ✗ nothing automatic will ever find it',w/2,138);
+    g.fillStyle=PINK;g.font='bold 9.4px system-ui';
+    g.fillText('disguised missing data is the one that gets through',w/2,156);
+  });
+  render();
+});
+
+/* ===== 4. the two outlier rules ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-out');if(!host)return;
+  const BASE=[10,11,11,11,12,12,13,14,14,15,17,22];
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('fences',{w:640,h:218});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getBad=makeSlider(ctr,{id:'m3-bad',label:'inject one corrupt reading at',
+    min:22,max:220,step:2,value:22},()=>render());
+  const getK=makeSlider(ctr,{id:'m3-k',label:'IQR multiplier (the deck uses 1.5)',
+    min:0.5,max:3.0,step:0.1,value:1.5},()=>render());
+  function stats(){
+    const bad=getBad(), k=getK();
+    const data=(bad>22)?BASE.concat([bad]):BASE.slice();
+    const s=data.slice().sort((a,b)=>a-b);
+    const [q1,q2,q3]=quart(s), iqr=q3-q1;
+    const m=mean(s), sg=sd(s);
+    return {data:s,q1,q2,q3,iqr,ilo:q1-k*iqr,ihi:q3+k*iqr,
+            mu:m,sg,slo:m-3*sg,shi:m+3*sg,bad,k};
+  }
+  function render(){
+    const S=stats();
+    const io=S.data.filter(v=>v<S.ilo||v>S.ihi);
+    const so=S.data.filter(v=>v<S.slo||v>S.shi);
+    let s='';
+    if(S.bad<=22){
+      s+='THE DECK’S EXERCISE, clean.\n\n';
+      s+='  sorted  '+S.data.join(', ')+'\n\n';
+    } else {
+      s+='ONE CORRUPT READING OF '+S.bad+' ADDED.\n\n';
+    }
+    s+='  INTERQUARTILE RANGE\n';
+    s+='    Q1 = '+S.q1.toFixed(2)+'    Q2 = '+S.q2.toFixed(2)+'    Q3 = '+S.q3.toFixed(2)+'\n';
+    s+='    IQR = Q3 - Q1 = '+S.iqr.toFixed(2)+'\n';
+    s+='    lower = Q1 - '+S.k.toFixed(1)+' x IQR = '+S.ilo.toFixed(2)+'\n';
+    s+='    upper = Q3 + '+S.k.toFixed(1)+' x IQR = '+S.ihi.toFixed(2)+'\n';
+    s+='    flags: '+(io.length?io.join(', '):'nothing')+'\n\n';
+    s+='  THREE SIGMA\n';
+    s+='    mu = '+S.mu.toFixed(2)+'    sigma = '+S.sg.toFixed(2)+'\n';
+    s+='    lower = mu - 3 sigma = '+S.slo.toFixed(2)+'\n';
+    s+='    upper = mu + 3 sigma = '+S.shi.toFixed(2)+'\n';
+    s+='    flags: '+(so.length?so.join(', '):'nothing')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(S.bad<=22){
+      s+='  >>> The deck’s own answer: OUTLIER = 22.\n\n';
+      s+='  Notice three sigma finds NOTHING here. With only 12 points\n';
+      s+='  a single value sits inside 3 standard deviations almost by\n';
+      s+='  construction -- it is a blunt instrument on small samples.\n\n';
+      s+='  Now drag the first slider and watch what a single corrupt\n';
+      s+='  reading does to each rule.\n\n';
+    } else {
+      const im=Math.abs(S.ihi-19.75), sm=Math.abs(S.shi-23.1);
+      s+='  the IQR upper fence moved by   '+im.toFixed(2)+'\n';
+      s+='  the 3-sigma upper fence moved by '+sm.toFixed(2)+'\n\n';
+      s+='  >>> THIS IS THE WHOLE POINT. Quartiles are ORDER\n';
+      s+='  statistics: moving one extreme value does not move the\n';
+      s+='  median or the quartiles at all, so the IQR fence barely\n';
+      s+='  shifts. The mean and standard deviation are not order\n';
+      s+='  statistics. One point 450 away contributes 450^2 to the\n';
+      s+='  sum of squared deviations all by itself.\n\n';
+      s+='  So the 3-sigma rule is DAMAGED BY THE VERY THING IT IS\n';
+      s+='  LOOKING FOR. Its fences blow outward, and every genuine\n';
+      s+='  outlier that is merely moderate now hides inside them.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHY 1.5?  It is a convention, not a theorem. For a roughly\n';
+    s+='  normal column these fences sit about 2.7 standard deviations\n';
+    s+='  out, capturing ~99.3% -- so 1.5 flags about 0.7% of clean\n';
+    s+='  data: rare enough to be interesting, common enough that you\n';
+    s+='  will actually see some. Drag the second slider: at 3.0 you\n';
+    s+='  flag only the truly extreme; at 0.5 you flag half the table.\n\n';
+    s+='  WHICH RULE, WHEN:\n\n';
+    s+='                       IQR            3-SIGMA\n';
+    s+='    assumes            nothing        the column is normal\n';
+    s+='    built from         quartiles      mean and std dev\n';
+    s+='    damaged by         no             YES, badly\n';
+    s+='      outliers\n';
+    s+='    good for           skewed or      clean, roughly\n';
+    s+='                       unknown        normal columns\n\n';
+    s+='  The deck’s own 3-sigma example: mu = 50, sigma = 5 gives\n';
+    s+='  fences 35 and 65. And its first IQR example: Q1 = 10,\n';
+    s+='  Q3 = 20 gives IQR = 10, fences -5 and 35.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const S=stats();
+    const vmax=Math.max(26,S.bad*1.06);
+    const X=v=>52+(v/vmax)*(w-78);
+    [[64,'INTERQUARTILE RANGE',S.ilo,S.ihi,TEAL],
+     [146,'THREE SIGMA',S.slo,S.shi,VIO]].forEach(row=>{
+      const [y,lab,lo,hi,col]=row;
+      g.fillStyle=col;g.font='bold 9.4px system-ui';g.textAlign='left';
+      g.fillText(lab,52,y-30);
+      const a=Math.max(0,X(Math.max(0,lo))), b=Math.min(w-16,X(hi));
+      g.fillStyle='rgba(147,164,200,.10)';
+      g.fillRect(a,y-20,Math.max(2,b-a),40);
+      g.strokeStyle=col;g.lineWidth=1.3;g.setLineDash([4,3]);
+      [a,b].forEach(x=>{g.beginPath();g.moveTo(x,y-22);g.lineTo(x,y+22);g.stroke();});
+      g.setLineDash([]);
+      g.strokeStyle=LINE;g.lineWidth=1;
+      g.beginPath();g.moveTo(48,y);g.lineTo(w-14,y);g.stroke();
+      S.data.forEach(v=>{
+        const outl=v<lo||v>hi;
+        g.fillStyle=outl?PINK:col;
+        g.beginPath();g.arc(Math.min(w-16,X(v)),y,outl?5:3.6,0,7);g.fill();});
+      g.fillStyle=col;g.font='8.4px ui-monospace';g.textAlign='center';
+      g.fillText(lo.toFixed(1),Math.max(20,a),y+34);
+      g.fillText(hi.toFixed(1),Math.min(w-20,b),y+34);
+    });
+    g.fillStyle=DIM;g.font='italic 9px system-ui';g.textAlign='center';
+    g.fillText('shaded = kept · pink = flagged as an outlier · dashed = the fences',w/2,h-6);
+    g.fillStyle=INK;g.font='bold 10px system-ui';g.textAlign='left';
+    g.fillText('same data, two rules',52,20);
+  });
+  render();
+});
+
+/* ===== 5. sampling ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-samp');if(!host)return;
+  const SC=[
+   {n:'simple random',tr:[38,28,34],
+    d:'Every object has an equal chance of being picked. Unbiased in expectation -- but any PARTICULAR draw can be badly unbalanced, and this is the deck’s own actual result.'},
+   {n:'stratified',tr:[33,33,33],
+    d:'Split into strata (here, the three species) and sample the right proportion from EACH. The class mix is exact, not merely right on average. This should be your default for any classification problem; it is what train_test_split(..., stratify=y) does.'},
+   {n:'clustered',tr:[50,0,50],
+    d:'Split into natural clusters and take WHOLE clusters. Far cheaper to collect when the clusters are real-world groups -- survey three whole schools rather than ten children from every school in the country -- but a cluster you did not sample is absent entirely. Only safe when the clusters resemble one another.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('samp',{w:640,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    const s=SC[cur], te=s.tr.map(v=>50-v);
+    let t='SCHEME:  '+s.n.toUpperCase()+'\n\n';
+    t+='                 Setosa  Versicolor  Virginica\n';
+    t+='  train (100)    '+pad(s.tr[0],6)+pad(s.tr[1],12)+pad(s.tr[2],11)+'\n';
+    t+='  test  (50)     '+pad(te[0],6)+pad(te[1],12)+pad(te[2],11)+'\n';
+    t+='  population     '+pad(50,6)+pad(50,12)+pad(50,11)+'\n\n';
+    t+='-'.repeat(62)+'\n\n  '+wrap(s.d,58)+'\n\n';
+    if(cur===0){
+      t+='-'.repeat(62)+'\n\n';
+      t+='  WHAT THAT SPLIT ACTUALLY COSTS YOU.\n\n';
+      t+='  Look at Versicolor. The population is 50/150 = 33.3%.\n';
+      t+='  The training set is 28/100 = 28%.\n';
+      t+='  The test set is 22/50 = 44%.\n\n';
+      t+='  So the model is trained on a world where Versicolor is\n';
+      t+='  relatively rare, then examined on a world where it is the\n';
+      t+='  most common class by a wide margin. Two harms follow:\n\n';
+      t+='  1. THE MODEL LEARNS THE WRONG PRIOR. Anything that uses\n';
+      t+='     class frequencies -- Naive Bayes explicitly, most\n';
+      t+='     others implicitly -- will under-predict Versicolor.\n\n';
+      t+='  2. THE TEST SCORE MEASURES THE WRONG THING. Accuracy\n';
+      t+='     weights each class by how often it appears in the test\n';
+      t+='     set. Versicolor is both the HARDEST class in IRIS (it\n';
+      t+='     overlaps Virginica) and the one over-represented here,\n';
+      t+='     so the reported accuracy is pessimistic -- by an amount\n';
+      t+='     you cannot calculate, which is worse than being wrong\n';
+      t+='     by a known amount.\n\n';
+      t+='  AND NOTHING WAS DONE INCORRECTLY. The split was properly\n';
+      t+='  random. This is sampling NOISE, not bias: with 150 points\n';
+      t+='  a 5-point swing per class is entirely ordinary. The fix is\n';
+      t+='  not better randomness -- it is to stop leaving the class\n';
+      t+='  proportions to chance at all.\n\n';
+    }
+    t+='-'.repeat(62)+'\n\n';
+    t+='  THE TWO FAILURES, which are not the same thing:\n\n';
+    t+='  SAMPLING NOISE   the sample is too small, so it differs\n';
+    t+='                   from the population BY CHANCE.\n';
+    t+='                   Cure: take more data.\n\n';
+    t+='  SAMPLING BIAS    the PROCESS of sampling is flawed, so the\n';
+    t+='                   sample differs SYSTEMATICALLY.\n';
+    t+='                   Cure: not more data. The deck is explicit:\n';
+    t+='                   "even large sample size can lead to\n';
+    t+='                   sampling bias."\n\n';
+    t+='  More data makes you more confident in the wrong answer.\n';
+    t+='  Survey app users about whether people prefer the app and a\n';
+    t+='  million responses are no better than a thousand -- everyone\n';
+    t+='  you asked already chose the app. The flaw is in WHO you\n';
+    t+='  asked, and asking more of them repairs nothing.\n\n';
+    t+='-'.repeat(62)+'\n\n';
+    t+='  IMBALANCED TRAINING SETS. When one class is rare, modify\n';
+    t+='  the training distribution so it is well represented:\n\n';
+    t+='    UNDERSAMPLE the majority  cheap and fast, and it throws\n';
+    t+='                              away real data you paid for\n';
+    t+='    OVERSAMPLE the rare class keeps all your data, but plain\n';
+    t+='                              duplication risks the model\n';
+    t+='                              memorising those few examples\n\n';
+    t+='  Resample the TRAINING SET ONLY. Balance before splitting\n';
+    t+='  and a duplicated row can land in train with its twin in\n';
+    t+='  test -- the model has seen the answer, and your score is\n';
+    t+='  fiction. Same rule for imputation and for scaling.\n';
+    t+='  SPLIT FIRST. ALWAYS.';
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  SC.forEach((s,i)=>mkbtn(bar,s.n,()=>{cur=i;render();}));
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const s=SC[cur];
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.5px system-ui';
+    g.fillText('150 IRIS flowers — filled circles go into the training set',w/2,18);
+    const NM=['Setosa','Versicolor','Virginica'], CO=[TEAL,GRN,VIO];
+    for(let k=0;k<3;k++){
+      const y0=44+k*48;
+      g.textAlign='right';g.fillStyle=CO[k];g.font='9px system-ui';
+      g.fillText(NM[k],86,y0+14);
+      for(let i=0;i<50;i++){
+        const x=96+(i%25)*17.5, y=y0+Math.floor(i/25)*17;
+        const on=i<s.tr[k];
+        g.beginPath();g.arc(x,y,4.4,0,7);
+        if(on){g.fillStyle=CO[k];g.fill();}
+        else{g.strokeStyle=CO[k];g.lineWidth=1;g.globalAlpha=.5;g.stroke();g.globalAlpha=1;}
+      }
+      g.textAlign='left';g.fillStyle=CO[k];g.font='bold 9px ui-monospace';
+      g.fillText(s.tr[k]+'/50',w-48,y0+14);
+    }
+    g.textAlign='center';
+    const bal=(s.tr[0]===s.tr[1]&&s.tr[1]===s.tr[2]);
+    g.fillStyle=bal?GRN:PINK;g.font='bold 9.6px system-ui';
+    g.fillText(bal?'class mix preserved exactly':'the class mix of the population is NOT preserved',w/2,h-8);
+  });
+  render();
+});
+
+/* ===== 6. feature scaling ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-scale');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('scale',{w:640,h:236});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const G=[];{const r=rnd(21);for(let i=0;i<500;i++)G.push([r(),gauss(r)]);}
+  const getS=makeSlider(ctr,{id:'m3-skew',label:'how skewed the column is (0 = uniform)',
+    min:0,max:1,step:0.05,value:0},()=>render());
+  function col(){
+    const k=getS();
+    return G.map(p=>{
+      const base=12000+p[0]*86000;
+      const tail=12000+Math.pow(p[0],4.2)*86000*0.35+ (p[0]>0.93?70000:0);
+      return Math.max(12000,Math.min(98000,base*(1-k)+tail*(1+k*1.4)));
+    });
+  }
+  function render(){
+    const v=col(), lo=Math.min.apply(null,v), hi=Math.max.apply(null,v);
+    const m=mean(v), s0=sd(v);
+    const mm=x=>(x-lo)/(hi-lo), zs=x=>(x-m)/s0;
+    const below=v.filter(x=>mm(x)<0.2).length;
+    let s='ONE INCOME, THREE FORMULAS.  v = $73,600\n\n';
+    s+='  MIN-MAX NORMALISATION\n';
+    s+='    v’ = (v - min) / (max - min) x (new_max - new_min) + new_min\n';
+    s+='    the deck: range $12,000 to $98,000, mapped to [0, 1]\n';
+    s+='      (73600 - 12000) / (98000 - 12000)\n';
+    s+='      = 61600 / 86000\n';
+    s+='      = 0.716\n';
+    s+='    reads as: 72% of the way from the poorest person in the\n';
+    s+='    dataset to the richest.\n\n';
+    s+='  Z-SCORE NORMALISATION  (standardisation)\n';
+    s+='    v’ = (v - mu) / sigma\n';
+    s+='    the deck: mu = 54,000, sigma = 16,000\n';
+    s+='      (73600 - 54000) / 16000\n';
+    s+='      = 19600 / 16000\n';
+    s+='      = 1.225\n';
+    s+='    reads as: 1.225 standard deviations above average. Notice\n';
+    s+='    it makes NO reference to the richest or poorest person.\n\n';
+    s+='  DECIMAL SCALING\n';
+    s+='    v’ = v / 10^j,  j the smallest integer with max|v’| < 1\n';
+    s+='      j = 4:  98000 / 10000 = 9.8    not < 1\n';
+    s+='      j = 5:  98000 / 100000 = 0.98  < 1,  so j = 5\n';
+    s+='      73600 / 10^5 = 0.736\n';
+    s+='    reads as: the original number with the point moved.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THREE DIFFERENT ANSWERS -- and they are not three attempts\n';
+    s+='  at one number. They are three different STATEMENTS:\n\n';
+    s+='    0.716  depends entirely on the two most extreme people.\n';
+    s+='           Add one billionaire and this number collapses\n';
+    s+='           towards zero FOR EVERYBODY.\n';
+    s+='    1.225  depends on the whole distribution, so one\n';
+    s+='           billionaire barely moves it.\n';
+    s+='    0.736  depends on nothing but the magnitude.\n\n';
+    s+='  TRY THIS: what if the income were $12,000 exactly, the\n';
+    s+='  minimum? Min-max gives 0/86000 = 0 exactly. Z-score gives\n';
+    s+='  (12000-54000)/16000 = -2.625. Decimal gives 0.12. Only\n';
+    s+='  min-max is GUARANTEED to return 0 for the smallest value --\n';
+    s+='  and that guarantee is exactly what makes it fragile.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  SKEW SETTING  '+getS().toFixed(2)+'\n';
+    s+='    after min-max, '+Math.round(100*below/v.length)+'% of the column is crushed into\n';
+    s+='    the bottom fifth of [0, 1].\n\n';
+    if(getS()<0.25)s+='  >>> Near-uniform and bounded. This is exactly the case the\n      deck says min-max is for -- its example is AGE.\n\n';
+    else if(getS()<0.6)s+='  >>> The tail is starting to bite. Min-max is being pulled\n      by the few largest values.\n\n';
+    else s+='  >>> The deck’s warning made visible: NOT TO BE USED ON A\n      SKEWED ATTRIBUTE, e.g. INCOME. A handful of high earners\n      own most of [0,1] and everyone else is squeezed into a\n      sliver. The z-score panel keeps its shape throughout.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHICH ONE, AND WHEN  (the deck’s own guidance)\n\n';
+    s+='  NORMALISATION (min-max) when:\n';
+    s+='    - approximate upper and lower bounds are known\n';
+    s+='    - the data is approximately UNIFORM across that range\n';
+    s+='      (age: yes.  income: no, it is skewed)\n';
+    s+='    - the algorithm makes NO assumptions about the\n';
+    s+='      distribution -- the deck names kNN and neural nets\n';
+    s+='    scales into [0,1] or [-1,1]\n\n';
+    s+='  STANDARDISATION (z-score) when:\n';
+    s+='    - the algorithm DOES assume a distribution, typically\n';
+    s+='      Gaussian\n';
+    s+='    - you do not want to be bounded by a range\n';
+    s+='    - outliers are a concern: it is less affected by them\n\n';
+    s+='  AND THE NOTE THAT CATCHES EVERYONE:\n';
+    s+='    FIT THE SCALERS TO THE TRAINING DATA ONLY.\n';
+    s+='    Use them to transform the training set AND the test set.\n\n';
+    s+='  Compute min, max, mu and sigma from TRAIN. Apply those same\n';
+    s+='  numbers to TEST. Fit on everything and the test set’s mean\n';
+    s+='  and spread have leaked into your pipeline, and your score is\n';
+    s+='  measuring a model that already knew something about its own\n';
+    s+='  exam. Test values may land outside [0,1] afterwards -- that\n';
+    s+='  is CORRECT behaviour, not a bug.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const v=col(), lo=Math.min.apply(null,v), hi=Math.max.apply(null,v);
+    const m=mean(v), s0=sd(v);
+    const P=[['raw  (dollars)',v,lo,hi,TEAL],
+             ['min-max  → [0,1]',v.map(x=>(x-lo)/(hi-lo)),0,1,
+              getS()>0.6?PINK:GRN],
+             ['z-score  → std devs',v.map(x=>(x-m)/s0),null,null,VIO]];
+    P.forEach((p,i)=>{
+      const [lab,vals,a,b,col0]=p;
+      const x0=24+i*((w-48)/3), bw=(w-48)/3-16, y0=52, hh=132;
+      const mn=(a===null)?Math.min.apply(null,vals):a;
+      const mx=(b===null)?Math.max.apply(null,vals):b;
+      const B=26, bins=new Array(B).fill(0);
+      vals.forEach(x=>{let k=Math.floor((x-mn)/((mx-mn)||1)*B);
+        if(k<0)k=0;if(k>=B)k=B-1;bins[k]++;});
+      const top=Math.max.apply(null,bins)||1;
+      g.fillStyle=col0;
+      bins.forEach((n0,k)=>{const bh=(n0/top)*hh;
+        g.fillRect(x0+k*(bw/B),y0+hh-bh,Math.max(1,bw/B-1),bh);});
+      g.strokeStyle=LINE;g.lineWidth=1;
+      g.beginPath();g.moveTo(x0,y0+hh);g.lineTo(x0+bw,y0+hh);g.stroke();
+      g.fillStyle=col0;g.font='bold 9.2px system-ui';g.textAlign='center';
+      g.fillText(lab,x0+bw/2,42);
+      g.fillStyle=DIM;g.font='8px ui-monospace';
+      g.fillText(mn.toFixed(mn>1000?0:2),x0,y0+hh+13);
+      g.fillText(mx.toFixed(mx>1000?0:2),x0+bw,y0+hh+13);
+    });
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('the same column, scaled three ways — drag the skew',w/2,20);
+    g.fillStyle=getS()>0.6?PINK:DIM;g.font='italic 9.2px system-ui';
+    g.fillText(getS()>0.6?'min-max has crushed the column; the z-score shape is untouched'
+                         :'at low skew both behave well',w/2,h-6);
+  });
+  render();
+});
+
+/* ===== 7. feature engineering ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-feat');if(!host)return;
+  const A=[
+   {n:'EXTRACTION',c:TEAL,
+    w:'Reduce the number of features by creating lower-dimensional ones. The deck names PCA.',
+    body:'  THE CURSE OF DIMENSIONALITY, which is why this exists.\n\n'+
+      '  The deck: "when dimensionality increases, data becomes\n'+
+      '  increasingly sparse in the space that it occupies."\n\n'+
+      '  Put 100 people in a one-kilometre STREET and they are\n'+
+      '  crowded -- one every ten metres. Put the same 100 in a\n'+
+      '  one-kilometre SQUARE and they are spread thin. In a\n'+
+      '  one-kilometre CUBE you could walk a long time without\n'+
+      '  meeting anyone. Nobody left. The space grew.\n\n'+
+      '  Concretely: to hold the density constant, the data you\n'+
+      '  need grows EXPONENTIALLY in the number of features. With\n'+
+      '  1000 points covering one dimension well you would need\n'+
+      '  1000^10 to cover ten equally well. You will never have it.\n\n'+
+      '  So in high dimensions every point is nearly equidistant\n'+
+      '  from every other, distances stop discriminating, and\n'+
+      '  anything built on them -- kNN, k-means, RBF kernels --\n'+
+      '  degrades. M12 and M22 both hit this directly.\n\n'+
+      '  The trade: the new features are UNINTERPRETABLE.\n'+
+      '  "Component 1" is some weighted blend of all the originals.'},
+   {n:'SELECTION',c:GRN,
+    w:'Select a subset of the input features for training. Interpretability survives.',
+    body:'  THE DECK’S THREE JOBS:\n\n'+
+      '  HANDLE REDUNDANT FEATURES. Two columns carrying the same\n'+
+      '  information -- "price in rupees" and "price in dollars";\n'+
+      '  "date of birth" and "age". They add dimensions without\n'+
+      '  adding information, and for linear regression especially,\n'+
+      '  near-duplicates actively destabilise the fit.\n\n'+
+      '  REMOVE IRRELEVANT FEATURES. Not harmless: every irrelevant\n'+
+      '  column is one more axis for the curse of dimensionality,\n'+
+      '  and one more chance to find a coincidence in the training\n'+
+      '  set that will not repeat.\n\n'+
+      '  DROP FEATURES MISSING A LARGE NUMBER OF VALUES. The deck\n'+
+      '  shows the one-liner:\n'+
+      '      dataframe = dataframe.drop([‘COL-1’,‘COL-2’], axis=1)\n\n'+
+      '  On the deck’s running WILP student table, selection is\n'+
+      '  where Name leaves (an identifier, as in M2), and where Age\n'+
+      '  and DateOfBirth become ONE column instead of two.'},
+   {n:'CONSTRUCTION',c:AMB,
+    w:'Combine existing features to produce a more useful one. Polynomial expansion, feature crossing, business logic.',
+    body:'  THE DECK’S OWN EXAMPLE:\n\n'+
+      '    original     First_Purchase_Date, Last_Purchase_Date\n'+
+      '    constructed  Customer_Lifetime =\n'+
+      '                   Last_Purchase_Date - First_Purchase_Date\n\n'+
+      '  WHY THIS IS A REAL GAIN, not tidying. As raw columns the\n'+
+      '  two dates are nearly useless. A date is an INTERVAL\n'+
+      '  attribute (M2) -- a point on a timeline whose zero a\n'+
+      '  calendar committee chose. A linear model handed "first\n'+
+      '  purchase = 14 March 2019" can only learn things like\n'+
+      '  "customers who joined earlier spend more", which conflates\n'+
+      '  loyalty with the state of the business in 2019.\n\n'+
+      '  The DIFFERENCE is a RATIO quantity: a duration, with a\n'+
+      '  true zero, whose meaning does not drift with the calendar.\n'+
+      '  A two-year lifetime IS twice a one-year lifetime, and that\n'+
+      '  sentence is honest arithmetic.\n\n'+
+      '  AND HERE IS THE PART THAT MATTERS MOST. A linear model\n'+
+      '  could reach this one: w1*last + w2*first with w1=1, w2=-1.\n'+
+      '  But try purchases_per_month = total / lifetime_months.\n'+
+      '  NO weighted sum of two columns equals their RATIO. The\n'+
+      '  model cannot get there from where it stands, no matter how\n'+
+      '  much data you give it.\n\n'+
+      '  That gap is what feature construction fills -- and it is\n'+
+      '  why domain knowledge beats algorithm choice more often\n'+
+      '  than anyone expects.'},
+   {n:'TRANSFORM',c:VIO,
+    w:'Change a feature’s form: discretise numbers, encode categories.',
+    body:'  DISCRETISATION (binning, bucketing): convert a continuous\n'+
+      '  attribute into a discrete one -- raw ages become INTERVAL\n'+
+      '  labels (0-10, 11-20, ...) or CONCEPTUAL labels (youth,\n'+
+      '  adult, senior).\n\n'+
+      '  WHY, per the deck:\n'+
+      '    - Naive Bayes, decision trees and their ensembles\n'+
+      '      including random forest, and minimum-distance\n'+
+      '      classifiers or kNN PREFER discrete features\n'+
+      '    - to handle outliers: once 90+ is one bucket, an age\n'+
+      '      recorded as 200 lands there and stops being extreme\n'+
+      '    - to improve the value spread\n\n'+
+      '  EQUAL-WIDTH (distance): N intervals of equal size,\n'+
+      '      W = (B - A) / N\n'+
+      '    The deck: most straightforward, BUT outliers may\n'+
+      '    dominate presentation, and skewed data is not handled\n'+
+      '    well. On 60 ages with four near 70, W = 14 and the first\n'+
+      '    bin holds 52 of 60 -- three bins nearly empty.\n\n'+
+      '  EQUAL-DEPTH (frequency): N intervals each with roughly the\n'+
+      '    same NUMBER of samples. 15 each. Widths now differ\n'+
+      '    wildly -- that is the price -- but every bin carries the\n'+
+      '    same evidence. The deck: "good data scaling".\n\n'+
+      '  Equal width preserves "how far apart". Equal depth\n'+
+      '  preserves "how much evidence". Pick the one the next step\n'+
+      '  needs.\n\n'+
+      '  ENCODING CATEGORICALS:\n'+
+      '    ONE-HOT / DUMMY  binarization maps a categorical into\n'+
+      '      one or more binary variables. Region {BGLR, DELHI,\n'+
+      '      MUMBAI} becomes three 0/1 columns, exactly one hot.\n'+
+      '    LABEL ENCODING   map to numbers: BGLR 0, DELHI 1,\n'+
+      '      MUMBAI 2.\n\n'+
+      '  >>> LABEL ENCODING A NOMINAL COLUMN INVENTS AN ORDER THAT\n'+
+      '  IS NOT THERE. You have just told the model MUMBAI > DELHI\n'+
+      '  > BGLR, that the two gaps are equal, and that DELHI is the\n'+
+      '  average of the other two. All three are nonsense, and all\n'+
+      '  three will be used.\n\n'+
+      '  ONE-HOT FOR NOMINAL. LABEL ENCODING FOR ORDINAL. The bank\n'+
+      '  table from M2 has both: Region is nominal and needs\n'+
+      '  one-hot; Income level and Card type are ordinal and label\n'+
+      '  encoding is right, with the labels in the right order.\n'+
+      '  That is the direct payoff of classifying every column.\n\n'+
+      '  One-hot’s cost is dimensions: 10,000 distinct values means\n'+
+      '  10,000 mostly-zero columns -- sparsity and the curse of\n'+
+      '  dimensionality arriving together.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('feat',{w:640,h:168});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    const a=A[cur];
+    out.textContent=a.n+'\n\n  '+wrap(a.w,58)+'\n\n'+'-'.repeat(62)+'\n\n'+a.body;
+    if(api)api.redraw();
+  }
+  A.forEach((a,i)=>mkbtn(bar,a.n.toLowerCase(),()=>{cur=i;render();}));
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.5px system-ui';
+    g.fillText('four activities — and what each does to the column count',w/2,18);
+    const D=[['EXTRACTION','many → fewer, NEW','20 → 3',TEAL],
+             ['SELECTION','many → fewer, SAME','20 → 8',GRN],
+             ['CONSTRUCTION','n → n+1, better','20 → 21',AMB],
+             ['TRANSFORM','same count, new form','20 → 20',VIO]];
+    D.forEach((d,i)=>{
+      const bw=(w-40)/4, x=20+i*bw, on=i===cur;
+      g.strokeStyle=on?d[3]:LINE;g.lineWidth=on?2:1;
+      g.beginPath();g.roundRect(x+3,34,bw-9,88,6);g.stroke();
+      if(on){g.fillStyle='rgba(155,140,255,.08)';g.fill();}
+      g.fillStyle=on?d[3]:DIM;g.font='bold 9px system-ui';
+      g.fillText(d[0],x+bw/2,54);
+      g.fillStyle=DIM;g.font='8.2px system-ui';
+      g.fillText(d[1],x+bw/2,72);
+      g.fillStyle=on?d[3]:DIM;g.font='bold 11px ui-monospace';
+      g.fillText(d[2],x+bw/2,100);
+    });
+    g.fillStyle=DIM;g.font='italic 9.2px system-ui';
+    g.fillText('extraction loses interpretability · selection keeps it · construction is where domain knowledge pays',w/2,142);
+    g.fillStyle=AMB;g.font='bold 9.2px system-ui';
+    g.fillText('a linear model cannot build a RATIO of two columns for itself',w/2,160);
+  });
+  render();
+});
+
+/* ===== 8. exam checklist ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('exam',{w:640,h:160});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 12px system-ui';
+    g.fillText('M3 in one picture',w/2,20);
+    const B=[['aggregate','one grain,\nchosen once,\nirreversible',TEAL],
+             ['cleanse','5 kinds of dirt;\nIQR and 3-sigma\nfor outliers',GRN],
+             ['sample','representative.\nnoise ≠ bias.\nstratify',AMB],
+             ['tune + build','scale (fit on\nTRAIN), then\nextract/select/\nconstruct/transform',VIO]];
+    B.forEach((b,i)=>{
+      const bw=(w-50)/4-8, x=25+i*((w-50)/4);
+      g.strokeStyle=b[2];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(x,34,bw,92,7);g.stroke();
+      g.fillStyle=b[2];g.font='bold 10px ui-monospace';
+      g.fillText(b[0],x+bw/2,54);
+      g.fillStyle=DIM;g.font='8.4px system-ui';
+      b[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,70+k*11));
+    });
+    g.fillStyle=PINK;g.font='bold 9.4px system-ui';
+    g.fillText('split before you fit anything · the right preparation depends on the model',w/2,h-8);
+  });
+  let s='FORMULAS YOU MUST WRITE FROM MEMORY:\n\n';
+  s+='  IQR   = Q3 - Q1\n';
+  s+='  fences  Q1 - 1.5 x IQR    and    Q3 + 1.5 x IQR\n\n';
+  s+='  3-sigma fences   mu - 3 sigma    and    mu + 3 sigma\n\n';
+  s+='  min-max  v’ = (v - min)/(max - min) x (new_max - new_min)\n';
+  s+='                                           + new_min\n';
+  s+='  z-score  v’ = (v - mu) / sigma\n';
+  s+='  decimal  v’ = v / 10^j,  smallest j with max|v’| < 1\n\n';
+  s+='  equal-width bins   W = (B - A) / N\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='NUMBERS FROM THE WORKED EXAMPLES:\n\n';
+  s+='  the deck’s IQR exercise\n';
+  s+='    10,11,11,11,12,12,13,14,14,15,17,22\n';
+  s+='    Q1 = 11, Q2 = 12.5, Q3 = 14.5, IQR = 3.5\n';
+  s+='    fences 5.75 and 19.75  ->  outlier = 22\n\n';
+  s+='  the deck’s other IQR example\n';
+  s+='    Q1 = 10, Q3 = 20  ->  IQR = 10, fences -5 and 35\n\n';
+  s+='  the deck’s 3-sigma example\n';
+  s+='    mu = 50, sigma = 5  ->  fences 35 and 65\n\n';
+  s+='  the deck’s scaling example, $73,600\n';
+  s+='    min-max  61600 / 86000  = 0.716\n';
+  s+='    z-score  19600 / 16000  = 1.225\n';
+  s+='    decimal  73600 / 10^5   = 0.736\n\n';
+  s+='  the deck’s IRIS split\n';
+  s+='    train 38 / 28 / 34      test 12 / 22 / 16\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='THE FOUR ANSWERS THAT RELIABLY LOSE MARKS:\n\n';
+  s+='  >>> "More data fixes it." More data fixes sampling NOISE.\n';
+  s+='      It does NOT fix sampling BIAS -- it makes you more\n';
+  s+='      confident in the wrong answer.\n\n';
+  s+='  >>> Fitting the scaler on the whole dataset. Fit on TRAIN.\n';
+  s+='      Transform both. Test values outside [0,1] are correct.\n\n';
+  s+='  >>> Label-encoding a nominal column. It invents an order,\n';
+  s+='      invents equal gaps, and the model will use both.\n\n';
+  s+='  >>> Using 3-sigma on a column you have not checked for\n';
+  s+='      normality -- or on a dirty one, where the outliers have\n';
+  s+='      already corrupted the mu and sigma the rule depends on.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='ONE LINE TO CARRY FORWARD:\n\n';
+  s+='  Preprocessing is not polish. A model trained on badly\n';
+  s+='  prepared data is not a slightly worse model -- it is a model\n';
+  s+='  answering a different question from the one you asked.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

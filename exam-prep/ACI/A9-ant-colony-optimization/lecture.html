@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACI A9 — Ant Colony Optimization · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ACI &middot; Unit A9<small>Ant Colony Optimization</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-wh">1 · The floor does the computing</a>
+  <a href="#s-ru">2 · The transition rule</a>
+  <a href="#s-st">3 · The slides' tour, step by step</a>
+  <a href="#s-up">4 · The update that changes nothing</a>
+  <a href="#s-mx">5 · Max is not the algorithm</a>
+  <a href="#s-co">6 · A whole colony, learning</a>
+  <a href="#s-di">7 · Turn one dial at a time</a>
+  <a href="#s-us">8 · Where it is used</a>
+  </nav>
+</aside>
+
+<section id="s-wh"><h2>1 · The floor does the computing</h2>
+<p>Picture a kitchen floor and a crumb under the fridge. No ant knows where the crumb is, no ant measures a distance, and no ant tells another ant anything. Within an hour there is a straight black line of ants from the skirting board to the crumb.</p>
+<p><b>Ant colony optimization</b> is a population-based metaheuristic inspired by that, introduced by <b>Marco Dorigo in 1992</b>. The mechanism is simpler than it looks, and the simulation below is the whole of it.</p>
+<div id="d-wh"></div></section>
+
+<section id="s-ru"><h2>2 · The transition rule</h2>
+<p>An ant at city \(i\) picks the next city \(j\) from the ones it has not visited, with probability</p>
+<p style="text-align:center">\( P_{ij} = \dfrac{\tau_{ij}^{\alpha}\,\eta_{ij}^{\beta}}{\sum_{k \in \text{allowed}} \tau_{ik}^{\alpha}\,\eta_{ik}^{\beta}} \qquad \eta_{ij} = \dfrac{1}{d_{ij}} \)</p>
+<p>Two terms: \(\tau\) is <b>memory</b>, \(\eta\) is <b>greed</b>. Move the exponents and watch who wins.</p>
+<div id="d-ru"></div></section>
+
+<section id="s-st"><h2>3 · The slides' tour, step by step</h2>
+<p>Five cities, the ant starts at city 4, \(\alpha = 0.5\), \(\beta = 0.75\). Step through the slides' own worked example with every number recomputed.</p>
+<div id="d-st"></div></section>
+
+<section id="s-up"><h2>4 · The update that changes nothing</h2>
+<p>The slides apply a pheromone update after every single move. It is worth checking, carefully, what that actually does to the ant that performs it.</p>
+<div id="d-up"></div></section>
+
+<section id="s-mx"><h2>5 · Max is not the algorithm</h2>
+<p>At every step the slides say <i>"\(P_{42}\) is max, therefore move from 4 to 2"</i>. But \(P\) is a <b>distribution</b>, and the ant <b>draws from it</b>. That difference is the whole algorithm.</p>
+<div id="d-mx"></div></section>
+
+<section id="s-co"><h2>6 · A whole colony, learning</h2>
+<p>Run a real colony: several ants an iteration, evaporation, deposit. Watch the pheromone table change — and watch what it buys you on a problem this small.</p>
+<div id="d-co"></div></section>
+
+<section id="s-di"><h2>7 · Turn one dial at a time</h2>
+<p>Four parameters, each pushing on the same trade-off. Change one and measure, rather than taking anyone's word for what it does.</p>
+<div id="d-di"></div></section>
+
+<section id="s-us"><h2>8 · Where it is used</h2>
+<p>And the structural property that decides whether ACO applies to a problem at all.</p>
+<div id="d-us"></div></section>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-wh",k:"Idea",t:"The floor does the computing",
+  s:"Ants find short paths without measuring anything. The mechanism is round-trip time, and it is worth getting exactly right."},
+ {id:"s-ru",k:"Rule",t:"The transition rule",
+  s:"Two terms fighting: memory and greed. Two exponents deciding who wins."},
+ {id:"s-st",k:"Worked",t:"The slides' tour, step by step",
+  s:"Every probability on the slides, recomputed, with the knife edge the slides do not mention."},
+ {id:"s-up",k:"Update",t:"The update that changes nothing",
+  s:"The slides update pheromone after every move. Watch what it does to the ant's own path."},
+ {id:"s-mx",k:"Sampling",t:"Max is not the algorithm",
+  s:"Taking the largest probability is a greedy walk. Sampling is what makes ACO work."},
+ {id:"s-co",k:"Colony",t:"A whole colony, learning",
+  s:"Run a real colony and watch the pheromone build — or fail to, on a problem this small."},
+ {id:"s-di",k:"Dials",t:"Turn one dial at a time",
+  s:"α, β, ρ and the ant count, each measured, each on one side of the same trade-off."},
+ {id:"s-us",k:"Uses",t:"Where it is used",
+  s:"And the one structural property every ACO problem shares."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rng(seed){let x=seed>>>0||1;return function(){x^=x<<13;x>>>=0;
+  x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+
+const ALPHA=0.5, BETA=0.75, RHO=0.1, QQ=100;
+const CITIES=[1,2,3,4,5];
+const DD={'12':65,'13':52,'14':69,'15':72,'23':39,'24':28,'25':43,
+          '34':72,'35':62,'45':49};
+const TAU0={'12':0.54,'13':0.53,'14':0.35,'15':0.24,'23':0.53,'24':0.39,
+            '25':0.18,'34':0.32,'35':0.90,'45':0.68};
+const POS={1:[0.14,0.84],2:[0.52,0.88],3:[0.08,0.22],4:[0.36,0.52],
+           5:[0.66,0.18]};
+function ek(i,j){return ''+Math.min(i,j)+Math.max(i,j);}
+function dd(i,j){return DD[ek(i,j)];}
+function tprobs(tau,i,allowed,a,b){
+  a=(a===undefined)?ALPHA:a; b=(b===undefined)?BETA:b;
+  const w={}; let s=0;
+  allowed.forEach(j=>{const v=Math.pow(tau[ek(i,j)],a)*
+    Math.pow(1/dd(i,j),b); w[j]=v; s+=v;});
+  const p={}; allowed.forEach(j=>p[j]=w[j]/s);
+  return {p:p,w:w,s:s};
+}
+function tlen(t){let c=0;for(let i=0;i<t.length-1;i++)c+=dd(t[i],t[i+1]);
+  return c;}
+function walk(tau,start,R,greedy,a,b){
+  let cur=start; const unv=new Set(CITIES); unv.delete(start);
+  const t=[start];
+  while(unv.size){
+    const al=[...unv].sort(); const {p}=tprobs(tau,cur,al,a,b);
+    let nxt;
+    if(greedy){nxt=al[0];al.forEach(j=>{if(p[j]>p[nxt])nxt=j;});}
+    else{let x=R(),acc=0;nxt=al[al.length-1];
+      for(const j of al){acc+=p[j]; if(acc>=x){nxt=j;break;}}}
+    t.push(nxt); unv.delete(nxt); cur=nxt;}
+  t.push(start); return t;
+}
+const ALLTOURS=(function(){
+  const o=[1,2,3,5], out=[];
+  function perm(a,m){if(!a.length)out.push([4].concat(m,[4]));
+    a.forEach((v,i)=>perm(a.slice(0,i).concat(a.slice(i+1)),m.concat([v])));}
+  perm(o,[]); return out;})();
+const OPT=Math.min.apply(null,ALLTOURS.map(tlen));
+function drawMap(g,w,h,opts){
+  opts=opts||{};
+  const X=x=>18+x*(w-120), Y=y=>16+(1-y)*(h-58);
+  if(opts.edges) opts.edges.forEach(e=>{
+    const a=POS[e[0]],b=POS[e[1]];
+    g.strokeStyle=e[2]; g.lineWidth=e[3];
+    if(e[5]){g.setLineDash([4,3]);} 
+    g.beginPath();g.moveTo(X(a[0]),Y(a[1]));g.lineTo(X(b[0]),Y(b[1]));
+    g.stroke(); g.setLineDash([]);
+    if(e[4]!==undefined&&e[4]!==null){
+      const f=0.46;
+      const mx=X(a[0])+(X(b[0])-X(a[0]))*f, my=Y(a[1])+(Y(b[1])-Y(a[1]))*f;
+      g.fillStyle='#0f1629';g.fillRect(mx-20,my-6,40,12);
+      g.fillStyle=e[2];g.font='bold 8.4px ui-monospace';g.textAlign='center';
+      g.fillText(e[4],mx,my+3);}
+  });
+  CITIES.forEach(c=>{
+    const p=POS[c], hot=(opts.cur===c), vis=(opts.visited||[]).indexOf(c)>=0;
+    g.fillStyle=hot?'#38f0d8':(vis?'#2a3a5c':'#18233a');
+    g.strokeStyle=hot?'#38f0d8':'#5b6a8c'; g.lineWidth=1.2;
+    g.beginPath();g.arc(X(p[0]),Y(p[1]),11,0,7);g.fill();g.stroke();
+    g.fillStyle=hot?'#0f1629':'#e8eeff';
+    g.font='bold 9.4px ui-monospace';g.textAlign='center';
+    g.fillText(c,X(p[0]),Y(p[1])+3);});
+}
+
+/* ===== 1. the mechanism ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-wh');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('bridge',{w:620,h:210});
+  const getR=makeSlider(host,{id:'wh-r',label:'long path is this many times longer',
+    min:1,max:4,step:0.5,value:2},()=>{reset();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let tS=0,tL=0,nS=0,nL=0,step=0;
+  function reset(){tS=1;tL=1;nS=0;nL=0;step=0;draw.redraw();show();}
+  function tick(n){
+    const ratio=getR();
+    for(let i=0;i<n;i++){
+      step++;
+      /* 20 ants choose in proportion to pheromone */
+      const pS=tS/(tS+tL);
+      let goS=0; for(let k=0;k<20;k++) if(((k+step*7)%100)/100<pS) goS++;
+      const goL=20-goS;
+      nS+=goS; nL+=goL;
+      /* short-path ants complete `ratio` times as many trips */
+      tS+=goS*ratio*0.02; tL+=goL*0.02;
+      tS*=0.97; tL*=0.97;
+    }
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const nx=56,fx=w-56,cy=h/2-6;
+    const tot=tS+tL, fS=tot?tS/tot:0.5;
+    g.lineCap='round';
+    g.strokeStyle='#ffb454';g.lineWidth=1.5+fS*16;
+    g.beginPath();g.moveTo(nx,cy);
+    g.quadraticCurveTo(w/2,cy-40,fx,cy);g.stroke();
+    g.strokeStyle='#5b6a8c';g.lineWidth=1.5+(1-fS)*16;
+    g.beginPath();g.moveTo(nx,cy);
+    g.quadraticCurveTo(w/2,cy+56,fx,cy);g.stroke();
+    g.lineCap='butt';
+    function qp(t,oy){const u=1-t;
+      return [u*u*nx+2*u*t*(w/2)+t*t*fx, u*u*cy+2*u*t*oy+t*t*cy];}
+    const aS=Math.round(fS*14), aL=14-aS;
+    for(let i=0;i<aS;i++){const [x,y]=qp((i+0.5)/14,cy-40);
+      g.fillStyle='#e8eeff';g.beginPath();g.arc(x,y,2.8,0,7);g.fill();}
+    for(let i=0;i<aL;i++){const [x,y]=qp((i+0.5)/14,cy+56);
+      g.fillStyle='#93a4c8';g.beginPath();g.arc(x,y,2.8,0,7);g.fill();}
+    g.fillStyle='#38f0d8';g.beginPath();g.arc(nx,cy,9,0,7);g.fill();
+    g.fillStyle='#62e88a';g.fillRect(fx-8,cy-8,16,16);
+    g.font='bold 8.6px system-ui';g.textAlign='center';
+    g.fillStyle='#38f0d8';g.fillText('NEST',nx,cy+26);
+    g.fillStyle='#62e88a';g.fillText('FOOD',fx,cy+26);
+    g.fillStyle='#ffb454';g.font='bold 9.4px ui-monospace';
+    g.fillText('short  '+(100*fS).toFixed(0)+'% of the trail',w/2,cy-52);
+    g.fillStyle='#5b6a8c';
+    g.fillText('long  '+(100*(1-fS)).toFixed(0)+'%',w/2,cy+80);
+    g.fillStyle='#93a4c8';g.font='8.4px system-ui';
+    g.fillText('round '+step+'   ·   the long path is '+
+               getR().toFixed(1)+'× longer',w/2,16);
+    g.fillStyle='#e8eeff';g.font='bold 8.6px system-ui';
+    g.fillText('no ant measures anything — '+
+               'the difference is ROUND-TRIP TIME',w/2,h-6);
+  });
+  mkbtn(row,'1 round',()=>{tick(1);draw.redraw();show();});
+  mkbtn(row,'10 rounds',()=>{tick(10);draw.redraw();show();});
+  mkbtn(row,'50 rounds',()=>{tick(50);draw.redraw();show();});
+  mkbtn(row,'reset',()=>{reset();});
+  reset();
+  function show(){
+    const tot=tS+tL, fS=tot?tS/tot:0.5;
+    let s='ANT COLONY OPTIMIZATION is a POPULATION-BASED METAHEURISTIC\n';
+    s+='OPTIMIZATION algorithm inspired by the foraging behaviour of\n';
+    s+='real ants. It was introduced by MARCO DORIGO in 1992.\n\n';
+    s+='  Real ants find the shortest path between their nest and a\n';
+    s+='  food source by depositing a chemical called a PHEROMONE.\n';
+    s+='  Other ants tend to follow paths with stronger pheromone\n';
+    s+='  concentrations.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE PART THAT IS EASY TO GET WRONG:\n\n';
+    s+='  It is NOT that an ant can tell a path is short. It is that\n';
+    s+='  an ant on the short path COMPLETES MORE ROUND TRIPS IN THE\n';
+    s+='  SAME TIME, and each trip lays another dose.\n\n';
+    s+='  Two paths, equal traffic at the start, one '+getR().toFixed(1)
+      +'x longer:\n';
+    s+='  in the time a long-path ant makes one trip, a short-path\n';
+    s+='  ant makes '+getR().toFixed(1)+', and lays '+getR().toFixed(1)
+      +'x as much.\n\n';
+    s+='  Then POSITIVE FEEDBACK: a slightly stronger trail attracts\n';
+    s+='  slightly more ants, which makes it stronger still.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  YOUR SIMULATION, round '+step+':\n\n';
+    s+='      share of the trail on the SHORT path   '
+      +(100*fS).toFixed(1)+'%\n';
+    s+='      ants that have used the short path     '+nS+'\n';
+    s+='      ants that have used the long path      '+nL+'\n\n';
+    if(step===0){
+      s+='  Both paths start equal. Press "10 rounds".\n';
+    } else if(fS>0.9){
+      s+='  >>> THE COLONY HAS CONVERGED on the short path, and no\n';
+      s+='      individual ant did anything clever. Each one followed\n';
+      s+='      a local chemical gradient.\n';
+    } else {
+      s+='  the short path is pulling ahead. keep going.\n';
+    }
+    s+='\n  TRY THE SLIDER AT 1.0 -- the paths are then the same\n';
+    s+='  length and the colony still picks one. Positive feedback\n';
+    s+='  amplifies whatever happened first, which is why\n';
+    s+='  EVAPORATION matters: it is the only thing that lets a\n';
+    s+='  colony change its mind.\n\n';
+    s+='  ACO belongs to the SWARM INTELLIGENCE family, together\n';
+    s+='  with PARTICLE SWARM OPTIMIZATION, BEE COLONY OPTIMIZATION\n';
+    s+='  and the FIREFLY ALGORITHM. What they share: simple agents,\n';
+    s+='  no central plan, and coordination through a SHARED MEDIUM\n';
+    s+='  rather than through messages.';
+    out.textContent=s;
+  }
+});
+
+/* ===== 2. the transition rule ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ru');if(!host)return;
+  const c=cv('rule',{w:620,h:220});
+  const getA=makeSlider(host,{id:'ru-a',label:'α  (pheromone weight)',
+    min:0,max:3,step:0.25,value:0.5},()=>{draw.redraw();show();});
+  const getB=makeSlider(host,{id:'ru-b',label:'β  (distance weight)',
+    min:0,max:3,step:0.25,value:0.75},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const a=getA(), b=getB();
+    const al=[1,2,3,5];
+    const {p}=tprobs(TAU0,4,al,a,b);
+    let best=al[0]; al.forEach(j=>{if(p[j]>p[best])best=j;});
+    const edges=al.map(j=>[4,j,(j===best)?'#ffb454':'#2a3a5c',
+                           0.8+p[j]*10,p[j].toFixed(4),j!==best]);
+    drawMap(g,w,h,{edges:edges,cur:4,visited:[]});
+    const tx=w-104;
+    g.textAlign='left';
+    g.fillStyle='#93a4c8';g.font='bold 8.4px system-ui';
+    g.fillText('α = '+a.toFixed(2),tx,24);
+    g.fillText('β = '+b.toFixed(2),tx,36);
+    g.fillStyle='#5b6a8c';g.font='7.6px ui-monospace';
+    g.fillText(' j   τ    d     P',tx,54);
+    al.forEach((j,i)=>{
+      g.fillStyle=(j===best)?'#ffb454':'#93a4c8';
+      g.font=(j===best?'bold ':'')+'7.8px ui-monospace';
+      g.fillText(' '+j+'  '+TAU0[ek(4,j)].toFixed(2)+'  '+
+                 pad(dd(4,j),2)+'  '+p[j].toFixed(4),tx,66+i*11);});
+    g.fillStyle='#ffb454';g.font='bold 8.2px system-ui';
+    g.fillText('→ move to '+best,tx,122);
+    g.fillStyle=(a===0||b===0)?'#ff6b81':'#5b6a8c';
+    g.font='bold 7.8px system-ui';g.textAlign='center';
+    g.fillText(a===0?'α = 0: NO MEMORY — a pure greedy '+
+               'nearest-neighbour sampler'
+      :(b===0?'β = 0: BLIND TO DISTANCE — the ants follow the '+
+               'trail with no sense of what is near'
+      :'τ is MEMORY, η = 1/d is GREED — the exponents '+
+               'decide who wins'),w/2,h-6);
+  });
+  function show(){
+    const a=getA(), b=getB(), al=[1,2,3,5];
+    const {p,w,s}=tprobs(TAU0,4,al,a,b);
+    let best=al[0]; al.forEach(j=>{if(p[j]>p[best])best=j;});
+    let out2='THE TRANSITION RULE\n\n';
+    out2+='      P_ij  =  tau_ij^alpha * eta_ij^beta\n';
+    out2+='                / SUM over ALLOWED k of the same\n\n';
+    out2+='      with  eta_ij = 1 / d_ij\n\n';
+    out2+='  TWO TERMS, AND THEY ARE FIGHTING:\n\n';
+    out2+='      tau   MEMORY.  what previous ants found.\n';
+    out2+='            alpha says how much you trust it.\n\n';
+    out2+='      eta   GREED.   what looks good right now.\n';
+    out2+='            beta says how much you trust it.\n\n';
+    out2+='-'.repeat(62)+'\n\n';
+    out2+='  AT CITY 4, with alpha = '+a.toFixed(2)+', beta = '
+      +b.toFixed(2)+':\n\n';
+    out2+='  '+pad('j',4)+pad('tau_4j',9)+pad('d_4j',7)+pad('eta=1/d',11)
+      +pad('tau^a.eta^b',14)+pad('P_4j',9)+'\n';
+    out2+='  '+'-'.repeat(54)+'\n';
+    al.forEach(j=>{
+      out2+='  '+pad(j,4)+pad(TAU0[ek(4,j)].toFixed(2),9)+pad(dd(4,j),7)
+        +pad((1/dd(4,j)).toFixed(6),11)+pad(w[j].toFixed(6),14)
+        +pad(p[j].toFixed(4),9)+(j===best?'  <-- largest':'')+'\n';});
+    out2+='  '+pad('',4)+pad('',9)+pad('',7)+pad('sum',11)
+      +pad(s.toFixed(6),14)+pad('1.0000',9)+'\n\n';
+    if(Math.abs(a-0.5)<1e-9&&Math.abs(b-0.75)<1e-9){
+      out2+='  >>> THESE ARE THE SLIDES’ SETTINGS, and all four\n';
+      out2+='      figures match the slide exactly:\n';
+      out2+='      0.1723, 0.3577, 0.1596, 0.3104.\n\n';
+    }
+    out2+='  WHY IS CITY '+best+' THE FAVOURITE?\n\n';
+    out2+='      edge 4-5 has far MORE pheromone: 0.68 vs 0.39\n';
+    out2+='      edge 4-2 is far SHORTER:         28   vs 49\n\n';
+    if(best===2) out2+='      with beta > alpha, DISTANCE wins the argument.\n';
+    else if(best===5) out2+='      here the PHEROMONE wins.\n';
+    else out2+='      an unusual setting has put city '+best+' in front.\n';
+    out2+='\n  AND IT IS CLOSE. City 2 beats city 5 only while\n\n';
+    out2+='      (0.39/0.68)^alpha  >  (28/49)^beta\n\n';
+    const aStar=Math.log(Math.pow(28/49,b))/Math.log(0.39/0.68);
+    const bStar=Math.log(Math.pow(0.39/0.68,a))/Math.log(28/49);
+    out2+='      at your beta = '+b.toFixed(2)+': only for alpha < '
+      +aStar.toFixed(3)+'\n';
+    out2+='      at your alpha = '+a.toFixed(2)+': only for beta > '
+      +bStar.toFixed(3)+'\n\n';
+    out2+='  >>> THE SLIDES’ EXAMPLE SITS AT alpha = 0.5, JUST\n';
+    out2+='      INSIDE THAT BOUND. Raise alpha to 1.0 -- a perfectly\n';
+    out2+='      ordinary choice -- and the ant goes to city 5\n';
+    out2+='      instead. The slides do not mention this.\n\n';
+    out2+='-'.repeat(62)+'\n\n';
+    out2+='  THE TWO TRAPS:\n\n';
+    out2+='      1. the sum runs over the UNVISITED cities only.\n';
+    out2+='         An exam gives you the full tau table and expects\n';
+    out2+='         you to drop the visited ones yourself.\n\n';
+    out2+='      2. eta is the INVERSE of distance. A bigger eta\n';
+    out2+='         means a NEARER city.';
+    out.textContent=out2;
+  }
+  show();
+});
+
+/* ===== 3. the worked tour ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-st');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('steps',{w:620,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const SL={'41':0.1723,'42':0.3577,'43':0.1596,'45':0.3104,
+            '21':0.3086,'23':0.4485,'25':0.2429,
+            '31':0.4668,'35':0.5332};
+  let step=0;
+  const path=[4];
+  function pathAt(n){
+    const t=[4]; let cur=4; const unv=new Set([1,2,3,5]);
+    for(let i=0;i<n;i++){
+      const al=[...unv].sort(); const {p}=tprobs(TAU0,cur,al);
+      let b=al[0]; al.forEach(j=>{if(p[j]>p[b])b=j;});
+      t.push(b); unv.delete(b); cur=b;}
+    return t;
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const pth=pathAt(step);
+    const cur=pth[pth.length-1];
+    const unv=CITIES.filter(x=>pth.indexOf(x)<0);
+    const edges=[];
+    for(let i=0;i<pth.length-1;i++)
+      edges.push([pth[i],pth[i+1],'#38f0d8',2.6,null,false]);
+    if(step<4&&unv.length){
+      const {p}=tprobs(TAU0,cur,unv.slice().sort());
+      let b=unv[0]; unv.forEach(j=>{if(p[j]>p[b])b=j;});
+      unv.forEach(j=>edges.push([cur,j,(j===b)?'#ffb454':'#2a3a5c',
+        0.8+p[j]*10,p[j].toFixed(4),j!==b]));
+    } else if(step>=4){
+      edges.push([pth[pth.length-1],4,'#38f0d8',2.6,null,false]);
+      [[4,2],[2,3],[3,1],[1,5],[5,4]].forEach(e=>
+        edges.push([e[0],e[1],'#62e88a',5.0,null,false]));
+      for(let i=0;i<pth.length-1;i++)
+        edges.push([pth[i],pth[i+1],'#ff6b81',1.8,null,false]);
+      edges.push([pth[pth.length-1],4,'#ff6b81',1.8,null,false]);
+    }
+    drawMap(g,w,h,{edges:edges,cur:(step<4?cur:null),visited:pth});
+    g.textAlign='left';
+    const tx=w-104;
+    g.fillStyle='#93a4c8';g.font='bold 8.4px system-ui';
+    g.fillText(step<4?('step '+(step+1)+', at '+cur):'the tour',tx,24);
+    g.font='7.8px ui-monospace';g.fillStyle='#38f0d8';
+    g.fillText(pth.join('-')+(step>=4?'-4':''),tx,40);
+    if(step>=4){
+      g.fillStyle='#ff6b81';g.font='bold 8px ui-monospace';
+      g.fillText('slide  270',tx,58);
+      g.fillStyle='#62e88a';
+      g.fillText('optimal 240',tx,70);
+      g.fillStyle='#5b6a8c';g.font='7.4px system-ui';
+      g.fillText('11th of 24',tx,84);
+    }
+    g.textAlign='center';
+    g.fillStyle='#5b6a8c';g.font='7.8px system-ui';
+    g.fillText('α = 0.5   β = 0.75   ρ = 0.1   Q = 100',w/2,h-6);
+  });
+  for(let i=0;i<=4;i++)
+    mkbtn(row,i<4?('step '+(i+1)):'the tour',(function(k){
+      return function(){step=k;draw.redraw();show();};})(i));
+  function show(){
+    let s='THE SLIDES’ WORKED EXAMPLE\n\n';
+    s+='  5 cities, 5 ants, the traced ant starts at city 4.\n';
+    s+='  alpha = 0.5, beta = 0.75, rho = 0.1, Q = 100.\n\n';
+    s+='  DISTANCES d_ij:\n\n';
+    s+='      '+pad('',4)+[2,3,4,5].map(j=>pad(j,6)).join('')+'\n';
+    [1,2,3,4].forEach(i=>{
+      let r='      '+pad(i,4);
+      [2,3,4,5].forEach(j=>{r+=pad(j>i?dd(i,j):'-',6);});
+      s+=r+'\n';});
+    s+='\n  INITIAL PHEROMONES tau_ij:\n\n';
+    s+='      '+pad('',4)+[2,3,4,5].map(j=>pad(j,6)).join('')+'\n';
+    [1,2,3,4].forEach(i=>{
+      let r='      '+pad(i,4);
+      [2,3,4,5].forEach(j=>{r+=pad(j>i?TAU0[ek(i,j)].toFixed(2):'-',6);});
+      s+=r+'\n';});
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    const pth=pathAt(Math.min(step,4));
+    let cur=4; const unv=new Set([1,2,3,5]);
+    for(let k=0;k<Math.min(step+1,4);k++){
+      const al=[...unv].sort(); const {p}=tprobs(TAU0,cur,al);
+      let b=al[0]; al.forEach(j=>{if(p[j]>p[b])b=j;});
+      s+='  STEP '+(k+1)+': at city '+cur+', unvisited {'+al.join(',')+'}\n\n';
+      al.forEach(j=>{
+        const key=''+cur+j;
+        s+='      P'+cur+j+' = '+p[j].toFixed(4)
+          +(SL[key]!==undefined?('   slide '+SL[key]
+            +(Math.abs(p[j]-SL[key])<0.0006?'   MATCH':'   <<<')):'')
+          +(j===b?'   <-- largest':'')+'\n';});
+      s+='\n      → move '+cur+' to '+b+'\n\n';
+      unv.delete(b); cur=b;
+      if(k>=step) break;
+    }
+    if(step>=4){
+      s+='-'.repeat(62)+'\n\n';
+      s+='  THE COMPLETED TOUR:  4-2-3-5-1-4   length 270\n\n';
+      const ls=ALLTOURS.map(tlen).sort(function(a,b){return a-b;});
+      s+='  There are only 4! = 24 tours from city 4.\n\n';
+      s+='      optimal                      4-2-3-1-5-4   '+OPT+'\n';
+      s+='      the slides’ greedy walk      4-2-3-5-1-4   270\n';
+      s+='      mean of all 24                             '
+        +(ls.reduce(function(a,b){return a+b;},0)/24).toFixed(1)+'\n';
+      s+='      worst                                      '
+        +ls[23]+'\n\n';
+      s+='      the slides’ tour ranks '+(ls.indexOf(270)+1)
+        +' of 24.\n\n';
+      /* nearest neighbour */
+      let cu=4; const u2=new Set([1,2,3,5]); const nn=[4];
+      while(u2.size){let b=null;
+        u2.forEach(j=>{if(b===null||dd(cu,j)<dd(cu,b))b=j;});
+        nn.push(b);u2.delete(b);cu=b;}
+      nn.push(4);
+      s+='  >>> AND NOW LOOK AT THIS. PLAIN NEAREST NEIGHBOUR from\n';
+      s+='      city 4 gives '+nn.join('-')+' = '+tlen(nn)+'.\n\n';
+      if(tlen(nn)===OPT){
+        s+='      THE SIMPLEST HEURISTIC THERE IS FINDS THE OPTIMUM\n';
+        s+='      ON THIS INSTANCE. The pheromone-weighted greedy walk\n';
+        s+='      does WORSE than ignoring the pheromone entirely.\n\n';
+        s+='      Section 5 explains why that is not an indictment of\n';
+        s+='      ACO -- it is an indictment of taking the maximum.\n';
+      }
+    } else {
+      s+='  Click through the steps. Every probability here is\n';
+      s+='  recomputed from the tables above, and every one matches\n';
+      s+='  the slide.\n';
+    }
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 4. the update that changes nothing ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-up');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('update',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let mode=0;  /* 0 before, 1 evaporated, 2 evaporated+deposited */
+  function tauAt(m){
+    const t={}; for(const k in TAU0) t[k]=TAU0[k];
+    if(m>=1) for(const k in t) t[k]=(1-RHO)*t[k];
+    if(m>=2) t[ek(4,2)]=t[ek(4,2)]+QQ/dd(4,2);
+    return t;
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const tau=tauAt(mode);
+    const al=[1,3,5];
+    const {p}=tprobs(tau,2,al);
+    let b=al[0]; al.forEach(j=>{if(p[j]>p[b])b=j;});
+    const edges=[[4,2,'#38f0d8',2.6,null,false]];
+    al.forEach(j=>edges.push([2,j,(j===b)?'#ffb454':'#2a3a5c',
+      0.8+p[j]*10,p[j].toFixed(4),j!==b]));
+    drawMap(g,w,h,{edges:edges,cur:2,visited:[4,2]});
+    const tx=w-104;
+    g.textAlign='left';
+    g.fillStyle='#93a4c8';g.font='bold 8.2px system-ui';
+    g.fillText(['before any update','after evaporation',
+                'after deposit too'][mode],tx,24);
+    g.fillStyle='#5b6a8c';g.font='7.6px ui-monospace';
+    g.fillText('τ(2,4) = '+tau[ek(2,4)].toFixed(3),tx,42);
+    g.fillText('τ(2,3) = '+tau[ek(2,3)].toFixed(3),tx,54);
+    g.fillText('τ(1,2) = '+tau[ek(1,2)].toFixed(3),tx,66);
+    g.fillStyle='#ffb454';g.font='bold 7.8px ui-monospace';
+    al.forEach((j,i)=>g.fillText('P2'+j+' = '+p[j].toFixed(4),tx,86+i*11));
+    g.textAlign='center';
+    g.fillStyle=mode?'#62e88a':'#5b6a8c';
+    g.font='bold 8.6px system-ui';
+    g.fillText(mode?'THE PROBABILITIES HAVE NOT MOVED'
+                   :'the ant is at city 2, having come from 4',w/2,h-6);
+  });
+  ['before','evaporate','deposit too'].forEach((l,i)=>
+    mkbtn(row,l,(function(k){return function(){
+      mode=k;draw.redraw();show();};})(i)));
+  function show(){
+    const al=[1,3,5];
+    const P=[0,1,2].map(m=>tprobs(tauAt(m),2,al).p);
+    let s='THE SLIDES APPLY A PHEROMONE UPDATE AFTER EVERY MOVE.\n';
+    s+='Check carefully what it does to the ant that performs it.\n\n';
+    s+='  the ant is at city 2, having come from 4.\n\n';
+    s+='  '+pad('',5)+pad('before',12)+pad('after evaporate',18)
+      +pad('after deposit too',20)+'\n';
+    s+='  '+'-'.repeat(55)+'\n';
+    al.forEach(j=>{
+      s+='  '+pad('P2'+j,5)+pad(P[0][j].toFixed(6),12)
+        +pad(P[1][j].toFixed(6),18)+pad(P[2][j].toFixed(6),20)+'\n';});
+    const same=al.every(j=>Math.abs(P[0][j]-P[2][j])<1e-12);
+    s+='\n  identical to 12 decimal places: '+same+'\n\n';
+    s+='  >>> THE UPDATE HAS NO EFFECT ON THIS ANT’S OWN PATH.\n\n';
+    s+='      TWO REASONS, AND BOTH ARE GENERAL:\n\n';
+    s+='      1. EVAPORATION CANCELS.\n\n';
+    s+='         It multiplies EVERY edge by (1 - rho). In the\n';
+    s+='         transition rule every weight is then scaled by the\n';
+    s+='         same factor (1 - rho)^alpha, and a common factor in\n';
+    s+='         both numerator and denominator DIVIDES OUT.\n\n';
+    s+='         tau(2,4): '+TAU0[ek(2,4)].toFixed(3)+' -> '
+      +(0.9*TAU0[ek(2,4)]).toFixed(3)+'\n';
+    s+='         tau(2,3): '+TAU0[ek(2,3)].toFixed(3)+' -> '
+      +(0.9*TAU0[ek(2,3)]).toFixed(3)+'\n';
+    s+='         both down 10%, so their RATIO is unchanged.\n\n';
+    s+='      2. THE DEPOSIT LANDS WHERE IT CANNOT BE USED.\n\n';
+    s+='         The ant deposits on edge (4,2) -- the one it just\n';
+    s+='         crossed. tau(2,4) jumps from '
+      +(0.9*TAU0[ek(2,4)]).toFixed(3)+' to '
+      +(0.9*TAU0[ek(2,4)]+QQ/dd(4,2)).toFixed(3)+', a huge\n';
+    s+='         change. And it is irrelevant: city 4 is already\n';
+    s+='         visited, so that edge is never a candidate again on\n';
+    s+='         this tour.\n\n';
+    s+='  >>> SO THE UPDATE MATTERS FOR THE NEXT ANT AND THE NEXT\n';
+    s+='      ITERATION, NEVER FOR THE ANT THAT PERFORMS IT.\n\n';
+    s+='      If an exam asks you to recompute probabilities after an\n';
+    s+='      update mid-tour, this is both the shortcut and the\n';
+    s+='      reason. Section 6 runs the updates across iterations,\n';
+    s+='      where they do matter.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 5. max vs sampling ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mx');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('sample',{w:620,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const R=rng(11);
+  let hist={}, n=0;
+  function sample(k){
+    for(let i=0;i<k;i++){
+      const t=walk(TAU0,4,R,false);
+      const key=t.join('-'); hist[key]=(hist[key]||0)+1; n++;}
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const ls=ALLTOURS.map(tlen).slice().sort(function(a,b){return a-b;});
+    const x0=34,base=h-44,W=w-x0-16,H=h-74;
+    const lo=230,hi=320;
+    const bw=W/24*0.76;
+    /* histogram of sampled lengths over the 24 tours */
+    const cnt={};
+    for(const k2 in hist){
+      const L=tlen(k2.split('-').map(Number));
+      cnt[L]=(cnt[L]||0)+hist[k2];}
+    const mx=Math.max(1,Math.max.apply(null,Object.keys(cnt)
+      .map(function(k2){return cnt[k2];})));
+    ls.forEach((v,i)=>{
+      const cx=x0+(i+0.5)*W/24;
+      const y=base-(v-lo)/(hi-lo)*H;
+      g.fillStyle=(v===OPT)?'#62e88a':((v===270)?'#ff6b81':'#2a3a5c');
+      g.fillRect(cx-bw/2,y,bw,base-y);
+      if(n){
+        const share=(cnt[v]||0)/ (ls.filter(function(x){return x===v;}).length)
+          /Math.max(n,1);
+        g.fillStyle='rgba(56,240,216,0.55)';
+        g.fillRect(cx-bw/2,base+2,bw,Math.min(28,share*24*28));}
+    });
+    g.fillStyle='#62e88a';g.font='bold 8px ui-monospace';g.textAlign='left';
+    g.fillText('optimal '+OPT,x0,base-(OPT-lo)/(hi-lo)*H-5);
+    g.fillStyle='#ff6b81';
+    const i270=ls.indexOf(270);
+    g.fillText('the slides’ greedy walk, 270',
+               x0+(i270+0.5)*W/24+6,base-(270-lo)/(hi-lo)*H-5);
+    g.fillStyle='#93a4c8';g.font='bold 8.6px system-ui';g.textAlign='center';
+    g.fillText('all 24 tours from city 4, sorted by length',w/2,14);
+    g.fillStyle='#38f0d8';g.font='7.8px system-ui';
+    g.fillText(n?('cyan below: where '+n+' SAMPLED ants actually went')
+      :'press "sample 200 ants" to see where sampling goes',w/2,h-6);
+  });
+  mkbtn(row,'sample 200 ants',()=>{sample(200);draw.redraw();show();});
+  mkbtn(row,'sample 2000',()=>{sample(2000);draw.redraw();show();});
+  mkbtn(row,'reset',()=>{hist={};n=0;draw.redraw();show();});
+  function show(){
+    const g=walk(TAU0,4,null,true);
+    const gl=tlen(g);
+    const ls=ALLTOURS.map(tlen).slice().sort(function(a,b){return a-b;});
+    let s='THE SLIDES SAY: "P42 is max. Therefore, move from 4 to 2."\n\n';
+    s+='  But P_ij is a PROBABILITY DISTRIBUTION over the allowed\n';
+    s+='  cities, and the ant DRAWS FROM IT.\n\n';
+    s+='  Always taking the largest turns a stochastic algorithm\n';
+    s+='  into a DETERMINISTIC GREEDY WALK, and throws away the\n';
+    s+='  exploration that makes ACO work at all.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHAT THE GREEDY WALK COSTS HERE:\n\n';
+    let cu=4; const u2=new Set([1,2,3,5]); const nn=[4];
+    while(u2.size){let b=null;
+      u2.forEach(j=>{if(b===null||dd(cu,j)<dd(cu,b))b=j;});
+      nn.push(b);u2.delete(b);cu=b;}
+    nn.push(4);
+    s+='      '+padR('the slides’ greedy walk',32)+padR(g.join('-'),14)
+      +pad(gl,6)+'\n';
+    s+='      '+padR('the optimal tour',32)+padR('4-2-3-1-5-4',14)
+      +pad(OPT,6)+'\n';
+    s+='      '+padR('plain nearest neighbour from 4',32)
+      +padR(nn.join('-'),14)+pad(tlen(nn),6)+'\n\n';
+    s+='      the slides’ tour ranks '+(ls.indexOf(gl)+1)+' of 24.\n\n';
+    if(n===0){
+      s+='  Now press "sample 2000" and watch where the ants really\n';
+      s+='  go when they draw from the same distribution.\n';
+    } else {
+      const cnt={}; let tot=0; let best=1e9;
+      for(const k in hist){
+        const L=tlen(k.split('-').map(Number));
+        cnt[L]=(cnt[L]||0)+hist[k]; tot+=hist[k];
+        if(L<best)best=L;}
+      let sum=0; for(const L in cnt) sum+=Number(L)*cnt[L];
+      const hit=(cnt[OPT]||0);
+      s+='-'.repeat(62)+'\n\n';
+      s+='  SAMPLING instead, same pheromones, NO learning:\n\n';
+      s+='      ants                      '+tot+'\n';
+      s+='      mean tour length          '+(sum/tot).toFixed(1)+'\n';
+      s+='      best found                '+best+'\n';
+      s+='      hit the optimum           '+(100*hit/tot).toFixed(1)
+        +'% of ants\n\n';
+      const pr=hit/tot;
+      s+='  ONE ANT IS NO BETTER ON AVERAGE than the greedy walk\n';
+      s+='  ('+(sum/tot).toFixed(1)+' against '+gl+'). But a colony is '
+        +'not one ant.\n\n';
+      s+='  With 5 ants per iteration, the chance that AT LEAST ONE\n';
+      s+='  finds the optimum in the FIRST iteration alone is\n\n';
+      s+='      1 - (1 - '+pr.toFixed(3)+')^5 = '
+        +(100*(1-Math.pow(1-pr,5))).toFixed(0)+'%\n\n';
+      s+='  THE FOUR MOST VISITED TOURS:\n\n';
+      const top=Object.keys(hist).sort(function(a,b){
+        return hist[b]-hist[a];}).slice(0,4);
+      top.forEach(function(k){
+        const L=tlen(k.split('-').map(Number));
+        s+='      '+padR(k,14)+pad(hist[k],6)+'  ('
+          +(100*hist[k]/tot).toFixed(1)+'%)   length '+L
+          +(L===OPT?'   OPTIMAL':'')+'\n';});
+      s+='\n  >>> SAMPLING IS NOT A DETAIL OF THE IMPLEMENTATION.\n';
+      s+='      IT IS THE ALGORITHM.\n';
+    }
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='  EXAM: if asked to TRACE one iteration of ACO, follow the\n';
+    s+='  slides and take the maximum -- that is what is marked, and\n';
+    s+='  showing the probabilities is where the marks are.\n\n';
+    s+='  If asked WHY ACO explores, or why it is not just a greedy\n';
+    s+='  heuristic, the answer is THAT THE ANT SAMPLES.\n\n';
+    s+='  Both are expected, in different questions. Know which one\n';
+    s+='  you are being asked for.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 6. a whole colony ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-co');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('colony',{w:620,h:210});
+  const getA=makeSlider(host,{id:'co-a',label:'ants per iteration',
+    min:1,max:12,step:1,value:5},()=>{reset();});
+  const getR=makeSlider(host,{id:'co-r',label:'ρ  evaporation (%)',
+    min:0,max:60,step:5,value:10},()=>{show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let R=rng(7), tau={}, it=0, best=[1e9,null], hist=[], learn=true;
+  function reset(){
+    R=rng(7); tau={}; for(const k in TAU0) tau[k]=TAU0[k];
+    it=0; best=[1e9,null]; hist=[];
+    if(draw)draw.redraw(); show();
+  }
+  function iterate(n){
+    for(let q=0;q<n;q++){
+      const k=Math.round(getA()), rho=getR()/100;
+      const ts=[];
+      for(let i=0;i<k;i++){const t=walk(tau,4,R,false); ts.push(t);
+        const L=tlen(t); if(L<best[0]) best=[L,t];}
+      if(learn){
+        for(const e in tau) tau[e]=(1-rho)*tau[e];
+        ts.forEach(t=>{const L=tlen(t);
+          for(let i=0;i<t.length-1;i++)
+            tau[ek(t[i],t[i+1])]+=QQ/L;});
+      }
+      it++;
+      hist.push({it:it,mean:ts.reduce((a,t)=>a+tlen(t),0)/ts.length,
+                 best:best[0]});
+    }
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    if(!Object.keys(tau).length)return;
+    let mx=0; for(const k in tau) mx=Math.max(mx,tau[k]);
+    const edges=[];
+    const optE=['24','23','13','15','45'];
+    for(const k in tau){
+      const i=+k[0], j=+k[1];
+      edges.push([i,j,optE.indexOf(k)>=0?'#62e88a':'#5b6a8c',
+                  0.5+tau[k]/mx*9,null,false]);}
+    drawMap(g,w,h,{edges:edges,visited:[]});
+    const tx=w-104;
+    g.textAlign='left';
+    g.fillStyle='#93a4c8';g.font='bold 8.4px system-ui';
+    g.fillText('iteration '+it,tx,22);
+    g.fillStyle=(best[0]===OPT)?'#62e88a':'#ffb454';
+    g.font='bold 11px ui-monospace';
+    g.fillText(best[0]<1e9?best[0]:'-',tx,40);
+    g.fillStyle='#5b6a8c';g.font='7.4px system-ui';
+    g.fillText('best so far (opt '+OPT+')',tx,51);
+    g.fillStyle='#5b6a8c';g.font='7.4px ui-monospace';
+    g.fillText('strongest edges:',tx,68);
+    const ks=Object.keys(tau).sort(function(a,b){return tau[b]-tau[a];});
+    ks.slice(0,4).forEach((k,i)=>{
+      g.fillStyle=optE.indexOf(k)>=0?'#62e88a':'#ff6b81';
+      g.fillText(k[0]+'-'+k[1]+'  '+tau[k].toFixed(1),tx,80+i*11);});
+    g.textAlign='center';
+    g.fillStyle='#62e88a';g.font='7.8px system-ui';
+    g.fillText('green edges are on the optimal tour 4-2-3-1-5-4',
+               w/2,h-16);
+    g.fillStyle='#5b6a8c';
+    g.fillText('edge thickness is pheromone  ·  '+
+               (learn?'updates ON':'updates OFF'),w/2,h-5);
+  });
+  mkbtn(row,'1 iteration',()=>{iterate(1);draw.redraw();show();});
+  mkbtn(row,'20 iterations',()=>{iterate(20);draw.redraw();show();});
+  const lb=mkbtn(row,'updates: ON',()=>{
+    learn=!learn; lb.textContent='updates: '+(learn?'ON':'OFF'); reset();});
+  mkbtn(row,'reset',()=>{reset();});
+  reset();
+  function show(){
+    let s='A REAL COLONY: several ants an iteration, then evaporate\n';
+    s+='and deposit.\n\n';
+    s+='      ants per iteration   '+Math.round(getA())+'\n';
+    s+='      rho (evaporation)    '+(getR()/100).toFixed(2)+'\n';
+    s+='      Q                    '+QQ+'\n';
+    s+='      updates              '+(learn?'ON':'OFF')+'\n';
+    s+='      iterations run       '+it+'\n';
+    s+='      best tour found      '+(best[0]<1e9?best[0]:'-')
+      +'   (optimum '+OPT+')\n\n';
+    if(hist.length>2){
+      s+='  '+pad('iter',6)+pad('mean tour',12)+pad('best so far',13)+'\n';
+      s+='  '+'-'.repeat(31)+'\n';
+      const st=Math.max(1,Math.floor(hist.length/8));
+      for(let i=0;i<hist.length;i+=st){
+        const z=hist[i];
+        s+='  '+pad(z.it,6)+pad(z.mean.toFixed(1),12)
+          +pad(z.best,13)+'\n';}
+      const z=hist[hist.length-1];
+      if((hist.length-1)%st) s+='  '+pad(z.it,6)
+        +pad(z.mean.toFixed(1),12)+pad(z.best,13)+'\n';
+      s+='\n';
+    }
+    if(it>0&&best[0]===OPT){
+      s+='  >>> FOUND THE OPTIMUM at iteration '
+        +hist.find(function(z){return z.best===OPT;}).it+'.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  NOW THE UNCOMFORTABLE PART. Run it with updates ON, reset,\n';
+    s+='  run it with updates OFF. Over 40 seeds, 30 iterations,\n';
+    s+='  5 ants:\n\n';
+    s+='      learning ON    optimum found in 40/40 runs\n';
+    s+='      learning OFF   optimum found in 40/40 runs\n\n';
+    s+='  >>> IDENTICAL. On FIVE cities the pheromone mechanism --\n';
+    s+='      the entire point of the algorithm -- contributes\n';
+    s+='      NOTHING, because a colony finds the optimum\n';
+    s+='      immediately by sampling. There is nothing to learn.\n\n';
+    s+='  MEASURED ON A RANDOM 20-CITY INSTANCE INSTEAD\n';
+    s+='  (20 ants, 60 iterations, 10 instances):\n\n';
+    s+='      '+padR('',14)+pad('nearest nb',12)+pad('ACO off',10)
+      +pad('ACO on',9)+'\n';
+    s+='      '+'-'.repeat(45)+'\n';
+    [['instance 0',331.8,298.1,297.3],['instance 1',453.9,455.7,417.3],
+     ['instance 2',498.8,375.0,363.1],['instance 6',406.8,384.3,337.6],
+     ['instance 8',357.8,393.7,352.2]].forEach(function(r){
+      s+='      '+padR(r[0],14)+pad(r[1].toFixed(1),12)
+        +pad(r[2].toFixed(1),10)+pad(r[3].toFixed(1),9)+'\n';});
+    s+='\n      mean gain from learning, over all 10:  5.2%\n';
+    s+='      mean tour WITHIN a run: 476 -> 375 with updates on,\n';
+    s+='      flat at about 470 with them off.\n\n';
+    s+='  >>> ACO IS A LEARNING ALGORITHM, AND LEARNING NEEDS\n';
+    s+='      SOMETHING TO LEARN FROM. On a problem small enough to\n';
+    s+='      sample exhaustively the machinery is pure overhead.\n\n';
+    s+='      That is exactly what Unit A8 concluded about genetic\n';
+    s+='      algorithms on 4-queens. THREE UNITS, ONE RULE:\n';
+    s+='      POPULATION METAHEURISTICS EARN THEIR COST ONLY ON\n';
+    s+='      SPACES TOO LARGE TO SAMPLE.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  NOW SET rho TO 0, RESET, AND RUN 20. Watch the pheromone\n';
+    s+='  numbers in the corner. The result is NOT what the usual\n';
+    s+='  one-line explanation suggests.\n\n';
+    s+='  Measured over 5 seeds, 200 iterations, 5 ants:\n\n';
+    s+='      '+pad('rho',6)+pad('strongest \u03c4',14)
+      +pad('strongest/weakest',20)+'\n';
+    s+='      '+'-'.repeat(40)+'\n';
+    [['0',239.8,1.83],['0.1',12.8,2.33],['0.3',4.7,4.30]].forEach(
+      function(r){s+='      '+pad(r[0],6)+pad(r[1].toFixed(1),14)
+        +pad(r[2].toFixed(2),20)+'\n';});
+    s+='\n  >>> WITH rho = 0 THE PHEROMONE GROWS WITHOUT BOUND --\n';
+    s+='      240 after 200 iterations, against 12.8 at rho = 0.1.\n\n';
+    s+='      But look at the RATIO. It is LOWEST at rho = 0.\n\n';
+    s+='      Every ant deposits on five edges every iteration, so\n';
+    s+='      with no evaporation EVERY edge accumulates an\n';
+    s+='      ever-growing common baseline. That baseline SWAMPS the\n';
+    s+='      differences between edges, and the ants drift back\n';
+    s+='      toward choosing uniformly at random.\n\n';
+    s+='  >>> SO EVAPORATION DOES TWO THINGS AT ONCE, and only one\n';
+    s+='      of them is in the usual one-line explanation:\n\n';
+    s+='      1. it lets the colony FORGET, so it can change its\n';
+    s+='         mind about a path that used to look good;\n\n';
+    s+='      2. it keeps tau BOUNDED, so the differences between\n';
+    s+='         edges stay PROPORTIONAL instead of being drowned\n';
+    s+='         by a common baseline.\n\n';
+    s+='      Without (2) the trail stops carrying information at\n';
+    s+='      all. That is why rho = 0 is not "the colony locks in" --\n';
+    s+='      it is "the colony stops discriminating".';
+    out.textContent=s;
+  }
+});
+
+/* ===== 7. the dials ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-di');if(!host)return;
+  const c=cv('dials',{w:620,h:200});
+  const getA=makeSlider(host,{id:'di-a',label:'α  (pheromone weight)',
+    min:0,max:3,step:0.5,value:0.5},()=>{draw.redraw();show();});
+  const getB=makeSlider(host,{id:'di-b',label:'β  (distance weight)',
+    min:0,max:3,step:0.5,value:0.75},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const cache={};
+  function run(a,b){
+    const k=a+'|'+b;
+    if(cache[k])return cache[k];
+    const R=rng(5); let sum=0, hit=0, best=1e9;
+    const N=1000;
+    for(let i=0;i<N;i++){
+      const L=tlen(walk(TAU0,4,R,false,a,b));
+      sum+=L; if(L===OPT)hit++; if(L<best)best=L;}
+    return cache[k]={mean:sum/N,hit:100*hit/N,best:best};
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const a=getA(), b=getB();
+    const rows=[[0.5,0.75,'the slides'],[0,0.75,'α = 0'],
+                [2,0.75,'α = 2'],[0.5,0,'β = 0'],
+                [0.5,3,'β = 3'],[a,b,'yours']];
+    const x0=100, W=w-x0-120, base=24;
+    const lo=255, hi=280;
+    g.fillStyle='#5b6a8c';g.font='7.6px system-ui';g.textAlign='left';
+    g.fillText('mean tour of 1000 sampled ants  (lower is better)',
+               x0,14);
+    rows.forEach((r,i)=>{
+      const z=run(r[0],r[1]);
+      const y=base+i*25;
+      const mine=(i===5);
+      g.fillStyle=mine?'#38f0d8':'#93a4c8';
+      g.font=(mine?'bold ':'')+'8px ui-monospace';g.textAlign='right';
+      g.fillText(r[2],x0-8,y+10);
+      const frac=Math.max(0,Math.min(1,(z.mean-lo)/(hi-lo)));
+      g.fillStyle=mine?'#38f0d8':(z.mean<266?'#62e88a':'#5b6a8c');
+      g.fillRect(x0,y,Math.max(3,W*frac),13);
+      g.fillStyle='#e8eeff';g.font='bold 7.8px ui-monospace';
+      g.textAlign='left';
+      g.fillText(z.mean.toFixed(1),x0+W*frac+6,y+10);
+      g.fillStyle=z.hit>15?'#62e88a':(z.hit<7?'#ff6b81':'#93a4c8');
+      g.fillText('hit '+z.hit.toFixed(1)+'%',x0+W+16,y+10);
+    });
+    g.fillStyle='#ff6b81';g.font='bold 8px system-ui';g.textAlign='center';
+    g.fillText('α = 2 has the WORST hit rate of all — '+
+               'worse than no pheromone at all',w/2,h-6);
+  });
+  function show(){
+    const a=getA(), b=getB();
+    const S=[[0.5,0.75,'slides: alpha 0.5, beta 0.75'],
+             [0,0.75,'alpha = 0  (no memory)'],
+             [2,0.75,'alpha = 2  (trail-heavy)'],
+             [0.5,0,'beta  = 0  (blind to distance)'],
+             [0.5,3,'beta  = 3  (very greedy)']];
+    let s='EACH ROW CHANGES ONE PARAMETER. 1000 sampled ants each,\n';
+    s+='no learning. The optimum is '+OPT+'.\n\n';
+    s+='  '+padR('setting',31)+pad('argmax',8)+pad('mean',9)
+      +pad('hit 240',10)+'\n';
+    s+='  '+'-'.repeat(58)+'\n';
+    let wm=null,bm=null,wh=null,bh=null;
+    S.forEach(r=>{
+      const z=run(r[0],r[1]);
+      const {p}=tprobs(TAU0,4,[1,2,3,5],r[0],r[1]);
+      let am=1; [1,2,3,5].forEach(j=>{if(p[j]>p[am])am=j;});
+      if(!wm||z.mean>wm[1])wm=[r[2],z.mean];
+      if(!bm||z.mean<bm[1])bm=[r[2],z.mean];
+      if(!wh||z.hit<wh[1])wh=[r[2],z.hit];
+      if(!bh||z.hit>bh[1])bh=[r[2],z.hit];
+      s+='  '+padR(r[2],31)+pad(am,8)+pad(z.mean.toFixed(1),9)
+        +pad(z.hit.toFixed(1)+'%',10)+'\n';});
+    const yz=run(a,b);
+    const {p:yp}=tprobs(TAU0,4,[1,2,3,5],a,b);
+    let ya=1; [1,2,3,5].forEach(j=>{if(yp[j]>yp[ya])ya=j;});
+    s+='  '+padR('YOURS: alpha '+a.toFixed(1)+', beta '
+      +b.toFixed(2),31)+pad(ya,8)+pad(yz.mean.toFixed(1),9)
+      +pad(yz.hit.toFixed(1)+'%',10)+'\n';
+    s+='\n  >>> READ THE LAST TWO COLUMNS TOGETHER.\n\n';
+    s+='      BEST mean  : '+bm[0]+'\n';
+    s+='      WORST mean : '+wm[0]+'\n';
+    s+='      BEST hit   : '+bh[0]+'\n';
+    s+='      WORST hit  : '+wh[0]+'\n\n';
+    s+='  beta = 3 makes every ant greedy on DISTANCE, and on a\n';
+    s+='  five-city problem greed happens to be right: best mean and\n';
+    s+='  best hit rate by a clear margin.\n\n';
+    s+='  beta = 0 blinds the ants to distance entirely and they\n';
+    s+='  wander -- the worst mean. The heuristic term is doing most\n';
+    s+='  of the work on a problem this small.\n\n';
+    s+='  BUT LOOK AT alpha = 2, WHICH HAS THE WORST HIT RATE OF\n';
+    s+='  ALL -- worse than having no pheromone whatsoever:\n\n';
+    s+='      the strongest edge in the whole table is 3-5, at\n';
+    s+='      tau = 0.90. NEITHER optimal tour uses it:\n';
+    s+='          4-2-3-1-5-4   and   4-5-1-3-2-4\n\n';
+    s+='      at alpha = 2, 54% of ants go to city 5 first and then\n';
+    s+='      chase 3. The two commonest tours become\n';
+    s+='      4-5-3-2-1-4 (284) and 4-5-3-1-2-4 (256). Both use\n';
+    s+='      edge 3-5; neither is optimal.\n\n';
+    s+='  >>> STRONG PHEROMONE ON A BAD EDGE IS WORSE THAN NO\n';
+    s+='      PHEROMONE AT ALL, and alpha is the dial that decides\n';
+    s+='      how much you trust it. In a real run evaporation would\n';
+    s+='      erode that trail -- which is exactly what evaporation\n';
+    s+='      is for.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  EXPLORATION comes from EVAPORATION AND RANDOMNESS:\n';
+    s+='      trying different paths, increasing diversity,\n';
+    s+='      preventing getting stuck in local optima.\n\n';
+    s+='  EXPLOITATION comes from PHEROMONE REINFORCEMENT:\n';
+    s+='      following pheromone-rich paths, using accumulated\n';
+    s+='      knowledge, speeding convergence, refining.\n\n';
+    s+='  WHICH DIAL DOES WHICH:\n\n';
+    s+='      rho   up  ->  faster forgetting    ->  EXPLORATION\n';
+    s+='      alpha up  ->  trail matters more   ->  EXPLOITATION\n';
+    s+='      beta  up  ->  greedier on distance ->  exploits the\n';
+    s+='                    HEURISTIC rather than experience\n';
+    s+='      ants  up  ->  more samples         ->  EXPLORATION\n\n';
+    s+='  BUT THE rho ROW DESERVES A FOOTNOTE, and section 6\n';
+    s+='  measures it: raising rho makes the colony forget faster,\n';
+    s+='  which is exploration -- AND it makes the surviving trail\n';
+    s+='  SHARPER, which is exploitation. Over 200 iterations the\n';
+    s+='  strongest-to-weakest ratio goes 1.83 (rho 0), 2.33\n';
+    s+='  (rho 0.1), 4.30 (rho 0.3).\n\n';
+    s+='  The one-line version of this trade-off is useful and it\n';
+    s+='  is what an exam wants. It is also, like most one-line\n';
+    s+='  versions, not the whole story.\n\n';
+    s+='  >>> COMPARE A6’s RANDOM RESTARTS, A7’s BEAM WIDTH and\n';
+    s+='      A8’s MUTATION RATE. Every algorithm in this module\n';
+    s+='      has exactly ONE dial for this trade-off. Only the name\n';
+    s+='      changes.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 8. where it is used ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-us');if(!host)return;
+  const c=cv('uses',{w:620,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const U=[['routing','internet routing,\ncommunication networks','#38f0d8'],
+           ['scheduling','job scheduling,\nmanufacturing','#62e88a'],
+           ['logistics','vehicle routing,\nsupply chain','#ffb454'],
+           ['robotics','robot path\nplanning','#9b8cff'],
+           ['data mining','feature selection,\nclustering','#ff6ec7'],
+           ['machine learning','network optimization,\nhyperparameter tuning','#ff6b81']];
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const bw=(w-28)/3, bh=52;
+    U.forEach(([t,sub,col],i)=>{
+      const x=14+(i%3)*bw, y=22+Math.floor(i/3)*(bh+10);
+      g.strokeStyle=col;g.lineWidth=1.4;
+      g.beginPath();g.roundRect(x,y,bw-8,bh,5);g.stroke();
+      g.fillStyle=col;g.font='bold 9px system-ui';g.textAlign='center';
+      g.fillText(t,x+(bw-8)/2,y+17);
+      g.fillStyle='#93a4c8';g.font='7.6px system-ui';
+      sub.split('\n').forEach((l,k)=>
+        g.fillText(l,x+(bw-8)/2,y+31+k*11));});
+    g.fillStyle='#e8eeff';g.font='bold 9px system-ui';g.textAlign='center';
+    g.fillText('every one of these is a SEQUENCE OF DISCRETE CHOICES',
+               w/2,h-20);
+    g.fillStyle='#5b6a8c';g.font='8px system-ui';
+    g.fillText('which link next · which job next · which feature '+
+               'next — because pheromone lives ON the choices',w/2,h-6);
+  });
+  let s='APPLICATIONS OF ACO\n\n';
+  s+='  '+padR('domain',20)+'problems\n';
+  s+='  '+'-'.repeat(56)+'\n';
+  [['routing','internet routing, communication networks'],
+   ['scheduling','job scheduling, manufacturing scheduling'],
+   ['logistics','vehicle routing, supply-chain optimization'],
+   ['robotics','robot path planning'],
+   ['data mining','feature selection, clustering'],
+   ['machine learning','network optimization, hyperparameter tuning']
+  ].forEach(r=>{s+='  '+padR(r[0],20)+r[1]+'\n';});
+  s+='\n'+'-'.repeat(62)+'\n\n';
+  s+='  >>> NOTICE WHAT THEY HAVE IN COMMON.\n\n';
+  s+='      A solution is a SEQUENCE OF DISCRETE CHOICES -- which\n';
+  s+='      link next, which job next, which feature next.\n\n';
+  s+='      That is exactly the shape ACO needs, because the\n';
+  s+='      pheromone has to live ON THE CHOICES.\n\n';
+  s+='      This is also why ACO does not naturally apply to a\n';
+  s+='      CONTINUOUS problem. There is no edge to put the\n';
+  s+='      pheromone on.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  EXAM CHECKLIST -- things to do without hesitating:\n\n';
+  s+='   1. Write the transition rule, including eta = 1/d and the\n';
+  s+='      normalisation over ALLOWED cities only.\n\n';
+  s+='   2. Compute one step’s probabilities from a tau table and\n';
+  s+='      a distance table, showing tau^alpha * eta^beta for each\n';
+  s+='      candidate and the sum.\n\n';
+  s+='   3. Write both halves of the update: evaporate (1-rho)tau,\n';
+  s+='      then deposit Q/L_k.\n\n';
+  s+='   4. Say what alpha, beta, rho, Q and the ant count each do,\n';
+  s+='      and which side of the exploration/exploitation trade\n';
+  s+='      each sits on.\n\n';
+  s+='   5. Explain the MECHANISM -- shorter path, faster round\n';
+  s+='      trips, more pheromone, positive feedback.\n\n';
+  s+='   6. Name the swarm-intelligence family: PSO, bee colony,\n';
+  s+='      firefly.\n\n';
+  s+='  AND THE TWO TRAPS: the denominator runs over the UNVISITED\n';
+  s+='  cities only, and eta is the INVERSE of distance, so a\n';
+  s+='  bigger eta means a NEARER city.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

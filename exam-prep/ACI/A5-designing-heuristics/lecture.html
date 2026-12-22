@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACI A5 — Designing Heuristics · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ACI &middot; Unit A5<small>Designing Heuristics</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-tw">1 · Two heuristics for one puzzle</a>
+  <a href="#s-re">2 · Where they came from: relaxation</a>
+  <a href="#s-do">3 · Dominance: bigger is better</a>
+  <a href="#s-wo">4 · What dominance is worth</a>
+  <a href="#s-bs">5 · Measuring with b*</a>
+  <a href="#s-ro">6 · The other three routes</a>
+  <a href="#s-qu">7 · Designing for a new problem</a>
+  <a href="#s-la">8 · A heuristic is a landscape</a>
+  </nav>
+</aside>
+
+<section id="s-tw"><h2>1 · Two heuristics for one puzzle</h2>
+<p>Unit A4 established what a heuristic must be. It did not say where one comes from. That is this unit: given a brand new problem, how do you <b>invent</b> an admissible heuristic, and how do you tell a good one from a bad one <i>before</i> running the search?</p>
+<p>Start with the 8-puzzle and the two standard answers. Rearrange the board and watch both numbers move.</p>
+<div id="d-tw"></div></section>
+
+<section id="s-re"><h2>2 · Where they came from: relaxation</h2>
+<p>Neither heuristic was guessed. Both are the <b>exact cost of a relaxed problem</b> — the original with some constraints removed. Because the relaxed problem permits every move the real one does <i>and more</i>, its optimal cost can never exceed the real one's, so it is admissible automatically.</p>
+<p>Drop parts of the 8-puzzle's movement rule below and see which heuristic falls out.</p>
+<div id="d-re"></div></section>
+
+<section id="s-do"><h2>3 · Dominance: bigger is better</h2>
+<p>If \(h_2(n) \ge h_1(n)\) at every node and both are admissible, \(h_2\) <b>dominates</b> \(h_1\) — and it is better with no trade-off at all. A larger value is closer to \(h^{*}\), and admissibility still forbids overshooting.</p>
+<p>Sample thousands of boards and look for a counterexample.</p>
+<div id="d-do"></div></section>
+
+<section id="s-wo"><h2>4 · What dominance is worth</h2>
+<p>Dominance is a statement about numbers. Here is what it buys in work: one 8-puzzle whose optimal solution sits at depth 12, solved three times.</p>
+<p>All three return depth 12, because all three are admissible. Only the effort differs.</p>
+<div id="d-wo"></div></section>
+
+<section id="s-bs"><h2>5 · Measuring with b*</h2>
+<p>Counting nodes compares two heuristics on one problem. To compare across problems of different depths you need the <b>effective branching factor</b>: if a search generates \(N\) nodes at depth \(d\), then \(N+1 = 1 + b^{*} + (b^{*})^2 + \cdots + (b^{*})^d\).</p>
+<p>A well-designed heuristic drives \(b^{*}\) toward 1 — at which point the search went straight to the answer.</p>
+<div id="d-bs"></div></section>
+
+<section id="s-ro"><h2>6 · The other three routes</h2>
+<p>Relaxation is one source. Three more: <b>pattern databases</b> (solve a subproblem for every configuration and store the costs), <b>landmarks</b> (pre-compute exact distances to a few hubs), and <b>learning from experience</b> (fit a predictor to solved instances).</p>
+<p>Three of the four are admissible by construction. One is not — and the difference matters.</p>
+<div id="d-ro"></div></section>
+
+<section id="s-qu"><h2>7 · Designing for a new problem</h2>
+<p>The 8-puzzle has heuristics anyone can look up. The exam will hand you a problem that does not, so practise on \(n\)-queens. The slides propose three heuristics; one of them is not what it appears to be.</p>
+<div id="d-qu"></div></section>
+
+<section id="s-la"><h2>8 · A heuristic is a landscape</h2>
+<p>The deepest lesson of the unit is that a heuristic is not only a number — it is a <b>surface the search has to walk down</b>. One that flattens out leaves the search with no direction to move in.</p>
+<p>Flatten a landscape here and watch a simple descent lose its way.</p>
+<div id="d-la"></div></section>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-tw",k:"Two",t:"Two heuristics for one puzzle",
+  s:"Count misplaced tiles, or add up Manhattan distances. Both admissible, and one is always at least as big."},
+ {id:"s-re",k:"Relax",t:"Where they came from",
+  s:"Neither was guessed. Drop part of the movement rule and the cost of the easier game IS the heuristic."},
+ {id:"s-do",k:"Dominance",t:"Bigger is better",
+  s:"If one admissible heuristic is never smaller than another, it wins outright. No trade-off."},
+ {id:"s-wo",k:"Worth",t:"What dominance is worth",
+  s:"One depth-12 puzzle, three heuristics: 1814, 90 and 36 nodes. Same answer every time."},
+ {id:"s-bs",k:"b*",t:"Measuring a heuristic",
+  s:"Node counts are not comparable across depths. The effective branching factor is."},
+ {id:"s-ro",k:"Routes",t:"The other three routes",
+  s:"Pattern databases, landmarks, and learning from data. Three come with the guarantee; one does not."},
+ {id:"s-qu",k:"n-queens",t:"Designing for a new problem",
+  s:"Three proposed heuristics. Two of them turn out to be the same function."},
+ {id:"s-la",k:"Landscape",t:"A heuristic is a landscape",
+  s:"Not just a number: a surface the search walks down. Flat ground gives it nothing to follow."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rng(seed){let x=seed||1;return function(){x^=x<<13;x^=x>>>17;x^=x<<5;
+  return ((x>>>0)/4294967296);};}
+
+const GOAL=[1,2,3,4,5,6,7,8,0];
+function h1(s){let t=0;for(let i=0;i<9;i++) if(s[i]!==0&&s[i]!==GOAL[i])t++;return t;}
+function h2(s){let t=0;for(let i=0;i<9;i++){const v=s[i];if(!v)continue;
+  const gi=GOAL.indexOf(v);
+  t+=Math.abs((i/3|0)-(gi/3|0))+Math.abs(i%3-gi%3);}return t;}
+function moves(s){const b=s.indexOf(0),r=b/3|0,c=b%3,out=[];
+  [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr,dc])=>{
+    const nr=r+dr,nc=c+dc; if(nr<0||nr>2||nc<0||nc>2)return;
+    const nb=nr*3+nc, t=s.slice(); t[b]=t[nb]; t[nb]=0; out.push(t);});
+  return out;}
+function astar(start,h,cap){
+  const key=a=>a.join(',');
+  let fr=[{f:h(start),g:0,s:start}];
+  const best={}; best[key(start)]=0;
+  const seen={}; let ex=0;
+  while(fr.length){
+    if(ex>=cap) return {depth:null,ex,gaveup:true};
+    fr.sort((a,b)=>a.f-b.f||a.g-b.g);
+    const n=fr.shift(), k=key(n.s);
+    if(seen[k]) continue;
+    seen[k]=1; ex++;
+    if(k===GOAL.join(',')) return {depth:n.g,ex,gaveup:false};
+    moves(n.s).forEach(t=>{const tk=key(t);
+      if(n.g+1<(best[tk]!==undefined?best[tk]:1e9)){
+        best[tk]=n.g+1; fr.push({f:n.g+1+h(t),g:n.g+1,s:t});}});
+  }
+  return {depth:null,ex,gaveup:false};
+}
+function bstar(N,d){let lo=1.0000001,hi=1000;
+  for(let k=0;k<120;k++){const m=(lo+hi)/2;let s=0;
+    for(let i=0;i<=d;i++)s+=Math.pow(m,i);
+    if(s-(N+1)<0)lo=m;else hi=m;}
+  return (lo+hi)/2;}
+function drawBoard(g,B,ox,oy,cell,cmp){
+  for(let i=0;i<9;i++){
+    const r=i/3|0,c=i%3,x=ox+c*cell,y=oy+r*cell;
+    const mis = B[i]!==0 && B[i]!==GOAL[i];
+    g.fillStyle = B[i]===0?'#0f1629':(cmp&&mis?'#2a1e2e':'#141c2e');
+    g.fillRect(x,y,cell-2,cell-2);
+    g.strokeStyle = cmp&&mis?'#ff6b81':'#2a3a5c';
+    g.lineWidth = cmp&&mis?1.6:1;
+    g.strokeRect(x,y,cell-2,cell-2);
+    if(B[i]!==0){ g.fillStyle = cmp&&mis?'#ff6b81':'#62e88a';
+      g.font='bold 15px ui-monospace'; g.textAlign='center';
+      g.fillText(B[i],x+cell/2-1,y+cell/2+5);}
+  }
+}
+
+/* ===== 1. two heuristics ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-tw');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('two',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const SLIDE=[0,7,2,8,3,4,6,1,5];
+  let B=SLIDE.slice();
+  const R=rng(11);
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const cell=40;
+    drawBoard(g,B,30,34,cell,true);
+    drawBoard(g,GOAL,w-30-3*cell,34,cell,false);
+    g.fillStyle='#ffb454';g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText('your board',30+1.5*cell,26);
+    g.fillStyle='#62e88a';
+    g.fillText('goal',w-30-1.5*cell,26);
+    g.fillStyle='#ff6b81';g.font='bold 15px ui-monospace';
+    g.fillText('h₁ = '+h1(B),w/2,86);
+    g.fillStyle='#ffb454';
+    g.fillText('h₂ = '+h2(B),w/2,112);
+    g.fillStyle=h1(B)<=h2(B)?'#62e88a':'#ff6b81';
+    g.font='bold 10px ui-monospace';
+    g.fillText('h₁ ≤ h₂ ?   '+(h1(B)<=h2(B)?'yes':'NO'),w/2,140);
+    g.fillStyle='#5b6a8c';g.font='8.5px system-ui';
+    g.fillText('red = misplaced',w/2,164);
+  });
+  mkbtn(row,"the slide's board",()=>{B=SLIDE.slice();draw.redraw();show();});
+  mkbtn(row,'scramble',()=>{
+    B=GOAL.slice();
+    for(let i=0;i<24;i++){const m=moves(B);B=m[(R()*m.length)|0];}
+    draw.redraw();show();});
+  mkbtn(row,'one move from solved',()=>{
+    B=GOAL.slice(); const m=moves(B); B=m[(R()*m.length)|0];
+    draw.redraw();show();});
+  mkbtn(row,'solved',()=>{B=GOAL.slice();draw.redraw();show();});
+  function show(){
+    let s='h₁(n) = the number of MISPLACED TILES\n';
+    s+='h₂(n) = the sum of the MANHATTAN DISTANCES of the tiles\n';
+    s+='        from their goal positions\n\n';
+    s+='NEITHER COUNTS THE BLANK. The blank is not a tile; counting it\n';
+    s+='would let h₁ reach 9 on a board where only 8 things can be out\n';
+    s+='of place -- exactly the slip that makes a heuristic inadmissible.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  tile-by-tile Manhattan on this board:\n\n';
+    s+='  '+padR('tile',6)+padR('is at',14)+padR('belongs at',14)
+      +pad('distance',10)+'\n';
+    s+='  '+'-'.repeat(44)+'\n';
+    let tot=0;
+    for(let v=1;v<=8;v++){
+      const i=B.indexOf(v), gi=GOAL.indexOf(v);
+      const d=Math.abs((i/3|0)-(gi/3|0))+Math.abs(i%3-gi%3);
+      tot+=d;
+      s+='  '+padR(v,6)+padR('row '+(i/3|0)+', col '+(i%3),14)
+        +padR('row '+(gi/3|0)+', col '+(gi%3),14)+pad(d,10)+'\n';
+    }
+    s+='\n  h₂ = '+[1,2,3,4,5,6,7,8].map(v=>{
+      const i=B.indexOf(v),gi=GOAL.indexOf(v);
+      return Math.abs((i/3|0)-(gi/3|0))+Math.abs(i%3-gi%3);}).join('+')
+      +' = '+tot+'\n';
+    s+='  h₁ = '+h1(B)+'   (tiles with a non-zero distance)\n\n';
+    if(B.join()===SLIDE.join()){
+      s+='  >>> THIS IS THE SLIDE’S ACTIVITY BOARD, and it gives\n';
+      s+='      h₁ = 8 and h₂ = 3+1+2+2+2+3+3+2 = 18, exactly as\n';
+      s+='      the slide states.\n\n';
+    }
+    if(h1(B)===0){
+      s+='  >>> SOLVED. Both heuristics are 0 at the goal, which they\n';
+      s+='      must be: h at a goal state has to be zero, or A* could\n';
+      s+='      refuse to stop there.\n\n';
+    }
+    s+='  Every tile that is misplaced contributes exactly 1 to h₁ and\n';
+    s+='  AT LEAST 1 to h₂, because a tile off its square is at least\n';
+    s+='  one move from home. So h₂ ≥ h₁ always -- which is section 3.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 2. relaxation ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-re');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('relax',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let dropA=false, dropB=false;
+  const SLIDE=[0,7,2,8,3,4,6,1,5];
+  function which(){ return (dropA&&dropB)?0 : (!dropA&&dropB)?1 : 2; }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.strokeStyle='#5b6a8c';g.lineWidth=1.3;
+    g.beginPath();g.roundRect(16,14,w-32,34,6);g.stroke();
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace';g.textAlign='center';
+    g.fillText('a tile moves A → B only if',w/2,30);
+    const parts=[['(a) A is adjacent to B',dropA,w*0.30],
+                 ['AND',false,w*0.52],
+                 ['(b) B is blank',dropB,w*0.74]];
+    parts.forEach(([t,gone,x])=>{
+      g.fillStyle=gone?'#3a2535':'#e8eeff';
+      g.font=(gone?'':'bold ')+'9.5px ui-monospace';
+      g.fillText(t,x,44);
+      if(gone){ g.strokeStyle='#ff6b81';g.lineWidth=1.6;
+        const wd=g.measureText(t).width;
+        g.beginPath();g.moveTo(x-wd/2,41);g.lineTo(x+wd/2,41);g.stroke();}
+    });
+    const W=which();
+    const info=[['tiles TELEPORT anywhere','h₁ = misplaced tiles',
+                 h1(SLIDE),'#ff6b81'],
+                ['tiles PASS THROUGH each other','h₂ = Manhattan distance',
+                 h2(SLIDE),'#ffb454'],
+                ['the REAL puzzle','h* = the true cost','?','#62e88a']][W];
+    g.fillStyle=info[3];g.font='bold 12px system-ui';g.textAlign='center';
+    g.fillText(info[0],w/2,84);
+    g.font='bold 15px ui-monospace';
+    g.fillText(info[1],w/2,114);
+    g.fillStyle='#e8eeff';g.font='bold 13px ui-monospace';
+    g.fillText('on the slide’s board:  '+info[2],w/2,142);
+    g.fillStyle='#62e88a';g.font='bold 9.5px system-ui';
+    g.fillText('the relaxed game allows every real move AND MORE → h ≤ h*',
+               w/2,172);
+  });
+  mkbtn(row,'drop (a) adjacency',()=>{dropA=!dropA;draw.redraw();show();});
+  mkbtn(row,'drop (b) blank',()=>{dropB=!dropB;draw.redraw();show();});
+  mkbtn(row,'drop nothing',()=>{dropA=false;dropB=false;draw.redraw();show();});
+  function show(){
+    let s='THE REAL RULE:  a tile may move from square A to square B if\n';
+    s+='   (a) A is horizontally or vertically adjacent to B, AND\n';
+    s+='   (b) B is blank.\n\n';
+    s+='  (a) adjacency   '+(dropA?'DROPPED':'kept   ')+'\n';
+    s+='  (b) B is blank  '+(dropB?'DROPPED':'kept   ')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(dropA&&dropB){
+      s+='  >>> A TILE CAN TELEPORT ANYWHERE.\n\n';
+      s+='      Every misplaced tile now needs EXACTLY ONE move: pick it\n';
+      s+='      up, put it on its square. So the exact cost of this game\n';
+      s+='      is the number of misplaced tiles.\n\n';
+      s+='      h₁ = MISPLACED TILES.  On the slide’s board, h₁ = '+h1(SLIDE)+'.\n';
+    } else if(dropB&&!dropA){
+      s+='  >>> TILES MAY MOVE THROUGH EACH OTHER.\n\n';
+      s+='      A tile still has to walk square by square, but nothing is\n';
+      s+='      ever in its way. So each tile independently walks its own\n';
+      s+='      shortest path, and the total is the sum of those paths.\n\n';
+      s+='      h₂ = MANHATTAN DISTANCE.  On the slide’s board, h₂ = '+h2(SLIDE)+'.\n';
+    } else if(dropA&&!dropB){
+      s+='  >>> ADJACENCY DROPPED, BUT THE TARGET MUST STILL BE BLANK.\n\n';
+      s+='      A tile may jump to the blank square from anywhere. There\n';
+      s+='      is still only ONE blank, so you move one tile per step\n';
+      s+='      and the game stays interesting -- this relaxation gives a\n';
+      s+='      heuristic between h₁ and h₂ and is rarely used, because\n';
+      s+='      computing it is no longer free.\n\n';
+      s+='      THE LESSON: a relaxation is only useful if the relaxed\n';
+      s+='      problem is EASY TO SOLVE EXACTLY. Dropping rules at\n';
+      s+='      random does not help.\n';
+    } else {
+      s+='  >>> NOTHING DROPPED. This is the real puzzle, and its exact\n';
+      s+='      cost is h* -- precisely the thing that is too expensive\n';
+      s+='      to compute, which is why we are here at all.\n\n';
+      s+='      Drop a rule with the buttons above.\n';
+    }
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='WHY ANY OF THIS IS ADMISSIBLE, in one sentence:\n\n';
+    s+='  The relaxed problem permits every move the real one does AND\n';
+    s+='  MORE, so its optimal solution can never cost more than the\n';
+    s+='  real one’s. Therefore its exact cost ≤ h*(n).\n\n';
+    s+='  ADMISSIBLE BY CONSTRUCTION. No checking, no sampling, no\n';
+    s+='  argument -- it follows from how the heuristic was built.\n\n';
+    s+='  '+padR('drop',18)+padR('relaxed game',30)+'cost\n';
+    s+='  '+'-'.repeat(56)+'\n';
+    s+='  '+padR('(a) and (b)',18)+padR('a tile teleports',30)+'h₁ = '+h1(SLIDE)+'\n';
+    s+='  '+padR('(b) only',18)+padR('tiles pass through',30)+'h₂ = '+h2(SLIDE)+'\n';
+    s+='  '+padR('nothing',18)+padR('the real puzzle',30)+'h*\n\n';
+    s+='THE PATTERN: the FEWER rules you drop, the HARDER the relaxed\n';
+    s+='problem, the LARGER its cost, and the BETTER the heuristic.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 3. dominance ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-do');if(!host)return;
+  const c=cv('dom',{w:620,h:210});
+  const getN=makeSlider(host,{id:'do-n',label:'random boards to test',
+    min:50,max:3000,step:50,value:1200},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  function sample(n){
+    const R=rng(4242); const pts=[]; let viol=0, eq=0;
+    for(let k=0;k<n;k++){
+      let B=GOAL.slice();
+      const steps=2+((R()*30)|0);
+      for(let i=0;i<steps;i++){const m=moves(B);B=m[(R()*m.length)|0];}
+      const a=h1(B), b=h2(B);
+      if(b<a) viol++; if(b===a) eq++;
+      pts.push([a,b]);
+    }
+    return {pts,viol,eq};
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=sample(Math.round(getN()));
+    const x0=46,base=h-34,W=w-86,H=h-62;
+    const MX=9, MY=24;
+    const X=v=>x0+v/MX*W, Y=v=>base-v/MY*H;
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,base);g.lineTo(x0+W,base);g.stroke();
+    g.beginPath();g.moveTo(x0,base);g.lineTo(x0,base-H);g.stroke();
+    g.strokeStyle='#ff6b81';g.lineWidth=1.6;g.setLineDash([5,4]);
+    g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(MY>MX?MX:MY),Y(MY>MX?MX:MY));
+    g.stroke();g.setLineDash([]);
+    const cnt={};
+    r.pts.forEach(([a,b])=>{const k=a+'|'+b;cnt[k]=(cnt[k]||0)+1;});
+    Object.keys(cnt).forEach(k=>{
+      const [a,b]=k.split('|').map(Number);
+      const n=cnt[k];
+      g.fillStyle = b<a ? '#ff6b81' : (b===a?'#ffb454':'#62e88a');
+      g.globalAlpha=Math.min(1,0.25+n/40);
+      g.beginPath();g.arc(X(a),Y(b),Math.min(7,2.5+Math.sqrt(n)),0,7);g.fill();
+      g.globalAlpha=1;
+    });
+    g.fillStyle='#93a4c8';g.font='9px system-ui';g.textAlign='center';
+    g.fillText('h₁  misplaced tiles →',x0+W/2,base+20);
+    g.save();g.translate(14,base-H/2);g.rotate(-Math.PI/2);
+    g.fillText('h₂  Manhattan →',0,0);g.restore();
+    g.fillStyle='#ff6b81';g.font='bold 9px ui-monospace';g.textAlign='left';
+    g.fillText('h₂ = h₁',X(MX)-54,Y(MX)-8);
+    g.fillStyle=r.viol?'#ff6b81':'#62e88a';
+    g.font='bold 10.5px system-ui';g.textAlign='right';
+    g.fillText(r.viol?(r.viol+' VIOLATIONS'):'0 points below the line',
+               x0+W,base-H+14);
+  });
+  function show(){
+    const n=Math.round(getN()), r=sample(n);
+    let s='DOMINANCE:  h_a dominates h_b when h_a(n) >= h_b(n) at EVERY\n';
+    s+='node, and both are admissible.\n\n';
+    s+='  boards sampled            '+n+'\n';
+    s+='  points with h₂ <  h₁     '+r.viol+'\n';
+    s+='  points with h₂ == h₁     '+r.eq+'\n';
+    s+='  points with h₂ >  h₁     '+(n-r.viol-r.eq)+'\n\n';
+    if(r.viol===0){
+      s+='  >>> NOT ONE COUNTEREXAMPLE. Every point sits ON or ABOVE the\n';
+      s+='      dashed line h₂ = h₁.\n\n';
+    } else {
+      s+='  >>> '+r.viol+' violations found.\n\n';
+    }
+    s+='  And it is STRUCTURAL, not luck:\n\n';
+    s+='      every misplaced tile adds EXACTLY 1 to h₁\n';
+    s+='      every misplaced tile adds AT LEAST 1 to h₂\n';
+    s+='          (a tile off its square is ≥ 1 move from home)\n\n';
+    s+='  so h₂ counts everything h₁ counts, and usually more.\n';
+    s+='  h₂(n) ≥ h₁(n) for EVERY n -- a proof, not a sample.\n\n';
+    const eqs=r.pts.filter(p=>p[0]===p[1]).map(p=>p[0]);
+    const avgEq=eqs.length?(eqs.reduce((a,b)=>a+b,0)/eqs.length):0;
+    const others=r.pts.filter(p=>p[0]!==p[1]).map(p=>p[0]);
+    const avgOt=others.length?(others.reduce((a,b)=>a+b,0)/others.length):0;
+    s+='  The points sitting exactly ON the line are boards where every\n';
+    s+='  misplaced tile is exactly one square from home. There are '+r.eq+'\n';
+    s+='  of them. Their mean h\u2081 is '+avgEq.toFixed(2)+', against '+avgOt.toFixed(2)+' for the\n';
+    s+='  rest -- so they are the LESS SCRAMBLED boards, as you would\n';
+    s+='  expect: the further from solved, the more room a tile has to\n';
+    s+='  be more than one square out.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='AMONG ADMISSIBLE HEURISTICS, BIGGER IS BETTER.\n\n';
+    s+='  A larger value is CLOSER TO h*, so it prunes more -- and\n';
+    s+='  admissibility guarantees it has not gone too far. There is no\n';
+    s+='  trade-off to weigh here: if one admissible heuristic is never\n';
+    s+='  smaller than another, it simply wins.\n\n';
+    s+='  Note what the sampling can and cannot do. It can FALSIFY\n';
+    s+='  dominance with one counterexample. It cannot PROVE it -- for\n';
+    s+='  that you need the two-line argument above.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 4. what it is worth ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-wo');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('worth',{w:620,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const HEAD=[2,8,3,1,5,6,0,4,7];
+  let res=null, running=false;
+  function compute(){
+    res=[['h = 0  (uniform-cost)',astar(HEAD,()=>0,20000),'#ff6b81'],
+         ['h₁ misplaced tiles',astar(HEAD,h1,20000),'#ffb454'],
+         ['h₂ Manhattan',astar(HEAD,h2,20000),'#62e88a']];
+  }
+  compute();
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const cell=30;
+    drawBoard(g,HEAD,16,44,cell,true);
+    g.fillStyle='#93a4c8';g.font='9.5px system-ui';g.textAlign='center';
+    g.fillText('depth 12',16+1.5*cell,36);
+    const x0=142, max=w-x0-128;
+    const L=v=>Math.log10(Math.max(v,1))/Math.log10(res[0][1].ex);
+    res.forEach(([lab,r,col],i)=>{
+      const y=48+i*40;
+      g.fillStyle='#93a4c8';g.font='9.5px ui-monospace';g.textAlign='right';
+      g.fillText(lab.split(' ')[0],x0-8,y+5);
+      g.fillStyle=col;g.fillRect(x0,y-10,max*L(r.ex),21);
+      g.fillStyle='#e8eeff';g.font='bold 10px ui-monospace';g.textAlign='left';
+      g.fillText(r.ex+' nodes',x0+max*L(r.ex)+8,y);
+      g.fillStyle=col;g.font='bold 9px ui-monospace';
+      g.fillText('b* = '+bstar(r.ex,r.depth).toFixed(2)
+                 +'   depth '+r.depth, x0+max*L(r.ex)+8, y+12);
+    });
+    g.fillStyle='#ffb454';g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText('all three return DEPTH 12',w/2,h-10);
+  });
+  mkbtn(row,'re-run all three',()=>{compute();draw.redraw();show();});
+  function show(){
+    const [a,b,cc]=res;
+    let s='ONE 8-PUZZLE, optimal solution at depth 12, solved three times.\n\n';
+    s+='  '+padR('heuristic',24)+pad('depth',7)+pad('expanded',11)+pad('b*',9)+'\n';
+    s+='  '+'-'.repeat(51)+'\n';
+    res.forEach(([lab,r])=>{
+      s+='  '+padR(lab,24)+pad(r.depth,7)+pad(r.ex,11)
+        +pad(bstar(r.ex,r.depth).toFixed(4),9)+'\n';});
+    s+='\n';
+    const same = a[1].depth===b[1].depth && b[1].depth===cc[1].depth;
+    s+='  all three return the same depth?  '+(same?'YES, '+a[1].depth:'no')+'\n\n';
+    if(same){
+      s+='  >>> THAT IS NOT A COINCIDENCE. All three heuristics are\n';
+      s+='      ADMISSIBLE, and admissibility is exactly the guarantee\n';
+      s+='      that A* returns an OPTIMAL path. The heuristic may\n';
+      s+='      reorder expansion as much as it likes; it cannot change\n';
+      s+='      which answer comes back.\n\n';
+    }
+    s+='  only the WORK differs:\n\n';
+    s+='      h₂ expands '+(a[1].ex/cc[1].ex).toFixed(1)
+      +'x fewer nodes than h = 0\n';
+    s+='      h₂ expands '+(b[1].ex/cc[1].ex).toFixed(1)
+      +'x fewer nodes than h₁\n\n';
+    s+='  and b* falls '+bstar(a[1].ex,a[1].depth).toFixed(2)+' → '
+      +bstar(b[1].ex,b[1].depth).toFixed(2)+' → '
+      +bstar(cc[1].ex,cc[1].depth).toFixed(2)+' as the heuristic improves.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THIS IS WHAT DOMINANCE BUYS. h₂ ≥ h₁ everywhere was a\n';
+    s+='  statement about numbers; '+b[1].ex+' nodes against '+cc[1].ex
+      +' is what it means\n  in practice.\n\n';
+    s+='  Notice also how little h = 0 is worth: it is admissible, so it\n';
+    s+='  is optimal, and it does '+a[1].ex+' nodes of work to prove\n';
+    s+='  something h₂ proves in '+cc[1].ex+'. Admissible is necessary.\n';
+    s+='  Informative is what makes it useful.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 5. b* ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bs');if(!host)return;
+  const c=cv('bstar',{w:620,h:220});
+  const getN=makeSlider(host,{id:'bs-n',label:'nodes generated, N (log₁₀)',
+    min:5,max:42,step:1,value:17},()=>{draw.redraw();show();});
+  const getD=makeSlider(host,{id:'bs-d',label:'depth of the solution, d',
+    min:1,max:20,step:1,value:12},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const N=()=>Math.round(Math.pow(10,getN()/10));
+  const D=()=>Math.round(getD());
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const d=D();
+    const x0=48,base=h-36,W=w-80,H=h-66;
+    const X=n=>x0+Math.log10(Math.max(n,1))/4.2*W;
+    const Y=b=>base-(b-1)/1.6*H;
+    g.strokeStyle='#2a3a5c';g.setLineDash([4,4]);g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,Y(1));g.lineTo(x0+W,Y(1));g.stroke();g.setLineDash([]);
+    g.strokeStyle='#38f0d8';g.lineWidth=2.4;g.beginPath();
+    for(let e=0.3;e<=4.2;e+=0.05){const n=Math.pow(10,e);
+      const x=X(n),y=Y(bstar(n,d)); e===0.3?g.moveTo(x,y):g.lineTo(x,y);}
+    g.stroke();
+    if(d===12) [[1814,'#ff6b81','h=0'],[90,'#ffb454','h₁'],
+                [36,'#62e88a','h₂']].forEach(([n,col,lab])=>{
+      g.fillStyle=col;g.beginPath();g.arc(X(n),Y(bstar(n,d)),4.5,0,7);g.fill();
+      g.font='bold 8.5px ui-monospace';g.textAlign='center';
+      g.fillText(lab,X(n),Y(bstar(n,d))+16);});
+    const n=N(), b=bstar(n,d);
+    g.fillStyle='#ff6ec7';g.beginPath();g.arc(X(n),Y(b),6.5,0,7);g.fill();
+    g.strokeStyle='#ff6ec7';g.setLineDash([3,3]);g.lineWidth=1.2;
+    g.beginPath();g.moveTo(X(n),Y(b));g.lineTo(X(n),base);g.stroke();
+    g.setLineDash([]);
+    g.fillStyle='#ff6ec7';g.font='bold 10px ui-monospace';g.textAlign='left';
+    g.fillText('b* = '+b.toFixed(4),X(n)+9,Y(b)-8);
+    g.fillStyle='#5b6a8c';g.font='8.5px system-ui';g.textAlign='left';
+    g.fillText('b* = 1: straight to the answer',x0+3,Y(1)-5);
+    g.textAlign='center';
+    g.fillStyle='#93a4c8';
+    g.fillText('nodes generated N (log scale)',x0+W/2,base+20);
+    g.fillStyle='#e8eeff';g.font='bold 9.5px ui-monospace';
+    g.fillText('N+1 = 1 + b* + (b*)² + ... + (b*)ᵈ      d = '+d, w/2, 18);
+  });
+  function show(){
+    const n=N(), d=D(), b=bstar(n,d);
+    let s='THE EFFECTIVE BRANCHING FACTOR.\n\n';
+    s+='If a search generates N nodes and finds the solution at depth d,\n';
+    s+='b* is the branching factor a UNIFORM tree of depth d would need\n';
+    s+='to hold the same number of nodes:\n\n';
+    s+='    N + 1 = 1 + b* + (b*)² + (b*)³ + ... + (b*)^d\n\n';
+    s+='  your setting:  N = '+n+',  d = '+d+'\n';
+    s+='                 b* = '+b.toFixed(4)+'\n';
+    let chk=0; for(let i=0;i<=d;i++) chk+=Math.pow(b,i);
+    s+='  check:  1 + b* + ... + (b*)^'+d+' = '+chk.toFixed(2)
+      +'   vs   N+1 = '+(n+1)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  '+pad('N',10)+pad('d',5)+pad('b*',10)+'\n';
+    s+='  '+'-'.repeat(25)+'\n';
+    [[12,3],[52,5],[100,3],[1000,5]].forEach(([nn,dd])=>{
+      s+='  '+pad(nn,10)+pad(dd,5)+pad(bstar(nn,dd).toFixed(4),10)+'\n';});
+    s+='\n  >>> READ ROWS 3 AND 4. N = 100 at depth 3 gives b* = '
+      +bstar(100,3).toFixed(2)+',\n';
+    s+='      WORSE than N = 1000 at depth 5, which gives '
+      +bstar(1000,5).toFixed(2)+'.\n\n';
+    s+='      Ten times as many nodes, and a BETTER heuristic. Raw node\n';
+    s+='      counts are not comparable across depths. That is exactly\n';
+    s+='      why b* exists.\n\n';
+    if(d===12){
+      s+='  at d = 12, the three heuristics from section 4:\n\n';
+      s+='      '+padR('h = 0',10)+pad(1814,7)+'  b* = '+bstar(1814,12).toFixed(4)+'\n';
+      s+='      '+padR('h₁',10)+pad(90,7)+'  b* = '+bstar(90,12).toFixed(4)+'\n';
+      s+='      '+padR('h₂',10)+pad(36,7)+'  b* = '+bstar(36,12).toFixed(4)+'\n\n';
+    }
+    s+='  A WELL-DESIGNED HEURISTIC DRIVES b* TOWARD 1. At b* = 1 the\n';
+    s+='  search walked straight down to the answer with no branching at\n';
+    s+='  all -- it expanded exactly d+1 nodes.\n\n';
+    s+='  HOW TO COMPUTE IT: there is no neat closed form. The left side\n';
+    s+='  grows with b, so bisect. In an exam, write the series out, say\n';
+    s+='  you would solve numerically, and show two or three steps.\n\n';
+    s+='  THE MARKS ARE IN THE SET-UP: N+1 on the left, and the i = 0\n';
+    s+='  term (the 1) on the right. Dropping either is the usual slip.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 6. four routes ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ro');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('routes',{w:620,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const R=[
+   ['RELAXED PROBLEMS',true,'#62e88a',
+    'drop a rule, solve the easier game exactly',
+    'the relaxed game allows every real move AND MORE, so its\n'+
+    'optimal cost can never exceed the real one’s.',
+    '8-puzzle: tiles teleport → h₁;  tiles overlap → h₂'],
+   ['PATTERN DATABASES',true,'#38f0d8',
+    'solve a SUBPROBLEM for every configuration, store the costs',
+    'any real solution CONTAINS a solution to the subproblem, so\n'+
+    'the subproblem’s cost can never exceed the real cost.',
+    'get tiles 1-4 home ignoring the rest; then it is a lookup'],
+   ['LANDMARKS',true,'#9b8cff',
+    'pre-compute exact distances to a few chosen hub states',
+    'the stored distances are EXACT costs in the real graph, so\n'+
+    'the bound they give is sound.',
+    'road networks: distances via major cities, not every corner'],
+   ['LEARNING FROM DATA',false,'#ffb454',
+    'solve many instances, fit a predictor of the remaining cost',
+    'NOTHING. A fitted function has no structural reason to stay\n'+
+    'below h*, and WILL overestimate where the data was thin.',
+    'features, or a neural net; used where hand design fails']];
+  let sel=0;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    R.forEach(([n,free,col],i)=>{
+      const y=18+i*40, on=(i===sel);
+      g.strokeStyle=on?col:'#2a3a5c';g.lineWidth=on?2.2:1.2;
+      g.fillStyle=on?'rgba(255,255,255,0.05)':'transparent';
+      g.beginPath();g.roundRect(14,y,w*0.46,30,6);
+      if(on)g.fill();
+      g.stroke();
+      g.fillStyle=on?col:'#5b6a8c';
+      g.font='bold 10px system-ui';g.textAlign='center';
+      g.fillText(n,14+w*0.23,y+19);
+      g.fillStyle=free?'#62e88a':'#ff6b81';
+      g.font='bold 9px system-ui';g.textAlign='left';
+      g.globalAlpha=on?1:0.45;
+      g.fillText(free?'✓ admissible BY CONSTRUCTION':'✗ NO guarantee',
+                 w*0.48+24,y+19);
+      g.globalAlpha=1;
+    });
+  });
+  R.forEach((r,i)=>mkbtn(row,r[0].split(' ')[0].toLowerCase(),
+    ()=>{sel=i;draw.redraw();show();}));
+  function show(){
+    const [n,free,col,what,why,eg]=R[sel];
+    let s='FOUR ROUTES TO A HEURISTIC\n\n';
+    R.forEach(([nn,ff],i)=>{
+      s+='  '+(i===sel?'> ':'  ')+padR(nn,24)
+        +(ff?'admissible by construction':'NO guarantee')+'\n';});
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='  '+n+'\n\n';
+    s+='  WHAT IT IS\n    '+what+'\n\n';
+    s+='  WHY IT IS ADMISSIBLE\n    '+why.split('\n').join('\n    ')+'\n\n';
+    s+='  EXAMPLE\n    '+eg+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(free){
+      s+='  >>> THE GUARANTEE IS STRUCTURAL. It follows from HOW the\n';
+      s+='      heuristic was built, not from testing it. You never have\n';
+      s+='      to check this one.\n';
+    } else {
+      s+='  >>> THIS IS THE ODD ONE OUT, and exams like it.\n\n';
+      s+='      Relaxed problems, subproblems and landmarks give h ≤ h*\n';
+      s+='      as a MATHEMATICAL CONSEQUENCE of their construction.\n';
+      s+='      A fitted function gives no such thing.\n\n';
+      s+='      That does not make it useless -- it makes it a DIFFERENT\n';
+      s+='      TOOL. Greedy best-first and weighted A* use inadmissible\n';
+      s+='      heuristics happily, because they never promised\n';
+      s+='      optimality in the first place.\n\n';
+      s+='      But if asked "is A* still optimal with a learned\n';
+      s+='      heuristic?", the answer is NO -- not unless admissibility\n';
+      s+='      has been separately established.\n';
+    }
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 7. n-queens ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-qu');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('queens',{w:620,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  function conflicts(q){let n=q.length,c2=0;
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)
+      if(q[i]===q[j]||Math.abs(q[i]-q[j])===Math.abs(i-j))c2++;
+    return c2;}
+  function safeQ(q){let n=q.length,s=0;
+    for(let i=0;i<n;i++){let ok=true;
+      for(let j=0;j<n;j++) if(j!==i &&
+        (q[i]===q[j]||Math.abs(q[i]-q[j])===Math.abs(i-j))) ok=false;
+      if(ok)s++;}
+    return s;}
+  const BOARDS=[[1,3,0,2],[2,0,3,1],[0,2,0,2],[0,1,2,3],[1,3,2,0]];
+  let sel=0;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const q=BOARDS[sel], n=4, cell=38, ox=30, oy=36;
+    const conf=new Set();
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)
+      if(q[i]===q[j]||Math.abs(q[i]-q[j])===Math.abs(i-j)){conf.add(i);conf.add(j);}
+    for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++){
+      g.fillStyle=((r+cc)%2)?'#18233a':'#0f1629';
+      g.fillRect(ox+cc*cell,oy+r*cell,cell,cell);}
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)
+      if(q[i]===q[j]||Math.abs(q[i]-q[j])===Math.abs(i-j)){
+        g.strokeStyle='rgba(255,107,129,0.75)';g.lineWidth=2;
+        g.beginPath();
+        g.moveTo(ox+q[i]*cell+cell/2,oy+i*cell+cell/2);
+        g.lineTo(ox+q[j]*cell+cell/2,oy+j*cell+cell/2);g.stroke();}
+    for(let r=0;r<n;r++){
+      const bad=conf.has(r);
+      g.fillStyle=bad?'#ff6b81':'#62e88a';
+      g.beginPath();
+      g.arc(ox+q[r]*cell+cell/2,oy+r*cell+cell/2,11,0,7);g.fill();}
+    const C=conflicts(q), S=safeQ(q);
+    const x=ox+n*cell+34;
+    g.textAlign='left';
+    [['H2  conflicting pairs',C,'minimise → 0','#38f0d8'],
+     ['H1  non-conflicting',6-C,'maximise → 6','#ffb454'],
+     ['H3  safe queens',S,'maximise → 4','#9b8cff']].forEach(([lab,v,aim,col],i)=>{
+      const y=58+i*40;
+      g.fillStyle=col;g.font='bold 10px system-ui';g.fillText(lab,x,y);
+      g.fillStyle='#e8eeff';g.font='bold 17px ui-monospace';
+      g.fillText(v,x,y+21);
+      g.fillStyle='#5b6a8c';g.font='8.5px system-ui';
+      g.fillText(aim,x+40,y+20);
+    });
+    g.fillStyle=C===0?'#62e88a':'#5b6a8c';
+    g.font='bold 9.5px ui-monospace';g.textAlign='center';
+    g.fillText('('+q.join(',')+')'+(C===0?'   SOLVED':''),ox+n*cell/2,oy-12);
+  });
+  BOARDS.forEach((q,i)=>mkbtn(row,'('+q.join(',')+')',
+    ()=>{sel=i;draw.redraw();show();}));
+  function show(){
+    let s='n-QUEENS. State = the COLUMN of the queen in each row.\n\n';
+    s+='That representation is ITSELF a relaxation decision: no two\n';
+    s+='queens can share a row BY CONSTRUCTION, so a whole class of\n';
+    s+='conflicts is designed out before the search starts.\n';
+    s+='A state is a permutation, so there are n! of them.\n\n';
+    s+='  '+padR('board',14)+pad('H2 conf',9)+pad('H1 non-conf',13)
+      +pad('H3 safe',9)+'\n';
+    s+='  '+'-'.repeat(45)+'\n';
+    BOARDS.forEach((q,i)=>{
+      const C=conflicts(q);
+      s+='  '+padR('('+q.join(',')+')',14)+pad(C,9)+pad(6-C,13)
+        +pad(safeQ(q),9)+(i===sel?'   <-- shown':'')+'\n';});
+    s+='\n';
+    s+='  H1 = non-conflicting pairs   MAXIMISE, goal 6\n';
+    s+='  H2 = conflicting pairs       MINIMISE, goal 0\n';
+    s+='  H3 = number of safe queens   MAXIMISE, goal 4\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> H1 AND H2 ARE THE SAME HEURISTIC.\n\n';
+    s+='      On an n-board every pair either conflicts or does not, so\n';
+    s+='          H1 = C(n,2) - H2 = 6 - H2   on a 4-board\n';
+    s+='      Read the two columns above: they add to 6 on every row.\n';
+    s+='      Maximising one is IDENTICAL to minimising the other.\n';
+    s+='      They are not two ideas; they are one idea written twice.\n\n';
+    s+='  >>> H3 IS GENUINELY DIFFERENT, AND WEAKER.\n\n';
+    const a=conflicts([0,2,0,2]), b=conflicts([0,1,2,3]);
+    s+='      (0,2,0,2) has '+a+' conflicting pairs.\n';
+    s+='      (0,1,2,3) has '+b+' conflicting pairs -- THREE TIMES WORSE.\n';
+    s+='      But H3 gives '+safeQ([0,2,0,2])+' for BOTH, because in each\n';
+    s+='      one every queen is attacked by somebody.\n\n';
+    s+='      H3 has collapsed very different states onto one value.\n';
+    s+='      A heuristic that cannot tell bad states apart gives the\n';
+    s+='      search nothing to descend.\n\n';
+    s+='  SO USE H2: most informative, and a DESCENT TO ZERO, which is\n';
+    s+='  the framing every local-search algorithm expects.\n\n';
+    s+='  how rare are solutions?\n';
+    s+='      n = 4:     24 states,  2 solutions   (1 in 12)\n';
+    s+='      n = 6:    720 states,  4 solutions   (1 in 180)\n';
+    s+='      n = 8: 40,320 states, 92 solutions   (1 in 438)\n\n';
+    s+='  Too many states to enumerate, and the PATH is of no interest\n';
+    s+='  -- only the final board. Exactly the shape of problem LOCAL\n';
+    s+='  SEARCH was invented for, which is where the next unit starts.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 8. the landscape ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-la');if(!host)return;
+  const c=cv('land',{w:620,h:210});
+  const getF=makeSlider(host,{id:'la-f',label:'flatten the landscape (%)',
+    min:0,max:100,step:5,value:0},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const N=42;
+  function surface(ff){
+    const f=(ff===undefined?getF():ff)/100, out=[];
+    for(let i=0;i<N;i++){
+      const x=i/(N-1);
+      let v=  9*Math.exp(-Math.pow((x-0.14)/0.11,2))
+            + 5*Math.exp(-Math.pow((x-0.42)/0.09,2))
+            + 13*Math.exp(-Math.pow((x-0.78)/0.13,2));
+      v = 16 - v;
+      const q = Math.round(v*(1-f) + 8*f);
+      out.push(Math.max(0,q));
+    }
+    return out;
+  }
+  function descend(S,start){
+    let i=start, path=[i], steps=0;
+    while(steps++<200){
+      let best=i;
+      if(i>0 && S[i-1]<S[best]) best=i-1;
+      if(i<N-1 && S[i+1]<S[best]) best=i+1;
+      if(best===i) break;
+      i=best; path.push(i);
+    }
+    return {end:i,path};
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const S=surface();
+    const x0=30,base=h-40,W=w-60,H=h-72;
+    const mx=Math.max.apply(null,S)||1;
+    const X=i=>x0+i/(N-1)*W, Y=v=>base-v/16*H;
+    g.strokeStyle='#38f0d8';g.lineWidth=2.2;g.beginPath();
+    S.forEach((v,i)=>{i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v));});
+    g.stroke();
+    const gmin=Math.min.apply(null,S);
+    const starts=[2,20,38];
+    const cols=['#ff6b81','#ffb454','#9b8cff'];
+    let stuck=0;
+    starts.forEach((st,k)=>{
+      const r=descend(S,st);
+      if(S[r.end]>gmin) stuck++;
+      g.strokeStyle=cols[k];g.lineWidth=2.6;g.globalAlpha=0.85;
+      g.beginPath();
+      r.path.forEach((i,j)=>{const y=Y(S[i])-5-k*4;
+        j?g.lineTo(X(i),y):g.moveTo(X(i),y);});
+      g.stroke();g.globalAlpha=1;
+      g.fillStyle=cols[k];
+      g.beginPath();g.arc(X(r.end),Y(S[r.end])-5-k*4,4.5,0,7);g.fill();
+      g.beginPath();g.arc(X(st),Y(S[st])-5-k*4,3,0,7);g.fill();
+    });
+    g.fillStyle='#62e88a';g.font='bold 9px ui-monospace';g.textAlign='center';
+    S.forEach((v,i)=>{ if(v===gmin && i%2===0){
+      g.fillText('▼',X(i),Y(v)+14);}});
+    g.fillStyle='#93a4c8';g.font='9px system-ui';g.textAlign='left';
+    g.fillText('h(state)',6,18);
+    g.fillStyle=stuck?'#ff6b81':'#62e88a';
+    g.font='bold 10px system-ui';g.textAlign='right';
+    g.fillText(stuck+' of 3 descents stuck above the minimum',w-10,18);
+    g.fillStyle='#5b6a8c';g.font='8.5px system-ui';g.textAlign='center';
+    g.fillText('states →',w/2,base+26);
+  });
+  function show(){
+    const f=Math.round(getF()), S=surface();
+    const gmin=Math.min.apply(null,S);
+    const distinct=new Set(S).size;
+    const starts=[2,20,38];
+    let stuck=0, found=0;
+    starts.forEach(st=>{const r=descend(S,st);
+      if(S[r.end]>gmin) stuck++; else found++;});
+    let s='A HEURISTIC IS NOT ONLY A NUMBER.\n';
+    s+='It is a LANDSCAPE the search has to walk down.\n\n';
+    s+='  flattening            '+f+'%\n';
+    s+='  distinct h values     '+distinct+' out of '+N+' states\n';
+    s+='  minimum value         '+gmin+'\n';
+    s+='  descents that reached it   '+found+' of 3\n';
+    s+='  descents that got stuck    '+stuck+' of 3\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(f===0){
+      s+='  >>> A FULLY INFORMATIVE LANDSCAPE. Nearly every state has\n';
+      s+='      its own value, so from almost anywhere there is a\n';
+      s+='      downhill direction to follow.\n\n';
+      s+='      Note that even here some descents stop early -- that is\n';
+      s+='      the LOCAL MINIMUM problem, and it is the subject of the\n';
+      s+='      next unit. The landscape being informative is necessary,\n';
+      s+='      not sufficient.\n';
+    } else if(f>=95){
+      s+='  >>> COMPLETELY FLAT. Every state has the same value, so\n';
+      s+='      there is no downhill direction anywhere. A descent stops\n';
+      s+='      immediately, wherever it happens to start.\n\n';
+      s+='      THIS IS WHAT H3 DOES TO n-QUEENS. By giving 0 to every\n';
+      s+='      board where some queen is attacked, it flattens the\n';
+      s+='      whole region the search has to cross.\n';
+    } else {
+      const full=new Set(surface(0)).size;
+      s+='  >>> PARTLY FLATTENED. '+distinct+' distinct values are left,\n';
+      s+='      down from '+full+' on the unflattened landscape. The more\n';
+      s+='      states share a value, the more of the surface is level\n';
+      s+='      ground the search cannot read.\n';
+    }
+    s+='\n  The two design questions, which is what this unit comes to:\n\n';
+    s+='    1. WHAT RULE CAN I DROP?\n';
+    s+='       Its exact cost is admissible for free.\n\n';
+    s+='    2. DOES MY HEURISTIC DISTINGUISH THE STATES I CARE ABOUT?\n';
+    s+='       If many states share one value, the landscape is flat\n';
+    s+='       and the search has nothing to follow.\n\n';
+    s+='  Question 1 is about CORRECTNESS -- will A* still be optimal.\n';
+    s+='  Question 2 is about USEFULNESS -- will it be any faster than\n';
+    s+='  uniform-cost search. h = 0 passes question 1 perfectly and\n';
+    s+='  fails question 2 completely.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

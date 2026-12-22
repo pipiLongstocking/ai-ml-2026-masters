@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACI A6 — Local Search and Hill Climbing · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ACI &middot; Unit A6<small>Local Search and Hill Climbing</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-wh">1 · When the path is not the answer</a>
+  <a href="#s-nb">2 · What counts as a neighbour</a>
+  <a href="#s-hc">3 · Hill climbing, one step at a time</a>
+  <a href="#s-ru">4 · Run it a thousand times</a>
+  <a href="#s-st">5 · Where it gets stuck</a>
+  <a href="#s-sw">6 · Sideways moves</a>
+  <a href="#s-rr">7 · Random restart</a>
+  <a href="#s-sc">8 · Stochastic, and the limit of all three</a>
+  </nav>
+</aside>
+
+<section id="s-wh"><h2>1 · When the path is not the answer</h2>
+<p>Every algorithm so far — breadth-first, uniform-cost, A* — has shared one assumption: <b>the path to the goal is the answer</b>. You want the route from Arad to Bucharest, not merely the knowledge that Bucharest exists.</p>
+<p>For timetabling, circuit layout, staff rostering and \(n\)-queens that is simply false. The solution <i>is</i> the final configuration, and local search drops the path entirely.</p>
+<div id="d-wh"></div></section>
+
+<section id="s-nb"><h2>2 · What counts as a neighbour</h2>
+<p><b>Local search</b> keeps a single current state and moves only to neighbouring states. So before anything else you must say what "neighbouring" means — and that choice decides both how far the search can see and how much each step costs.</p>
+<div id="d-nb"></div></section>
+
+<section id="s-hc"><h2>3 · Hill climbing, one step at a time</h2>
+<p>Start at a random state, score every successor, move to the best, stop when none is better. Below is the classic 8-queens position from the slides, at \(h = 17\) conflicting pairs. Step it by hand and watch what happens.</p>
+<div id="d-hc"></div></section>
+
+<section id="s-ru"><h2>4 · Run it a thousand times</h2>
+<p>One trace tells you nothing about an algorithm that starts randomly. Run it properly and the character of hill climbing comes out: <b>very fast, and usually wrong</b>.</p>
+<div id="d-ru"></div></section>
+
+<section id="s-st"><h2>5 · Where it gets stuck</h2>
+<p>Three features of a landscape defeat a hill climber: a <b>local optimum</b> where every neighbour is worse, a <b>plateau</b> where none is better or worse, and a <b>ridge</b> where every single move goes downhill though a combination would go up.</p>
+<div id="d-st"></div></section>
+
+<section id="s-sw"><h2>6 · Sideways moves</h2>
+<p>When no neighbour is strictly better but some are <b>equal</b>, take the move anyway — up to a limit, so a flat region with no exit cannot become an infinite walk.</p>
+<p>It is the smallest change in the unit and by far the largest effect.</p>
+<div id="d-sw"></div></section>
+
+<section id="s-rr"><h2>7 · Random restart</h2>
+<p>When stuck, throw the board away and start somewhere else. If one run succeeds with probability \(p\), then \(k\) runs succeed at least once with probability \(1-(1-p)^k\), and you expect to need \(1/p\) of them.</p>
+<div id="d-rr"></div></section>
+
+<section id="s-sc"><h2>8 · Stochastic, and the limit of all three</h2>
+<p><b>Stochastic hill climbing</b> picks randomly among the <i>improving</i> moves rather than always taking the best. That decorrelates runs — but it still only accepts improvements, so it is still stuck the moment every neighbour is worse.</p>
+<div id="d-sc"></div></section>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-wh",k:"Why",t:"When the path is not the answer",
+  s:"For timetables, circuit layouts and chessboards the solution IS the final configuration. Nobody asks to see the path."},
+ {id:"s-nb",k:"Neighbours",t:"What counts as a neighbour",
+  s:"A design decision that matters more than it looks: see further, or pay less per step."},
+ {id:"s-hc",k:"Climb",t:"Hill climbing, one step at a time",
+  s:"The classic 8-queens board at h = 17, its 56 successors, and the eight that tie at 12."},
+ {id:"s-ru",k:"Rates",t:"Run it a thousand times",
+  s:"It fails about six times out of seven, and succeeds in four moves. Fast, and usually wrong."},
+ {id:"s-st",k:"Stuck",t:"Where it gets stuck",
+  s:"Local optima, plateaux and ridges — and why more than half of all failures stop at h = 1."},
+ {id:"s-sw",k:"Sideways",t:"Sideways moves",
+  s:"Change one comparison from < to <= and the success rate goes from 14.6% to 95.7%."},
+ {id:"s-rr",k:"Restart",t:"Random restart",
+  s:"An algorithm that fails most of the time is still useful if failure is cheap and detectable."},
+ {id:"s-sc",k:"Limit",t:"Stochastic, and the limit of all three",
+  s:"Randomness changes WHICH local optimum you land in, not WHETHER you land in one."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rng(seed){let x=seed>>>0||1;return function(){x^=x<<13;x>>>=0;
+  x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+
+const COLS="ABCDEFGH";
+const SLIDE=[3,2,1,4,3,2,1,2];       /* A4 B3 C2 D5 E4 F3 G2 H3, 0-indexed */
+function conf(q){let n=q.length,c=0;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)
+    if(q[i]===q[j]||Math.abs(q[i]-q[j])===Math.abs(i-j))c++;
+  return c;}
+function succs(q){const out=[],n=q.length;
+  for(let c=0;c<n;c++)for(let r=0;r<n;r++){ if(r===q[c])continue;
+    const t=q.slice(); t[c]=r; out.push({s:t,col:c,row:r,h:conf(t)});}
+  return out;}
+function randBoard(R,n){const q=[];for(let i=0;i<(n||8);i++)q.push((R()*(n||8))|0);
+  return q;}
+function climb(q,R,sideways){
+  let cur=q.slice(), steps=0, side=0;
+  while(true){
+    const cvv=conf(cur);
+    if(cvv===0) return {end:cur,steps,solved:true};
+    const sc=succs(cur);
+    let bv=1e9; sc.forEach(x=>{if(x.h<bv)bv=x.h;});
+    if(bv>cvv) return {end:cur,steps,solved:false};
+    if(bv===cvv){ if(side>=sideways) return {end:cur,steps,solved:false}; side++; }
+    else side=0;
+    const best=sc.filter(x=>x.h===bv);
+    cur=best[(R()*best.length)|0].s; steps++;
+    if(steps>400) return {end:cur,steps,solved:conf(cur)===0};
+  }
+}
+function drawQueens(g,q,ox,oy,cell,hot){
+  const n=q.length;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    g.fillStyle=((r+c)%2)?'#18233a':'#0f1629';
+    g.fillRect(ox+c*cell,oy+(n-1-r)*cell,cell,cell);}
+  const pairs=[];
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)
+    if(q[i]===q[j]||Math.abs(q[i]-q[j])===Math.abs(i-j))pairs.push([i,j]);
+  pairs.forEach(([i,j])=>{
+    g.strokeStyle='rgba(255,107,129,0.45)';g.lineWidth=1.1;
+    g.beginPath();
+    g.moveTo(ox+i*cell+cell/2,oy+(n-1-q[i])*cell+cell/2);
+    g.lineTo(ox+j*cell+cell/2,oy+(n-1-q[j])*cell+cell/2);g.stroke();});
+  const att=new Set(); pairs.forEach(([i,j])=>{att.add(i);att.add(j);});
+  for(let c=0;c<n;c++){
+    g.fillStyle = att.has(c)?'#ff6b81':'#62e88a';
+    if(hot!==undefined && c===hot) g.fillStyle='#ffb454';
+    g.beginPath();
+    g.arc(ox+c*cell+cell/2,oy+(n-1-q[c])*cell+cell/2,cell*0.30,0,7);g.fill();}
+  return pairs.length;
+}
+
+/* ===== 1. path or configuration ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-wh');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('why',{w:620,h:180});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const P=[['Arad → Bucharest','the PATH','route finding',
+            'You want the sequence of roads. Knowing Bucharest exists\n'+
+            'is worth nothing; the turn-by-turn list is the whole answer.',true],
+           ['8-queens','the CONFIGURATION','constraint satisfaction',
+            'You want the final board. The order in which you shuffled\n'+
+            'the queens into place is of no interest whatsoever.',false],
+           ['university timetable','the CONFIGURATION','scheduling',
+            'Nobody asks which room you assigned first. They ask for\n'+
+            'the timetable.',false],
+           ['8-puzzle','the PATH','sliding puzzle',
+            'The moves ARE the solution -- you have to physically slide\n'+
+            'the tiles in order.',true]];
+  let sel=1;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    P.forEach(([nm,kind,fam,why,isPath],i)=>{
+      const y=24+i*36, on=(i===sel);
+      g.strokeStyle=on?(isPath?'#38f0d8':'#ffb454'):'#2a3a5c';
+      g.lineWidth=on?2:1;
+      if(on){g.fillStyle='rgba(255,255,255,0.05)';
+        g.beginPath();g.roundRect(14,y-14,w-28,28,6);g.fill();}
+      g.beginPath();g.roundRect(14,y-14,w-28,28,6);g.stroke();
+      g.fillStyle=on?'#e8eeff':'#5b6a8c';
+      g.font=(on?'bold ':'')+'10px system-ui';g.textAlign='left';
+      g.fillText(nm,26,y+4);
+      g.fillStyle=isPath?'#38f0d8':'#ffb454';
+      g.font='bold 10px ui-monospace';g.textAlign='right';
+      g.globalAlpha=on?1:0.5;
+      g.fillText('you want '+kind,w-26,y+4);
+      g.globalAlpha=1;
+    });
+    g.fillStyle='#ffb454';g.font='bold 9.5px system-ui';g.textAlign='center';
+    g.fillText('local search is for the amber rows',w/2,h-12);
+  });
+  P.forEach((p,i)=>mkbtn(row,p[0],()=>{sel=i;draw.redraw();show();}));
+  function show(){
+    const [nm,kind,fam,why,isPath]=P[sel];
+    let s='Every algorithm so far assumed THE PATH IS THE ANSWER.\n\n';
+    s+='  '+nm+'   ('+fam+')\n';
+    s+='  you want: '+kind+'\n\n';
+    s+='  '+why+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(isPath){
+      s+='  >>> A PATH PROBLEM. Local search is the WRONG TOOL here --\n';
+      s+='      it does not keep the path, so it cannot give you one.\n';
+      s+='      Use A*.\n\n';
+    } else {
+      s+='  >>> A CONFIGURATION PROBLEM. The path is of no interest, so\n';
+      s+='      keeping it is pure waste -- and it is the path-keeping\n';
+      s+='      that makes systematic search run out of memory.\n\n';
+    }
+    s+='  '+padR('',20)+padR('systematic',20)+'local search\n';
+    s+='  '+'-'.repeat(58)+'\n';
+    [['keeps','a frontier of paths','ONE current state'],
+     ['returns','a path','a configuration'],
+     ['memory','grows with the space','CONSTANT'],
+     ['complete?','yes','NO'],
+     ['optimal?','yes, with care','NO']].forEach(r=>{
+      s+='  '+padR(r[0],20)+padR(r[1],20)+r[2]+'\n';});
+    s+='\n  READ THE BOTTOM TWO ROWS CAREFULLY. Local search gives up\n';
+    s+='  BOTH completeness and optimality. It can fail to find a\n';
+    s+='  solution that exists, and when it finds one it cannot tell\n';
+    s+='  you it is the best.\n\n';
+    s+='  That is not a small concession. It is the whole price, and it\n';
+    s+='  is worth paying only because of the row above it:\n\n';
+    s+='      '+padR('n',6)+pad('n^n states',26)+'\n';
+    [[4,256],[8,16777216]].forEach(([n,v])=>{
+      s+='      '+padR(n,6)+pad(v.toLocaleString(),26)+'\n';});
+    s+='      '+padR(16,6)+pad('18,446,744,073,709,551,616',26)+'\n\n';
+    s+='  No frontier-based algorithm can even BEGIN on the last row.\n';
+    s+='  Local search runs there on one board and its successors.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 2. neighbourhood ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-nb');if(!host)return;
+  const c=cv('nb',{w:620,h:200});
+  const getN=makeSlider(host,{id:'nb-n',label:'board size n',
+    min:4,max:10,step:1,value:4},()=>{draw.redraw();show();});
+  const getK=makeSlider(host,{id:'nb-k',label:'queens moved at once (kNN)',
+    min:1,max:3,step:1,value:1},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  function comb(n,k){let r=1;for(let i=0;i<k;i++)r=r*(n-i)/(i+1);return Math.round(r);}
+  function size(n,k){return comb(n,k)*Math.pow(n-1,k);}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const n=Math.round(getN()), k=Math.round(getK());
+    const cell=Math.min(26,150/n), ox=26, oy=24;
+    const q=[]; for(let i=0;i<n;i++) q.push((i*3+1)%n);
+    for(let r=0;r<n;r++)for(let c2=0;c2<n;c2++){
+      g.fillStyle=((r+c2)%2)?'#18233a':'#0f1629';
+      g.fillRect(ox+c2*cell,oy+r*cell,cell,cell);}
+    for(let c2=0;c2<k&&c2<n;c2++)
+      for(let r=0;r<n;r++){ if(r===q[c2])continue;
+        g.strokeStyle='rgba(255,180,84,0.75)';g.lineWidth=1.1;
+        g.beginPath();g.arc(ox+c2*cell+cell/2,oy+r*cell+cell/2,cell*0.22,0,7);
+        g.stroke();}
+    q.forEach((r,c2)=>{
+      g.fillStyle=c2<k?'#ffb454':'#38f0d8';
+      g.beginPath();g.arc(ox+c2*cell+cell/2,oy+r*cell+cell/2,cell*0.30,0,7);
+      g.fill();});
+    const x=ox+n*cell+40;
+    g.textAlign='left';
+    g.fillStyle='#ffb454';g.font='bold 13px ui-monospace';
+    g.fillText(k+'NN neighbourhood',x,44);
+    g.fillStyle='#e8eeff';g.font='bold 20px ui-monospace';
+    g.fillText(size(n,k).toLocaleString()+' neighbours',x,76);
+    g.fillStyle='#93a4c8';g.font='9.5px ui-monospace';
+    g.fillText('C('+n+','+k+') × '+(n-1)+'^'+k+' = '+comb(n,k)+' × '
+               +Math.pow(n-1,k),x,98);
+    g.fillStyle='#5b6a8c';g.font='8.5px system-ui';
+    g.fillText('amber circles: where the moved queens may go',x,124);
+    g.fillStyle='#62e88a';g.font='bold 9px system-ui';g.textAlign='center';
+    g.fillText('sees further ↔ costs more per step',w/2,h-10);
+  });
+  function show(){
+    const n=Math.round(getN()), k=Math.round(getK());
+    let s='LOCAL SEARCH keeps ONE current state and moves to a NEIGHBOUR.\n';
+    s+='So the first thing you must define is what a neighbour IS.\n\n';
+    s+='  kNN: choose k columns and move all k queens within their own\n';
+    s+='  columns. Each moved queen has (n-1) other rows.\n\n';
+    s+='      size = C(n,k) × (n-1)^k\n\n';
+    s+='  '+pad('n',5)+pad('1NN',10)+pad('2NN',12)+pad('3NN',14)+'\n';
+    s+='  '+'-'.repeat(41)+'\n';
+    for(let nn=4;nn<=10;nn++){
+      s+='  '+pad(nn,5)+pad(size(nn,1),10)+pad(size(nn,2).toLocaleString(),12)
+        +pad(size(nn,3).toLocaleString(),14)
+        +(nn===n?'   <-- you':'')+'\n';}
+    s+='\n  your setting:  n = '+n+',  '+k+'NN  →  '
+      +size(n,k).toLocaleString()+' neighbours\n\n';
+    s+='  THE SLIDE’S 4-QUEENS EXAMPLE:\n';
+    s+='      1NN   4 queens × 3 rows          = '+size(4,1)+'\n';
+    s+='      2NN   C(4,2)=6 pairs × 3 × 3     = '+size(4,2)+'\n\n';
+    s+='  THE 8-QUEENS WORK BELOW USES 1NN:\n';
+    s+='      8 columns × 7 other rows = '+size(8,1)+' successors\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  A LARGER NEIGHBOURHOOD SEES FURTHER and so gets stuck less\n';
+    s+='  often -- but every step costs more to evaluate. At n = '+n+',\n';
+    s+='  going from 1NN to 2NN multiplies the work per step by\n';
+    s+='  '+(size(n,2)/size(n,1)).toFixed(1)+'x.\n\n';
+    s+='  That trade-off recurs in every local search algorithm in the\n';
+    s+='  course, and it has NO UNIVERSAL ANSWER. It depends on how\n';
+    s+='  rugged the landscape is, which you usually discover by trying.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 3. hill climbing step by step ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-hc');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('climb',{w:620,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const R=rng(31337);
+  let board=SLIDE.slice(), hist=[conf(SLIDE)], last=null, stopped=false;
+  function step(){
+    const cvv=conf(board);
+    if(cvv===0){stopped=true;return;}
+    const sc=succs(board);
+    let bv=1e9; sc.forEach(x=>{if(x.h<bv)bv=x.h;});
+    if(bv>=cvv){stopped=true;return;}
+    const best=sc.filter(x=>x.h===bv);
+    const pick=best[(R()*best.length)|0];
+    last=pick; board=pick.s.slice(); hist.push(bv); stopped=false;
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const cell=21, ox=16, oy=22;
+    const np=drawQueens(g,board,ox,oy,cell,last?last.col:undefined);
+    g.fillStyle='#5b6a8c';g.font='8px ui-monospace';g.textAlign='center';
+    for(let i=0;i<8;i++) g.fillText(COLS[i],ox+i*cell+cell/2,oy+8*cell+11);
+    const x=ox+8*cell+26;
+    g.textAlign='left';
+    const cvv=conf(board);
+    g.fillStyle=cvv===0?'#62e88a':(cvv<=4?'#ffb454':'#ff6b81');
+    g.font='bold 26px ui-monospace';
+    g.fillText('h = '+cvv,x,48);
+    const sc=succs(board); let bv=1e9; sc.forEach(s2=>{if(s2.h<bv)bv=s2.h;});
+    const ties=sc.filter(s2=>s2.h===bv).length;
+    g.fillStyle='#93a4c8';g.font='9.5px ui-monospace';
+    g.fillText(sc.length+' successors',x,70);
+    g.fillStyle=bv<cvv?'#62e88a':'#ff6b81';
+    g.fillText('best successor h = '+bv,x,86);
+    g.fillText(ties+' tied for it',x,100);
+    if(last){ g.fillStyle='#ffb454';g.font='bold 9.5px ui-monospace';
+      g.fillText('moved '+COLS[last.col]+': row → '+(last.row+1),x,122);}
+    if(stopped){ g.fillStyle=cvv===0?'#62e88a':'#ff6b81';
+      g.font='bold 11px system-ui';
+      g.fillText(cvv===0?'SOLVED':'STUCK — no better neighbour',x,146);}
+    /* trace */
+    const tx=x, ty=190, tw=w-x-24;
+    if(hist.length>1){
+      const mx=Math.max.apply(null,hist);
+      g.strokeStyle='#38f0d8';g.lineWidth=1.8;g.beginPath();
+      hist.forEach((v,i)=>{const px=tx+i/(hist.length-1)*tw,
+        py=ty-(v/mx)*44;
+        i?g.lineTo(px,py):g.moveTo(px,py);});
+      g.stroke();
+      g.fillStyle='#5b6a8c';g.font='8px system-ui';
+      g.fillText('h over '+(hist.length-1)+' steps',tx,ty+12);
+    }
+  });
+  mkbtn(row,'one step',()=>{step();draw.redraw();show();});
+  mkbtn(row,'run to a stop',()=>{let k=0;
+    while(!stopped&&k++<300)step();draw.redraw();show();});
+  mkbtn(row,"the slide's board",()=>{board=SLIDE.slice();hist=[conf(SLIDE)];
+    last=null;stopped=false;draw.redraw();show();});
+  mkbtn(row,'random board',()=>{board=randBoard(R,8);hist=[conf(board)];
+    last=null;stopped=false;draw.redraw();show();});
+  function show(){
+    const cvv=conf(board), sc=succs(board);
+    let bv=1e9; sc.forEach(x=>{if(x.h<bv)bv=x.h;});
+    const dist={}; sc.forEach(x=>{dist[x.h]=(dist[x.h]||0)+1;});
+    let s='HILL CLIMBING (steepest ascent / greedy local search)\n\n';
+    s+='  1. start at a random state\n';
+    s+='  2. evaluate the fitness of EVERY successor\n';
+    s+='  3. move to the best one\n';
+    s+='  4. stop when no successor is better\n\n';
+    s+='  current board:  '
+      +board.map((r,i)=>COLS[i]+(r+1)).join(' ')+'\n';
+    s+='  h = conflicting pairs = '+cvv+'\n\n';
+    if(board.join()===SLIDE.join()){
+      s+='  THE SLIDE’S BOARD. Per queen, each pair counted once from\n';
+      s+='  its LEFT-hand queen:\n\n';
+      s+='  '+padR('queen',8)+pad('pairs',7)+'   with\n';
+      s+='  '+'-'.repeat(46)+'\n';
+      let tot=0;
+      for(let i=0;i<8;i++){
+        const ps=[];
+        for(let j=i+1;j<8;j++)
+          if(board[i]===board[j]||Math.abs(board[i]-board[j])===Math.abs(i-j))
+            ps.push(COLS[j]+(board[j]+1));
+        tot+=ps.length;
+        if(ps.length) s+='  '+padR(COLS[i]+(board[i]+1),8)+pad(ps.length,7)
+          +'   '+ps.join(', ')+'\n';}
+      s+='  '+padR('TOTAL',8)+pad(tot,7)+'\n\n';
+      s+='  >>> COUNT EACH PAIR ONCE. Count i-j AND j-i and you get '
+        +(2*tot)+',\n      which is the commonest slip in this question.\n\n';
+    }
+    s+='  the '+sc.length+' successors score:\n\n';
+    s+='  '+pad('h',5)+pad('count',8)+'\n';
+    s+='  '+'-'.repeat(15)+'\n';
+    Object.keys(dist).map(Number).sort((a,b)=>a-b).forEach(v=>{
+      s+='  '+pad(v,5)+pad(dist[v],8)+'  '+'#'.repeat(Math.min(dist[v],34))
+        +(v===bv?'   <-- best':'')+'\n';});
+    s+='\n  best successor h = '+bv+',  '+dist[bv]+' tied for it\n\n';
+    if(board.join()===SLIDE.join()){
+      s+='  >>> THE SLIDE SAYS: 8 moves tied for best, with h = 12.\n';
+      s+='      Computed here: '+dist[bv]+' tied at h = '+bv+'.  '
+        +((dist[bv]===8&&bv===12)?'MATCH.':'')+'\n\n';
+      s+='      Hill climbing picks one of them ARBITRARILY and the\n';
+      s+='      board goes from 17 to 12.\n\n';
+    }
+    if(stopped){
+      if(cvv===0) s+='  >>> SOLVED in '+(hist.length-1)+' steps.\n';
+      else {
+        s+='  >>> STUCK at h = '+cvv+' after '+(hist.length-1)+' steps.\n';
+        s+='      Every one of the '+sc.length+' successors is at least as\n';
+        s+='      bad (best is '+bv+'), so there is nowhere to go.\n\n';
+        s+='      This is a LOCAL OPTIMUM. Hill climbing has no way to\n';
+        s+='      know it stopped early -- from inside, a local optimum\n';
+        s+='      looks exactly like the global one.\n';
+      }
+    } else {
+      s+='  Press "one step" to move, or "run to a stop".\n';
+    }
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 4. a thousand runs ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ru');if(!host)return;
+  const c=cv('rates',{w:620,h:190});
+  const getT=makeSlider(host,{id:'ru-t',label:'random starting boards',
+    min:50,max:800,step:50,value:800},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  function trial(n,sideways){
+    const R=rng(2026);
+    let solved=0, ss=0, bs=0, stuck=0;
+    for(let i=0;i<n;i++){
+      const r=climb(randBoard(R,8),R,sideways);
+      if(r.solved){solved++;ss+=r.steps;} else {stuck++;bs+=r.steps;}
+    }
+    return {n,solved,stuck,p:solved/n,
+            ms:solved?ss/solved:0, mb:stuck?bs/stuck:0};
+  }
+  let cache={};
+  function get(n,sw){const k=n+'|'+sw; if(!cache[k])cache[k]=trial(n,sw);
+    return cache[k];}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const n=Math.round(getT());
+    const a=get(n,0), b=get(n,100);
+    const x0=96,max=w-x0-84;
+    [['plain',a,'#ff6b81'],['+ sideways',b,'#62e88a']].forEach(([lab,r,c2],i)=>{
+      const y=58+i*54;
+      g.fillStyle='#93a4c8';g.font='10px system-ui';g.textAlign='right';
+      g.fillText(lab,x0-10,y+5);
+      g.strokeStyle='#2a3a5c';g.lineWidth=1;g.strokeRect(x0,y-12,max,24);
+      g.fillStyle=c2;g.fillRect(x0,y-12,max*r.p,24);
+      g.fillStyle='#e8eeff';g.font='bold 13px ui-monospace';g.textAlign='left';
+      g.fillText((100*r.p).toFixed(1)+'%',x0+max+9,y+5);
+      g.fillStyle=c2;g.font='bold 8.5px ui-monospace';
+      g.fillText(r.ms.toFixed(1)+' steps',x0+max+9,y+18);
+    });
+    g.fillStyle='#93a4c8';g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText(n+' random 8-queens starts',w/2,24);
+    g.fillStyle='#ffb454';g.font='bold 9.5px system-ui';
+    g.fillText('one comparison changed from  <  to  ≤',w/2,h-12);
+  });
+  function show(){
+    const n=Math.round(getT());
+    const a=get(n,0), b=get(n,100);
+    let s='ONE TRACE TELLS YOU NOTHING about an algorithm that starts\n';
+    s+='at random. Run it properly.\n\n';
+    s+='  '+n+' random starting boards:\n\n';
+    s+='  '+padR('',22)+pad('solved',10)+pad('stuck',9)
+      +pad('mean steps',12)+'\n';
+    s+='  '+'-'.repeat(53)+'\n';
+    s+='  '+padR('plain steepest',22)+pad(a.solved,10)+pad(a.stuck,9)
+      +pad(a.ms.toFixed(1),12)+'\n';
+    s+='  '+padR('with sideways moves',22)+pad(b.solved,10)+pad(b.stuck,9)
+      +pad(b.ms.toFixed(1),12)+'\n\n';
+    s+='  plain success rate       '+(100*a.p).toFixed(1)+'%\n';
+    s+='  with sideways moves      '+(100*b.p).toFixed(1)+'%\n\n';
+    s+='  mean steps when plain hill climbing GOT STUCK: '
+      +a.mb.toFixed(1)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    const kk=a.p>0?Math.round(1/a.p):0;
+    s+='  >>> PLAIN HILL CLIMBING FAILS ABOUT '+(kk-1)+' TIMES OUT OF '+kk+'.\n';
+    s+='      It solves '+(100*a.p).toFixed(1)+'% of boards, so roughly one\n';
+    s+='      start in '+kk+' gets through.\n\n';
+    s+='      AND WHEN IT SUCCEEDS IT TAKES '+a.ms.toFixed(1)+' MOVES --\n';
+    s+='      from a random board with around 20 conflicts to zero.\n\n';
+    s+='      Those two facts together ARE hill climbing:\n';
+    s+='      VERY FAST, AND USUALLY WRONG.\n\n';
+    s+='      Notice also the failures are even faster ('+a.mb.toFixed(1)+' moves).\n';
+    s+='      It does not labour and then fail; it fails immediately.\n';
+    s+='      That is what makes restarting cheap, which is section 7.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  ONE MORE THING, AND IT IS NOT ABOUT HILL CLIMBING.\n\n';
+    s+='  Drag the slider down to 100 boards and the rate jumps around by\n';
+    s+='  several points. At 800 it settles near 14.6%, which is what a\n';
+    s+='  separate 1000-board run in Python also gives.\n\n';
+    s+='  A SUCCESS RATE MEASURED ON A FEW HUNDRED RANDOM STARTS IS\n';
+    s+='  ITSELF A RANDOM NUMBER. When you report one in an exam answer\n';
+    s+='  or a write-up, say how many runs it came from.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 5. where it gets stuck ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-st');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('stuck',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const R=rng(5);
+  let data=null, example=null;
+  function run(n){
+    const RR=rng(5);
+    const d={}; let ex=null;
+    for(let i=0;i<n;i++){
+      const r=climb(randBoard(RR,8),RR,0);
+      if(!r.solved){ const v=conf(r.end); d[v]=(d[v]||0)+1;
+        if(v===1&&!ex) ex=r.end.slice(); }
+    }
+    return {d,ex,n};
+  }
+  data=run(300); example=data.ex;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const ks=Object.keys(data.d).map(Number).sort((a,b)=>a-b);
+    const mx=Math.max.apply(null,ks.map(k=>data.d[k]));
+    const x0=56;
+    ks.forEach((v,i)=>{
+      const y=36+i*28;
+      g.fillStyle='#93a4c8';g.font='bold 10px ui-monospace';g.textAlign='right';
+      g.fillText('h = '+v,x0-8,y+5);
+      g.fillStyle=v===1?'#ff6b81':'#2a3a5c';
+      g.fillRect(x0,y-9,(w*0.42)*data.d[v]/mx,18);
+      g.fillStyle='#e8eeff';g.font='bold 9.5px ui-monospace';g.textAlign='left';
+      g.fillText(data.d[v],x0+(w*0.42)*data.d[v]/mx+7,y+5);
+    });
+    g.fillStyle='#ff6b81';g.font='bold 9.5px system-ui';g.textAlign='left';
+    g.fillText('where plain hill climbing stopped',x0-40,18);
+    if(example){
+      const cell=16, ox=w-8*cell-24, oy=44;
+      drawQueens(g,example,ox,oy,cell);
+      g.fillStyle='#ff6b81';g.font='bold 9px system-ui';g.textAlign='center';
+      g.fillText('a real h = 1 dead end',ox+4*cell,oy-8);
+      g.fillStyle='#5b6a8c';g.font='8px system-ui';
+      g.fillText('one red line left, and no',ox+4*cell,oy+8*cell+14);
+      g.fillText('single-queen move removes it',ox+4*cell,oy+8*cell+25);
+    }
+  });
+  mkbtn(row,'re-run 300 climbs',()=>{data=run(300);example=data.ex;
+    draw.redraw();show();});
+  function show(){
+    const ks=Object.keys(data.d).map(Number).sort((a,b)=>a-b);
+    const tot=ks.reduce((a,k)=>a+data.d[k],0);
+    let s='THREE WAYS A LANDSCAPE DEFEATS A HILL CLIMBER\n\n';
+    s+='  LOCAL OPTIMUM   every neighbour is worse. It stops, and it has\n';
+    s+='                  NO WAY TO KNOW it stopped early -- from the\n';
+    s+='                  inside, a local optimum looks exactly like the\n';
+    s+='                  global one.\n\n';
+    s+='  PLATEAU         no neighbour is better OR worse. There is no\n';
+    s+='                  direction to move in at all.\n\n';
+    s+='  RIDGE           every SINGLE move goes downhill even though a\n';
+    s+='                  combination would go up. The 1NN neighbourhood\n';
+    s+='                  cannot express the move that would help --\n';
+    s+='                  which is why neighbourhood size mattered in\n';
+    s+='                  section 2.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  over '+data.n+' plain climbs, '+tot+' got stuck. where?\n\n';
+    s+='  '+pad('h',5)+pad('times',8)+pad('share',9)+'\n';
+    s+='  '+'-'.repeat(22)+'\n';
+    ks.forEach(v=>{
+      s+='  '+pad(v,5)+pad(data.d[v],8)
+        +pad((100*data.d[v]/tot).toFixed(0)+'%',9)
+        +'  '+'#'.repeat(Math.min(Math.round(data.d[v]/4),34))+'\n';});
+    const one=data.d[1]||0;
+    s+='\n  >>> '+(100*one/tot).toFixed(0)+'% OF ALL FAILURES STOP AT h = 1.\n\n';
+    s+='      ONE conflicting pair left, and no move of any ONE queen\n';
+    s+='      removes it. Not two pairs, not a hopeless tangle -- one\n';
+    s+='      pair, and the board is still a dead end.\n\n';
+    s+='      That is the slide’s remark about a local optimum sitting\n';
+    s+='      "just 5 steps away" from a solution. NEAR IN STATE SPACE,\n';
+    s+='      UNREACHABLE BY DESCENT.\n\n';
+    s+='      And it is exactly why the next section works. If failures\n';
+    s+='      were scattered over h = 1 to 10, a small repair would not\n';
+    s+='      help. They are piled up ONE STEP from success.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 6. sideways ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sw');if(!host)return;
+  const c=cv('side',{w:620,h:190});
+  const getL=makeSlider(host,{id:'sw-l',label:'sideways-move limit',
+    min:0,max:120,step:5,value:0},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let cache={};
+  function trial(sw){
+    if(cache[sw])return cache[sw];
+    const R=rng(2026);
+    let solved=0, ss=0, bs=0, stuck=0; const N=260;
+    for(let i=0;i<N;i++){
+      const r=climb(randBoard(R,8),R,sw);
+      if(r.solved){solved++;ss+=r.steps;} else {stuck++;bs+=r.steps;}
+    }
+    return cache[sw]={N,p:solved/N,ms:solved?ss/solved:0,
+                      mb:stuck?bs/stuck:0,solved,stuck};
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=46,base=h-34,W=w-74,H=h-62;
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,base);g.lineTo(x0+W,base);g.stroke();
+    g.strokeStyle='#62e88a';g.lineWidth=2.4;g.beginPath();
+    for(let L=0;L<=120;L+=10){
+      const r=trial(L), x=x0+L/120*W, y=base-r.p*H;
+      L?g.lineTo(x,y):g.moveTo(x,y);}
+    g.stroke();
+    const L=Math.round(getL()/5)*5, r=trial(L);
+    const x=x0+L/120*W, y=base-r.p*H;
+    g.fillStyle='#ff6ec7';g.beginPath();g.arc(x,y,6,0,7);g.fill();
+    g.strokeStyle='#ff6ec7';g.setLineDash([3,3]);g.lineWidth=1.2;
+    g.beginPath();g.moveTo(x,y);g.lineTo(x,base);g.stroke();g.setLineDash([]);
+    g.fillStyle='#ff6ec7';g.font='bold 11px ui-monospace';
+    g.textAlign=L>80?'right':'left';
+    g.fillText((100*r.p).toFixed(1)+'%',x+(L>80?-10:10),y-8);
+    g.fillStyle='#5b6a8c';g.font='8.5px system-ui';g.textAlign='center';
+    g.fillText('sideways-move limit →',x0+W/2,base+18);
+    g.save();g.translate(14,base-H/2);g.rotate(-Math.PI/2);
+    g.fillText('solved',0,0);g.restore();
+    g.fillStyle='#93a4c8';g.font='bold 9.5px system-ui';g.textAlign='center';
+    g.fillText('8-queens solved vs how many equal moves you allow',w/2,16);
+  });
+  function show(){
+    const L=Math.round(getL()/5)*5, r=trial(L), z=trial(0);
+    let s='A SIDEWAYS MOVE: when no neighbour is strictly better but\n';
+    s+='some are EQUAL, take the move anyway.\n\n';
+    s+='In code it is ONE COMPARISON:\n\n';
+    s+='      if best_h <  current_h:   move      # plain\n';
+    s+='      if best_h <= current_h:   move      # with sideways\n\n';
+    s+='plus a LIMIT, because a flat region with no exit would\n';
+    s+='otherwise become an infinite walk.\n\n';
+    s+='  '+pad('limit',8)+pad('solved',10)+pad('mean steps',13)+'\n';
+    s+='  '+'-'.repeat(31)+'\n';
+    [0,5,10,20,50,100].forEach(k=>{
+      const t=trial(k);
+      s+='  '+pad(k,8)+pad((100*t.p).toFixed(1)+'%',10)
+        +pad(t.ms.toFixed(1),13)+(k===L?'   <-- you':'')+'\n';});
+    s+='\n  at your limit of '+L+':  '+(100*r.p).toFixed(1)+'% solved, '
+      +r.ms.toFixed(1)+' mean steps\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(L===0){
+      s+='  >>> LIMIT 0 IS PLAIN HILL CLIMBING. '+(100*z.p).toFixed(1)+'%.\n';
+      s+='      Slide the limit up and watch.\n\n';
+    } else {
+      s+='  >>> FROM '+(100*z.p).toFixed(1)+'% TO '+(100*r.p).toFixed(1)+'%,\n';
+      s+='      by changing one comparison from < to <=.\n\n';
+      s+='      The cost: '+z.ms.toFixed(1)+' steps becomes '+r.ms.toFixed(1)+',\n';
+      s+='      about '+(r.ms/Math.max(z.ms,0.01)).toFixed(1)+'x as many.\n\n';
+    }
+    s+='  WHY SO SMALL A CHANGE DOES SO MUCH:\n\n';
+    s+='  The 8-queens landscape is full of PLATEAUX, not sharp peaks.\n';
+    s+='  Section 5 showed most failures sit at h = 1 -- and a board at\n';
+    s+='  h = 1 usually has several NEIGHBOURS ALSO AT h = 1, from one\n';
+    s+='  of which a downhill move exists.\n\n';
+    s+='  Plain hill climbing stops at the edge of a flat field.\n';
+    s+='  The sideways version walks across it and finds the slope on\n';
+    s+='  the far side.\n\n';
+    s+='  THE LIMIT MATTERS, AND IT HAS DIMINISHING RETURNS. Read the\n';
+    s+='  table: 0 to 5 buys about 28 points, 5 to 50 another 47, and\n';
+    s+='  50 to 100 only about 2 -- while the step count nearly doubles.\n';
+    s+='  The boards still failing at 50 are on flat regions with NO\n';
+    s+='  exit, so raising the limit mostly spends steps wandering them.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 7. random restart ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-rr');if(!host)return;
+  const c=cv('restart',{w:620,h:200});
+  const getP=makeSlider(host,{id:'rr-p',label:'success rate per run, p (%)',
+    min:2,max:60,step:1,value:15},()=>{draw.redraw();show();});
+  const getK=makeSlider(host,{id:'rr-k',label:'restarts allowed, k',
+    min:1,max:40,step:1,value:10},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const measured=(function(){
+    const R=rng(99); let tot=0; const N=120;
+    for(let i=0;i<N;i++){ let k=0;
+      while(k<400){k++; if(climb(randBoard(R,8),R,0).solved)break;}
+      tot+=k;}
+    return tot/N;})();
+  const pMeas=(function(){
+    const R=rng(2026); let s=0; const N=300;
+    for(let i=0;i<N;i++) if(climb(randBoard(R,8),R,0).solved)s++;
+    return s/N;})();
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const p=getP()/100, K=Math.round(getK());
+    const x0=48,base=h-34,W=w-76,H=h-64;
+    g.strokeStyle='#2a3a5c';g.setLineDash([4,4]);g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,base-0.95*H);g.lineTo(x0+W,base-0.95*H);g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle='#62e88a';g.lineWidth=2.4;g.beginPath();
+    for(let k=0;k<=40;k++){const x=x0+k/40*W, y=base-(1-Math.pow(1-p,k))*H;
+      k?g.lineTo(x,y):g.moveTo(x,y);}
+    g.stroke();
+    const x=x0+K/40*W, y=base-(1-Math.pow(1-p,K))*H;
+    g.fillStyle='#ff6ec7';g.beginPath();g.arc(x,y,6,0,7);g.fill();
+    g.strokeStyle='#ff6ec7';g.setLineDash([3,3]);g.lineWidth=1.2;
+    g.beginPath();g.moveTo(x,y);g.lineTo(x,base);g.stroke();g.setLineDash([]);
+    g.fillStyle='#ff6ec7';g.font='bold 11px ui-monospace';
+    g.textAlign=K>28?'right':'left';
+    g.fillText((1-Math.pow(1-p,K)).toFixed(4),x+(K>28?-10:10),y-9);
+    g.fillStyle='#5b6a8c';g.font='8px system-ui';g.textAlign='left';
+    g.fillText('95%',x0+2,base-0.95*H-4);
+    g.textAlign='center';
+    g.fillStyle='#93a4c8';g.font='8.5px system-ui';
+    g.fillText('restarts k →',x0+W/2,base+18);
+    g.fillStyle='#e8eeff';g.font='bold 10px ui-monospace';
+    g.fillText('P = 1 − (1−p)ᵏ       1/p = '+(1/p).toFixed(2)+' runs',w/2,18);
+  });
+  function show(){
+    const p=getP()/100, K=Math.round(getK());
+    let s='HILL CLIMBING WITH RANDOM RESTART\n\n';
+    s+='  a series of hill-climbing searches from RANDOMLY GENERATED\n';
+    s+='  initial states, until a goal is found.\n\n';
+    s+='  three termination conditions:\n';
+    s+='    1. no successor has a better fitness -- stuck at a local\n';
+    s+='       optimum, so RESTART\n';
+    s+='    2. the global optimum is reached -- STOP\n';
+    s+='    3. a predefined number k of restarts is reached -- GIVE UP\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  P(at least one success in k runs) = 1 - (1-p)^k\n';
+    s+='  expected runs until the first success = 1/p\n\n';
+    s+='  at p = '+(100*p).toFixed(0)+'%:\n\n';
+    s+='  '+pad('k',6)+pad('P(success)',14)+'\n';
+    s+='  '+'-'.repeat(20)+'\n';
+    [1,3,5,10,20,50].forEach(k=>{
+      s+='  '+pad(k,6)+pad((1-Math.pow(1-p,k)).toFixed(4),14)
+        +(k===K?'   <-- you':'')+'\n';});
+    s+='\n  your setting: k = '+K+'  →  P = '
+      +(1-Math.pow(1-p,K)).toFixed(4)+'\n';
+    s+='  expected runs needed:  1/p = '+(1/p).toFixed(2)+'\n\n';
+    const need=Math.ceil(Math.log(0.05)/Math.log(1-p));
+    s+='  restarts needed to reach 95% confidence: '+need+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  MEASURED ON THE REAL ALGORITHM, not just predicted:\n\n';
+    s+='      measured success rate per run    '+(100*pMeas).toFixed(1)+'%\n';
+    s+='      mean restarts to first solution  '+measured.toFixed(2)+'\n';
+    s+='      predicted by 1/p                 '+(1/pMeas).toFixed(2)+'\n\n';
+    s+='      agreement: '
+      +(Math.abs(measured-1/pMeas)<0.6?'the two match.':'close.')+'\n\n';
+    s+='  >>> THIS IS THE ARGUMENT THAT RESCUES LOCAL SEARCH:\n\n';
+    s+='      AN ALGORITHM THAT FAILS MOST OF THE TIME IS STILL USEFUL\n';
+    s+='      IF FAILURE IS CHEAP AND DETECTABLE.\n\n';
+    s+='      Hill climbing satisfies both. A failed run costs about\n';
+    s+='      three moves, and you KNOW it failed, because h > 0.\n';
+    s+='      So you throw it away and start again.\n\n';
+    s+='      Seven tries at four moves each is about thirty moves of\n';
+    s+='      work on a space of 16,777,216 boards.\n\n';
+    s+='      Contrast a method whose failures are EXPENSIVE (hours of\n';
+    s+='      compute) or UNDETECTABLE (you cannot tell a bad answer\n';
+    s+='      from a good one). Restarting rescues neither.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 8. stochastic and the limit ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sc');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('stoch',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let mode=0;  /* 0 steepest, 1 stochastic */
+  const BOARD=[3,2,1,4,3,2,1,2];
+  const sc=succs(BOARD).slice().sort((a,b)=>a.h-b.h);
+  const cur=conf(BOARD);
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const bw=(w-40)/sc.length;
+    const mx=Math.max.apply(null,sc.map(x=>x.h));
+    const best=sc[0].h;
+    sc.forEach((x,i)=>{
+      const bh=(x.h/mx)*(h-86), xx=20+i*bw;
+      const improving = x.h<cur;
+      let col='#2a3a5c';
+      if(mode===0) col = (x.h===best)?'#62e88a':(improving?'#2d4a3a':'#2a3a5c');
+      else col = improving?'#9b8cff':'#2a3a5c';
+      g.fillStyle=col;
+      g.fillRect(xx,h-40-bh,Math.max(bw-0.7,1),bh);
+    });
+    g.fillStyle='#93a4c8';g.font='9px system-ui';g.textAlign='left';
+    g.fillText('56 successors, sorted by h',20,20);
+    const nImp=sc.filter(x=>x.h<cur).length;
+    const nBest=sc.filter(x=>x.h===best).length;
+    g.textAlign='right';
+    if(mode===0){
+      g.fillStyle='#62e88a';g.font='bold 10px system-ui';
+      g.fillText('STEEPEST: always one of the '+nBest+' best',w-20,20);
+      g.fillStyle='#5b6a8c';g.font='8.5px system-ui';
+      g.fillText('the other '+(nImp-nBest)+' improving moves are never taken',
+                 w-20,34);
+    } else {
+      g.fillStyle='#9b8cff';g.font='bold 10px system-ui';
+      g.fillText('STOCHASTIC: any of the '+nImp+' improving moves',w-20,20);
+      g.fillStyle='#5b6a8c';g.font='8.5px system-ui';
+      g.fillText('chosen at random, not by how good it is',w-20,34);
+    }
+    g.fillStyle='#ff6b81';g.font='bold 9px system-ui';g.textAlign='center';
+    g.fillText('NEITHER ever takes a WORSENING move — '+
+               'so both stop at a local optimum',w/2,h-10);
+    g.strokeStyle='#ffb454';g.setLineDash([4,3]);g.lineWidth=1.3;
+    const yc=h-40-(cur/mx)*(h-86);
+    g.beginPath();g.moveTo(14,yc);g.lineTo(w-14,yc);g.stroke();g.setLineDash([]);
+    g.fillStyle='#ffb454';g.font='bold 8.5px ui-monospace';g.textAlign='left';
+    g.fillText('current h = '+cur,16,yc-5);
+  });
+  mkbtn(row,'steepest ascent',()=>{mode=0;draw.redraw();show();});
+  mkbtn(row,'stochastic',()=>{mode=1;draw.redraw();show();});
+  function show(){
+    const nImp=sc.filter(x=>x.h<cur).length;
+    const best=sc[0].h, nBest=sc.filter(x=>x.h===best).length;
+    let s='STOCHASTIC HILL CLIMBING picks the next move RANDOMLY from\n';
+    s+='among the uphill (improving) moves, rather than always choosing\n';
+    s+='the best available move.\n\n';
+    s+='  on the slide’s board, h = '+cur+':\n\n';
+    s+='      total successors            '+sc.length+'\n';
+    s+='      IMPROVING (h < '+cur+')          '+nImp+'\n';
+    s+='      the BEST of them (h = '+best+')   '+nBest+'\n\n';
+    s+='  steepest ascent  chooses among '+nBest+' boards\n';
+    s+='  stochastic       chooses among '+nImp+' boards\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHY WOULD NOT TAKING THE BEST MOVE EVER HELP?\n\n';
+    s+='  Because "best" is measured by a HEURISTIC, which is only a\n';
+    s+='  guess. Always taking the steepest step makes the search\n';
+    s+='  highly predictable, and sends many different starting boards\n';
+    s+='  down the SAME FEW PATHS into the SAME FEW LOCAL OPTIMA.\n\n';
+    s+='  Injecting randomness DECORRELATES THE RUNS. It usually\n';
+    s+='  converges more slowly per step, and it often needs fewer\n';
+    s+='  restarts, because successive attempts explore genuinely\n';
+    s+='  different parts of the space.\n\n';
+    s+='  >>> BUT NOTE THE LIMIT, and it applies to everything in this\n';
+    s+='      unit.\n\n';
+    s+='      Stochastic hill climbing still ONLY ACCEPTS IMPROVING\n';
+    s+='      MOVES. The moment every neighbour is worse, it is stuck,\n';
+    s+='      exactly like steepest ascent.\n\n';
+    s+='      IT CHANGES WHICH LOCAL OPTIMUM YOU LAND IN,\n';
+    s+='      NOT WHETHER YOU LAND IN ONE.\n\n';
+    s+='      Sideways moves cross FLAT ground. Random restart LEAVES\n';
+    s+='      and begins again. Neither climbs out of a genuine pit.\n\n';
+    s+='      Escaping a local optimum requires ACCEPTING A WORSE STATE\n';
+    s+='      -- deliberately going downhill in the hope of finding a\n';
+    s+='      better hill. That is SIMULATED ANNEALING, and it is the\n';
+    s+='      next unit.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

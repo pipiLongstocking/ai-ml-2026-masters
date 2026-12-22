@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M11 — Trees in Practice: Continuous Splits, Pruning, Gini and Gain Ratio</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML · M11<small>Trees in Practice</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-gaps">1 · The three things M10 could not do</a>
+  <a href="#s-thr">2 · Continuous attributes</a>
+  <a href="#s-why">3 · Why only class changes</a>
+  <a href="#s-over">4 · Overfitting, by design</a>
+  <a href="#s-prune">5 · Pruning</a>
+  <a href="#s-ceil">6 · The ceiling nobody mentions</a>
+  <a href="#s-gini">7 · Gini, and gain ratio</a>
+  <a href="#s-mdl">8 · Minimum description length</a>
+  </nav>
+</aside>
+
+
+<section id="s-gaps">
+<h2>1 &middot; The three things M10 could not do</h2>
+
+<p>ID3's core is correct and it is not going to change: entropy measures mess,
+information gain measures the reduction in mess, split on whatever reduces it
+most.</p>
+
+<p>But the algorithm as you built it cannot be run on a real dataset, for
+three reasons:</p>
+
+<ol>
+<li>It cannot split a <b>continuous</b> attribute. Every formula assumed a
+small set of discrete values.</li>
+<li>It <b>overfits by construction</b>. It grows until every leaf is pure,
+which on noisy data means growing until it has memorised the noise.</li>
+<li>Information gain is <b>biased towards many-valued attributes</b>, to the
+point where a row ID beats every real attribute.</li>
+</ol>
+
+<p>This unit fixes all three, then adds a fourth idea &mdash; minimum
+description length &mdash; which turns out to be the second one told in a
+different language.</p>
+
+<div class="callout keytake">
+<p>Everything here is what separates ID3 from <b>C4.5</b>, Quinlan's successor:
+threshold splits, gain ratio, post-pruning. CART is the same shape with Gini
+and a different pruning rule. There is no new core idea in this unit &mdash;
+only the four repairs that make the old one work.</p>
+</div>
+</section>
+
+<section id="s-thr">
+<h2>2 &middot; Continuous attributes</h2>
+
+<p>The fix is almost disappointingly simple. Instead of one branch per value,
+invent a boolean attribute on the spot:</p>
+
+<p>\[ A_c = \begin{cases} \text{True} &amp; \text{if } A &lt; c \\
+                          \text{False} &amp; \text{otherwise} \end{cases} \]</p>
+
+<p>One attribute, two branches, whatever the original column held. All of
+M10's machinery applies unchanged. That leaves exactly one question:
+<b>how do you pick \(c\)?</b></p>
+
+<div class="callout intuition">
+<p>Picture the rows on a number line, sorted by the attribute, each coloured
+by its class. Choosing a threshold means choosing where to put a fence, and
+you want the two sides as uniform as possible.</p>
+<p>Now notice: if two neighbouring rows have the <em>same</em> class, a fence
+between them cannot be the best move &mdash; you would be separating two rows
+that agree, which is work for no reward. The fences worth considering are the
+ones between rows that <em>disagree</em>.</p>
+</div>
+
+<p>Drag the threshold through the deck's six days and watch the split.</p>
+
+<div class="demo" id="d-thr"></div>
+
+<div class="callout watchout">
+<p>Two practical points the slides skip.</p>
+<p><b>The attribute is not consumed.</b> In M10, splitting on an attribute
+removed it from the pool, because every row in a branch then shared its value.
+That reasoning does not apply here: rows below 54 still have <em>different</em>
+temperatures, so a further split at 44 may still be informative. A continuous
+attribute can be reused all the way down the tree.</p>
+<p><b>Thresholds are chosen per node.</b> The best threshold inside the left
+branch is computed from that branch's rows alone. This is what lets a tree
+carve out a band &mdash; "income between 30k and 50k" &mdash; from two
+separate cuts at two different depths.</p>
+</div>
+</section>
+
+<section id="s-why">
+<h2>3 &middot; Why only class changes</h2>
+
+<p>The slides present the class-change rule as a recipe without saying why it
+is safe. It is worth being precise, because the answer is stronger than you
+might expect.</p>
+
+<p>Below, every midpoint is scored &mdash; not just the two the rule keeps.</p>
+
+<div class="demo" id="d-why"></div>
+
+<div class="callout keytake">
+<p>The rule is <b>not</b> "boundaries are good and the rest are bad" &mdash;
+you can see a non-boundary candidate tie a boundary one.</p>
+<p>It is the stronger claim that <b>the maximum is always attained at a
+boundary</b>. Fayyad and Irani proved this for entropy in 1992, so skipping the
+non-boundary candidates loses you nothing at all. It is a guarantee, not a
+heuristic &mdash; which is why every implementation uses it. On a column with
+a thousand distinct values it turns a thousand evaluations into however many
+times the class actually changes.</p>
+</div>
+</section>
+
+<section id="s-over">
+<h2>4 &middot; Overfitting, by design</h2>
+
+<p>ID3 stops when every leaf is pure. On clean data that is fine. On real data
+some of what it is fitting is noise &mdash; a mislabelled row, a genuine
+exception, a coincidence in a small sample &mdash; and the algorithm cannot
+tell the difference. It keeps splitting until it has an explanation for
+everything, including the things that have no explanation.</p>
+
+<div class="callout everyday">
+<p>A student memorises that question 7 on last year's paper had answer (c).
+Perfectly true, and perfectly useless, because this year's question 7 is a
+different question.</p>
+<p>Memorising is not the opposite of learning. It is a <em>failure mode</em> of
+learning that looks like success right up until the exam &mdash; and a tree
+grown to purity reports 100% training accuracy, which is exactly what makes it
+so convincing.</p>
+</div>
+
+<p>The deck's own example is small enough to work out completely. Nine
+training rows describing objects by Shape, Colour and Size; four more held
+back. Grow the tree one level at a time and watch the two accuracies
+separate.</p>
+
+<div class="demo" id="d-over"></div>
+</section>
+
+<section id="s-prune">
+<h2>5 &middot; Pruning</h2>
+
+<p>There are two moments at which you can intervene.</p>
+
+<p><b>Pre-pruning</b> stops the tree while it is growing. Before accepting a
+split you check a condition &mdash; fewer than \(k\) rows, depth limit reached,
+best gain below a threshold &mdash; and if it fails you make a leaf instead.</p>
+
+<p><b>Post-pruning</b> lets the tree grow fully, then walks back up it. For
+each internal node: <em>if I replaced this subtree with a single leaf labelled
+with its majority class, would validation accuracy get worse?</em> If not,
+replace it.</p>
+
+<div class="callout watchout">
+<p><b>Post-pruning is usually better, and the reason is worth understanding.</b></p>
+<p>Pre-pruning suffers from the <b>horizon effect</b>. It judges a split on its
+immediate gain, but some splits are worthless alone and valuable because of
+what they enable two levels down.</p>
+<p>Consider predicting the XOR of two boolean attributes. <em>Neither</em>
+attribute has any information gain on its own &mdash; each leaves the classes
+exactly 50/50 &mdash; so a pre-pruner with a minimum-gain rule stops
+immediately and returns a single leaf. Split on either one anyway and the
+second becomes perfectly informative in both branches.</p>
+<p>Post-pruning cannot be fooled this way: it has already seen what the subtree
+does before deciding whether to keep it. The price is that you grow a tree you
+may throw half of away.</p>
+</div>
+
+<p>Prune the deck's tree yourself. Toggle either internal node off and watch
+both accuracies.</p>
+
+<div class="demo" id="d-prune"></div>
+</section>
+
+<section id="s-ceil">
+<h2>6 &middot; The ceiling nobody mentions</h2>
+
+<p>If you played with the demo above you will have noticed something odd:
+validation accuracy does not move. Eight nodes, six nodes, four nodes &mdash;
+all exactly 0.5000.</p>
+
+<p>It would be easy to read that as "pruning did not help". That is the wrong
+conclusion, and the reason is the most useful thing in this unit.</p>
+
+<div class="demo" id="d-ceil"></div>
+
+<div class="callout watchout">
+<p><b>Four validation rows is not enough, and you should say so.</b></p>
+<p>A validation set this small gives accuracies in steps of 0.25. The
+difference between 0.50 and 0.75 is one row. No conclusion drawn from four
+rows deserves much confidence, and the honest thing is to say that out loud
+rather than report 0.5000 to four decimal places as though it meant
+something.</p>
+<p>The deck uses four rows because it has to fit on a slide. Real pruning uses
+a proper held-out set &mdash; and when data is scarce, <b>cross-validation</b>
+(M13) lets you use every row for validation without ever training on it.</p>
+</div>
+</section>
+
+<section id="s-gini">
+<h2>7 &middot; Gini, and gain ratio</h2>
+
+<p>Entropy is not the only way to measure mixedness. CART uses the <b>Gini
+index</b>:</p>
+
+<p>\[ \text{Gini}(S) = 1 - \sum_c p(c)^2 \]</p>
+
+<p>\(\sum_c p(c)^2\) is the probability that two items drawn at random have the
+<em>same</em> class, so Gini is the probability they <em>differ</em> &mdash;
+another perfectly reasonable reading of "how mixed is this set". Everything
+else works identically: weighted average over the children, subtract.</p>
+
+<div class="demo" id="d-gini"></div>
+
+<p>Now the third repair. Recall M10's problem: an attribute is rewarded simply
+for having many values, because <b>a branch with one row is automatically
+pure</b>. Gain conflates two different things &mdash; genuinely separating the
+classes, and merely chopping the data into pieces too small to be mixed.</p>
+
+<p>The fix is to measure the chopping separately and divide it out.</p>
+
+<p>\[ \text{SplitInformation}(S, A) = -\sum_{i}
+   \frac{|S_i|}{|S|} \log_2 \frac{|S_i|}{|S|}
+   \qquad
+   \text{GainRatio} = \frac{\text{Gain}}{\text{SplitInformation}} \]</p>
+
+<p>Look carefully at that first formula. It is <em>exactly</em> the entropy
+formula &mdash; applied to the <b>sizes of the branches</b> rather than to the
+class labels. It never looks at the classes at all. It asks only: how evenly
+does this split scatter the rows?</p>
+
+<div class="demo" id="d-ratio"></div>
+
+<div class="callout watchout">
+<p><b>Gain ratio has a failure mode of its own.</b> If an attribute splits very
+unevenly &mdash; 19 rows one side, 1 the other &mdash; its split information is
+close to zero, and dividing by a near-zero number makes the ratio explode. The
+attribute can win on a tiny gain simply because the denominator collapsed.</p>
+<p>C4.5's actual fix is two steps: first discard any attribute whose gain is
+below the <em>average</em> gain across all attributes, then take the best gain
+ratio among the survivors. The gain filter stops a collapsed denominator from
+promoting a worthless attribute.</p>
+</div>
+</section>
+
+<section id="s-mdl">
+<h2>8 &middot; Minimum description length</h2>
+
+<div class="callout everyday">
+<p>You need to send a friend the results of a thousand coin tosses. You could
+send all thousand outcomes. Or, if the coin was biased, you could send a short
+rule &mdash; "heads every time" &mdash; plus a list of the forty positions
+where the rule was wrong.</p>
+<p>If the rule is good the second message is far shorter. If the rule is bad
+the exception list grows until it is longer than just sending the data. The
+best rule makes the <b>total message</b> shortest.</p>
+</div>
+
+<p>That is the <b>minimum description length</b> principle: choose the
+hypothesis minimising \(L(h) + L(D \mid h)\) &mdash; the bits to describe the
+model, plus the bits to describe the data given the model, which in practice
+means listing its mistakes.</p>
+
+<p>The two terms pull in opposite directions, which is the entire point. A
+bigger tree fits better, so \(L(D|h)\) falls; a bigger tree costs more to write
+down, so \(L(h)\) rises. The sum has a minimum in between.</p>
+
+<div class="demo" id="d-mdl"></div>
+
+<div class="callout keytake">
+<p><b>The six things worth drilling.</b></p>
+<p><b>1.</b> The threshold procedure: sort, find class changes, take midpoints,
+score with ordinary gain. Say the optimum is <em>guaranteed</em> to be at a
+change.</p>
+<p><b>2.</b> Both impurity formulas, and their different ranges: entropy maxes
+at 1 for two classes, Gini at 0.5. Never mix the scales.</p>
+<p><b>3.</b> Pre- vs post-pruning, with the horizon effect and the XOR
+example.</p>
+<p><b>4.</b> SplitInformation is entropy applied to the <em>branch sizes</em>.
+Even split: 1. \(n\) singletons: \(\log_2 n\).</p>
+<p><b>5.</b> The Customer ID numbers: gain 1.0000, split information
+\(\log_2 20 = 4.3219\), ratio 0.2314, losing to Car Type's 0.4076.</p>
+<p><b>6.</b> MDL in one line: minimise \(L(h) + L(D|h)\) &mdash; and add that
+the bit-costs are a modelling choice, which most answers will not.</p>
+</div>
+
+<div class="callout intuition">
+<p><b>What is still wrong, even after all four repairs.</b></p>
+<p>Trees remain <b>unstable</b>: change a few training rows and the root split
+can change, and with it everything below. Two trees grown from overlapping
+samples of the same data can look nothing alike.</p>
+<p>That looks fatal. It is actually an opportunity &mdash; if small changes in
+the data give very different trees, growing many trees on slightly different
+samples and averaging them should cancel the variation while keeping the
+signal. That idea is <b>ensembles</b>, and it is where random forests come
+from: M20 and M21.</p>
+</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {id:"s-gaps",  t:"Three repairs",
+  s:"ID3 cannot split continuous attributes, overfits by construction, and is fooled by many-valued attributes. This unit fixes all three."},
+ {id:"s-thr",   t:"Threshold splits",
+  s:"Turn a continuous A into a boolean A_c = [A < c]. Sort, take midpoints where the class changes, score with ordinary gain."},
+ {id:"s-why",   t:"Why class changes",
+  s:"Not 'boundaries are good' \u2014 the stronger claim that the MAXIMUM is always at a boundary. Fayyad & Irani, 1992."},
+ {id:"s-over",  t:"Overfitting",
+  s:"A tree grown to purity always reports 100% training accuracy. That is the number it was optimising, so it tells you nothing."},
+ {id:"s-prune", t:"Pruning",
+  s:"Pre-pruning stops early and can be fooled by the horizon effect. Post-pruning grows fully, then cuts back against validation."},
+ {id:"s-ceil",  t:"The ceiling",
+  s:"Validation accuracy will not move, because two of the four rows are unlearnable. Pruning hit the ceiling with half the tree."},
+ {id:"s-gini",  t:"Gini and gain ratio",
+  s:"Gini is entropy's cheaper twin and picks the same splits. SplitInformation is entropy applied to the branch sizes."},
+ {id:"s-mdl",   t:"MDL",
+  s:"Minimise the model's bits plus its errors' bits. It lands on the same tree pruning chose \u2014 but the price list is yours to pick."},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){if(typeof v!=='number'||!isFinite(v))return '\u2014';
+  const x=Math.round(v*Math.pow(10,n))/Math.pow(10,n);
+  return (Object.is(x,-0)?0:x).toFixed(n);}
+function pad(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff';
+
+function H(){let n=0;for(const c of arguments)n+=c;
+  if(!n)return 0;let h=0;
+  for(const c of arguments) if(c>0){const p=c/n; h-=p*Math.log2(p);}
+  return h+0;}
+function GINI(){let n=0;for(const c of arguments)n+=c;
+  if(!n)return 0;let s=0;for(const c of arguments)s+=(c/n)*(c/n);return 1-s;}
+
+/* the deck's six days (slide 7) */
+const TEMP=[[40,'No'],[48,'No'],[60,'Yes'],[72,'Yes'],[80,'Yes'],[90,'No']];
+function tsplit(c){
+  const lo=TEMP.filter(r=>r[0]<c), hi=TEMP.filter(r=>r[0]>=c);
+  const cnt=g=>[g.filter(r=>r[1]==='Yes').length, g.filter(r=>r[1]==='No').length];
+  const [ly,ln]=cnt(lo), [hy,hn]=cnt(hi);
+  const hl=H(ly,ln), hh=H(hy,hn);
+  return {lo,hi,ly,ln,hy,hn,hl,hh,
+          g:H(3,3)-(lo.length/6)*hl-(hi.length/6)*hh};
+}
+const MIDS=[]; for(let i=0;i<TEMP.length-1;i++)MIDS.push((TEMP[i][0]+TEMP[i+1][0])/2);
+const CHANGE=MIDS.filter((m,i)=>TEMP[i][1]!==TEMP[i+1][1]);
+
+/* the deck's overfitting example (slide 12) */
+const OC=['Shape','Colour','Size'];
+const TRAIN=[['Round','Green','Small','Reject'],['Square','Black','Big','Allow'],
+ ['Square','Brown','Big','Allow'],['Round','Brown','Small','Reject'],
+ ['Square','Green','Big','Allow'],['Square','Brown','Small','Reject'],
+ ['Oval','Green','Big','Reject'],['Oval','Brown','Small','Allow'],
+ ['Oval','Green','Small','Reject']];
+const VALID=[['Oval','Black','Small','Reject'],['Round','Brown','Big','Allow'],
+ ['Square','Brown','Big','Allow'],['Oval','Green','Small','Allow']];
+function ocnt(rows){const a=rows.filter(r=>r[3]==='Allow').length;return [a,rows.length-a];}
+function oent(rows){const c=ocnt(rows);return H(c[0],c[1]);}
+function osplit(rows,i){const d={};
+  for(const r of rows){(d[r[i]]=d[r[i]]||[]).push(r);}
+  return Object.keys(d).sort().map(k=>[k,d[k]]);}
+function ogain(rows,i){let a=0;
+  for(const [,s] of osplit(rows,i)) a+=(s.length/rows.length)*oent(s);
+  return oent(rows)-a;}
+function ogini(rows,i){let a=0;
+  for(const [,s] of osplit(rows,i)){const c=ocnt(s);a+=(s.length/rows.length)*GINI(c[0],c[1]);}
+  const c=ocnt(rows); return GINI(c[0],c[1])-a;}
+
+/* the tree, as a prediction function parameterised by which nodes survive.
+   keepSq = keep the Size test under Square; keepOv = keep the Colour test
+   under Oval; keepRoot = keep the Shape split at all. */
+function pred(r,keepSq,keepOv,keepRoot){
+  if(!keepRoot) return 'Reject';                 /* majority of all 9 */
+  if(r[0]==='Round') return 'Reject';
+  if(r[0]==='Oval')  return keepOv ? (r[1]==='Brown'?'Allow':'Reject') : 'Reject';
+  return keepSq ? (r[2]==='Big'?'Allow':'Reject') : 'Allow';
+}
+function nodesOf(keepSq,keepOv,keepRoot){
+  if(!keepRoot) return 1;
+  return 1 + 1 + (keepOv?3:1) + (keepSq?3:1);
+}
+function accOf(data,keepSq,keepOv,keepRoot){
+  let n=0; for(const r of data) if(pred(r,keepSq,keepOv,keepRoot)===r[3])n++;
+  return n/data.length;
+}
+function errsOf(keepSq,keepOv,keepRoot){
+  let n=0; for(const r of TRAIN) if(pred(r,keepSq,keepOv,keepRoot)!==r[3])n++;
+  return n;
+}
+
+/* the deck's 20 customers (slide 30) */
+const CUST={'Gender':[[6,4],[4,6]],
+            'Car Type':[[1,3],[8,0],[1,7]],
+            'Customer ID':[]};
+for(let i=0;i<10;i++)CUST['Customer ID'].push([1,0]);
+for(let i=0;i<10;i++)CUST['Customer ID'].push([0,1]);
+function gr(br){
+  let after=0; for(const [a,b] of br) after+=((a+b)/20)*H(a,b);
+  const g=H(10,10)-after;
+  const si=H.apply(null,br.map(x=>x[0]+x[1]));
+  return {g,si,r:si>1e-12?g/si:Infinity};
+}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-thr');if(!host)return;
+  const c=cv('thr',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null;
+  const getC=makeSlider(host,{id:'th-c',label:'the threshold c',
+    min:35,max:95,step:1,value:54},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const C=getC(), S=tsplit(C);
+    g.clearRect(0,0,w,h);
+    const x0=50,x1=w-50, X=v=>x0+(v-35)/60*(x1-x0);
+    g.strokeStyle=LINE;g.lineWidth=1.3;
+    g.beginPath();g.moveTo(x0,78);g.lineTo(x1,78);g.stroke();
+    TEMP.forEach(r=>{
+      const col=r[1]==='Yes'?GRN:PINK;
+      g.fillStyle=col;g.beginPath();g.arc(X(r[0]),78,13,0,7);g.fill();
+      g.fillStyle='#0b1020';g.font='bold 11px system-ui';g.textAlign='center';
+      g.fillText(r[1]==='Yes'?'Y':'N',X(r[0]),82);
+      g.fillStyle=INK;g.font='9px system-ui';
+      g.fillText(r[0],X(r[0]),108);
+    });
+    /* the fence */
+    g.strokeStyle=AMB;g.lineWidth=3;
+    g.beginPath();g.moveTo(X(C),40);g.lineTo(X(C),120);g.stroke();
+    g.fillStyle=AMB;g.font='bold 11px system-ui';g.textAlign='center';
+    g.fillText('c = '+C,X(C),32);
+    /* the two sides */
+    g.textAlign='center';
+    const sides=[[S.lo,S.ly,S.ln,S.hl,'below: A < c',(x0+X(C))/2],
+                 [S.hi,S.hy,S.hn,S.hh,'at or above',(X(C)+x1)/2]];
+    sides.forEach(q=>{
+      if(!q[0].length){g.fillStyle=DIM;g.font='9px system-ui';
+        g.fillText('(empty)',q[5],150);return;}
+      g.fillStyle=DIM;g.font='8.6px system-ui';g.fillText(q[4],q[5],140);
+      g.fillStyle=INK;g.font='bold 10px system-ui';
+      g.fillText(q[1]+' Yes, '+q[2]+' No',q[5],158);
+      const pure=q[3]<1e-9;
+      g.fillStyle=pure?GRN:AMB;g.font=pure?'bold 10px system-ui':'10px system-ui';
+      g.fillText('H = '+f(q[3],4)+(pure?'   PURE':''),q[5],176);
+      g.fillStyle=DIM;g.font='8px system-ui';
+      g.fillText('weight '+q[0].length+'/6',q[5],191);
+    });
+    /* the gain bar */
+    const bw=w-150, bx=75, by=h-54;
+    g.fillStyle='#16203a';g.fillRect(bx,by,bw,20);
+    g.fillStyle=GRN;g.globalAlpha=0.75;g.fillRect(bx,by,bw*(S.g/1.0),20);g.globalAlpha=1;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(bx,by,bw,20);
+    g.fillStyle=INK;g.font='bold 11px system-ui';g.textAlign='left';
+    g.fillText('gain '+f(S.g,4),bx+4,by+15);
+    const isCh=CHANGE.indexOf(C)>=0;
+    g.textAlign='center';
+    g.fillStyle=isCh?AMB:DIM;g.font='bold 9.6px system-ui';
+    g.fillText(isCh?'c = '+C+' sits exactly on a class change'
+      :(MIDS.indexOf(C)>=0?'a midpoint, but not a class change':'not a midpoint of any two rows'),
+      w/2,h-12);
+  });
+  function render(){
+    const C=getC(), S=tsplit(C);
+    let s='SPLITTING A CONTINUOUS ATTRIBUTE\n\n';
+    s+='  A_c = True if Temperature < '+C+'\n\n';
+    s+='  below   '+S.lo.length+' rows   '+S.ly+' Yes, '+S.ln+' No   H = '+f(S.hl,4)+'\n';
+    s+='  at/above '+S.hi.length+' rows   '+S.hy+' Yes, '+S.hn+' No   H = '+f(S.hh,4)+'\n\n';
+    s+='  gain = '+f(H(3,3),4)+' - ('+S.lo.length+'/6)('+f(S.hl,4)+')'+
+       ' - ('+S.hi.length+'/6)('+f(S.hh,4)+')\n';
+    s+='       = '+f(S.g,4)+' bits\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(S.lo.length===0||S.hi.length===0){
+      s+='  One side is EMPTY. Every row went the same way, so the\n';
+      s+='  split partitioned nothing and the gain is 0. Any threshold\n';
+      s+='  outside the range of the data does this.\n';
+    } else if(CHANGE.indexOf(C)>=0){
+      s+='  *** c = '+C+' IS ONE OF THE DECK\u2019S TWO CANDIDATES ***\n\n';
+      s+='  It sits at a class change: the row below it and the row\n';
+      s+='  above it disagree. Those are the only fences worth\n';
+      s+='  considering, and the next section shows why.\n';
+      if(C===54){
+        s+='\n  This is also the BEST threshold on this column, at\n';
+        s+='  '+f(S.g,4)+' bits. Below it both rows are No (pure, H = 0);\n';
+        s+='  above it three Yes and one No (H = 0.8113).\n';
+      }
+    } else {
+      s+='  Both neighbours of this fence have the SAME class, so you\n';
+      s+='  are separating two rows that agree \u2014 work for no reward.\n';
+      s+='  Drag to 54 or 85 and watch the gain jump.\n';
+    }
+    s+='\n  Note the attribute is NOT consumed by this split. Rows below\n';
+    s+='  '+C+' still have different temperatures, so a further cut inside\n';
+    s+='  that branch may still be informative. Unlike M10\u2019s discrete\n';
+    s+='  attributes, a continuous one can be reused all the way down.\n';
+    out.textContent=s;
+  }
+  CHANGE.forEach(m=>mkbtn(bar,'c = '+m,()=>{
+    const e=document.querySelector('#th-c');e.value=m;
+    e.dispatchEvent(new Event('input'));}));
+  mkbtn(bar,'a useless fence (c = 44)',()=>{
+    const e=document.querySelector('#th-c');e.value=44;
+    e.dispatchEvent(new Event('input'));});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-why');if(!host)return;
+  const c=cv('why',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const SC=MIDS.map(m=>[m,tsplit(m).g,CHANGE.indexOf(m)>=0]);
+  const best=SC.reduce((a,b)=>b[1]>a[1]?b:a);
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=60,x1=w-30,y0=34,y1=h-56;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    const bw=(x1-x0)/SC.length;
+    SC.forEach((q,i)=>{
+      const px=x0+bw*i+bw*0.18, pw=bw*0.64;
+      const bh=(q[1]/0.5)*(y1-y0);
+      const col=q[2]?AMB:DIM;
+      g.fillStyle=col;g.globalAlpha=q[2]?0.85:0.42;
+      g.fillRect(px,y1-bh,pw,bh);g.globalAlpha=1;
+      g.strokeStyle=col;g.lineWidth=1.1;g.strokeRect(px,y1-bh,pw,bh);
+      g.fillStyle=col;g.textAlign='center';
+      g.font=(q===best)?'bold 10px system-ui':'8.8px system-ui';
+      g.fillText(f(q[1],4),px+pw/2,y1-bh-6);
+      g.fillStyle=INK;g.font='9px system-ui';
+      g.fillText('c = '+q[0],px+pw/2,y1+15);
+      g.fillStyle=q[2]?AMB:DIM;g.font='7.6px system-ui';
+      g.fillText(q[2]?'class change':'no change',px+pw/2,y1+28);
+      if(q===best){
+        g.strokeStyle=GRN;g.lineWidth=2.2;
+        g.strokeRect(px-3,y1-bh-3,pw+6,bh+6);
+      }
+    });
+    g.textAlign='left';g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('gain',x0-42,y0+6); g.fillText('0.5',x0-42,y0+16);
+    g.fillText('0',x0-42,y1+3);
+    g.textAlign='center';g.fillStyle=GRN;g.font='bold 10px system-ui';
+    g.fillText('the maximum is at c = '+best[0]+' \u2014 a class change',w/2,22);
+    const ties=SC.filter(q=>!q[2]&&Math.abs(q[1]-SC.filter(z=>z[2])
+      .reduce((a,b)=>Math.min(a,b[1]),9))<1e-9);
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('note c = 44 ties c = 85 \u2014 non-boundaries are not worthless, '+
+               'they are just never the best',w/2,h-8);
+  });
+  function render(){
+    let s='EVERY MIDPOINT, SCORED \u2014 NOT JUST THE CANDIDATES\n\n';
+    s+='  base entropy of all six days: '+f(H(3,3),4)+'  (3 Yes, 3 No)\n\n';
+    s+='      c       gain     class change?\n';
+    SC.forEach(q=>{
+      s+='    '+rpad(q[0],5)+'   '+f(q[1],4)+'     '+(q[2]?'YES':' no')+
+         (q===best?'      <- the maximum':'')+'\n';});
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='  TWO THINGS TO READ OFF THIS.\n\n';
+    s+='  ONE. The non-boundary candidates are NOT worthless.\n';
+    s+='  c = 44 scores '+f(SC[0][1],4)+', exactly tying c = 85, which IS a\n';
+    s+='  class change. So the rule is not "boundaries good, others\n';
+    s+='  bad" \u2014 that version of it is simply false.\n\n';
+    s+='  TWO, and this is the part that matters. THE MAXIMUM IS\n';
+    s+='  ATTAINED AT A BOUNDARY. Here it is c = '+best[0]+' at '+f(best[1],4)+',\n';
+    s+='  comfortably ahead of everything else.\n\n';
+    s+='  That is not luck. Fayyad and Irani proved in 1992 that for\n';
+    s+='  entropy the optimal threshold ALWAYS lies at a class\n';
+    s+='  boundary. So you can skip every other candidate and still\n';
+    s+='  be certain you found the best one.\n\n';
+    s+='  It is a guarantee, not a heuristic \u2014 which is why every\n';
+    s+='  implementation uses it. On a column with a thousand\n';
+    s+='  distinct values it turns a thousand evaluations into\n';
+    s+='  however many times the class actually changes, which on\n';
+    s+='  real data is usually far fewer.\n\n';
+    s+='  Here: 5 midpoints become 2 candidates. On a real column\n';
+    s+='  the saving is the difference between usable and not.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-over');if(!host)return;
+  const c=cv('over',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, lvl=0;   /* 0 = one leaf, 1 = root only, 2 = full tree */
+  function cfg(){ return lvl===0 ? [0,0,0] : lvl===1 ? [0,0,1] : [1,1,1]; }
+  api=setupCanvas(c,(g,w,h)=>{
+    const [sq,ov,rt]=cfg();
+    g.clearRect(0,0,w,h);
+    const tr=accOf(TRAIN,sq,ov,rt), va=accOf(VALID,sq,ov,rt), nn=nodesOf(sq,ov,rt);
+    /* the two accuracy bars */
+    const bw=330, bx=180;
+    [['training accuracy',tr,BLU,70],['validation accuracy',va,GRN,120]].forEach(q=>{
+      g.textAlign='left';g.fillStyle=q[2];g.font='bold 9.6px system-ui';
+      g.fillText(q[0],40,q[3]+5);
+      g.fillStyle='#16203a';g.fillRect(bx,q[3]-9,bw,18);
+      g.fillStyle=q[2];g.globalAlpha=0.8;g.fillRect(bx,q[3]-9,bw*q[1],18);g.globalAlpha=1;
+      g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(bx,q[3]-9,bw,18);
+      g.fillStyle=INK;g.font='bold 11px system-ui';
+      g.fillText(f(q[1],4),bx+bw+10,q[3]+5);
+    });
+    /* the gap */
+    const gy=95;
+    g.strokeStyle=PINK;g.lineWidth=1.6;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(bx+bw*va,gy-16);g.lineTo(bx+bw*va,gy+16);
+    g.moveTo(bx+bw*tr,gy-16);g.lineTo(bx+bw*tr,gy+16);g.stroke();g.setLineDash([]);
+    if(tr-va>0.01){
+      g.strokeStyle=PINK;g.lineWidth=1.8;
+      g.beginPath();g.moveTo(bx+bw*va,gy);g.lineTo(bx+bw*tr,gy);g.stroke();
+      g.fillStyle=PINK;g.textAlign='center';g.font='bold 9.4px system-ui';
+      g.fillText('gap '+f(tr-va,4),bx+bw*(va+tr)/2,gy-20);
+    }
+    /* the tree sketch */
+    g.textAlign='center';
+    const ty=175;
+    function nb(x,y,t,col,ww){
+      g.fillStyle='#111a2e';g.beginPath();g.roundRect(x-ww/2,y-11,ww,22,5);g.fill();
+      g.strokeStyle=col;g.lineWidth=1.6;
+      g.beginPath();g.roundRect(x-ww/2,y-11,ww,22,5);g.stroke();
+      g.fillStyle=col;g.font='bold 9.4px system-ui';g.fillText(t,x,y+3.5);}
+    if(!rt){ nb(w/2,ty+34,'REJECT  (one leaf)',PINK,150); }
+    else {
+      nb(w/2,ty,'Shape?',BLU,76);
+      [[w/2-180,'Round','REJECT',PINK,0],[w/2,'Square',sq?'Size?':'ALLOW',sq?AMB:GRN,1],
+       [w/2+180,'Oval',ov?'Colour?':'REJECT',ov?AMB:PINK,2]].forEach(q=>{
+        g.strokeStyle=LINE;g.lineWidth=1.2;
+        g.beginPath();g.moveTo(w/2,ty+11);g.lineTo(q[0],ty+45);g.stroke();
+        g.fillStyle=INK;g.font='8px system-ui';
+        g.fillText(q[1],(w/2+q[0])/2,ty+30);
+        nb(q[0],ty+56,q[2],q[3],78);
+        if((q[4]===1&&sq)||(q[4]===2&&ov)){
+          const kids=q[4]===1?[['Big','ALLOW',GRN],['Small','REJECT',PINK]]
+                             :[['Brown','ALLOW',GRN],['Green','REJECT',PINK]];
+          kids.forEach((k,i)=>{
+            const kx=q[0]+(i?46:-46);
+            g.strokeStyle=LINE;g.lineWidth=1;
+            g.beginPath();g.moveTo(q[0],ty+67);g.lineTo(kx,ty+90);g.stroke();
+            nb(kx,ty+100,k[1],k[2],68);});
+        }});
+    }
+    g.fillStyle=DIM;g.font='bold 9.4px system-ui';
+    g.fillText(nn+' node'+(nn===1?'':'s'),w/2,30);
+    g.fillStyle=lvl===2?PINK:DIM;g.font='9px system-ui';
+    g.fillText(lvl===0?'before any split'
+      :lvl===1?'after the root split only':'grown to purity',w/2,44);
+  });
+  function render(){
+    const [sq,ov,rt]=cfg();
+    const tr=accOf(TRAIN,sq,ov,rt), va=accOf(VALID,sq,ov,rt), nn=nodesOf(sq,ov,rt);
+    let s='GROWING THE TREE, AND WATCHING THE GAP OPEN\n\n';
+    s+='  '+nn+' node'+(nn===1?'':'s')+'\n';
+    s+='  training    '+f(tr,4)+'   ('+Math.round(tr*9)+' of 9)\n';
+    s+='  validation  '+f(va,4)+'   ('+Math.round(va*4)+' of 4)\n';
+    s+='  gap         '+f(tr-va,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(lvl===0){
+      s+='  No tree at all \u2014 one leaf predicting the majority class.\n\n';
+      s+='  5 of 9 training rows right, 1 of 4 validation rows. This\n';
+      s+='  is the floor. Press GROW.\n';
+    } else if(lvl===1){
+      s+='  Just the root split, on Shape (gain '+f(ogain(TRAIN,0),4)+' \u2014 it beat\n';
+      s+='  Size at '+f(ogain(TRAIN,2),4)+' and Colour at '+f(ogain(TRAIN,1),4)+').\n\n';
+      s+='  Training is up to '+f(tr,4)+'. Validation is up to '+f(va,4)+'.\n';
+      s+='  BOTH IMPROVED. This split is doing real work.\n\n';
+      s+='  Press GROW once more to let it run to purity.\n';
+    } else {
+      s+='  *** GROWN TO PURITY ***\n\n';
+      s+='  Training accuracy is 1.0000. Every one of the nine rows\n';
+      s+='  is classified correctly. The tree is perfect.\n\n';
+      s+='  Validation accuracy did not move. It was '+f(accOf(VALID,0,0,1),4)+
+         ' after\n  the root split and it is '+f(va,4)+' now.\n\n';
+      s+='  Four extra nodes. Twenty-two points of training accuracy.\n';
+      s+='  ZERO points of the accuracy that matters.\n\n';
+      s+='  THAT GAP IS OVERFITTING, and this is what makes it so\n';
+      s+='  dangerous: the number that looks best is the number the\n';
+      s+='  algorithm was optimising. A tree grown to purity ALWAYS\n';
+      s+='  reports 1.0000 on training. It is not evidence of\n';
+      s+='  anything \u2014 it is a restatement of the stopping rule.\n\n';
+      s+='  Only held-out data can tell you whether the tree learned\n';
+      s+='  something or memorised something.\n';
+    }
+    out.textContent=s;
+  }
+  mkbtn(bar,'grow',()=>{if(lvl<2)lvl++;api.redraw();render();});
+  mkbtn(bar,'grow to purity',()=>{lvl=2;api.redraw();render();});
+  mkbtn(bar,'reset',()=>{lvl=0;api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-prune');if(!host)return;
+  const c=cv('prune',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, sq=1, ov=1, rt=1;
+  const ALL=[[1,1,1],[1,0,1],[0,1,1],[0,0,1],[0,0,0]];
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=70,x1=w-40,y0=26,y1=168;
+    const ns=ALL.map(q=>nodesOf(q[0],q[1],q[2]));
+    const X=n=>x1-(n-1)/(8-1)*(x1-x0), Y=a=>y1-(a-0.2)/0.85*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    [[0.25,'0.25'],[0.5,'0.50'],[0.75,'0.75'],[1.0,'1.00']].forEach(q=>{
+      g.strokeStyle='#1b2740';g.lineWidth=0.8;
+      g.beginPath();g.moveTo(x0,Y(q[0]));g.lineTo(x1,Y(q[0]));g.stroke();
+      g.fillStyle=DIM;g.font='7.8px system-ui';g.textAlign='right';
+      g.fillText(q[1],x0-5,Y(q[0])+3);});
+    const pts=ALL.map(q=>({n:nodesOf(q[0],q[1],q[2]),
+      tr:accOf(TRAIN,q[0],q[1],q[2]), va:accOf(VALID,q[0],q[1],q[2])}))
+      .sort((a,b)=>b.n-a.n);
+    [['tr',BLU],['va',GRN]].forEach(q=>{
+      g.beginPath();
+      pts.forEach((p,i)=>{const px=X(p.n),py=Y(p[q[0]]);
+        if(i===0)g.moveTo(px,py);else g.lineTo(px,py);});
+      g.strokeStyle=q[1];g.lineWidth=2.4;g.stroke();
+      pts.forEach(p=>{g.fillStyle=q[1];
+        g.beginPath();g.arc(X(p.n),Y(p[q[0]]),4,0,7);g.fill();});
+    });
+    /* where you are now */
+    const nn=nodesOf(sq,ov,rt), tr=accOf(TRAIN,sq,ov,rt), va=accOf(VALID,sq,ov,rt);
+    g.strokeStyle=AMB;g.lineWidth=2;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(X(nn),y0);g.lineTo(X(nn),y1);g.stroke();g.setLineDash([]);
+    g.fillStyle=AMB;g.font='bold 9.4px system-ui';g.textAlign='center';
+    g.fillText('you are here: '+nn+' nodes',X(nn),y0-8);
+    g.fillStyle=BLU;g.font='8.4px system-ui';g.textAlign='left';
+    g.fillText('training',x1-56,Y(1.0)+2);
+    g.fillStyle=GRN;g.fillText('validation',x1-56,Y(0.5)-6);
+    g.fillStyle=DIM;g.font='8.4px system-ui';g.textAlign='center';
+    g.fillText('nodes in the tree  (8 on the left, 1 on the right)',(x0+x1)/2,y1+15);
+    /* the toggles */
+    g.textAlign='center';
+    const T=[['the Size test under Square',sq,150],
+             ['the Colour test under Oval',ov,330],
+             ['the Shape split at the root',rt,510]];
+    T.forEach(q=>{
+      const col=q[1]?GRN:PINK;
+      g.fillStyle=col;g.globalAlpha=0.16;
+      g.beginPath();g.roundRect(q[2]-86,196,172,34,6);g.fill();g.globalAlpha=1;
+      g.strokeStyle=col;g.lineWidth=1.5;
+      g.beginPath();g.roundRect(q[2]-86,196,172,34,6);g.stroke();
+      g.fillStyle=col;g.font='bold 9.4px system-ui';
+      g.fillText(q[1]?'KEPT':'PRUNED',q[2],211);
+      g.fillStyle=DIM;g.font='7.8px system-ui';
+      g.fillText(q[0],q[2],224);
+    });
+    g.fillStyle=(Math.abs(va-0.5)<1e-9&&nn<8)?GRN:DIM;
+    g.font='bold 9.6px system-ui';
+    g.fillText(nn<8&&Math.abs(va-0.5)<1e-9
+      ? nn+' nodes instead of 8, and validation has not moved'
+      : nn===8 ? 'the full tree \u2014 prune something'
+      : 'validation '+f(va,4), w/2, h-10);
+  });
+  function render(){
+    const nn=nodesOf(sq,ov,rt), tr=accOf(TRAIN,sq,ov,rt), va=accOf(VALID,sq,ov,rt);
+    let s='POST-PRUNING: COLLAPSE A SUBTREE INTO ITS MAJORITY LEAF\n\n';
+    s+='  Size test     '+(sq?'KEPT  ':'PRUNED')+'\n';
+    s+='  Colour test   '+(ov?'KEPT  ':'PRUNED')+'\n';
+    s+='  Shape root    '+(rt?'KEPT  ':'PRUNED')+'\n\n';
+    s+='  '+nn+' node'+(nn===1?'':'s')+'   training '+f(tr,4)+'   validation '+f(va,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  EVERY PRUNING OF THIS TREE\n\n';
+    s+='    tree                      nodes    train    valid\n';
+    const NM=['full tree','drop the Colour test','drop the Size test',
+              'drop both','collapse the root too'];
+    ALL.forEach((q,i)=>{
+      const here=(q[0]===sq&&q[1]===ov&&q[2]===rt);
+      s+='   '+(here?'>':' ')+' '+pad(NM[i],24)+rpad(nodesOf(q[0],q[1],q[2]),6)+
+         rpad(f(accOf(TRAIN,q[0],q[1],q[2]),4),9)+
+         rpad(f(accOf(VALID,q[0],q[1],q[2]),4),9)+'\n';});
+    s+='\n  Read the VALIDATION column. It is completely flat from\n';
+    s+='  eight nodes down to four. Halving the tree costs nothing\n';
+    s+='  at all on held-out data.\n\n';
+    s+='  Read the TRAINING column over the same range: 1.0000 to\n';
+    s+='  0.7778. Those four nodes were buying twenty-two points of\n';
+    s+='  training accuracy and zero points of the only accuracy\n';
+    s+='  that matters.\n\n';
+    if(!rt){
+      s+='  *** AND NOW YOU HAVE COLLAPSED THE ROOT ***\n\n';
+      s+='  Validation finally falls, to '+f(va,4)+'. Shape was doing real\n';
+      s+='  work; everything below it was decoration. That is the\n';
+      s+='  line post-pruning would refuse to cross.\n';
+    } else if(nn===4){
+      s+='  You are at four nodes with the same validation accuracy\n';
+      s+='  as the full tree. THIS is what post-pruning returns, and\n';
+      s+='  the argument for taking it is simple: two models, equal\n';
+      s+='  performance on held-out data, one of them half the size.\n';
+      s+='  Take the smaller. It is faster, it is readable, and it\n';
+      s+='  has fewer places to be wrong on data neither of you has\n';
+      s+='  seen yet.\n';
+    } else {
+      s+='  Keep pruning. Collapse both tests and see where it ends.\n';
+    }
+    out.textContent=s;
+  }
+  mkbtn(bar,'toggle the Size test',()=>{sq=1-sq;api.redraw();render();});
+  mkbtn(bar,'toggle the Colour test',()=>{ov=1-ov;api.redraw();render();});
+  mkbtn(bar,'toggle the root',()=>{rt=1-rt;api.redraw();render();});
+  mkbtn(bar,'reset to the full tree',()=>{sq=ov=rt=1;api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ceil');if(!host)return;
+  const c=cv('ceil',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, row=-1;
+  function diag(v){
+    const same=TRAIN.filter(t=>t[0]===v[0]&&t[1]===v[1]&&t[2]===v[2]);
+    if(same.length&&same[0][3]!==v[3])
+      return {kind:'contradict',why:'the IDENTICAL row is in training, labelled '+same[0][3],
+              reach:false};
+    if(same.length) return {kind:'agree',why:'the identical row is in training, same label',
+                            reach:true};
+    const sh=TRAIN.filter(t=>t[0]===v[0]);
+    const labs=[...new Set(sh.map(t=>t[3]))];
+    if(labs.length===1&&labs[0]!==v[3])
+      return {kind:'pure',why:'every training row with Shape='+v[0]+' is '+labs[0],
+              reach:false};
+    return {kind:'ok',why:'unseen combination, but reachable',reach:true};
+  }
+  const D=VALID.map(diag);
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='left';
+    g.fillStyle=INK;g.font='bold 10px system-ui';
+    g.fillText('the four validation rows',34,24);
+    VALID.forEach((v,i)=>{
+      const y=46+i*42, d=D[i];
+      const col=d.reach?GRN:PINK;
+      const on=(row===i||row<0);
+      g.globalAlpha=on?1:0.3;
+      g.fillStyle=col;g.globalAlpha=(on?0.14:0.05);
+      g.beginPath();g.roundRect(30,y-15,w-60,34,6);g.fill();g.globalAlpha=on?1:0.3;
+      g.strokeStyle=col;g.lineWidth=row===i?2.2:1.2;
+      g.beginPath();g.roundRect(30,y-15,w-60,34,6);g.stroke();
+      g.fillStyle=INK;g.font='9.6px system-ui';
+      g.fillText(v[0]+', '+v[1]+', '+v[2],42,y-1);
+      g.fillStyle=col;g.font='bold 9.4px system-ui';
+      g.fillText(v[3],190,y-1);
+      g.fillStyle=col;g.font='bold 8.8px system-ui';
+      g.fillText(d.reach?'REACHABLE':'UNREACHABLE',250,y-1);
+      g.fillStyle=DIM;g.font='7.8px system-ui';
+      g.fillText(d.why,42,y+12);
+      g.globalAlpha=1;
+    });
+    const reach=D.filter(d=>d.reach).length;
+    g.textAlign='center';
+    g.fillStyle=AMB;g.font='bold 11px system-ui';
+    g.fillText('at most '+reach+' of 4 can ever be right \u2014 a ceiling of '+
+               f(reach/4,4),w/2,h-26);
+    g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('and every pruning of the tree reaches exactly that',w/2,h-10);
+  });
+  function render(){
+    let s='WHY VALIDATION ACCURACY WILL NOT MOVE\n\n';
+    s+='  It would be easy to read the last demo as "pruning did not\n';
+    s+='  help". Look at the four validation rows against training.\n\n';
+    VALID.forEach((v,i)=>{
+      const d=D[i];
+      s+='  '+(row===i?'> ':'  ')+pad(v[0]+', '+v[1]+', '+v[2],28)+pad(v[3],8)+
+         (d.reach?'reachable':'UNREACHABLE')+'\n';
+      s+='      '+d.why+'\n';
+    });
+    const reach=D.filter(d=>d.reach).length;
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='  ROW 4 IS NOISE. (Oval, Green, Small) is labelled Allow in\n';
+    s+='  validation. The IDENTICAL row sits in the training set\n';
+    s+='  labelled Reject. Any tree that fits the training row must\n';
+    s+='  get the validation row wrong. There is no model \u2014 not a\n';
+    s+='  tree, not anything \u2014 that gets both right. It is\n';
+    s+='  unlearnable, and it is exactly the kind of row that a tree\n';
+    s+='  grown to purity contorts itself to accommodate.\n\n';
+    s+='  ROW 2 IS UNREACHABLE for a different reason. Both training\n';
+    s+='  rows with Shape=Round are Reject, so Round is a pure Reject\n';
+    s+='  branch. Every tree that splits on Shape predicts Reject\n';
+    s+='  here, whatever it does further down.\n\n';
+    s+='  SO THE CEILING IS '+reach+'/4 = '+f(reach/4,4)+'.\n\n';
+    s+='  Pruning did not fail. It HIT THE CEILING with half the\n';
+    s+='  tree, which is a much better outcome than the flat line\n';
+    s+='  first suggests.\n\n';
+    s+='  And that is the whole argument for pruning. Two models,\n';
+    s+='  identical performance on held-out data, one of them half\n';
+    s+='  the size: take the smaller one. Fewer places to be wrong\n';
+    s+='  on data neither of you has seen yet.\n\n';
+    s+='  ONE HONEST CAVEAT. Four validation rows is far too few.\n';
+    s+='  The accuracies come in steps of 0.25 \u2014 the difference\n';
+    s+='  between 0.50 and 0.75 is a single row. Nothing here\n';
+    s+='  deserves much confidence, and saying so is part of\n';
+    s+='  reporting it. M13 shows you what to do when data is this\n';
+    s+='  scarce: cross-validation.\n';
+    out.textContent=s;
+  }
+  VALID.forEach((v,i)=>mkbtn(bar,'row '+(i+1),()=>{row=i;api.redraw();render();}));
+  mkbtn(bar,'show all four',()=>{row=-1;api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-gini');if(!host)return;
+  const c=cv('gini',{w:640,h:270});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getY=makeSlider(host,{id:'gi-y',label:'how many Allow (out of 10)',
+    min:0,max:10,step:1,value:3},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const Y=getY(), N=10-Y;
+    g.clearRect(0,0,w,h);
+    const x0=46,x1=330,y0=24,y1=168;
+    const X=p=>x0+p*(x1-x0), YY=v=>y1-v/1.05*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    [[1.0,'1.0',BLU],[0.5,'0.5',VIO]].forEach(q=>{
+      g.strokeStyle='#1b2740';g.lineWidth=0.8;g.setLineDash([2,3]);
+      g.beginPath();g.moveTo(x0,YY(q[0]));g.lineTo(x1,YY(q[0]));g.stroke();
+      g.setLineDash([]);
+      g.fillStyle=q[2];g.font='7.6px system-ui';g.textAlign='right';
+      g.fillText(q[1],x0-4,YY(q[0])+3);});
+    [[p=>H(p*100,(1-p)*100),BLU,2.5],
+     [p=>GINI(p*100,(1-p)*100),VIO,2.5]].forEach(q=>{
+      g.beginPath();
+      for(let i=0;i<=300;i++){const p=i/300, px=X(p),py=YY(q[0](p));
+        if(i===0)g.moveTo(px,py);else g.lineTo(px,py);}
+      g.strokeStyle=q[1];g.lineWidth=q[2];g.stroke();});
+    const p=Y/10, he=H(Y,N), gv=GINI(Y,N);
+    [[he,BLU],[gv,VIO]].forEach(q=>{
+      g.fillStyle=q[1];g.beginPath();g.arc(X(p),YY(q[0]),5,0,7);g.fill();
+      g.textAlign='center';g.font='bold 9px system-ui';
+      g.fillText(f(q[0],4),X(p),YY(q[0])-9);});
+    g.textAlign='left';
+    g.fillStyle=BLU;g.font='bold 8.6px system-ui';g.fillText('entropy',x1-54,YY(0.96));
+    g.fillStyle=VIO;g.fillText('Gini',x1-54,YY(0.44));
+    g.fillStyle=DIM;g.font='8.4px system-ui';g.textAlign='center';
+    g.fillText('fraction Allow \u2192',(x0+x1)/2,y1+15);
+    /* the HomeOwner worked split */
+    const bx=375;
+    g.textAlign='left';g.fillStyle=INK;g.font='bold 9.6px system-ui';
+    g.fillText('the deck\u2019s HomeOwner split',bx,y0+4);
+    const P=GINI(3,7), N1=GINI(0,3), N2=GINI(3,4), W=0.3*N1+0.7*N2;
+    const rows=[['parent  3/7',P,AMB],['Yes  0/3',N1,GRN],['No  3/4',N2,PINK],
+                ['weighted',W,VIO],['GAIN',P-W,INK]];
+    rows.forEach((q,i)=>{
+      const yy=y0+30+i*26;
+      g.fillStyle=DIM;g.font='8.6px system-ui';g.fillText(q[0],bx,yy);
+      const bw=130;
+      g.fillStyle='#16203a';g.fillRect(bx+72,yy-8,bw,11);
+      g.fillStyle=q[2];g.globalAlpha=0.78;
+      g.fillRect(bx+72,yy-8,bw*Math.min(1,q[1]/0.5),11);g.globalAlpha=1;
+      g.fillStyle=q[2];g.font=i===4?'bold 9.6px system-ui':'9px system-ui';
+      g.fillText(f(q[1],4),bx+210,yy);
+      if(i===1){g.fillStyle=GRN;g.font='7.6px system-ui';
+        g.fillText('pure',bx+256,yy);}
+    });
+    g.fillStyle=DIM;g.font='7.8px system-ui';
+    g.fillText('deck says 0.077',bx+72,y0+30+4*26+14);
+    /* which attribute each measure picks */
+    g.textAlign='center';
+    const eb=[0,1,2].reduce((a,b)=>ogain(TRAIN,b)>ogain(TRAIN,a)?b:a);
+    const gb=[0,1,2].reduce((a,b)=>ogini(TRAIN,b)>ogini(TRAIN,a)?b:a);
+    g.fillStyle=eb===gb?GRN:PINK;g.font='bold 9.6px system-ui';
+    g.fillText(eb===gb
+      ? 'on the pruning example both measures pick '+OC[eb]+
+        ' \u2014 which is the usual outcome'
+      : 'they disagree!', w/2, h-32);
+    g.fillStyle=DIM;g.font='8.2px system-ui';
+    g.fillText('entropy gains  '+OC.map((n,i)=>n+' '+f(ogain(TRAIN,i),3)).join('   '),
+               w/2,h-18);
+    g.fillText('Gini gains     '+OC.map((n,i)=>n+' '+f(ogini(TRAIN,i),3)).join('   '),
+               w/2,h-6);
+  });
+  function render(){
+    const Y=getY(), N=10-Y;
+    let s='GINI: ENTROPY\u2019S CHEAPER TWIN\n\n';
+    s+='  '+Y+' Allow, '+N+' Reject\n\n';
+    s+='  entropy  = '+f(H(Y,N),4)+'      (max 1.0 for two classes)\n';
+    s+='  Gini     = '+f(GINI(Y,N),4)+'      (max 0.5)\n\n';
+    s+='  Gini = 1 - '+f(Y/10,2)+'\u00b2 - '+f(N/10,2)+'\u00b2 = '+f(GINI(Y,N),4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHAT GINI MEANS. The sum of p(c)\u00b2 is the probability that\n';
+    s+='  two items drawn at random have the SAME class. So Gini is\n';
+    s+='  the probability they DIFFER \u2014 another perfectly reasonable\n';
+    s+='  reading of "how mixed is this set".\n\n';
+    s+='  DOES THE CHOICE MATTER? Almost never. Drag the slider and\n';
+    s+='  watch the two curves: same shape, same zeros, same peak\n';
+    s+='  position. On the overwhelming majority of splits they pick\n';
+    s+='  the same winner, and where they disagree the two\n';
+    s+='  candidates were close to begin with.\n\n';
+    s+='  On the pruning example from this unit, scored both ways:\n\n';
+    OC.forEach((n,i)=>{s+='    '+pad(n,8)+' entropy gain '+f(ogain(TRAIN,i),4)+
+      '    Gini gain '+f(ogini(TRAIN,i),4)+'\n';});
+    const eb=[0,1,2].reduce((a,b)=>ogain(TRAIN,b)>ogain(TRAIN,a)?b:a);
+    const gb=[0,1,2].reduce((a,b)=>ogini(TRAIN,b)>ogini(TRAIN,a)?b:a);
+    s+='\n    entropy picks '+OC[eb]+'.   Gini picks '+OC[gb]+'.\n';
+    s+='    '+(eb===gb?'Same answer.':'They disagree here.')+'\n\n';
+    s+='  Gini is marginally cheaper \u2014 squaring beats taking a\n';
+    s+='  logarithm \u2014 which is why CART and most libraries default\n';
+    s+='  to it. If an exam asks which is better, the honest answer\n';
+    s+='  is NEITHER, and the choice is not where tree performance\n';
+    s+='  comes from. Depth, pruning and the data matter enormously.\n';
+    s+='  The impurity measure barely registers.\n\n';
+    s+='  ONE THING TO KEEP STRAIGHT: the ranges differ. Entropy\n';
+    s+='  maxes at 1 for two classes, Gini at 0.5. Never compare a\n';
+    s+='  Gini number to an entropy number.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ratio');if(!host)return;
+  const c=cv('ratio',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, pick='Customer ID';
+  const NAMES=Object.keys(CUST);
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const R=NAMES.map(n=>[n,gr(CUST[n])]);
+    const x0=160, bw=300;
+    g.textAlign='left';
+    R.forEach((q,i)=>{
+      const y=36+i*74, sel=q[0]===pick;
+      g.fillStyle=sel?AMB:INK;g.font=sel?'bold 10px system-ui':'9.6px system-ui';
+      g.fillText(q[0],28,y+4);
+      g.fillStyle=DIM;g.font='7.8px system-ui';
+      g.fillText(CUST[q[0]].length+' branches',28,y+16);
+      [['gain',q[1].g,PINK,1.0,0],
+       ['split info',q[1].si,DIM,4.4,20],
+       ['RATIO',q[1].r,GRN,1.0,40]].forEach(b=>{
+        const yy=y-6+b[4];
+        g.fillStyle='#16203a';g.fillRect(x0,yy-7,bw,10);
+        g.fillStyle=b[2];g.globalAlpha=sel?0.85:0.42;
+        g.fillRect(x0,yy-7,bw*Math.min(1,b[1]/b[3]),10);g.globalAlpha=1;
+        g.fillStyle=b[2];g.font=b[0]==='RATIO'?'bold 8.8px system-ui':'8.2px system-ui';
+        g.fillText(b[0],x0-58,yy+1);
+        g.fillStyle=sel?INK:DIM;g.font='bold 8.8px system-ui';
+        g.fillText(f(b[1],4),x0+bw+8,yy+1);
+      });
+      if(sel){g.strokeStyle=AMB;g.lineWidth=1.3;g.globalAlpha=0.5;
+        g.beginPath();g.roundRect(20,y-18,w-40,66,5);g.stroke();g.globalAlpha=1;}
+    });
+    const byG=R.reduce((a,b)=>b[1].g>a[1].g?b:a);
+    const byR=R.reduce((a,b)=>b[1].r>a[1].r?b:a);
+    g.textAlign='center';
+    g.fillStyle=PINK;g.font='bold 9.6px system-ui';
+    g.fillText('information gain picks  '+byG[0],w/2-130,h-14);
+    g.fillStyle=GRN;
+    g.fillText('gain ratio picks  '+byR[0],w/2+150,h-14);
+  });
+  function render(){
+    const R=NAMES.map(n=>[n,gr(CUST[n])]);
+    const S=gr(CUST[pick]);
+    let s='GAIN RATIO: DIVIDING OUT THE CHOPPING\n\n';
+    s+='  20 customers, 10 in each class, so H(S) = '+f(H(10,10),4)+'\n\n';
+    s+='  '+pick.toUpperCase()+'  \u2014  '+CUST[pick].length+' branches\n\n';
+    if(pick!=='Customer ID'){
+      CUST[pick].forEach((b,i)=>{
+        s+='    branch '+(i+1)+':  '+b[0]+' / '+b[1]+'   ('+(b[0]+b[1])+
+           ' rows)   H = '+f(H(b[0],b[1]),4)+'\n';});
+    } else {
+      s+='    20 branches, one row each. Every one trivially pure.\n';
+    }
+    s+='\n    gain              = '+f(S.g,4)+'\n';
+    s+='    split information = '+f(S.si,4)+'\n';
+    s+='    GAIN RATIO        = '+f(S.g,4)+' / '+f(S.si,4)+' = '+f(S.r,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  ALL THREE\n\n';
+    s+='    attribute      branches    gain   splitinfo    RATIO\n';
+    R.forEach(q=>{
+      s+='    '+pad(q[0],15)+rpad(CUST[q[0]].length,8)+rpad(f(q[1].g,4),8)+
+         rpad(f(q[1].si,4),12)+rpad(f(q[1].r,4),9)+'\n';});
+    const byG=R.reduce((a,b)=>b[1].g>a[1].g?b:a);
+    const byR=R.reduce((a,b)=>b[1].r>a[1].r?b:a);
+    s+='\n    by gain:        '+byG[0]+'\n';
+    s+='    by gain ratio:  '+byR[0]+'\n\n';
+    if(pick==='Customer ID'){
+      s+='  *** THE WHOLE ARGUMENT, IN ONE ROW ***\n\n';
+      s+='  Customer ID scores the MAXIMUM POSSIBLE GAIN, 1.0000.\n';
+      s+='  Not because it separates the classes \u2014 because all 20 of\n';
+      s+='  its branches hold one row and a one-row branch is\n';
+      s+='  automatically pure.\n\n';
+      s+='  It is also completely worthless. A new customer has a new\n';
+      s+='  ID and falls down no branch at all.\n\n';
+      s+='  Split information catches exactly this. Twenty equal\n';
+      s+='  branches gives log\u2082 20 = '+f(Math.log2(20),4)+', and dividing by that\n';
+      s+='  drops Customer ID to '+f(S.r,4)+' \u2014 behind Car Type\u2019s '+f(gr(CUST['Car Type']).r,4)+'.\n\n';
+      s+='  THE VERDICT REVERSES. That is the deck\u2019s stated\n';
+      s+='  inference, and now you can see exactly where it comes\n';
+      s+='  from.\n';
+    } else if(pick==='Gender'){
+      s+='  Gender splits into two even halves, so its split\n';
+      s+='  information is exactly 1.0000 and its gain ratio EQUALS\n';
+      s+='  its gain. No penalty at all.\n\n';
+      s+='  That is the baseline: an even two-way split is what gain\n';
+      s+='  ratio treats as "normal". Everything finer gets divided\n';
+      s+='  down from there.\n\n';
+      s+='  (Gender is also simply a bad attribute here \u2014 gain '+f(S.g,4)+'.\n';
+      s+='  Gain ratio does not rescue it, and should not.)\n';
+    } else {
+      s+='  Car Type is the attribute gain ratio actually wants: a\n';
+      s+='  real split (gain '+f(S.g,4)+', with one perfectly pure Sports\n';
+      s+='  branch) across only three branches, so the penalty is a\n';
+      s+='  modest '+f(S.si,4)+'.\n\n';
+      s+='  Its ratio of '+f(S.r,4)+' beats Customer ID\u2019s '+f(gr(CUST['Customer ID']).r,4)+
+         ' even though\n  Customer ID has nearly twice its raw gain.\n';
+    }
+    s+='\n  REMEMBER WHAT SPLIT INFORMATION IS. It is the ENTROPY\n';
+    s+='  FORMULA applied to the branch SIZES instead of the class\n';
+    s+='  labels. It never looks at the classes at all. It asks one\n';
+    s+='  question: how evenly does this split scatter the rows?\n';
+    out.textContent=s;
+  }
+  NAMES.forEach(n=>mkbtn(bar,n,()=>{pick=n;api.redraw();render();}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mdl');if(!host)return;
+  const c=cv('mdl',{w:640,h:270});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null;
+  const getN=makeSlider(host,{id:'md-n',label:'bits to describe one NODE',
+    min:0.5,max:8,step:0.005,value:Math.log2(3)+1},()=>{if(api)api.redraw();});
+  const getE=makeSlider(host,{id:'md-e',label:'bits to describe one ERROR',
+    min:0.5,max:8,step:0.005,value:Math.log2(9)+1},()=>{if(api)api.redraw();});
+  const TREES=[[1,1,1],[1,0,1],[0,0,1],[0,0,0]].map(q=>({
+    n:nodesOf(q[0],q[1],q[2]), e:errsOf(q[0],q[1],q[2]),
+    va:accOf(VALID,q[0],q[1],q[2])}));
+  function totals(){
+    const bn=getN(), be=getE();
+    return TREES.map(t=>({...t, lm:t.n*bn, ld:t.e*be, tot:t.n*bn+t.e*be}));
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const T=totals();
+    const best=T.reduce((a,b)=>b.tot<a.tot?b:a);
+    const mx=Math.max.apply(null,T.map(t=>t.tot))*1.25;
+    g.clearRect(0,0,w,h);
+    const x0=58,x1=w-150,y0=26,y1=h-52;
+    const X=n=>x1-(n-1)/7*(x1-x0), Y=v=>y1-(v/mx)*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    [['lm',BLU,'model'],['ld',PINK,'errors'],['tot',GRN,'TOTAL']].forEach(q=>{
+      g.beginPath();
+      T.forEach((t,i)=>{const px=X(t.n),py=Y(t[q[0]]);
+        if(i===0)g.moveTo(px,py);else g.lineTo(px,py);});
+      g.strokeStyle=q[1];g.lineWidth=q[0]==='tot'?2.8:1.9;g.stroke();
+      T.forEach(t=>{g.fillStyle=q[1];
+        g.beginPath();g.arc(X(t.n),Y(t[q[0]]),q[0]==='tot'?4.5:3.4,0,7);g.fill();});
+    });
+    g.strokeStyle=GRN;g.lineWidth=2.4;
+    g.beginPath();g.arc(X(best.n),Y(best.tot),11,0,7);g.stroke();
+    g.fillStyle=GRN;g.textAlign='center';g.font='bold 9.6px system-ui';
+    g.fillText('minimum',X(best.n),Y(best.tot)-18);
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('nodes in the tree  (8 left, 1 right)',(x0+x1)/2,y1+16);
+    T.forEach(t=>{g.fillStyle=DIM;g.font='7.8px system-ui';
+      g.fillText(t.n,X(t.n),y1+30);});
+    g.textAlign='left';
+    g.fillStyle=BLU;g.font='8.4px system-ui';g.fillText('model',x1+6,Y(T[0].lm));
+    g.fillStyle=PINK;g.fillText('errors',x1+6,Y(T[3].ld));
+    g.fillStyle=GRN;g.font='bold 8.6px system-ui';g.fillText('TOTAL',x1+6,Y(best.tot));
+    /* the verdict strip */
+    const good=best.n===4;
+    g.textAlign='center';
+    g.fillStyle=good?GRN:PINK;g.font='bold 9.8px system-ui';
+    g.fillText(good
+      ? 'MDL picks the 4-node tree \u2014 the same one pruning chose'
+      : 'MDL now picks the '+best.n+'-node tree, which scores '+f(best.va,2)+' on validation',
+      w/2,h-8);
+  });
+  function render(){
+    const T=totals(), bn=getN(), be=getE();
+    const best=T.reduce((a,b)=>b.tot<a.tot?b:a);
+    let s='MINIMUM DESCRIPTION LENGTH\n\n';
+    s+='  minimise   L(h) + L(D | h)\n';
+    s+='             the model   its mistakes\n\n';
+    s+='  your price list:  '+f(bn,3)+' bits a node, '+f(be,3)+' bits an error\n\n';
+    s+='    nodes  errors      L(h)    L(D|h)     TOTAL    (valid)\n';
+    T.forEach(t=>{
+      s+='   '+(t===best?'>':' ')+rpad(t.n,5)+rpad(t.e,8)+rpad(f(t.lm,2),10)+
+         rpad(f(t.ld,2),10)+rpad(f(t.tot,2),10)+rpad(f(t.va,2),10)+'\n';});
+    s+='\n  minimum: the '+best.n+'-node tree at '+f(best.tot,2)+' bits\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE TWO TERMS PULL OPPOSITE WAYS, and that is the point.\n';
+    s+='  A bigger tree fits the training data better, so L(D|h)\n';
+    s+='  falls. A bigger tree costs more to write down, so L(h)\n';
+    s+='  rises. The sum has a minimum somewhere in between.\n\n';
+    if(best.n===4){
+      s+='  *** AND IT LANDS ON THE 4-NODE TREE ***\n\n';
+      s+='  The same tree post-pruning selected \u2014 arrived at WITHOUT\n';
+      s+='  EVER LOOKING AT THE VALIDATION SET.\n\n';
+      s+='  That agreement is why MDL is worth knowing. Pruning and\n';
+      s+='  MDL are two routes to the same place: one measures a\n';
+      s+='  tree on held-out data, the other on how compactly it can\n';
+      s+='  be written down. When a dataset is too small to spare a\n';
+      s+='  validation set, MDL still gives you a principled choice.\n\n';
+      s+='  The default price list here is not arbitrary. Describing\n';
+      s+='  a node means naming which of 3 attributes it tests,\n';
+      s+='  log\u2082 3 = '+f(Math.log2(3),3)+', plus about a bit of structure. Describing\n';
+      s+='  an error means saying which of 9 training rows is wrong,\n';
+      s+='  log\u2082 9 = '+f(Math.log2(9),3)+', plus a bit for the corrected label.\n\n';
+      s+='  NOW DRAG THE SLIDERS AND WATCH WHAT HAPPENS.\n';
+    } else {
+      s+='  *** YOU HAVE MOVED THE ANSWER ***\n\n';
+      s+='  At '+f(bn,2)+' bits a node and '+f(be,2)+' bits an error, MDL now\n';
+      s+='  prefers the '+best.n+'-node tree.\n\n';
+      if(best.n===1){
+        s+='  And that tree scores '+f(best.va,4)+' on validation \u2014 the WORST\n';
+        s+='  of the four. Cheap nodes relative to errors, or rather\n';
+        s+='  expensive errors, and MDL happily collapses the tree to\n';
+        s+='  a single leaf.\n\n';
+      } else if(best.n===8){
+        s+='  That is the fully grown tree, the one that memorised the\n';
+        s+='  training set. Make nodes cheap enough and MDL stops\n';
+        s+='  penalising complexity at all.\n\n';
+      }
+      s+='  THIS IS THE HONEST LESSON. The price list was a MODELLING\n';
+      s+='  CHOICE, and it decided the answer.\n\n';
+    }
+    s+='  So MDL does not hand you an objective verdict. It converts\n';
+    s+='  "how complex should my model be?" into "what are the\n';
+    s+='  relative costs of complexity and error?" \u2014 a better\n';
+    s+='  question, sharper and answerable from the problem, but\n';
+    s+='  still a question YOU have to answer.\n\n';
+    s+='  Say that if you are asked to evaluate MDL. The principle\n';
+    s+='  is sound, and the honesty about its free parameter is part\n';
+    s+='  of understanding it.\n';
+    out.textContent=s;
+  }
+  mkbtn(bar,'the principled price list',()=>{
+    const a=document.querySelector('#md-n'), b=document.querySelector('#md-e');
+    a.value=Math.log2(3)+1;a.dispatchEvent(new Event('input'));
+    b.value=Math.log2(9)+1;b.dispatchEvent(new Event('input'));});
+  mkbtn(bar,'make errors cheap \u2192 a big tree',()=>{
+    const a=document.querySelector('#md-n'), b=document.querySelector('#md-e');
+    a.value=0.5;a.dispatchEvent(new Event('input'));
+    b.value=8;b.dispatchEvent(new Event('input'));});
+  mkbtn(bar,'make nodes dear \u2192 one leaf',()=>{
+    const a=document.querySelector('#md-n'), b=document.querySelector('#md-e');
+    a.value=8;a.dispatchEvent(new Event('input'));
+    b.value=1.5;b.dispatchEvent(new Event('input'));});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

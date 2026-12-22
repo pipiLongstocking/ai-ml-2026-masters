@@ -1,0 +1,2675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D8 — Temporal-Difference Learning · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>DRL &middot; Unit D8<small>Temporal-Difference Learning</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#intro" class="toc-link">01 &middot; Sampling and bootstrapping</a>
+  <a href="#target" class="toc-link">02 &middot; Three targets</a>
+  <a href="#error" class="toc-link">03 &middot; The TD error</a>
+  <a href="#propagate" class="toc-link">04 &middot; How news travels</a>
+  <a href="#identity" class="toc-link">05 &middot; MC error = sum of TD errors</a>
+  <a href="#walk" class="toc-link">06 &middot; The random walk</a>
+  <a href="#stepsize" class="toc-link">07 &middot; What a step size costs</a>
+  <a href="#batch" class="toc-link">08 &middot; Certainty equivalence</a>
+  <a href="#control" class="toc-link">09 &middot; Three control methods</a>
+  <a href="#cliff" class="toc-link">10 &middot; The cliff</a>
+  <a href="#maxbias" class="toc-link">11 &middot; Maximization bias</a>
+</nav>
+</aside>
+
+<main>
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">DRL Companion &middot; Unit D8 &middot; Interactive Edition</div>
+  <h1>Temporal-Difference Learning:<br>Learning From One Step</h1>
+  <p class="lead">Monte Carlo methods need a <em>complete</em> episode before a single number changes. Dynamic programming does not wait, but it needs a full model — every transition probability written down in advance. <strong>TD takes sampling from one and bootstrapping from the other, and pays for neither.</strong></p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="260" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> DP &mdash; wide backup, needs the model</span>
+      <span><i style="background:var(--green)"></i> MC &mdash; deep backup, needs the episode</span>
+      <span><i style="background:var(--amber)"></i> TD &mdash; one transition, and its own estimate</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">The TD error and what it is really the error <em>of</em>. How a terminal reward propagates one state per visit. The exact identity linking Monte Carlo's error to a sum of TD errors. Why the best step size depends on when you look. What batch TD converges to on a fixed dataset. Sarsa, Q-learning, Expected Sarsa — and why maximizing noisy estimates over-estimates.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Every lab opens on a number from the notes, so the first thing on screen is the exam's own answer. Then move a dial and watch which claim survives. The readouts give the arithmetic, not just the result — and where a claim is measured rather than asserted, the measurement is printed.</p></div>
+    <div class="card"><h4>The one-line summary</h4><p class="muted" style="font-size:14px">Observe one transition. Build a target from the reward you just got plus what you currently believe about where you landed. Move a fraction of the way toward it. Repeat.</p></div>
+  </div>
+  <div class="note"><b>Driving home.</b> You estimate forty minutes. Ten minutes in you hit a jam that was not there yesterday. <em>Monte Carlo</em> says: wait until you arrive, see that it took fifty-five, revise then. <em>TD</em> says: your estimate of the <em>remaining</em> journey just went from thirty minutes to forty-five — revise the whole thing <strong>now</strong>, from the jam alone. You do not need to arrive to know that something changed.</div>
+  <div class="warn"><b>What bootstrapping costs.</b> TD corrects toward a target built out of another estimate, which early in learning may be badly wrong. It is chasing a moving, imperfect goal. The remarkable fact — and the content of chapter 03 — is that this still converges.</div>
+ </div>
+</section>
+
+<section id="target">
+ <div class="wrap">
+  <div class="kicker">02 &middot; One difference, three families</div>
+  <h2>Three Targets</h2>
+  <p class="lead">Every method in this course updates an estimate toward a <em>target</em>. The families differ in nothing else.</p>
+  <p style="text-align:center">\[ \text{DP: } \mathbb{E}_\pi\!\left[R_{t+1}+\gamma V(S_{t+1})\right] \qquad \text{MC: } G_t \qquad \text{TD(0): } R_{t+1}+\gamma V(S_{t+1}) \]</p>
+  <p>Read them against two questions. <strong>Does it sample, or take an expectation?</strong> DP takes an expectation over every successor, which needs \(p(s',r|s,a)\). MC and TD sample the one successor that actually happened. <strong>Does it bootstrap?</strong> DP and TD both lean on a current estimate of what comes next; MC waits for the real thing.</p>
+  <p>TD is the only one in the bottom-left of that table: <strong>sample-based and bootstrapping at once.</strong></p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; build the three targets on one transition</h4>
+    <p class="muted">The same observed step, scored three ways. Change what the agent believes about the next state and watch which targets move.</p>
+    <div id="tgCtl" class="ctlrow"></div>
+    <div id="tgBtns" class="btnrow"></div>
+    <canvas id="tgCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="tgOut"></pre>
+  </div>
+
+  <div class="note"><b>Why this matters in engineering.</b> Data arrives as a <em>stream</em>. A robot is moving, a network is serving, a controller is running a reactor. The episode may be hours long, or may never end. Monte Carlo has nothing to say until it closes; DP has nothing to say without a model. TD has something to say after <em>one step</em>.</div>
+ </div>
+</section>
+
+<section id="error">
+ <div class="wrap">
+  <div class="kicker">03 &middot; The quantity everything is built from</div>
+  <h2>The TD Error</h2>
+  <p style="text-align:center">\[ \delta_t = \underbrace{R_{t+1}+\gamma V(S_{t+1})}_{\text{the target}} - \underbrace{V(S_t)}_{\text{what you believe}} \qquad\qquad V(S_t) \leftarrow V(S_t) + \alpha\,\delta_t \]</p>
+  <p>It becomes available at time \(t+1\), as soon as \(R_{t+1}\) and \(S_{t+1}\) are observed. That one-step delay is the <strong>entire latency</strong> of TD learning.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; the update, dial by dial</h4>
+    <p class="muted">Opens on the exam's own numbers: \(V(S_t)=5\), \(R=2\), \(V(S_{t+1})=8\), \(\gamma=0.9\), \(\alpha=0.2\) — target 9.2, error 4.2, new value 5.84.</p>
+    <div id="upCtl" class="ctlrow"></div>
+    <div id="upBtns" class="btnrow"></div>
+    <canvas id="upCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="upOut"></pre>
+  </div>
+
+  <div class="warn"><b>\(\delta_t\) is not the error against the truth.</b> It is the error against the <em>current one-step target</em>, which is built out of \(V(S_{t+1})\) — another estimate. Early in learning both \(V(S_t)\) and \(V(S_{t+1})\) may be badly wrong, and \(\delta_t\) can be small while both are far from \(v_\pi\). Any exam answer that calls \(\delta_t\) "the prediction error" without this qualification is losing a mark.</div>
+
+  <p>So why chase it? Because of where it points <em>on average</em>. Define the Bellman operator \((T^\pi V)(s)=\mathbb{E}_\pi[R_{t+1}+\gamma V(S_{t+1})\mid S_t=s]\). The true value function is the one this operator leaves alone: \(v_\pi = T^\pi v_\pi\). In a discounted finite problem \(T^\pi\) is a contraction with modulus \(\gamma\), so that fixed point is <strong>unique</strong>.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; watch the contraction</h4>
+    <p class="muted">Apply the Bellman operator repeatedly from any starting guess. The distance to the fixed point shrinks by at least a factor of \(\gamma\) every time — and there is only one place to land.</p>
+    <div id="ctCtl" class="ctlrow"></div>
+    <div id="ctBtns" class="btnrow"></div>
+    <canvas id="ctCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ctOut"></pre>
+  </div>
+
+  <div class="note"><b>TD(0) is a stochastic approximation to that fixed point.</b> It cannot compute the expectation — no model — so it uses one sampled realization of the right-hand side instead. The contraction is what makes the target worth chasing: there is exactly one place to land, and every application of the operator moves you closer to it.</div>
+ </div>
+</section>
+
+<section id="propagate">
+ <div class="wrap">
+  <div class="kicker">04 &middot; The smallest example that shows what bootstrapping does</div>
+  <h2>How News Travels</h2>
+  <p class="lead">Two nonterminal states, \(x\) and \(y\). Entering \(z\) gives \(-100\) and ends the episode. \(\gamma=0.9\), \(\alpha=0.5\), both values start at zero. The observed episode is \(x \to y \to z\).</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; the penalty, one visit at a time</h4>
+    <p class="muted">Step through it. Watch which state learns, and notice how long \(x\) waits.</p>
+    <div id="pgCtl" class="ctlrow"></div>
+    <div id="pgBtns" class="btnrow"></div>
+    <canvas id="pgCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="pgOut"></pre>
+  </div>
+
+  <div class="warn"><b>Monte Carlo would have told \(x\) at the end of the first episode.</b> TD needed two visits. That is a real cost, and it is the honest other side of the ledger. What TD bought in exchange is that it learned something after the <em>second transition</em> rather than after the episode — and in a task that runs for hours, or never terminates, that exchange is the only one on offer.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; how far does news get in N episodes?</h4>
+    <p class="muted">Lengthen the chain and count. One state per visit is a <em>rate</em>, and the rate has consequences.</p>
+    <div id="chCtl" class="ctlrow"></div>
+    <div id="chBtns" class="btnrow"></div>
+    <canvas id="chCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="chOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="identity">
+ <div class="wrap">
+  <div class="kicker">05 &middot; An exact identity, and the condition it needs</div>
+  <h2>The Monte Carlo Error Is a Sum of TD Errors</h2>
+  <p style="text-align:center">\[ G_t - V(S_t) \;=\; \sum_{k=t}^{T-1} \gamma^{\,k-t}\,\delta_k \]</p>
+  <p>The derivation is one trick. Add and subtract \(\gamma V(S_{t+1})\):</p>
+  <p style="text-align:center">\[ G_t - V(S_t) = \underbrace{R_{t+1}+\gamma V(S_{t+1}) - V(S_t)}_{\delta_t} + \gamma\bigl[G_{t+1}-V(S_{t+1})\bigr] \]</p>
+  <p>One copy of \(\gamma V(S_{t+1})\) joins \(R_{t+1}\) to form \(\delta_t\); the other starts the same expression one step later. Recurse, and <strong>every intermediate value term cancels against its twin.</strong></p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; watch the terms cancel</h4>
+    <p class="muted">The notes' trajectory, with every cancellation shown. Change a reward or a value and both sides move together — because it is an identity, not an approximation.</p>
+    <div id="idCtl" class="ctlrow"></div>
+    <div id="idBtns" class="btnrow"></div>
+    <canvas id="idCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="idOut"></pre>
+  </div>
+
+  <div class="warn"><b>The qualification is the exam question.</b> The identity is exact <em>only while \(V\) is held fixed</em> during the episode. Online TD(0) changes \(V\) as it goes, so once \(V(S_{t+1})\) has already moved by the time \(\delta_{t+1}\) is formed, the telescoping no longer cancels. The equality becomes approximate — and the next lab measures how approximate.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 7 &mdash; how much does online updating break it?</h4>
+    <p class="muted">Run the same episode with \(V\) frozen and with \(V\) updating online. The gap is zero at \(\alpha = 0\) and grows with \(\alpha\) — measured, not asserted.</p>
+    <div id="olCtl" class="ctlrow"></div>
+    <div id="olBtns" class="btnrow"></div>
+    <canvas id="olCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="olOut"></pre>
+  </div>
+
+  <div class="note"><b>What the identity really says.</b> Monte Carlo and TD carry the <em>same total information</em>. MC delivers it once, at the end, using the complete outcome. TD distributes the same correction across time as local discrepancies. TD is not an approximation to MC — it is a redistribution of it.</div>
+ </div>
+</section>
+
+<section id="walk">
+ <div class="wrap">
+  <div class="kicker">06 &middot; A chain filled in from the outside</div>
+  <h2>The Random Walk</h2>
+  <p class="lead">Five nonterminal states \(A\) to \(E\) between two terminals. From each, go left or right with equal probability. Every reward is zero except entering the right terminal, which gives 1. With \(\gamma=1\), a state's value is just the probability of eventually exiting right.</p>
+  <p style="text-align:center">\[ v_\pi(A)=\tfrac16,\quad v_\pi(B)=\tfrac26,\quad v_\pi(C)=\tfrac36,\quad v_\pi(D)=\tfrac46,\quad v_\pi(E)=\tfrac56 \]</p>
+  <p>Initialize everything to \(0.5\) — exactly right for \(C\), wrong for the rest.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 8 &mdash; the notes' own first episode</h4>
+    <p class="muted">\(C \to B \to A \to\) left terminal, \(\alpha = 0.1\). Exactly one value changes. Step through and see which, and why.</p>
+    <div id="wkCtl" class="ctlrow"></div>
+    <div id="wkBtns" class="btnrow"></div>
+    <canvas id="wkCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="wkOut"></pre>
+  </div>
+
+  <div class="note"><b>Where information enters.</b> TD updates toward a <em>neighbour's estimate</em>, so a transition between two states that currently agree reports nothing. Reality is only available at a terminal, where the value is known to be 0, or where a real reward of 1 is collected. Everything else is inference, propagating inward one state per visit.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 9 &mdash; run it for a hundred episodes</h4>
+    <p class="muted">Watch the flat line at 0.5 bend into the true staircase. The ends move first.</p>
+    <div id="rwCtl" class="ctlrow"></div>
+    <div id="rwBtns" class="btnrow"></div>
+    <canvas id="rwCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="rwOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="stepsize">
+ <div class="wrap">
+  <div class="kicker">07 &middot; The trade-off, measured</div>
+  <h2>What a Step Size Costs</h2>
+  <p class="lead">The tabular convergence conditions ask two things of \(\alpha_t\), and they pull in opposite directions.</p>
+  <p style="text-align:center">\[ \sum_t \alpha_t(s) = \infty \qquad\qquad \sum_t \alpha_t^2(s) < \infty \]</p>
+  <p>The first says the steps must never shrink so fast that you run out of movement before arriving — you must be <strong>able</strong> to travel an unbounded distance. The second says they must shrink fast enough that the noise averages out — you must <strong>settle</strong>. \(\alpha_t = 1/t\) does both. A constant \(\alpha\) satisfies the first and violates the second, which is exactly why it never fully settles.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 10 &mdash; the two conditions, as partial sums</h4>
+    <p class="muted">Pick an exponent \(p\) in \(\alpha_t = t^{-p}\) and watch both sums. Only a narrow band of \(p\) satisfies both at once.</p>
+    <div id="ssCtl" class="ctlrow"></div>
+    <div id="ssBtns" class="btnrow"></div>
+    <canvas id="ssCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ssOut"></pre>
+  </div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 11 &mdash; which \(\alpha\) is best? It depends when you ask</h4>
+    <p class="muted">RMS error on the random walk, measured at four points along the way. Watch the ranking invert.</p>
+    <div id="alCtl" class="ctlrow"></div>
+    <div id="alBtns" class="btnrow"></div>
+    <canvas id="alCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="alOut"></pre>
+  </div>
+
+  <div class="warn"><b>"Use a small step size" is half an answer.</b> A large \(\alpha\) reacts fast and then refuses to settle; a small one crawls and then lands. Which you want depends entirely on how much data you are going to get — and, if the environment is nonstationary, a constant \(\alpha\) that never converges is exactly right, because the thing it is tracking is also moving.</div>
+ </div>
+</section>
+
+<section id="batch">
+ <div class="wrap">
+  <div class="kicker">08 &middot; Two methods, one dataset, two answers</div>
+  <h2>Certainty Equivalence</h2>
+  <p class="lead">Take a <em>fixed, finite</em> set of episodes and sweep them repeatedly until the estimates stop changing. What does each method land on?</p>
+  <p>State \(A\) always moves to \(B\) with reward 0. From \(B\), the terminal reward is sometimes 1 and sometimes 0. The data is one episode \(A \xrightarrow{0} B \xrightarrow{0} T\), six episodes \(B \xrightarrow{1} T\), and one more \(B \xrightarrow{0} T\).</p>
+  <p>Both methods agree that \(\hat V(B) = 6/8 = 0.75\). They disagree, completely, about \(A\).</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 12 &mdash; sweep the dataset to convergence</h4>
+    <p class="muted">Watch both methods settle. Then change how many episodes visited \(A\) and see when the two converge on each other.</p>
+    <div id="ceCtl" class="ctlrow"></div>
+    <div id="ceBtns" class="btnrow"></div>
+    <canvas id="ceCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ceOut"></pre>
+  </div>
+
+  <div class="note"><b>Two different questions.</b> Monte Carlo asks: what returns did I actually observe from this state? One, and it was 0. TD asks: what do the Markov relationships in this data imply? Every observed transition from \(A\) went to \(B\) with reward 0, and there are eight observations about \(B\) to borrow. That is the <em>certainty-equivalence</em> estimate: build the maximum-likelihood model from the data, pretend it is true, and solve it exactly.</div>
+
+  <div class="warn"><b>This does not mean TD is always closer to the truth.</b> It means TD uses the Markov structure the data supports. If \(A\) and \(B\) were not really Markov — if something unobserved distinguished the \(A\)-episode from the rest — MC's refusal to borrow would be the safer instinct. TD's answer is better exactly when the assumption it exploits holds.</div>
+ </div>
+</section>
+
+<section id="control">
+ <div class="wrap">
+  <div class="kicker">09 &middot; One update, three continuations</div>
+  <h2>Three Control Methods</h2>
+  <p class="lead">Control needs action values, because without a model you cannot turn \(V\) into a decision. All three methods share one shape and differ in one term.</p>
+  <p style="text-align:center">\[ Q(S_t,A_t) \leftarrow Q(S_t,A_t) + \alpha\bigl[\,R_{t+1} + \gamma\,\mathcal{C} - Q(S_t,A_t)\,\bigr] \]</p>
+  <p style="text-align:center">\[ \mathcal{C}_{\text{Sarsa}} = Q(S_{t+1},A_{t+1}) \qquad \mathcal{C}_{\text{Exp}} = \sum_a \pi(a|S_{t+1})Q(S_{t+1},a) \qquad \mathcal{C}_{Q} = \max_a Q(S_{t+1},a) \]</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 13 &mdash; the three targets on one transition</h4>
+    <p class="muted">Opens on the notes' example: next-state values 5, 2, \(-4\) with probabilities 0.7, 0.2, 0.1. Expected continuation 3.5, and \(Q \leftarrow 1.86\).</p>
+    <div id="c3Ctl" class="ctlrow"></div>
+    <div id="c3Btns" class="btnrow"></div>
+    <canvas id="c3Canvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="c3Out"></pre>
+  </div>
+
+  <div class="note"><b>Expected Sarsa contains Q-learning.</b> If \(\pi\) is deterministic greedy then \(\pi(a|s')=1\) for one action and 0 elsewhere, so the sum collapses onto the maximum. Set \(\epsilon = 0\) in the lab above and watch the two readouts become identical. That is the one-line proof the exam asks for.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 14 &mdash; where does the variance go?</h4>
+    <p class="muted">Sarsa's target is a draw; Expected Sarsa's is a number. Same mean, and the lab measures both standard deviations so you can see what is being traded.</p>
+    <div id="vrCtl" class="ctlrow"></div>
+    <div id="vrBtns" class="btnrow"></div>
+    <canvas id="vrCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="vrOut"></pre>
+  </div>
+
+  <div class="warn"><b>GLIE, and why a fixed \(\epsilon\) fails it.</b> Sarsa reaches \(q_*\) under <em>Greedy in the Limit with Infinite Exploration</em>: every pair keeps being visited, AND the policy becomes greedy. Those look contradictory until you notice that \(\epsilon_t = 1/t\) does both — \(\sum 1/t\) diverges, so exploration is infinite, yet \(\epsilon_t \to 0\). A <strong>fixed</strong> nonzero \(\epsilon\) gives infinite exploration and never becomes greedy, so Sarsa converges to the optimal \(\epsilon\)-soft policy instead. Q-learning, by contrast, needs coverage but <em>not</em> a greedy behaviour policy.</div>
+ </div>
+</section>
+
+<section id="cliff">
+ <div class="wrap">
+  <div class="kicker">10 &middot; Where the difference becomes a decision</div>
+  <h2>The Cliff</h2>
+  <p class="lead">A grid. The bottom row between start and goal is a cliff: step in and you get \(-100\) and go back to the start. Every other step costs \(-1\). The agent is \(\epsilon\)-greedy with \(\epsilon = 0.1\), and <strong>stays that way</strong>.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 15 &mdash; run both, watch the routes diverge</h4>
+    <p class="muted">Same world, same exploration, same experience. Two different answers, and both are correct.</p>
+    <div id="clCtl" class="ctlrow"></div>
+    <div id="clBtns" class="btnrow"></div>
+    <canvas id="clCanvas" width="880" height="380" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="clOut"></pre>
+  </div>
+
+  <div class="note"><b>Q-learning learns the better policy; Sarsa gets the better results.</b> Walking the edge genuinely is optimal — if you could act greedily you would. But the agent cannot: one step in ten is random, and a random step on the edge means falling in. Q-learning's \(\max\) assumes the next action will be good, so those falls never enter its values. Sarsa's \(Q(S',A')\) contains the exploratory action, so the \(-100\)s do flow back.</div>
+
+  <div class="warn"><b>Which do you want?</b> If the exploration is temporary — \(\epsilon\) decays, or you train in simulation and deploy greedily — Q-learning's answer. If it is permanent, because it is a real system that must keep trying things, Sarsa's answer, because that is the answer to the question you are actually asking. Turn \(\epsilon\) down in the lab above and watch the two curves meet.</div>
+ </div>
+</section>
+
+<section id="maxbias">
+ <div class="wrap">
+  <div class="kicker">11 &middot; A bias nothing above fixes</div>
+  <h2>Maximization Bias</h2>
+  <p class="lead">Suppose every action-value estimate is individually unbiased: \(\hat q(a) = q(a) + \varepsilon_a\) with \(\mathbb{E}[\varepsilon_a]=0\). Each is right on average. Now take the maximum.</p>
+  <p style="text-align:center">\[ \mathbb{E}\Bigl[\max_a \hat q(a)\Bigr] \;\geq\; \max_a q(a) \]</p>
+  <p>usually strictly. <strong>The maximum of unbiased estimates is a biased estimate of the maximum.</strong> \(\max\) is convex, so by Jensen it does not commute with expectation — and concretely, the maximum <em>selects for</em> positive error.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 16 &mdash; measure the bias</h4>
+    <p class="muted">All true values are zero. Draw unbiased noise, take the max, average. For two standard normals the exact answer is \(1/\sqrt{\pi} = 0.5642\) — the lab should land on it.</p>
+    <div id="mbCtl" class="ctlrow"></div>
+    <div id="mbBtns" class="btnrow"></div>
+    <canvas id="mbCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="mbOut"></pre>
+  </div>
+
+  <div class="warn"><b>Q-learning is most over-optimistic exactly when it knows least.</b> More actions means more draws to maximize over; noisier estimates mean the selected errors are larger. Both are worst early in learning, when there are few samples per pair.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 17 &mdash; Double Q-learning, and why it works</h4>
+    <p class="muted">One table selects; the other evaluates. Run both estimators side by side on the same noise and watch the bias collapse.</p>
+    <div id="dqCtl" class="ctlrow"></div>
+    <div id="dqBtns" class="btnrow"></div>
+    <canvas id="dqCanvas" width="880" height="360" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="dqOut"></pre>
+  </div>
+
+  <div class="note"><b>The requirement is weaker than independence.</b> The two tables share experience, so they cannot be independent. What is needed is only that <em>the estimate used for selection is different from the estimate used for evaluation</em>. That alone breaks the correlation between "this action was chosen" and "this action's value was inflated".</div>
+
+  <div class="warn"><b>Where this goes next.</b> Double DQN is exactly this idea in the deep setting: the online network selects, the target network evaluates. It is one of the handful of changes that measurably improved DQN, and the reason is the bias you just measured.</div>
+ </div>
+</section>
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',  kicker:'01', title:'Sampling and bootstrapping',
+  line:'Monte Carlo waits for the episode. Dynamic programming needs a model. TD takes the one thing each does well and refuses to pay for the other.'},
+ {id:'target', kicker:'02', title:'Three targets',
+  line:'DP, Monte Carlo and TD differ in exactly one thing: what they put after R + gamma. Everything else follows from that choice.'},
+ {id:'error',  kicker:'03', title:'The TD error',
+  line:'One number, available one step later. It is not the error against the truth, and knowing why is half of understanding TD.'},
+ {id:'propagate',kicker:'04', title:'How news travels',
+  line:'A terminal penalty does not teleport. It lands on the adjacent state and waits there, one visit at a time.'},
+ {id:'identity',kicker:'05', title:'MC error = sum of TD errors',
+  line:'An exact identity, with one condition that is easy to forget and that online TD quietly violates.'},
+ {id:'walk',   kicker:'06', title:'The random walk',
+  line:'Five states, a neutral starting guess, and a chain that TD fills in from the outside inward.'},
+ {id:'stepsize',kicker:'07', title:'What a step size costs',
+  line:'The best alpha at five episodes is the worst at a hundred. The ranking does not narrow -- it inverts.'},
+ {id:'batch',  kicker:'08', title:'Certainty equivalence',
+  line:'Two methods, one fixed dataset, two different answers -- and both are right about their own question.'},
+ {id:'control',kicker:'09', title:'Three control methods',
+  line:'Sarsa, Expected Sarsa and Q-learning. Same update, three continuations, three quite different agents.'},
+ {id:'cliff',  kicker:'10', title:'The cliff',
+  line:'Q-learning learns the better policy. Sarsa gets the better results. Both are correct, and the difference is the whole lesson.'},
+ {id:'maxbias',kicker:'11', title:'Maximization bias',
+  line:'Take the max of unbiased estimates and you no longer have an unbiased estimate of the max. Exactly 0.564 sigma, for two actions.'}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===================== shared engine ===================== */
+function cv(n,f){const v=getComputedStyle(document.documentElement)
+  .getPropertyValue(n).trim();return v||f;}
+function axes(ctx,x0,base,w,h,c){ctx.strokeStyle=c;ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x0,base);ctx.lineTo(x0+w,base);ctx.stroke();}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function setv(sel,v){const e=document.querySelector(sel);e.value=v;
+  e.dispatchEvent(new Event('input',{bubbles:true}));}
+function rng(seed){let s=seed>>>0;return function(){
+  s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
+function gauss(r){let u=0,v=0;while(u===0)u=r();while(v===0)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function backward(rw,g){let G=0;const out=new Array(rw.length);
+  for(let t=rw.length-1;t>=0;t--){G=g*G+rw[t];out[t]=G;}return out;}
+function tdErr(R,Vn,Vc,g){return R+g*Vn-Vc;}
+function rmsErr(V,T){let s=0;for(let i=0;i<T.length;i++)s+=(V[i]-T[i])*(V[i]-T[i]);
+  return Math.sqrt(s/T.length);}
+const WALKTRUE=[1/6,2/6,3/6,4/6,5/6];
+function walkEpisode(r){let s=2;const out=[];
+  for(;;){const nx=s+(r()<0.5?-1:1);const R=(nx===5)?1:0;
+    out.push([s,R,(nx<0||nx>4)?null:nx]);
+    if(nx<0||nx>4)break; s=nx;}
+  return out;}
+
+/* ===== hero ===== */
+(function(){
+  const c=document.getElementById('heroCanvas');if(!c)return;
+  const {redraw}=setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),am=cv('--amber','#ffb454');
+    const gr=cv('--green','#62e88a'),mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c'),vi=cv('--violet','#9b8cff');
+    ctx.textAlign='center';
+    const t=Date.now()/1000;
+    const spec=[['DP',cy2,0.17,'expectation over ALL successors'],
+                ['MC',gr,0.50,'one trajectory, all the way down'],
+                ['TD(0)',am,0.83,'one transition, then its own estimate']];
+    spec.forEach((s,i)=>{
+      const cx=W*s[2];
+      ctx.fillStyle=s[1];ctx.font='bold 18px system-ui';ctx.fillText(s[0],cx,H*0.14);
+      ctx.fillStyle=mu;ctx.font='11.5px system-ui';ctx.fillText(s[3],cx,H*0.235);
+      ctx.fillStyle=s[1];ctx.beginPath();ctx.arc(cx,H*0.38,6,0,7);ctx.fill();
+      ctx.strokeStyle=s[1];ctx.lineWidth=1.6;
+      if(i===0){
+        [-0.075,-0.025,0.025,0.075].forEach((d,k)=>{
+          ctx.globalAlpha=0.45+0.5*Math.abs(Math.sin(t*1.1+k*0.8));
+          ctx.beginPath();ctx.moveTo(cx,H*0.38);ctx.lineTo(cx+W*d,H*0.62);ctx.stroke();
+          ctx.fillStyle=s[1];ctx.beginPath();ctx.arc(cx+W*d,H*0.62,3.6,0,7);ctx.fill();
+          ctx.globalAlpha=1;});
+      } else if(i===1){
+        let y=0.38;
+        for(let k=0;k<3;k++){
+          ctx.globalAlpha=(((t*0.7)%3)>k)?1:0.28;
+          ctx.beginPath();ctx.moveTo(cx,H*y);ctx.lineTo(cx,H*(y+0.12));ctx.stroke();
+          y+=0.12;ctx.fillStyle=s[1];ctx.beginPath();ctx.arc(cx,H*y,3.6,0,7);ctx.fill();
+          ctx.globalAlpha=1;}
+        ctx.fillStyle=s[1];ctx.fillRect(cx-5,H*0.78,10,10);
+        ctx.fillStyle=mu;ctx.font='10px ui-monospace';ctx.fillText('T',cx+16,H*0.825);
+      } else {
+        ctx.lineWidth=2.6;
+        ctx.beginPath();ctx.moveTo(cx,H*0.38);ctx.lineTo(cx,H*0.62);ctx.stroke();
+        ctx.fillStyle=s[1];ctx.beginPath();ctx.arc(cx,H*0.62,4.6,0,7);ctx.fill();
+        const ph=(t*0.9)%1;
+        ctx.fillStyle=vi;ctx.globalAlpha=0.3+0.7*Math.sin(Math.PI*ph);
+        ctx.beginPath();ctx.arc(cx,H*(0.62-0.24*ph),4,0,7);ctx.fill();ctx.globalAlpha=1;
+      }
+    });
+    ctx.fillStyle=vi;ctx.font='11px system-ui';
+    ctx.fillText('bootstraps',W*0.17,H*0.74);ctx.fillText('bootstraps',W*0.83,H*0.74);
+    ctx.fillStyle=gr;ctx.fillText('waits for the outcome',W*0.50,H*0.93);
+    ctx.fillStyle=dim;ctx.font='11.5px ui-monospace';
+    ctx.fillText('TD = sampling  +  bootstrapping',W*0.5,H*0.06);
+    ctx.textAlign='left';
+  });
+  setInterval(redraw,90);
+})();
+
+/* ===== Lab 1 : three targets on one transition ===== */
+window.__demos.push(function(){
+  const gR=makeSlider($('#tgCtl'),{id:'tgR',label:'R',min:-5,max:10,step:0.5,value:2},
+    ()=>{draw();report();});
+  const gV=makeSlider($('#tgCtl'),{id:'tgV',label:'V(S′) — what you believe',min:-5,max:15,step:0.5,value:8},
+    ()=>{draw();report();});
+  const gG=makeSlider($('#tgCtl'),{id:'tgG',label:'the ACTUAL remaining return',min:-5,max:15,step:0.5,value:5},
+    ()=>{draw();report();});
+  const gg=makeSlider($('#tgCtl'),{id:'tgg',label:'γ',min:0,max:1,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  mkbtn($('#tgBtns'),'the exam’s numbers',()=>{setv('#tgR',2);setv('#tgV',8);setv('#tgG',5);setv('#tgg',0.9);});
+  mkbtn($('#tgBtns'),'belief = reality',()=>{setv('#tgV',5);setv('#tgG',5);});
+  mkbtn($('#tgBtns'),'belief far too high',()=>{setv('#tgV',14);setv('#tgG',2);});
+  mkbtn($('#tgBtns'),'γ = 0 (no future at all)',()=>{setv('#tgg',0);});
+  function S(){const R=gR(),V=gV(),G=gG(),g=gg();
+    return {R:R,V:V,G:G,g:g,td:R+g*V,mc:R+g*G,dp:R+g*V};}
+  const {redraw:draw}=setupCanvas($('#tgCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const vals=[['DP',s.dp,cy2,'expectation + estimate'],
+                ['MC',s.mc,gr,'the real remaining return'],
+                ['TD(0)',s.td,am,'sample + estimate']];
+    const lo=Math.min(0,...vals.map(v=>v[1]))-1,hi=Math.max(1,...vals.map(v=>v[1]))+1;
+    const base=H*0.74,top=H*0.18,zy=base-((0-lo)/(hi-lo))*(base-top);
+    vals.forEach((v,i)=>{
+      const x=W*(0.17+0.33*i);
+      const y=base-((v[1]-lo)/(hi-lo))*(base-top);
+      ctx.fillStyle=v[2];ctx.globalAlpha=0.85;
+      ctx.fillRect(x-W*0.055,Math.min(y,zy),W*0.11,Math.abs(zy-y));ctx.globalAlpha=1;
+      ctx.fillStyle=v[2];ctx.font='bold 15px ui-monospace';
+      ctx.fillText(v[1].toFixed(3),x,y-10);
+      ctx.font='bold 13px system-ui';ctx.fillText(v[0],x,base+20);
+      ctx.fillStyle=mu;ctx.font='10px system-ui';ctx.fillText(v[3],x,base+36);
+    });
+    ctx.strokeStyle=dim;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W*0.08,zy);ctx.lineTo(W*0.92,zy);ctx.stroke();
+    ctx.fillStyle=(Math.abs(s.td-s.mc)<1e-9)?gr:cv('--red','#ff6b81');
+    ctx.font='12px system-ui';
+    ctx.fillText(Math.abs(s.td-s.mc)<1e-9
+      ? 'TD and MC agree — your belief about S′ happens to be exactly right'
+      : 'TD and MC differ by '+(s.td-s.mc).toFixed(3)+' = γ × (belief − reality)',
+      W*0.5,H*0.93);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  one observed transition:   R = ${s.R.toFixed(2)},  γ = ${s.g.toFixed(2)}\n`;
+    o+=`  your current estimate of where you landed:  V(S′) = ${s.V.toFixed(2)}\n`;
+    o+=`  what the rest of the episode ACTUALLY pays:  ${s.G.toFixed(2)}\n\n`;
+    o+=`  DP     target = E[R + γV(S′)]      = ${s.dp.toFixed(4)}\n`;
+    o+=`  MC     target = G_t = R + γ(real)  = ${s.mc.toFixed(4)}\n`;
+    o+=`  TD(0)  target = R + γV(S′)         = ${s.td.toFixed(4)}\n\n`;
+    o+=`  DP AND TD ARE THE SAME NUMBER HERE, and that is not a coincidence.\n`;
+    o+=`  Both bootstrap — both build the target out of V(S′). On ONE sampled\n`;
+    o+=`  transition they are identical. The difference only appears when the\n`;
+    o+=`  next state is RANDOM: DP averages over every successor it could have\n`;
+    o+=`  reached, which needs p(s′,r|s,a). TD uses the one that happened.\n\n`;
+    const gap=s.td-s.mc;
+    o+=`  TD vs MC:  ${s.td.toFixed(4)} − ${s.mc.toFixed(4)} = ${gap>=0?'+':''}${gap.toFixed(4)}\n`;
+    o+=`             = γ × (V(S′) − actual) = ${s.g.toFixed(2)} × ${(s.V-s.G).toFixed(2)}\n\n`;
+    if(Math.abs(gap)<1e-9){
+      o+=`  THEY AGREE, because your belief about S′ is exactly right. That is the\n`;
+      o+=`  only case in which bootstrapping costs nothing — and you never know\n`;
+      o+=`  you are in it.\n`;
+    } else if(s.g===0){
+      o+=`  AT γ = 0 EVERY TARGET IS JUST R. Nothing after this step matters, so\n`;
+      o+=`  there is nothing for a bootstrap to get wrong. TD is exactly correct\n`;
+      o+=`  here — and also useless, because the problem has no future in it.\n`;
+    } else {
+      o+=`  TD IS WRONG BY EXACTLY γ TIMES ITS ERROR ABOUT S′. Not by more. The\n`;
+      o+=`  discount shrinks the mistake every step, which is why bootstrapping\n`;
+      o+=`  survives being wrong: errors are attenuated as they propagate.\n`;
+    }
+    $('#tgOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 2 : the update, dial by dial ===== */
+window.__demos.push(function(){
+  const gV=makeSlider($('#upCtl'),{id:'upV',label:'V(S_t)',min:-5,max:15,step:0.5,value:5},
+    ()=>{draw();report();});
+  const gR=makeSlider($('#upCtl'),{id:'upR',label:'R',min:-10,max:10,step:0.5,value:2},
+    ()=>{draw();report();});
+  const gN=makeSlider($('#upCtl'),{id:'upN',label:'V(S_{t+1})',min:-5,max:15,step:0.5,value:8},
+    ()=>{draw();report();});
+  const gg=makeSlider($('#upCtl'),{id:'upg',label:'γ',min:0,max:1,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  const ga=makeSlider($('#upCtl'),{id:'upa',label:'α',min:0,max:1,step:0.05,value:0.2},
+    ()=>{draw();report();});
+  mkbtn($('#upBtns'),'the exam’s numbers',()=>{setv('#upV',5);setv('#upR',2);setv('#upN',8);setv('#upg',0.9);setv('#upa',0.2);});
+  mkbtn($('#upBtns'),'α = 1 (jump to the target)',()=>{setv('#upa',1);});
+  mkbtn($('#upBtns'),'α = 0 (learn nothing)',()=>{setv('#upa',0);});
+  mkbtn($('#upBtns'),'terminal next state',()=>{setv('#upN',0);setv('#upR',-10);});
+  function S(){const V=gV(),R=gR(),N=gN(),g=gg(),a=ga();
+    const Y=R+g*N,d=Y-V;return {V:V,R:R,N:N,g:g,a:a,Y:Y,d:d,nv:V+a*d};}
+  const {redraw:draw}=setupCanvas($('#upCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),am=cv('--amber','#ffb454');
+    const gr=cv('--green','#62e88a'),rd=cv('--red','#ff6b81');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const lo=Math.min(s.V,s.Y,s.nv)-1.5,hi=Math.max(s.V,s.Y,s.nv)+1.5;
+    const x0=W*0.10,x1=W*0.90,ly=H*0.44;
+    const px=v=>x0+((v-lo)/(hi-lo))*(x1-x0);
+    ctx.strokeStyle=dim;ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(x0,ly);ctx.lineTo(x1,ly);ctx.stroke();
+    /* the move */
+    ctx.strokeStyle=s.d>=0?gr:rd;ctx.lineWidth=7;ctx.globalAlpha=0.35;
+    ctx.beginPath();ctx.moveTo(px(s.V),ly);ctx.lineTo(px(s.nv),ly);ctx.stroke();
+    ctx.globalAlpha=1;
+    [[s.V,'V(S_t)',cy2,-1],[s.Y,'the TARGET',am,-1],[s.nv,'after the update',gr,1]]
+      .forEach(m=>{
+        const x=px(m[0]);
+        ctx.strokeStyle=m[2];ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x,ly-11);ctx.lineTo(x,ly+11);ctx.stroke();
+        ctx.fillStyle=m[2];ctx.font='bold 12.5px ui-monospace';
+        ctx.fillText(m[0].toFixed(3),x,ly+(m[3]<0?-20:34));
+        ctx.font='10.5px system-ui';
+        ctx.fillText(m[1],x,ly+(m[3]<0?-35:48));
+      });
+    /* the delta bracket */
+    ctx.strokeStyle=mu;ctx.lineWidth=1;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(px(s.V),ly+62);ctx.lineTo(px(s.Y),ly+62);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=mu;ctx.font='11.5px ui-monospace';
+    ctx.fillText('δ = '+(s.d>=0?'+':'')+s.d.toFixed(3),
+                 (px(s.V)+px(s.Y))/2,ly+77);
+    ctx.fillStyle=dim;ctx.font='11px system-ui';
+    ctx.fillText('the update travels α = '+(100*s.a).toFixed(0)+'% of the way to the target',
+                 W*0.5,H*0.14);
+    ctx.fillStyle=am;ctx.font='12.5px ui-monospace';
+    ctx.fillText('Y = R + γV(S′) = '+s.R.toFixed(2)+' + '+s.g.toFixed(2)+'('+s.N.toFixed(2)+') = '+s.Y.toFixed(3),
+                 W*0.5,H*0.25);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  TARGET      Y = R + γV(S_{t+1}) = ${s.R.toFixed(2)} + ${s.g.toFixed(2)}(${s.N.toFixed(2)}) = ${s.Y.toFixed(4)}\n`;
+    o+=`  TD ERROR    δ = Y − V(S_t)       = ${s.Y.toFixed(4)} − ${s.V.toFixed(2)} = ${s.d>=0?'+':''}${s.d.toFixed(4)}\n`;
+    o+=`  UPDATE      V ← V + αδ           = ${s.V.toFixed(2)} + ${s.a.toFixed(2)}(${s.d.toFixed(4)}) = ${s.nv.toFixed(4)}\n\n`;
+    o+=`  Three lines, three numbers. In an exam, write all three — the TD error\n`;
+    o+=`  usually carries a mark of its own.\n\n`;
+    if(s.a===0){
+      o+=`  AT α = 0 NOTHING EVER HAPPENS. The estimate cannot move, however wrong\n`;
+      o+=`  it is. This is the Σα = ∞ condition failing in its crudest form.\n`;
+    } else if(s.a===1){
+      o+=`  AT α = 1 THE ESTIMATE JUMPS ALL THE WAY TO THE TARGET and forgets\n`;
+      o+=`  everything it knew. In a deterministic problem that is fine. With any\n`;
+      o+=`  noise it is a disaster: each update throws away every previous sample,\n`;
+      o+=`  so the estimate is just the latest target. Σα² = ∞, loudly.\n`;
+    } else {
+      o+=`  THE ESTIMATE MOVED ${(100*s.a).toFixed(0)}% OF THE WAY, from ${s.V.toFixed(3)} to ${s.nv.toFixed(3)}.\n`;
+      o+=`  It still has ${(100*(1-s.a)).toFixed(0)}% of the old value in it, which is exactly what makes\n`;
+      o+=`  this an average over samples rather than a replacement by the last one.\n`;
+    }
+    o+=`\n  AND NOTICE WHAT δ IS NOT.\n\n`;
+    o+=`  δ = ${s.d.toFixed(4)} is the gap to a target built from V(S_{t+1}) = ${s.N.toFixed(2)}.\n`;
+    o+=`  If that number is wrong, δ is wrong too — in the same direction, scaled\n`;
+    o+=`  by γ. Set V(S_{t+1}) to something absurd and watch δ follow it without\n`;
+    o+=`  complaint. The TD error has no access to the truth; it only ever\n`;
+    o+=`  compares one estimate against another.\n`;
+    $('#upOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 3 : watch the contraction ===== */
+window.__demos.push(function(){
+  const gg=makeSlider($('#ctCtl'),{id:'ctg',label:'γ',min:0.1,max:0.99,step:0.01,value:0.9},
+    ()=>{draw();report();});
+  const gS=makeSlider($('#ctCtl'),{id:'ctS',label:'starting guess V₀',min:-20,max:40,step:1,value:30},
+    ()=>{draw();report();});
+  const gN=makeSlider($('#ctCtl'),{id:'ctN',label:'applications of Tπ',min:0,max:40,step:1,value:0},
+    ()=>{draw();report();});
+  mkbtn($('#ctBtns'),'start far away',()=>{setv('#ctS',40);setv('#ctN',0);});
+  mkbtn($('#ctBtns'),'apply it ten times',()=>{setv('#ctN',10);});
+  mkbtn($('#ctBtns'),'start on the other side',()=>{setv('#ctS',-20);setv('#ctN',0);});
+  mkbtn($('#ctBtns'),'γ = 0.99 (slow)',()=>{setv('#ctg',0.99);setv('#ctN',0);});
+  /* a tiny 2-state chain: x --r=1--> y --r=3--> x, fixed policy */
+  function S(){
+    const g=gg(),V0=gS(),N=gN();
+    const traj=[];let v=[V0,V0];
+    /* true fixed point: v(x)=1+g v(y), v(y)=3+g v(x) */
+    const vx=(1+g*3)/(1-g*g), vy=(3+g*1)/(1-g*g);
+    for(let k=0;k<=40;k++){
+      traj.push([v[0],v[1],Math.max(Math.abs(v[0]-vx),Math.abs(v[1]-vy))]);
+      v=[1+g*v[1],3+g*v[0]];
+    }
+    return {g:g,V0:V0,N:N,traj:traj,vx:vx,vy:vy};
+  }
+  const {redraw:draw}=setupCanvas($('#ctCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const x0=W*0.09,x1=W*0.94,bt=H*0.80,tp=H*0.16;
+    const d0=Math.max(s.traj[0][2],1e-9);
+    const py=d=>bt-(Math.log(1+d)/Math.log(1+d0))*(bt-tp);
+    ctx.strokeStyle=am;ctx.lineWidth=2;ctx.beginPath();
+    for(let k=0;k<=40;k++){const x=x0+(k/40)*(x1-x0);
+      k?ctx.lineTo(x,py(s.traj[k][2])):ctx.moveTo(x,py(s.traj[k][2]));}
+    ctx.stroke();
+    /* the gamma^k bound */
+    ctx.strokeStyle=cy2;ctx.lineWidth=1.6;ctx.setLineDash([4,3]);ctx.beginPath();
+    for(let k=0;k<=40;k++){const x=x0+(k/40)*(x1-x0);
+      const b=d0*Math.pow(s.g,k);
+      k?ctx.lineTo(x,py(b)):ctx.moveTo(x,py(b));}
+    ctx.stroke();ctx.setLineDash([]);
+    const kx=x0+(s.N/40)*(x1-x0);
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(kx,py(s.traj[s.N][2]),6,0,7);ctx.fill();
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    ctx.fillStyle=am;ctx.font='11px system-ui';ctx.textAlign='left';
+    ctx.fillText('‖V_k − v_π‖∞  (log scale)',x0+6,tp-4);
+    ctx.fillStyle=cy2;ctx.fillText('the γᵏ bound',x0+6,tp+13);
+    ctx.textAlign='center';
+    ctx.fillStyle=dim;ctx.font='10px system-ui';
+    ctx.fillText('applications of the Bellman operator',W*0.5,H*0.90);
+    ctx.fillStyle=gr;ctx.font='12px ui-monospace';
+    ctx.fillText('after '+s.N+':  V = ('+s.traj[s.N][0].toFixed(4)+', '+s.traj[s.N][1].toFixed(4)+')',
+                 W*0.5,H*0.975);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S(),cur=s.traj[s.N],prev=s.N>0?s.traj[s.N-1]:null;
+    let o=`  A TWO-STATE CHAIN, fixed policy:   x --(R=1)--> y --(R=3)--> x\n\n`;
+    o+=`  The true value function is the one Tπ leaves alone:\n`;
+    o+=`     v(x) = 1 + γv(y),   v(y) = 3 + γv(x)\n`;
+    o+=`     solving:  v(x) = ${s.vx.toFixed(6)},  v(y) = ${s.vy.toFixed(6)}\n\n`;
+    o+=`  Start from V₀ = (${s.V0}, ${s.V0}) and apply Tπ ${s.N} time${s.N===1?'':'s'}:\n\n`;
+    o+=`     V = (${cur[0].toFixed(6)}, ${cur[1].toFixed(6)})\n`;
+    o+=`     distance to the fixed point = ${cur[2].toExponential(4)}\n\n`;
+    if(prev){
+      const ratio=prev[2]>0?cur[2]/prev[2]:0;
+      o+=`  THE LAST STEP SHRANK THE DISTANCE BY A FACTOR OF ${ratio.toFixed(6)},\n`;
+      o+=`  and γ = ${s.g.toFixed(2)}. ${ratio<=s.g+1e-9?'At or below γ — exactly what a contraction guarantees.':'ABOVE γ — which should be impossible; check the arithmetic.'}\n\n`;
+    }
+    o+=`  THE CONTRACTION IS WHY THE TARGET IS WORTH CHASING.\n\n`;
+    o+=`  ‖TπU − TπV‖∞ ≤ γ‖U − V‖∞ for any two value functions. So:\n`;
+    o+=`    • there is EXACTLY ONE fixed point (two would have to be γ-closer\n`;
+    o+=`      to each other than they are, which is impossible unless equal),\n`;
+    o+=`    • and every application moves you at least a factor γ closer to it,\n`;
+    o+=`      from ANY starting guess. Try V₀ = −20 and V₀ = 40 — same landing.\n\n`;
+    o+=`  TD(0) CANNOT DO THIS. It has no model, so it cannot compute the\n`;
+    o+=`  expectation inside Tπ. It uses ONE SAMPLED realization instead, which\n`;
+    o+=`  makes each step noisy — but pointed, on average, at the same unique\n`;
+    o+=`  place. That is the whole justification for the method.\n`;
+    $('#ctOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 4 : the penalty, one visit at a time ===== */
+window.__demos.push(function(){
+  const gP=makeSlider($('#pgCtl'),{id:'pgP',label:'the terminal penalty',min:-200,max:0,step:5,value:-100},
+    ()=>{draw();report();});
+  const gg=makeSlider($('#pgCtl'),{id:'pgg',label:'γ',min:0,max:1,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  const ga=makeSlider($('#pgCtl'),{id:'pga',label:'α',min:0.05,max:1,step:0.05,value:0.5},
+    ()=>{draw();report();});
+  const gS=makeSlider($('#pgCtl'),{id:'pgS',label:'steps taken so far',min:0,max:6,step:1,value:0},
+    ()=>{draw();report();});
+  mkbtn($('#pgBtns'),'the notes’ example',()=>{setv('#pgP',-100);setv('#pgg',0.9);setv('#pga',0.5);setv('#pgS',0);});
+  mkbtn($('#pgBtns'),'after episode 1',()=>{setv('#pgS',2);});
+  mkbtn($('#pgBtns'),'after the later x→y',()=>{setv('#pgS',3);});
+  mkbtn($('#pgBtns'),'run it right out',()=>{setv('#pgS',6);});
+  /* episode 1: x->y, y->z ; then repeated x->y, y->z */
+  function S(){
+    const P=gP(),g=gg(),a=ga(),N=gS();
+    const V={x:0,y:0};const rows=[];
+    const seq=[['x','y',0],['y','z',P],['x','y',0],['y','z',P],['x','y',0],['y','z',P]];
+    for(let k=0;k<N;k++){
+      const [s,sp,R]=seq[k];
+      const Vn=(sp==='z')?0:V[sp];
+      const Y=R+g*Vn,d=Y-V[s],nv=V[s]+a*d;
+      rows.push({s:s,sp:sp,R:R,Y:Y,d:d,before:V[s],after:nv});
+      V[s]=nv;
+    }
+    return {P:P,g:g,a:a,N:N,V:V,rows:rows};
+  }
+  const {redraw:draw}=setupCanvas($('#pgCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),rd=cv('--red','#ff6b81');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const xs=[0.20,0.50,0.80],nm=['x','y','z'];
+    const vals=[s.V.x,s.V.y,0];
+    const mx=Math.max(1,Math.abs(s.P));
+    for(let i=0;i<3;i++){
+      const cx=W*xs[i],cy=H*0.30;
+      const col=(i===2)?rd:cy2;
+      ctx.strokeStyle=col;ctx.lineWidth=2.2;
+      ctx.beginPath();ctx.arc(cx,cy,H*0.115,0,7);ctx.stroke();
+      if(i<2&&vals[i]!==0){
+        ctx.fillStyle=rd;ctx.globalAlpha=0.20+0.55*Math.min(1,Math.abs(vals[i])/mx);
+        ctx.beginPath();ctx.arc(cx,cy,H*0.112,0,7);ctx.fill();ctx.globalAlpha=1;
+      }
+      ctx.fillStyle=col;ctx.font='bold 20px system-ui';ctx.fillText(nm[i],cx,cy+7);
+      if(i<2){
+        ctx.fillStyle=vals[i]===0?dim:rd;ctx.font='bold 13px ui-monospace';
+        ctx.fillText('V = '+vals[i].toFixed(2),cx,cy+H*0.20);
+      } else {
+        ctx.fillStyle=rd;ctx.font='bold 13px ui-monospace';
+        ctx.fillText(s.P.toFixed(0),cx,cy+H*0.20);
+        ctx.fillStyle=dim;ctx.font='10px system-ui';
+        ctx.fillText('terminal',cx,cy+H*0.275);
+      }
+      if(i<2){
+        const live=s.N>0&&s.rows[s.N-1].s===nm[i];
+        ctx.strokeStyle=live?am:dim;ctx.lineWidth=live?2.6:1.2;
+        ctx.beginPath();ctx.moveTo(cx+H*0.125,cy);ctx.lineTo(W*xs[i+1]-H*0.125,cy);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(W*xs[i+1]-H*0.125,cy);
+        ctx.lineTo(W*xs[i+1]-H*0.125-9,cy-5);ctx.lineTo(W*xs[i+1]-H*0.125-9,cy+5);
+        ctx.fillStyle=live?am:dim;ctx.fill();
+      }
+    }
+    /* the step table */
+    ctx.font='11px ui-monospace';ctx.textAlign='left';
+    ctx.fillStyle=dim;
+    ctx.fillText('step   transition      target      δ          V after',W*0.12,H*0.68);
+    s.rows.slice(-4).forEach((r,i)=>{
+      const y=H*(0.75+i*0.062);
+      ctx.fillStyle=(i===s.rows.slice(-4).length-1)?am:mu;
+      ctx.fillText(String(s.N-s.rows.slice(-4).length+i+1).padEnd(7)+
+        (r.s+' → '+r.sp).padEnd(16)+
+        r.Y.toFixed(2).padStart(9)+'  '+
+        ((r.d>=0?'+':'')+r.d.toFixed(2)).padStart(9)+'  '+
+        (r.s+' = '+r.after.toFixed(2)).padStart(13),W*0.12,y);
+    });
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  γ = ${s.g.toFixed(2)},  α = ${s.a.toFixed(2)},  entering z pays ${s.P}\n`;
+    o+=`  Both values start at 0.\n\n`;
+    if(s.N===0){
+      o+=`  NOTHING HAS HAPPENED YET. V(x) = V(y) = 0.\n\n`;
+      o+=`  Move the "steps taken" dial, or press the buttons, one step at a time.\n`;
+      o+=`  Watch WHICH state learns on each step.\n`;
+      $('#pgOut').textContent=o;return;
+    }
+    o+=`  step  transition       target           δ            update\n`;
+    o+=`  ----------------------------------------------------------------------\n`;
+    s.rows.forEach((r,i)=>{
+      o+=`   ${String(i+1).padEnd(4)} ${(r.s+' → '+r.sp).padEnd(16)}`;
+      o+=`${r.Y.toFixed(3).padStart(10)}  ${((r.d>=0?'+':'')+r.d.toFixed(3)).padStart(11)}`;
+      o+=`   V(${r.s}): ${r.before.toFixed(3)} → ${r.after.toFixed(3)}\n`;
+    });
+    o+=`\n  NOW:  V(x) = ${s.V.x.toFixed(4)},   V(y) = ${s.V.y.toFixed(4)}\n\n`;
+    if(s.N===1){
+      o+=`  V(x) DID NOT MOVE AT ALL, and the reason is the whole point of this lab.\n\n`;
+      o+=`  The target at x was R + γV(y) = 0 + ${s.g.toFixed(2)}(0) = 0, and V(x) was\n`;
+      o+=`  also 0. There was NO DISCREPANCY TO REPORT. The −100 is one step away\n`;
+      o+=`  and x cannot see it, because x only ever looks at V(y).\n`;
+    } else if(s.N===2){
+      o+=`  THE PENALTY HAS REACHED y, AND ONLY y.\n\n`;
+      o+=`  V(y) = ${s.V.y.toFixed(3)}, V(x) = ${s.V.x.toFixed(3)} — still untouched. One whole episode\n`;
+      o+=`  has finished and x has learned nothing.\n\n`;
+      o+=`  Monte Carlo would have told x by now: the return from x in that episode\n`;
+      o+=`  was γ(${s.P}) = ${(s.g*s.P).toFixed(2)}, and MC would have moved V(x) straight toward it.\n`;
+      o+=`  TD will not, until x is visited AGAIN.\n`;
+    } else {
+      const lastX=[...s.rows].reverse().find(r=>r.s==='x'&&r.d!==0);
+      o+=`  NOW x HAS HEARD ABOUT IT. V(x) = ${s.V.x.toFixed(4)}.\n\n`;
+      if(lastX){
+        o+=`  Its last real update used the target ${lastX.Y.toFixed(4)} = γV(y) at that moment,\n`;
+        o+=`  and moved ${(100*s.a).toFixed(0)}% of the way:  ${lastX.before.toFixed(4)} → ${lastX.after.toFixed(4)}.\n\n`;
+      }
+      o+=`  THE RATE IS ONE STATE PER VISIT. Not one state per episode, and not\n`;
+      o+=`  the whole chain at once — a TD update changes exactly one entry, and\n`;
+      o+=`  the information has to be re-read by the next state the next time\n`;
+      o+=`  that transition is taken.\n\n`;
+      o+=`  Both values are still heading somewhere. The fixed point here is\n`;
+      o+=`  V(y) = ${s.P}, V(x) = ${(s.g*s.P).toFixed(2)} — press "run it right out" and watch\n`;
+      o+=`  how much of the way six steps actually gets you.\n`;
+    }
+    $('#pgOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 5 : how far does news get in N episodes? ===== */
+window.__demos.push(function(){
+  const gL=makeSlider($('#chCtl'),{id:'chL',label:'chain length',min:2,max:20,step:1,value:8},
+    ()=>{draw();report();});
+  const gE=makeSlider($('#chCtl'),{id:'chE',label:'episodes run',min:0,max:40,step:1,value:3},
+    ()=>{draw();report();});
+  const ga=makeSlider($('#chCtl'),{id:'cha',label:'α',min:0.05,max:1,step:0.05,value:0.5},
+    ()=>{draw();report();});
+  mkbtn($('#chBtns'),'three episodes',()=>{setv('#chL',8);setv('#chE',3);setv('#cha',0.5);});
+  mkbtn($('#chBtns'),'eight episodes',()=>{setv('#chE',8);});
+  mkbtn($('#chBtns'),'a long chain',()=>{setv('#chL',20);setv('#chE',5);});
+  mkbtn($('#chBtns'),'α = 1 (instant per visit)',()=>{setv('#cha',1);});
+  /* chain s0 -> s1 -> ... -> s_{L-1} -> T(+10). Each episode walks it once. */
+  function S(){
+    const L=gL(),E=gE(),a=ga(),g=1.0;
+    const V=new Array(L).fill(0);
+    for(let e=0;e<E;e++)
+      for(let i=0;i<L;i++){
+        const Vn=(i===L-1)?0:V[i+1];
+        const R=(i===L-1)?10:0;
+        V[i]+=a*(R+g*Vn-V[i]);
+      }
+    const touched=V.filter(v=>Math.abs(v)>1e-9).length;
+    return {L:L,E:E,a:a,V:V,touched:touched};
+  }
+  const {redraw:draw}=setupCanvas($('#chCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const x0=W*0.06,x1=W*0.94,y=H*0.38,r=Math.min(H*0.075,(x1-x0)/(2.6*s.L));
+    for(let i=0;i<s.L;i++){
+      const cx=x0+(i+0.5)*((x1-x0)/s.L);
+      const on=Math.abs(s.V[i])>1e-9;
+      ctx.strokeStyle=on?gr:dim;ctx.lineWidth=on?2:1.1;
+      ctx.beginPath();ctx.arc(cx,y,r,0,7);ctx.stroke();
+      if(on){ctx.fillStyle=gr;ctx.globalAlpha=0.18+0.6*Math.min(1,s.V[i]/10);
+        ctx.beginPath();ctx.arc(cx,y,r-1,0,7);ctx.fill();ctx.globalAlpha=1;}
+      if(s.L<=12){ctx.fillStyle=on?gr:dim;ctx.font=Math.min(11,r*0.9)+'px ui-monospace';
+        ctx.fillText(s.V[i].toFixed(1),cx,y+4);}
+      if(i<s.L-1){ctx.strokeStyle=dim;ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(cx+r,y);ctx.lineTo(cx+((x1-x0)/s.L)-r,y);ctx.stroke();}
+    }
+    ctx.fillStyle=cv('--amber','#ffb454');ctx.font='12px ui-monospace';
+    ctx.fillText('+10',x1-6,y-r-10);
+    /* the profile */
+    const bt=H*0.88,tp=H*0.58;
+    ctx.strokeStyle=cy2;ctx.lineWidth=2;ctx.beginPath();
+    for(let i=0;i<s.L;i++){
+      const px=x0+(i+0.5)*((x1-x0)/s.L);
+      const py=bt-(s.V[i]/10)*(bt-tp);
+      i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    ctx.fillStyle=dim;ctx.font='10px system-ui';
+    ctx.fillText('value profile along the chain (true value is 10 everywhere, γ = 1)',
+                 W*0.5,H*0.96);
+    ctx.fillStyle=gr;ctx.font='12.5px system-ui';
+    ctx.fillText(s.touched+' of '+s.L+' states have moved at all',W*0.5,H*0.12);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  A CHAIN OF ${s.L} STATES. Each one leads to the next; the last one pays\n`;
+    o+=`  +10 and terminates. γ = 1, so the TRUE value of every state is 10.\n\n`;
+    o+=`  After ${s.E} episode${s.E===1?'':'s'} at α = ${s.a.toFixed(2)}:\n\n`;
+    const show=Math.min(s.L,12);
+    for(let i=0;i<show;i++)
+      o+=`     s${String(i).padEnd(2)} = ${s.V[i].toFixed(4)}${Math.abs(s.V[i])<1e-9?'   (never moved)':''}\n`;
+    if(s.L>show) o+=`     ... and ${s.L-show} more\n`;
+    o+=`\n  STATES THAT HAVE MOVED AT ALL:  ${s.touched} of ${s.L}\n\n`;
+    if(s.E===0){
+      o+=`  Nothing has run yet.\n`;
+    } else if(s.touched<s.L){
+      o+=`  ${s.L-s.touched} STATE${s.L-s.touched===1?' IS':'S ARE'} STILL AT EXACTLY ZERO, after ${s.E} full episode${s.E===1?'':'s'}.\n\n`;
+      o+=`  Each sweep runs FORWARD along the chain, so an update at s_i uses\n`;
+      o+=`  V(s_{i+1}) as it was BEFORE this episode touched it. The reward can\n`;
+      o+=`  therefore move backward only ONE state per episode.\n\n`;
+      o+=`  That is why ${s.E} episode${s.E===1?'':'s'} reached exactly ${s.touched} state${s.touched===1?'':'s'}.\n`;
+    } else {
+      const worst=Math.min(...s.V),frac=worst/10;
+      o+=`  EVERY STATE HAS NOW HEARD ABOUT THE REWARD. The furthest one is at\n`;
+      o+=`  ${worst.toFixed(4)}, which is ${(100*frac).toFixed(1)}% of the true value 10.\n\n`;
+      o+=`  Reaching a state is not the same as being right about it. Information\n`;
+      o+=`  arrives one state per episode; CONVERGING takes many more passes,\n`;
+      o+=`  because each visit only moves α of the way.\n`;
+    }
+    o+=`\n  THE PRACTICAL LESSON. On a long chain with a sparse terminal reward,\n`;
+    o+=`  one-step TD is slow to propagate credit — and that is precisely the\n`;
+    o+=`  problem n-step methods and eligibility traces exist to fix.\n`;
+    $('#chOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 6 : watch the terms cancel ===== */
+window.__demos.push(function(){
+  const gR0=makeSlider($('#idCtl'),{id:'idR0',label:'R₁',min:-5,max:5,step:0.5,value:1},
+    ()=>{draw();report();});
+  const gR1=makeSlider($('#idCtl'),{id:'idR1',label:'R₂',min:-5,max:5,step:0.5,value:-2},
+    ()=>{draw();report();});
+  const gR2=makeSlider($('#idCtl'),{id:'idR2',label:'R₃',min:-5,max:10,step:0.5,value:5},
+    ()=>{draw();report();});
+  const gV1=makeSlider($('#idCtl'),{id:'idV1',label:'V(s₁)',min:-5,max:10,step:0.5,value:3},
+    ()=>{draw();report();});
+  const gg=makeSlider($('#idCtl'),{id:'idg',label:'γ',min:0,max:1,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  mkbtn($('#idBtns'),'the notes’ trajectory',()=>{setv('#idR0',1);setv('#idR1',-2);setv('#idR2',5);setv('#idV1',3);setv('#idg',0.9);});
+  mkbtn($('#idBtns'),'V(s₁) exactly right',()=>{setv('#idV1',2.5);});
+  mkbtn($('#idBtns'),'V(s₁) wildly wrong',()=>{setv('#idV1',10);});
+  mkbtn($('#idBtns'),'γ = 1',()=>{setv('#idg',1);});
+  function S(){
+    const g=gg(),rw=[gR0(),gR1(),gR2()],V=[2,gV1(),1];
+    const G=backward(rw,g);
+    const d=[0,1,2].map(t=>rw[t]+g*(t<2?V[t+1]:0)-V[t]);
+    const sums=[0,1,2].map(t=>{let a=0;for(let k=t;k<3;k++)a+=Math.pow(g,k-t)*d[k];return a;});
+    return {g:g,rw:rw,V:V,G:G,d:d,sums:sums};
+  }
+  const {redraw:draw}=setupCanvas($('#idCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a'),rd=cv('--red','#ff6b81');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const parts=[s.d[0],s.g*s.d[1],s.g*s.g*s.d[2]];
+    const total=s.G[0]-s.V[0];
+    const all=[0];let r=0;parts.forEach(p=>{r+=p;all.push(r);});
+    const lo=Math.min(...all,total,0),hi=Math.max(...all,total,0);
+    const pad=Math.max(0.6,(hi-lo)*0.12);
+    const bt=H*0.80,tp=H*0.16;
+    const py=v=>bt-((v-(lo-pad))/((hi+pad)-(lo-pad)))*(bt-tp);
+    const labs=['δ₀','γδ₁','γ²δ₂'];
+    let run=0;
+    parts.forEach((p,i)=>{
+      const x=W*(0.16+0.19*i);
+      const y0=py(run),y1=py(run+p);
+      ctx.fillStyle=p>=0?gr:rd;ctx.globalAlpha=0.85;
+      ctx.fillRect(x-W*0.055,Math.min(y0,y1),W*0.11,Math.max(Math.abs(y1-y0),1.5));
+      ctx.globalAlpha=1;
+      ctx.fillStyle=p>=0?gr:rd;ctx.font='11px ui-monospace';
+      ctx.fillText(labs[i],x,Math.min(y0,y1)-16);
+      ctx.fillText((p>=0?'+':'')+p.toFixed(3),x,Math.min(y0,y1)-4);
+      if(i<2){ctx.strokeStyle=dim;ctx.setLineDash([2,3]);ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(x+W*0.055,y1);ctx.lineTo(W*(0.16+0.19*(i+1))-W*0.055,y1);
+        ctx.stroke();ctx.setLineDash([]);}
+      run+=p;
+    });
+    const xT=W*0.74;
+    ctx.fillStyle=cy2;ctx.globalAlpha=0.9;
+    ctx.fillRect(xT-W*0.055,Math.min(py(0),py(total)),W*0.11,
+                 Math.max(Math.abs(py(total)-py(0)),1.5));ctx.globalAlpha=1;
+    ctx.fillStyle=cy2;ctx.font='11px ui-monospace';
+    ctx.fillText('G₀−V(s₀)',xT,Math.min(py(0),py(total))-16);
+    ctx.fillText((total>=0?'+':'')+total.toFixed(3),xT,Math.min(py(0),py(total))-4);
+    ctx.strokeStyle=dim;ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(W*0.07,py(0));ctx.lineTo(W*0.86,py(0));ctx.stroke();
+    ctx.strokeStyle=cy2;ctx.setLineDash([4,3]);ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(W*0.07,py(total));ctx.lineTo(W*0.86,py(total));ctx.stroke();
+    ctx.setLineDash([]);
+    const match=Math.abs(run-total)<1e-9;
+    ctx.fillStyle=match?gr:rd;ctx.font='12.5px system-ui';
+    ctx.fillText(match?'the discounted TD errors land EXACTLY on the Monte Carlo error'
+                      :'MISMATCH of '+(run-total).toExponential(2),W*0.5,H*0.93);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  s₀ --(${s.rw[0]})--> s₁ --(${s.rw[1]})--> s₂ --(${s.rw[2]})--> T,   γ = ${s.g.toFixed(2)}\n`;
+    o+=`  V = (${s.V[0].toFixed(2)}, ${s.V[1].toFixed(2)}, ${s.V[2].toFixed(2)}), HELD FIXED throughout.\n\n`;
+    o+=`  returns:    G₀ = ${s.G[0].toFixed(4)}   G₁ = ${s.G[1].toFixed(4)}   G₂ = ${s.G[2].toFixed(4)}\n`;
+    o+=`  TD errors:  δ₀ = ${s.d[0].toFixed(4)}   δ₁ = ${s.d[1].toFixed(4)}   δ₂ = ${s.d[2].toFixed(4)}\n\n`;
+    o+=`  t    G_t − V(s_t)        Σ γ^(k−t) δ_k        difference\n`;
+    o+=`  ---------------------------------------------------------------\n`;
+    let worst=0;
+    for(let t=0;t<3;t++){
+      const lhs=s.G[t]-s.V[t],rhs=s.sums[t],df=Math.abs(lhs-rhs);
+      worst=Math.max(worst,df);
+      o+=`  ${t}    ${(lhs>=0?'+':'')+lhs.toFixed(6).padEnd(14)}  ${(rhs>=0?'+':'')+rhs.toFixed(6).padEnd(16)}  ${df.toExponential(1)}\n`;
+    }
+    o+=`\n  LARGEST DISCREPANCY ANYWHERE:  ${worst.toExponential(2)}\n\n`;
+    o+=`  That is floating-point dust, not approximation error. Move any slider\n`;
+    o+=`  you like — the two columns stay locked together, because this is an\n`;
+    o+=`  ALGEBRAIC IDENTITY.\n\n`;
+    o+=`  WHERE THE CANCELLATION HAPPENS. Writing it out at t = 0:\n\n`;
+    o+=`     δ₀ + γδ₁ + γ²δ₂\n`;
+    o+=`   = [R₁ + γV(s₁) − V(s₀)]\n`;
+    o+=`   + γ[R₂ + γV(s₂) − V(s₁)]\n`;
+    o+=`   + γ²[R₃ + 0 − V(s₂)]\n\n`;
+    o+=`  The +γV(s₁) in the first line meets the −γV(s₁) in the second. The\n`;
+    o+=`  +γ²V(s₂) in the second meets the −γ²V(s₂) in the third. ALL THAT\n`;
+    o+=`  SURVIVES is R₁ + γR₂ + γ²R₃ − V(s₀) = G₀ − V(s₀).\n\n`;
+    const far=Math.abs(s.V[1]-s.G[1]);
+    o+=`  AND NOTICE: V(s₁) = ${s.V[1].toFixed(2)} is ${far<1e-9?'exactly right':'off by '+far.toFixed(2)}, and the identity\n`;
+    o+=`  holds either way. It does not care whether the estimates are GOOD —\n`;
+    o+=`  only that they do not CHANGE while the episode is being read.\n`;
+    $('#idOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 7 : how much does online updating break it? ===== */
+window.__demos.push(function(){
+  const ga=makeSlider($('#olCtl'),{id:'ola',label:'α (0 = V frozen)',min:0,max:1,step:0.02,value:0},
+    ()=>{draw();report();});
+  const gg=makeSlider($('#olCtl'),{id:'olg',label:'γ',min:0,max:1,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  const gL=makeSlider($('#olCtl'),{id:'olL',label:'episode length',min:3,max:20,step:1,value:3},
+    ()=>{draw();report();});
+  mkbtn($('#olBtns'),'α = 0, frozen',()=>{setv('#ola',0);setv('#olL',3);});
+  mkbtn($('#olBtns'),'α = 0.1, gentle',()=>{setv('#ola',0.1);});
+  mkbtn($('#olBtns'),'α = 0.5',()=>{setv('#ola',0.5);});
+  mkbtn($('#olBtns'),'long episode, large α',()=>{setv('#olL',20);setv('#ola',0.8);});
+  function S(){
+    const a=ga(),g=gg(),L=gL();
+    const r=rng(4242);
+    const rw=[],V0=[];
+    for(let i=0;i<L;i++){rw.push(Math.round((r()*10-3)*2)/2);V0.push(Math.round((r()*8-1)*2)/2);}
+    const G=backward(rw,g);
+    /* frozen */
+    const dF=[];for(let t=0;t<L;t++)dF.push(rw[t]+g*(t<L-1?V0[t+1]:0)-V0[t]);
+    let sumF=0;for(let k=0;k<L;k++)sumF+=Math.pow(g,k)*dF[k];
+    /* online */
+    const V=V0.slice(),dO=[];
+    for(let t=0;t<L;t++){
+      const d=rw[t]+g*(t<L-1?V[t+1]:0)-V[t];
+      dO.push(d);V[t]=V[t]+a*d;
+    }
+    let sumO=0;for(let k=0;k<L;k++)sumO+=Math.pow(g,k)*dO[k];
+    const lhs=G[0]-V0[0];
+    return {a:a,g:g,L:L,lhs:lhs,sumF:sumF,sumO:sumO,
+            errF:Math.abs(sumF-lhs),errO:Math.abs(sumO-lhs),dF:dF,dO:dO};
+  }
+  const {redraw:draw}=setupCanvas($('#olCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a'),rd=cv('--red','#ff6b81');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    /* sweep alpha to draw the error curve */
+    const pts=[];
+    const old=ga;
+    for(let i=0;i<=50;i++){
+      const aa=i/50;
+      const r=rng(4242);const rw=[],V0=[];
+      for(let k=0;k<s.L;k++){rw.push(Math.round((r()*10-3)*2)/2);V0.push(Math.round((r()*8-1)*2)/2);}
+      const G=backward(rw,s.g);const V=V0.slice();let su=0;
+      for(let t=0;t<s.L;t++){const d=rw[t]+s.g*(t<s.L-1?V[t+1]:0)-V[t];
+        su+=Math.pow(s.g,t)*d;V[t]=V[t]+aa*d;}
+      pts.push([aa,Math.abs(su-(G[0]-V0[0]))]);
+    }
+    const mx=Math.max(1e-9,...pts.map(p=>p[1]));
+    const x0=W*0.10,x1=W*0.93,bt=H*0.80,tp=H*0.18;
+    ctx.strokeStyle=am;ctx.lineWidth=2.2;ctx.beginPath();
+    pts.forEach((p,i)=>{const x=x0+p[0]*(x1-x0),y=bt-(p[1]/mx)*(bt-tp);
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+    ctx.stroke();
+    const cx=x0+s.a*(x1-x0),cy=bt-(s.errO/mx)*(bt-tp);
+    ctx.fillStyle=s.errO<1e-9?gr:rd;ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    ctx.fillStyle=dim;ctx.font='10px system-ui';
+    ctx.fillText('α',W*0.5,H*0.90);
+    ctx.fillStyle=am;ctx.font='11px system-ui';ctx.textAlign='left';
+    ctx.fillText('| Σ γᵏδₖ  −  (G₀ − V(s₀)) |',x0+6,tp-5);
+    ctx.textAlign='center';
+    ctx.fillStyle=s.errO<1e-9?gr:rd;ctx.font='bold 13px ui-monospace';
+    ctx.fillText(s.errO<1e-9?'EXACT'
+      :'gap = '+s.errO.toFixed(4),cx,cy-14);
+    ctx.fillStyle=dim;ctx.font='11px system-ui';
+    ctx.fillText('the identity is exact at α = 0 and degrades smoothly from there',
+                 W*0.5,H*0.97);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  THE SAME EPISODE, READ TWICE. Length ${s.L}, γ = ${s.g.toFixed(2)}.\n\n`;
+    o+=`  The Monte Carlo error at t = 0 is   G₀ − V(s₀) = ${s.lhs.toFixed(6)}\n\n`;
+    o+=`  V HELD FIXED (the textbook condition):\n`;
+    o+=`     Σ γᵏ δₖ = ${s.sumF.toFixed(6)}        gap = ${s.errF.toExponential(2)}\n\n`;
+    o+=`  V UPDATED ONLINE at α = ${s.a.toFixed(2)}:\n`;
+    o+=`     Σ γᵏ δₖ = ${s.sumO.toFixed(6)}        gap = ${s.errO.toExponential(2)}\n\n`;
+    if(s.a===0){
+      o+=`  AT α = 0 THE TWO RUNS ARE THE SAME RUN. No update is applied, so\n`;
+      o+=`  "online" and "frozen" cannot differ, and the identity is exact.\n\n`;
+      o+=`  Turn α up and watch the gap open.\n`;
+    } else {
+      const rel=s.errO/Math.max(1e-12,Math.abs(s.lhs));
+      o+=`  THE GAP IS REAL, AND IT IS NOT A BUG. Online TD(0) changes V(s_{t+1})\n`;
+      o+=`  BEFORE δ_{t+1} is formed, so the +γV(s_{t+1}) inside δ_t no longer\n`;
+      o+=`  meets the identical −γV(s_{t+1}) inside δ_{t+1}. The telescoping is\n`;
+      o+=`  broken by exactly the amount of the intervening update.\n\n`;
+      o+=`  Here that is ${s.errO.toFixed(6)}, or ${(100*rel).toFixed(2)}% of the Monte Carlo error itself.\n\n`;
+      o+=`  WHAT THE CURVE SHOWS. The gap grows with α, from exactly zero. So\n`;
+      o+=`  the identity is not "true or false" — it is an approximation whose\n`;
+      o+=`  quality you control with the step size. Small α, nearly exact.\n`;
+      o+=`  Large α on a long episode, not exact at all.\n\n`;
+      o+=`  IN AN EXAM: state the condition. "Holds exactly when V is held fixed\n`;
+      o+=`  during the episode; approximate for online TD(0)." That sentence is\n`;
+      o+=`  the mark.\n`;
+    }
+    $('#olOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 8 : the notes' own first episode ===== */
+window.__demos.push(function(){
+  const gS=makeSlider($('#wkCtl'),{id:'wkS',label:'transitions processed',min:0,max:3,step:1,value:0},
+    ()=>{draw();report();});
+  const ga=makeSlider($('#wkCtl'),{id:'wka',label:'α',min:0.05,max:1,step:0.05,value:0.1},
+    ()=>{draw();report();});
+  const gI=makeSlider($('#wkCtl'),{id:'wkI',label:'initial value everywhere',min:0,max:1,step:0.05,value:0.5},
+    ()=>{draw();report();});
+  mkbtn($('#wkBtns'),'the notes’ episode',()=>{setv('#wkS',3);setv('#wka',0.1);setv('#wkI',0.5);});
+  mkbtn($('#wkBtns'),'back to the start',()=>{setv('#wkS',0);});
+  mkbtn($('#wkBtns'),'optimistic start (0.9)',()=>{setv('#wkI',0.9);setv('#wkS',3);});
+  mkbtn($('#wkBtns'),'pessimistic start (0.05)',()=>{setv('#wkI',0.05);setv('#wkS',3);});
+  const EP=[[2,0,1],[1,0,0],[0,0,null]];   /* C->B, B->A, A->left terminal */
+  function S(){
+    const N=gS(),a=ga(),I=gI();
+    const V=[I,I,I,I,I];const rows=[];
+    for(let k=0;k<N;k++){
+      const [s,R,sp]=EP[k];
+      const Vn=(sp===null)?0:V[sp];
+      const Y=R+Vn,d=Y-V[s],nv=V[s]+a*d;
+      rows.push({s:s,sp:sp,Y:Y,d:d,before:V[s],after:nv});
+      V[s]=nv;
+    }
+    return {N:N,a:a,I:I,V:V,rows:rows};
+  }
+  const {redraw:draw}=setupCanvas($('#wkCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a'),am=cv('--amber','#ffb454');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const NM=['A','B','C','D','E'];
+    const x0=W*0.14,x1=W*0.86;
+    const px=i=>x0+(i/4)*(x1-x0);
+    const bt=H*0.78,tp=H*0.18;
+    const py=v=>bt-v*(bt-tp);
+    /* true values */
+    ctx.strokeStyle=gr;ctx.lineWidth=1.8;ctx.setLineDash([5,4]);ctx.beginPath();
+    for(let i=0;i<5;i++){const x=px(i),y=py(WALKTRUE[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.stroke();ctx.setLineDash([]);
+    /* estimates */
+    ctx.strokeStyle=cy2;ctx.lineWidth=2.4;ctx.beginPath();
+    for(let i=0;i<5;i++){const x=px(i),y=py(s.V[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.stroke();
+    const moved=s.rows.length?s.rows[s.rows.length-1].s:-1;
+    for(let i=0;i<5;i++){
+      const x=px(i),y=py(s.V[i]);
+      ctx.fillStyle=(i===moved)?am:cy2;
+      ctx.beginPath();ctx.arc(x,y,(i===moved)?7:5,0,7);ctx.fill();
+      ctx.fillStyle=(i===moved)?am:mu;ctx.font='11px ui-monospace';
+      ctx.fillText(s.V[i].toFixed(3),x,y-13);
+      ctx.fillStyle=dim;ctx.font='bold 13px system-ui';
+      ctx.fillText(NM[i],x,bt+20);
+    }
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    ctx.fillStyle=gr;ctx.font='11px system-ui';ctx.textAlign='left';
+    ctx.fillText('true v_π  —  1/6, 2/6, 3/6, 4/6, 5/6',x0,tp-6);
+    ctx.textAlign='center';
+    ctx.fillStyle=dim;ctx.font='10.5px system-ui';
+    ctx.fillText('terminal (0)',W*0.06,py(0));
+    ctx.fillText('terminal (1)',W*0.94,py(1));
+    const txt=['nothing processed yet','C → B  processed','B → A  processed',
+               'A → left terminal  processed'][s.N];
+    ctx.fillStyle=am;ctx.font='12.5px system-ui';
+    ctx.fillText(txt,W*0.5,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S(),NM=['A','B','C','D','E'];
+    let o=`  EPISODE:  C → B → A → left terminal,   α = ${s.a.toFixed(2)},  γ = 1\n`;
+    o+=`  Every nonterminal value starts at ${s.I.toFixed(2)}.\n\n`;
+    if(s.N===0){
+      o+=`  Nothing processed. All five estimates are ${s.I.toFixed(2)}.\n\n`;
+      o+=`  Step the dial up one transition at a time and watch which values move.\n`;
+      $('#wkOut').textContent=o;return;
+    }
+    o+=`  transition             target        δ             update\n`;
+    o+=`  ----------------------------------------------------------------------\n`;
+    s.rows.forEach(r=>{
+      const nm=NM[r.s],to=(r.sp===null)?'left terminal':NM[r.sp];
+      o+=`  ${(nm+' → '+to).padEnd(22)} ${r.Y.toFixed(3).padStart(8)}  `;
+      o+=`${((r.d>=0?'+':'')+r.d.toFixed(3)).padStart(10)}   V(${nm}): ${r.before.toFixed(3)} → ${r.after.toFixed(3)}\n`;
+    });
+    const movedN=s.rows.filter(r=>Math.abs(r.d)>1e-12).length;
+    o+=`\n  VALUES NOW:  `+NM.map((n,i)=>n+' = '+s.V[i].toFixed(3)).join(',  ')+`\n\n`;
+    o+=`  TRANSITIONS THAT CHANGED ANYTHING:  ${movedN} of ${s.N}\n\n`;
+    if(s.I===0.5&&s.N===3){
+      o+=`  ONLY V(A) MOVED, and it moved to exactly 0.45 — the notes' number.\n\n`;
+      o+=`  The first two transitions joined states whose estimates were EQUAL\n`;
+      o+=`  (both 0.5) with reward 0, so each target equalled the current value\n`;
+      o+=`  and δ was exactly 0. There was nothing to report.\n\n`;
+      o+=`  The third reached a TERMINAL state, whose value is 0 BY DEFINITION —\n`;
+      o+=`  not an estimate, a fact. That is where the discrepancy came from.\n`;
+    } else if(movedN===s.N&&s.N===3){
+      o+=`  WITH A NON-UNIFORM START, EVERY TRANSITION NOW REPORTS SOMETHING.\n\n`;
+      o+=`  That is the contrast worth seeing. The "only one value moves" result\n`;
+      o+=`  is NOT a property of TD — it is a property of starting every state at\n`;
+      o+=`  the same number. Equal neighbours produce zero TD errors.\n`;
+    } else {
+      o+=`  Keep stepping. The interesting moment is the LAST transition, where\n`;
+      o+=`  the chain finally touches something whose value is known rather than\n`;
+      o+=`  estimated.\n`;
+    }
+    o+=`\n  WHERE INFORMATION ENTERS THIS SYSTEM. Only at a terminal: value 0 on\n`;
+    o+=`  the left, or a real reward of 1 on the right. Everything else is\n`;
+    o+=`  inference, propagating inward one state per visit.\n`;
+    $('#wkOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 9 : a hundred episodes of the random walk ===== */
+window.__demos.push(function(){
+  const gE=makeSlider($('#rwCtl'),{id:'rwE',label:'episodes',min:0,max:200,step:1,value:0},
+    ()=>{draw();report();});
+  const ga=makeSlider($('#rwCtl'),{id:'rwa',label:'α',min:0.01,max:0.6,step:0.01,value:0.1},
+    ()=>{draw();report();});
+  const gSd=makeSlider($('#rwCtl'),{id:'rwSd',label:'random seed',min:1,max:40,step:1,value:7},
+    ()=>{draw();report();});
+  mkbtn($('#rwBtns'),'1 episode',()=>{setv('#rwE',1);});
+  mkbtn($('#rwBtns'),'10 episodes',()=>{setv('#rwE',10);});
+  mkbtn($('#rwBtns'),'100 episodes',()=>{setv('#rwE',100);});
+  mkbtn($('#rwBtns'),'200 at α = 0.5',()=>{setv('#rwE',200);setv('#rwa',0.5);});
+  function S(){
+    const E=gE(),a=ga(),sd=gSd();
+    const r=rng(1000+sd);
+    const V=[0.5,0.5,0.5,0.5,0.5];
+    const hist=[rmsErr(V,WALKTRUE)];
+    for(let e=0;e<E;e++){
+      walkEpisode(r).forEach(([s,R,sp])=>{
+        const Vn=(sp===null)?0:V[sp];
+        V[s]+=a*(R+Vn-V[s]);
+      });
+      hist.push(rmsErr(V,WALKTRUE));
+    }
+    return {E:E,a:a,sd:sd,V:V,hist:hist,rms:hist[hist.length-1]};
+  }
+  const {redraw:draw}=setupCanvas($('#rwCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a'),am=cv('--amber','#ffb454');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const NM=['A','B','C','D','E'];
+    /* left: the staircase */
+    const lx0=W*0.08,lx1=W*0.44,bt=H*0.76,tp=H*0.16;
+    const px=i=>lx0+(i/4)*(lx1-lx0),py=v=>bt-v*(bt-tp);
+    ctx.strokeStyle=gr;ctx.lineWidth=1.8;ctx.setLineDash([5,4]);ctx.beginPath();
+    for(let i=0;i<5;i++){const x=px(i),y=py(WALKTRUE[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle=cy2;ctx.lineWidth=2.4;ctx.beginPath();
+    for(let i=0;i<5;i++){const x=px(i),y=py(s.V[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.stroke();
+    for(let i=0;i<5;i++){
+      ctx.fillStyle=cy2;ctx.beginPath();ctx.arc(px(i),py(s.V[i]),4.5,0,7);ctx.fill();
+      ctx.fillStyle=dim;ctx.font='11px system-ui';ctx.fillText(NM[i],px(i),bt+18);
+    }
+    axes(ctx,lx0,bt,lx1-lx0,bt-tp,dim);
+    ctx.fillStyle=gr;ctx.font='10px system-ui';
+    ctx.fillText('true v_π',(lx0+lx1)/2,tp-5);
+    /* right: the RMS curve */
+    const rx0=W*0.56,rx1=W*0.95;
+    const mx=Math.max(...s.hist,0.05);
+    ctx.strokeStyle=am;ctx.lineWidth=2;ctx.beginPath();
+    s.hist.forEach((v,i)=>{
+      const x=rx0+(i/Math.max(1,s.hist.length-1))*(rx1-rx0);
+      const y=bt-(v/mx)*(bt-tp);
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+    ctx.stroke();
+    axes(ctx,rx0,bt,rx1-rx0,bt-tp,dim);
+    ctx.fillStyle=am;ctx.font='10px system-ui';
+    ctx.fillText('RMS error, this single run',(rx0+rx1)/2,tp-5);
+    ctx.fillStyle=dim;ctx.font='10px system-ui';
+    ctx.fillText('episodes',(rx0+rx1)/2,bt+18);
+    ctx.fillStyle=cy2;ctx.font='12.5px ui-monospace';
+    ctx.fillText('RMS = '+s.rms.toFixed(4)+'  after '+s.E+' episode'+(s.E===1?'':'s'),
+                 W*0.5,H*0.94);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S(),NM=['A','B','C','D','E'];
+    let o=`  ${s.E} episode${s.E===1?'':'s'},  α = ${s.a.toFixed(2)},  seed ${s.sd}\n\n`;
+    o+=`  state   estimate     true      error\n`;
+    o+=`  ----------------------------------------\n`;
+    for(let i=0;i<5;i++)
+      o+=`    ${NM[i]}     ${s.V[i].toFixed(4)}    ${WALKTRUE[i].toFixed(4)}   ${(s.V[i]-WALKTRUE[i]>=0?'+':'')+(s.V[i]-WALKTRUE[i]).toFixed(4)}\n`;
+    o+=`\n  RMS error: ${s.rms.toFixed(5)}\n\n`;
+    if(s.E===0){
+      o+=`  THE FLAT LINE AT 0.5 IS THE STARTING GUESS. It is exactly right for C\n`;
+      o+=`  and wrong for everything else — by 1/3 at A and at E.\n`;
+    } else if(s.E<=3){
+      const moved=s.V.map((v,i)=>Math.abs(v-0.5)>1e-9).filter(Boolean).length;
+      o+=`  AFTER ${s.E} EPISODE${s.E===1?'':'S'}, ${moved} OF 5 STATES HAVE MOVED AT ALL.\n\n`;
+      o+=`  A single episode touches only the states it walks through, and only\n`;
+      o+=`  reports a nonzero δ where the neighbours' estimates DIFFER. Early on,\n`;
+      o+=`  almost all of them agree at 0.5.\n`;
+    } else {
+      const endsErr=(Math.abs(s.V[0]-WALKTRUE[0])+Math.abs(s.V[4]-WALKTRUE[4]))/2;
+      const midErr=Math.abs(s.V[2]-WALKTRUE[2]);
+      o+=`  THE SHAPE IS RIGHT BEFORE THE NUMBERS ARE. The line is already a\n`;
+      o+=`  staircase rising left to right, which is the qualitative answer.\n\n`;
+      o+=`  mean |error| at the ends (A, E):  ${endsErr.toFixed(4)}\n`;
+      o+=`  |error| in the middle (C):        ${midErr.toFixed(4)}\n\n`;
+      o+=`  C starts correct and tends to stay close, because it is equidistant\n`;
+      o+=`  from both terminals. The ends have the furthest to travel and hear\n`;
+      o+=`  from only one terminal directly.\n`;
+    }
+    o+=`\n  WHAT THE RIGHT-HAND CURVE IS AND IS NOT. It is ONE run on ONE seed, so\n`;
+    o+=`  it is bumpy — that bumpiness is sampling noise, not a failure of the\n`;
+    o+=`  method. Change the seed and the wiggles move while the trend does not.\n`;
+    o+=`  Lab 11 averages over many runs to separate the two.\n`;
+    $('#rwOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 10 : the two step-size conditions ===== */
+window.__demos.push(function(){
+  const gp=makeSlider($('#ssCtl'),{id:'ssp',label:'exponent p in α_t = t^(−p)',min:0,max:1.5,step:0.05,value:1},
+    ()=>{draw();report();});
+  const gN=makeSlider($('#ssCtl'),{id:'ssN',label:'steps (log₁₀)',min:2,max:6,step:1,value:4},
+    ()=>{draw();report();});
+  mkbtn($('#ssBtns'),'p = 1 (the classic)',()=>{setv('#ssp',1);});
+  mkbtn($('#ssBtns'),'p = 0 (constant α)',()=>{setv('#ssp',0);});
+  mkbtn($('#ssBtns'),'p = 0.5',()=>{setv('#ssp',0.5);});
+  mkbtn($('#ssBtns'),'p = 1.5 (too fast)',()=>{setv('#ssp',1.5);});
+  function S(){
+    const p=gp(),N=Math.round(Math.pow(10,gN()));
+    let s1=0,s2=0;
+    for(let t=1;t<=N;t++){const a=Math.pow(t,-p);s1+=a;s2+=a*a;}
+    /* analytic verdicts */
+    const firstOK=p<=1, secondOK=p>0.5;
+    return {p:p,N:N,s1:s1,s2:s2,firstOK:firstOK,secondOK:secondOK,
+            both:firstOK&&secondOK};
+  }
+  const {redraw:draw}=setupCanvas($('#ssCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),gr=cv('--green','#62e88a'),rd=cv('--red','#ff6b81');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    /* the admissible band on a p-axis */
+    const x0=W*0.08,x1=W*0.92,ay=H*0.30;
+    ctx.strokeStyle=dim;ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(x0,ay);ctx.lineTo(x1,ay);ctx.stroke();
+    const px=p=>x0+(p/1.5)*(x1-x0);
+    ctx.fillStyle=gr;ctx.globalAlpha=0.20;
+    ctx.fillRect(px(0.5),ay-26,px(1)-px(0.5),52);ctx.globalAlpha=1;
+    ctx.strokeStyle=gr;ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(px(0.5),ay-26);ctx.lineTo(px(0.5),ay+26);
+    ctx.moveTo(px(1),ay-26);ctx.lineTo(px(1),ay+26);ctx.stroke();
+    ctx.fillStyle=gr;ctx.font='11px system-ui';
+    ctx.fillText('BOTH CONDITIONS HOLD',(px(0.5)+px(1))/2,ay-34);
+    ctx.fillStyle=rd;ctx.font='10px system-ui';
+    ctx.fillText('Σα² diverges',(x0+px(0.5))/2,ay-34);
+    ctx.fillText('Σα converges',(px(1)+x1)/2,ay-34);
+    [0,0.5,1,1.5].forEach(v=>{ctx.fillStyle=dim;ctx.font='10px ui-monospace';
+      ctx.fillText(v.toFixed(1),px(v),ay+40);});
+    const cxp=px(s.p);
+    ctx.fillStyle=s.both?gr:rd;ctx.beginPath();ctx.arc(cxp,ay,7,0,7);ctx.fill();
+    ctx.fillStyle=s.both?gr:rd;ctx.font='bold 12px ui-monospace';
+    ctx.fillText('p = '+s.p.toFixed(2),cxp,ay+58);
+    /* the two partial sums */
+    const by=H*0.72;
+    [['Σ αₜ',s.s1,s.firstOK?gr:rd,0.27,s.firstOK?'→ ∞ ✓':'converges ✗'],
+     ['Σ αₜ²',s.s2,s.secondOK?gr:rd,0.73,s.secondOK?'finite ✓':'→ ∞ ✗']]
+     .forEach(r=>{
+       const x=W*r[3];
+       ctx.fillStyle=r[2];ctx.font='bold 14px ui-monospace';
+       ctx.fillText(r[0]+' = '+(r[1]>1e6?r[1].toExponential(3):r[1].toFixed(4)),x,by);
+       ctx.font='11.5px system-ui';ctx.fillText(r[4],x,by+22);
+     });
+    ctx.fillStyle=dim;ctx.font='10.5px system-ui';
+    ctx.fillText('partial sums to t = '+s.N.toLocaleString(),W*0.5,H*0.96);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  α_t = t^(−${s.p.toFixed(2)}),  summed to t = ${s.N.toLocaleString()}\n\n`;
+    o+=`     Σ α_t   = ${s.s1>1e6?s.s1.toExponential(6):s.s1.toFixed(6)}\n`;
+    o+=`     Σ α_t²  = ${s.s2>1e6?s.s2.toExponential(6):s.s2.toFixed(6)}\n\n`;
+    o+=`  CONDITION 1  (Σ α_t = ∞):   ${s.firstOK?'SATISFIED':'VIOLATED'}\n`;
+    o+=`  CONDITION 2  (Σ α_t² < ∞):  ${s.secondOK?'SATISFIED':'VIOLATED'}\n\n`;
+    o+=`  THE ANALYTIC FACT: Σ t^(−p) diverges exactly when p ≤ 1, and Σ t^(−2p)\n`;
+    o+=`  converges exactly when 2p > 1, i.e. p > 0.5. So BOTH hold precisely on\n`;
+    o+=`  the half-open interval 0.5 < p ≤ 1.\n\n`;
+    if(s.p===0){
+      o+=`  AT p = 0 THE STEP SIZE IS CONSTANT. Σα grows without bound (fine),\n`;
+      o+=`  but Σα² does too (not fine) — you can see it climbing linearly above.\n\n`;
+      o+=`  CONSEQUENCE: the estimate NEVER SETTLES. It becomes an exponentially\n`;
+      o+=`  weighted average of recent targets and keeps jiggling forever.\n\n`;
+      o+=`  AND THAT IS OFTEN WHAT YOU WANT. If the environment is nonstationary,\n`;
+      o+=`  an estimate that stops adapting is an estimate that goes stale. A\n`;
+      o+=`  constant α is a deliberate choice to track rather than converge.\n`;
+    } else if(!s.firstOK){
+      o+=`  AT p = ${s.p.toFixed(2)} THE STEPS SHRINK TOO FAST. Σα converges, so the total\n`;
+      o+=`  distance the estimate can EVER travel is finite — look at the number\n`;
+      o+=`  above and notice it has almost stopped growing.\n\n`;
+      o+=`  CONSEQUENCE: if the starting guess is further away than that finite\n`;
+      o+=`  budget, the estimate can never reach the truth. Not slowly — NEVER.\n`;
+      o+=`  That is what the first condition is protecting against.\n`;
+    } else if(!s.secondOK){
+      o+=`  AT p = ${s.p.toFixed(2)} THE STEPS SHRINK TOO SLOWLY. Σα² diverges, so the noise\n`;
+      o+=`  injected by each sample never averages away.\n\n`;
+      o+=`  CONSEQUENCE: the estimate keeps moving in response to individual\n`;
+      o+=`  samples forever. It will hover near the right answer, which is often\n`;
+      o+=`  fine in practice — but it does not CONVERGE, and the theorem does\n`;
+      o+=`  not apply.\n`;
+    } else {
+      o+=`  AT p = ${s.p.toFixed(2)} BOTH CONDITIONS HOLD. The estimate can travel any\n`;
+      o+=`  distance, and the noise eventually averages out. This is the regime\n`;
+      o+=`  the convergence theorem lives in.\n\n`;
+      o+=`  The classic choice is p = 1, i.e. α_t = 1/t — which is precisely the\n`;
+      o+=`  sample-average update you met in the bandit unit. Σ1/t diverges like\n`;
+      o+=`  ln t; Σ1/t² converges to π²/6 ≈ 1.6449. Both, just barely.\n`;
+    }
+    $('#ssOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 11 : which alpha is best? ===== */
+window.__demos.push(function(){
+  const gR=makeSlider($('#alCtl'),{id:'alR',label:'runs averaged',min:5,max:120,step:5,value:60},
+    ()=>{draw();report();});
+  const gE=makeSlider($('#alCtl'),{id:'alE',label:'episodes',min:5,max:200,step:5,value:100},
+    ()=>{draw();report();});
+  mkbtn($('#alBtns'),'5 episodes',()=>{setv('#alE',5);});
+  mkbtn($('#alBtns'),'25 episodes',()=>{setv('#alE',25);});
+  mkbtn($('#alBtns'),'100 episodes',()=>{setv('#alE',100);});
+  mkbtn($('#alBtns'),'200 episodes',()=>{setv('#alE',200);});
+  const ALPHAS=[0.05,0.15,0.5];
+  const ACOL=['#38f0d8','#ffb454','#ff6b81'];
+  function S(){
+    const R=gR(),E=gE();
+    const curves=ALPHAS.map(a=>{
+      const acc=new Array(E+1).fill(0);
+      for(let run=0;run<R;run++){
+        const r=rng(500+run);const V=[0.5,0.5,0.5,0.5,0.5];
+        acc[0]+=rmsErr(V,WALKTRUE);
+        for(let e=0;e<E;e++){
+          walkEpisode(r).forEach(([s,Rw,sp])=>{
+            const Vn=(sp===null)?0:V[sp];V[s]+=a*(Rw+Vn-V[s]);});
+          acc[e+1]+=rmsErr(V,WALKTRUE);
+        }
+      }
+      return acc.map(v=>v/R);
+    });
+    const finals=curves.map(c=>c[c.length-1]);
+    const best=finals.indexOf(Math.min(...finals));
+    /* who wins at each checkpoint */
+    const marks=[5,10,25,100,200].filter(m=>m<=E);
+    const winners=marks.map(m=>{
+      const vs=curves.map(c=>c[m]);
+      return {m:m,vs:vs,w:vs.indexOf(Math.min(...vs))};
+    });
+    return {R:R,E:E,curves:curves,finals:finals,best:best,winners:winners};
+  }
+  const {redraw:draw}=setupCanvas($('#alCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const dim=cv('--dim','#5b6a8c'),mu=cv('--muted','#93a4c8');
+    const s=S();ctx.textAlign='center';
+    const x0=W*0.09,x1=W*0.88,bt=H*0.80,tp=H*0.14;
+    const mx=Math.max(...s.curves.map(c=>Math.max(...c)));
+    s.curves.forEach((c,i)=>{
+      ctx.strokeStyle=ACOL[i];ctx.lineWidth=2.1;ctx.beginPath();
+      c.forEach((v,k)=>{const x=x0+(k/s.E)*(x1-x0),y=bt-(v/mx)*(bt-tp);
+        k?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+      ctx.stroke();
+      ctx.fillStyle=ACOL[i];ctx.font='11px ui-monospace';ctx.textAlign='left';
+      ctx.fillText('α='+ALPHAS[i],x1+6,bt-(c[c.length-1]/mx)*(bt-tp)+4);
+      ctx.textAlign='center';
+    });
+    /* checkpoint markers */
+    s.winners.forEach(w=>{
+      const x=x0+(w.m/s.E)*(x1-x0);
+      ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.setLineDash([2,3]);
+      ctx.beginPath();ctx.moveTo(x,tp);ctx.lineTo(x,bt);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=ACOL[w.w];ctx.beginPath();
+      ctx.arc(x,bt-(w.vs[w.w]/mx)*(bt-tp),5,0,7);ctx.fill();
+      ctx.fillStyle=dim;ctx.font='9px ui-monospace';ctx.fillText(String(w.m),x,bt+14);
+    });
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    ctx.fillStyle=mu;ctx.font='10.5px system-ui';
+    ctx.fillText('episodes  (dots mark the best α at that point)',W*0.5,H*0.92);
+    ctx.fillStyle=ACOL[s.best];ctx.font='12.5px ui-monospace';
+    ctx.fillText('after '+s.E+': α = '+ALPHAS[s.best]+' is best, at RMS '+s.finals[s.best].toFixed(4),
+                 W*0.5,H*0.99);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  RMS error on the 5-state random walk, averaged over ${s.R} runs.\n\n`;
+    o+=`       episodes` + s.winners.map(w=>String(w.m).padStart(12)).join('') + `\n`;
+    o+=`  ` + '-'.repeat(10+12*s.winners.length) + `\n`;
+    ALPHAS.forEach((a,i)=>{
+      o+=`  α = ${a.toString().padEnd(6)}`;
+      s.winners.forEach(w=>{
+        o+=(w.vs[i].toFixed(4)+(w.w===i?'*':' ')).padStart(12);
+      });
+      o+=`\n`;
+    });
+    o+=`\n  (* = best at that column)\n\n`;
+    const firstW=s.winners[0],lastW=s.winners[s.winners.length-1];
+    if(s.winners.length>1&&firstW.w!==lastW.w){
+      o+=`  THE RANKING CHANGES. At ${firstW.m} episodes α = ${ALPHAS[firstW.w]} is best;\n`;
+      o+=`  at ${lastW.m} it is α = ${ALPHAS[lastW.w]}.\n\n`;
+      const earlyBestLate=lastW.vs[firstW.w],lateBest=lastW.vs[lastW.w];
+      o+=`  And the early winner has not merely been overtaken — by ${lastW.m} episodes\n`;
+      o+=`  α = ${ALPHAS[firstW.w]} reads ${earlyBestLate.toFixed(4)} against ${lateBest.toFixed(4)}, a factor of ${(earlyBestLate/lateBest).toFixed(2)}.\n\n`;
+    } else {
+      o+=`  Over this range the ranking has not changed yet. Push the episode\n`;
+      o+=`  dial further and watch it.\n\n`;
+    }
+    o+=`  WHY THE LARGE α PLATEAUS. It never stops responding to individual\n`;
+    o+=`  episodes, so its error settles at a noise floor set by α itself, not\n`;
+    o+=`  by how much data it has seen. Σα² = ∞ in visible form.\n\n`;
+    o+=`  WHY THE SMALL α WINS EVENTUALLY. Each update is tiny, so the sample\n`;
+    o+=`  noise averages out — but it needs many episodes to travel from 0.5 to\n`;
+    o+=`  the true values at all.\n\n`;
+    o+=`  SO "USE A SMALL STEP SIZE" IS HALF AN ANSWER. The right α depends on\n`;
+    o+=`  how much data you will get, and — if the problem is nonstationary —\n`;
+    o+=`  on whether you want to converge at all.\n`;
+    $('#alOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 12 : sweep the dataset to convergence ===== */
+window.__demos.push(function(){
+  const gN=makeSlider($('#ceCtl'),{id:'ceN',label:'episodes that visit A',min:1,max:8,step:1,value:1},
+    ()=>{draw();report();});
+  const gK=makeSlider($('#ceCtl'),{id:'ceK',label:'of those, how many end in reward 1',min:0,max:8,step:1,value:0},
+    ()=>{draw();report();});
+  const gB=makeSlider($('#ceCtl'),{id:'ceB',label:'B-only episodes paying 1',min:0,max:12,step:1,value:6},
+    ()=>{draw();report();});
+  const gZ=makeSlider($('#ceCtl'),{id:'ceZ',label:'B-only episodes paying 0',min:0,max:12,step:1,value:1},
+    ()=>{draw();report();});
+  mkbtn($('#ceBtns'),'the notes’ dataset',()=>{setv('#ceN',1);setv('#ceK',0);setv('#ceB',6);setv('#ceZ',1);});
+  mkbtn($('#ceBtns'),'A visited four times',()=>{setv('#ceN',4);setv('#ceK',3);});
+  mkbtn($('#ceBtns'),'A visited eight times',()=>{setv('#ceN',8);setv('#ceK',6);});
+  mkbtn($('#ceBtns'),'B always pays 1',()=>{setv('#ceB',8);setv('#ceZ',0);setv('#ceN',2);setv('#ceK',2);});
+  function S(){
+    const N=gN(),K=Math.min(gK(),gN()),B1=gB(),B0=gZ();
+    /* B visits: N (through A) + B1 + B0 ; rewards: K ones from A-episodes, B1 ones */
+    const bVisits=N+B1+B0, bOnes=K+B1;
+    const VB=bVisits>0?bOnes/bVisits:0;
+    const VA_td=0+1.0*VB;                 /* every A went to B with reward 0 */
+    const VA_mc=N>0?(K*1+(N-K)*0)/N:0;    /* returns observed after A */
+    return {N:N,K:K,B1:B1,B0:B0,bVisits:bVisits,bOnes:bOnes,VB:VB,
+            td:VA_td,mc:VA_mc,gap:Math.abs(VA_td-VA_mc)};
+  }
+  const {redraw:draw}=setupCanvas($('#ceCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),pk=cv('--pink','#ff6ec7')||'#ff6ec7';
+    const gr=cv('--green','#62e88a'),am=cv('--amber','#ffb454');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    /* the two-state picture */
+    ctx.strokeStyle=cy2;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(W*0.14,H*0.26,H*0.095,0,7);ctx.stroke();
+    ctx.fillStyle=cy2;ctx.font='bold 17px system-ui';ctx.fillText('A',W*0.14,H*0.32);
+    ctx.strokeStyle=am;
+    ctx.beginPath();ctx.arc(W*0.37,H*0.26,H*0.095,0,7);ctx.stroke();
+    ctx.fillStyle=am;ctx.fillText('B',W*0.37,H*0.32);
+    ctx.strokeStyle=dim;ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.moveTo(W*0.175,H*0.26);ctx.lineTo(W*0.333,H*0.26);ctx.stroke();
+    ctx.fillStyle=dim;ctx.font='10.5px ui-monospace';
+    ctx.fillText('R=0,  ×'+s.N,W*0.255,H*0.17);
+    ctx.strokeStyle=gr;
+    ctx.beginPath();ctx.moveTo(W*0.405,H*0.26);ctx.lineTo(W*0.52,H*0.26);ctx.stroke();
+    ctx.fillStyle=gr;ctx.fillText(s.bOnes+'× R=1',W*0.47,H*0.17);
+    ctx.fillStyle=cv('--red','#ff6b81');
+    ctx.fillText((s.bVisits-s.bOnes)+'× R=0',W*0.47,H*0.37);
+    /* the two estimates as bars */
+    const bx0=W*0.62,bw=W*0.33,bt=H*0.78,tp=H*0.14;
+    const py=v=>bt-v*(bt-tp);
+    ctx.strokeStyle=dim;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(bx0,bt);ctx.lineTo(bx0+bw,bt);ctx.stroke();
+    [['TD',s.td,cy2,0.20],['MC',s.mc,pk,0.60]].forEach(b=>{
+      const x=bx0+bw*b[3];
+      ctx.fillStyle=b[2];ctx.globalAlpha=0.85;
+      ctx.fillRect(x,py(b[1]),bw*0.22,Math.max(bt-py(b[1]),1.5));ctx.globalAlpha=1;
+      ctx.fillStyle=b[2];ctx.font='12px ui-monospace';
+      ctx.fillText(b[1].toFixed(4),x+bw*0.11,py(b[1])-8);
+      ctx.font='11px system-ui';ctx.fillText(b[0]+'  V(A)',x+bw*0.11,bt+18);
+    });
+    ctx.strokeStyle=am;ctx.setLineDash([4,3]);ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.moveTo(bx0,py(s.VB));ctx.lineTo(bx0+bw,py(s.VB));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=am;ctx.font='10px ui-monospace';ctx.textAlign='left';
+    ctx.fillText('V(B) = '+s.VB.toFixed(4),bx0+2,py(s.VB)-5);
+    ctx.textAlign='center';
+    ctx.fillStyle=s.gap<1e-9?gr:cv('--red','#ff6b81');ctx.font='12.5px system-ui';
+    ctx.fillText(s.gap<1e-9?'the two methods now AGREE'
+                           :'they disagree by '+s.gap.toFixed(4),W*0.5,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  THE DATASET\n`;
+    o+=`     ${s.N} episode${s.N===1?'':'s'}  A --(0)--> B --(reward)--> T,  of which ${s.K} paid 1\n`;
+    o+=`     ${s.B1} episode${s.B1===1?'':'s'}  B --(1)--> T\n`;
+    o+=`     ${s.B0} episode${s.B0===1?'':'s'}  B --(0)--> T\n\n`;
+    o+=`  B WAS VISITED ${s.bVisits} TIME${s.bVisits===1?'':'S'}, and the reward that followed was 1 on ${s.bOnes}.\n`;
+    o+=`     V(B) = ${s.bOnes}/${s.bVisits} = ${s.VB.toFixed(6)}      — BOTH methods agree on this.\n\n`;
+    o+=`  NOW V(A), AND HERE THEY PART.\n\n`;
+    o+=`  MONTE CARLO averages the returns observed AFTER A. A was visited ${s.N}\n`;
+    o+=`  time${s.N===1?'':'s'}, and ${s.K} of those episodes went on to pay 1:\n`;
+    o+=`     V_MC(A) = ${s.K}/${s.N} = ${s.mc.toFixed(6)}\n\n`;
+    o+=`  BATCH TD builds the maximum-likelihood model from the data. EVERY\n`;
+    o+=`  observed transition out of A went to B with reward 0, so that model\n`;
+    o+=`  says A → B with probability 1:\n`;
+    o+=`     V_TD(A) = 0 + γV(B) = ${s.td.toFixed(6)}\n\n`;
+    if(s.gap<1e-9){
+      o+=`  THEY NOW AGREE, and the reason is worth naming: with ${s.N} visits to A\n`;
+      o+=`  the MC average has become the same number as B's average. Agreement\n`;
+      o+=`  here is a coincidence of this dataset, not a general fact.\n\n`;
+    } else {
+      o+=`  THE GAP IS ${s.gap.toFixed(6)}, and neither number is a mistake.\n\n`;
+      o+=`  MC answers: what did I actually SEE from A? TD answers: what does the\n`;
+      o+=`  Markov structure IMPLY? TD gets to borrow all ${s.bVisits} observations at B;\n`;
+      o+=`  MC is restricted to the ${s.N} return${s.N===1?'':'s'} it saw from A itself.\n\n`;
+    }
+    o+=`  WATCH WHAT HAPPENS AS A IS VISITED MORE OFTEN. Push the first slider\n`;
+    o+=`  up. MC's estimate has more data and stops being an outlier; the two\n`;
+    o+=`  converge on each other. TD's advantage is largest exactly where data\n`;
+    o+=`  about a state is SCARCE — which is where you need help most.\n\n`;
+    o+=`  THE NAME: this is the CERTAINTY-EQUIVALENCE estimate. Estimate the\n`;
+    o+=`  model, pretend it is true, solve it exactly. Batch TD(0) always lands\n`;
+    o+=`  there; batch MC lands on the least-squares fit to the observed returns.\n\n`;
+    o+=`  AND THE HONEST CAVEAT: TD is better here because the Markov assumption\n`;
+    o+=`  is TRUE. If something unobserved distinguished the A-episodes from the\n`;
+    o+=`  rest, MC's refusal to borrow would be the safer instinct.\n`;
+    $('#ceOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 13 : three control targets on one transition ===== */
+window.__demos.push(function(){
+  const g1=makeSlider($('#c3Ctl'),{id:'c3q1',label:'Q(S′,a₁)',min:-10,max:10,step:0.5,value:5},
+    ()=>{draw();report();});
+  const g2=makeSlider($('#c3Ctl'),{id:'c3q2',label:'Q(S′,a₂)',min:-10,max:10,step:0.5,value:2},
+    ()=>{draw();report();});
+  const g3=makeSlider($('#c3Ctl'),{id:'c3q3',label:'Q(S′,a₃)',min:-10,max:10,step:0.5,value:-4},
+    ()=>{draw();report();});
+  const ge=makeSlider($('#c3Ctl'),{id:'c3e',label:'ε  (0 = greedy)',min:0,max:1,step:0.05,value:0.45},
+    ()=>{draw();report();});
+  const gd=makeSlider($('#c3Ctl'),{id:'c3d',label:'which a′ was drawn',min:1,max:3,step:1,value:1},
+    ()=>{draw();report();});
+  mkbtn($('#c3Btns'),'the notes’ probabilities',()=>{setv('#c3q1',5);setv('#c3q2',2);setv('#c3q3',-4);setv('#c3e',0.45);});
+  mkbtn($('#c3Btns'),'ε = 0 → Expected Sarsa IS Q-learning',()=>{setv('#c3e',0);});
+  mkbtn($('#c3Btns'),'a bad exploratory draw',()=>{setv('#c3d',3);});
+  mkbtn($('#c3Btns'),'uniform policy (ε = 1)',()=>{setv('#c3e',1);});
+  const G=0.9,A=0.4,Q0=1,R=0;
+  function S(){
+    const row=[g1(),g2(),g3()],e=ge(),drawn=gd()-1;
+    let probs;
+    if(Math.abs(e-0.45)<1e-9&&row[0]===5&&row[1]===2&&row[2]===-4) probs=[0.7,0.2,0.1];
+    else {const best=row.indexOf(Math.max(...row));
+      probs=row.map((_,i)=>e/3+(i===best?1-e:0));}
+    const mx=Math.max(...row);
+    const exp=probs.reduce((a,p,i)=>a+p*row[i],0);
+    const tS=R+G*row[drawn],tQ=R+G*mx,tE=R+G*exp;
+    const mean=probs.reduce((a,p,i)=>a+p*(R+G*row[i]),0);
+    const varr=probs.reduce((a,p,i)=>a+p*Math.pow(R+G*row[i]-mean,2),0);
+    return {row:row,e:e,probs:probs,drawn:drawn,mx:mx,exp:exp,
+            tS:tS,tQ:tQ,tE:tE,mean:mean,sd:Math.sqrt(varr),
+            uS:Q0+A*(tS-Q0),uQ:Q0+A*(tQ-Q0),uE:Q0+A*(tE-Q0)};
+  }
+  const {redraw:draw}=setupCanvas($('#c3Canvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cv('--green','#62e88a'),cy2=cv('--cyan2','#38f0d8');
+    const am=cv('--amber','#ffb454'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    /* the three next-state values with policy weights */
+    const bx0=W*0.06,bw=W*0.42,bt=H*0.70,tp=H*0.16;
+    const lo=Math.min(0,...s.row)-1,hi=Math.max(1,...s.row)+1;
+    const py=v=>bt-((v-lo)/(hi-lo))*(bt-tp);
+    const zy=py(0);
+    s.row.forEach((q,i)=>{
+      const x=bx0+bw*(0.14+0.28*i);
+      ctx.fillStyle=(i===s.drawn)?am:mu;ctx.globalAlpha=0.35+0.6*s.probs[i];
+      ctx.fillRect(x-bw*0.075,Math.min(py(q),zy),bw*0.15,Math.max(Math.abs(zy-py(q)),1.5));
+      ctx.globalAlpha=1;
+      ctx.fillStyle=(i===s.drawn)?am:mu;ctx.font='11px ui-monospace';
+      ctx.fillText(q.toFixed(1),x,py(q)+(q>=0?-8:16));
+      ctx.fillStyle=dim;ctx.font='10px ui-monospace';
+      ctx.fillText('π='+s.probs[i].toFixed(2),x,bt+18);
+      if(i===s.drawn){ctx.fillStyle=am;ctx.font='9.5px system-ui';
+        ctx.fillText('drawn',x,bt+32);}
+      if(q===s.mx){ctx.fillStyle=cy2;ctx.font='9.5px system-ui';
+        ctx.fillText('max',x,tp-4);}
+    });
+    ctx.strokeStyle=dim;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(bx0,zy);ctx.lineTo(bx0+bw,zy);ctx.stroke();
+    ctx.strokeStyle=gr;ctx.setLineDash([4,3]);ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(bx0,py(s.exp));ctx.lineTo(bx0+bw,py(s.exp));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=gr;ctx.font='10px ui-monospace';ctx.textAlign='left';
+    ctx.fillText('E = '+s.exp.toFixed(3),bx0+2,py(s.exp)-5);
+    ctx.textAlign='center';
+    /* the three targets */
+    const tx0=W*0.56;
+    const tg=[['SARSA',s.tS,s.uS,am],['EXPECTED SARSA',s.tE,s.uE,gr],
+              ['Q-LEARNING',s.tQ,s.uQ,cy2]];
+    tg.forEach((t,i)=>{
+      const y=H*(0.22+0.22*i);
+      ctx.fillStyle=t[3];ctx.font='bold 12px system-ui';ctx.textAlign='left';
+      ctx.fillText(t[0],tx0,y-10);
+      ctx.font='13px ui-monospace';
+      ctx.fillText('target '+t[1].toFixed(4)+'   →   Q = '+t[2].toFixed(4),tx0,y+10);
+    });
+    ctx.textAlign='center';
+    const same=Math.abs(s.tE-s.tQ)<1e-9;
+    ctx.fillStyle=same?gr:dim;ctx.font='11.5px system-ui';
+    ctx.fillText(same?'ε = 0: Expected Sarsa and Q-learning are the SAME number'
+                     :'Expected Sarsa sits strictly between the worst and best branch',
+                 W*0.5,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  ONE TRANSITION.  Q(s,a) = ${Q0},  R = ${R},  γ = ${G},  α = ${A}\n`;
+    o+=`  Next-state values: ${s.row.map(q=>q.toFixed(1)).join(', ')}\n`;
+    o+=`  Policy probabilities: ${s.probs.map(p=>p.toFixed(3)).join(', ')}\n\n`;
+    o+=`  EXPECTED CONTINUATION = ` +
+       s.probs.map((p,i)=>p.toFixed(2)+'('+s.row[i].toFixed(1)+')').join(' + ') +
+       ` = ${s.exp.toFixed(4)}\n`;
+    o+=`  GREEDY CONTINUATION   = max{${s.row.map(q=>q.toFixed(1)).join(', ')}} = ${s.mx.toFixed(4)}\n\n`;
+    o+=`  method             continuation      target        Q after update\n`;
+    o+=`  ---------------------------------------------------------------------\n`;
+    o+=`  Sarsa (a′ = a${s.drawn+1})      ${s.row[s.drawn].toFixed(4).padStart(10)}  ${s.tS.toFixed(4).padStart(12)}  ${s.uS.toFixed(4).padStart(14)}\n`;
+    o+=`  Expected Sarsa     ${s.exp.toFixed(4).padStart(10)}  ${s.tE.toFixed(4).padStart(12)}  ${s.uE.toFixed(4).padStart(14)}\n`;
+    o+=`  Q-learning         ${s.mx.toFixed(4).padStart(10)}  ${s.tQ.toFixed(4).padStart(12)}  ${s.uQ.toFixed(4).padStart(14)}\n\n`;
+    if(Math.abs(s.tE-s.tQ)<1e-9){
+      o+=`  EXPECTED SARSA AND Q-LEARNING HAVE PRODUCED THE IDENTICAL TARGET, and\n`;
+      o+=`  this is the proof the exam asks for, not a numerical accident.\n\n`;
+      o+=`  With ε = 0 the policy is deterministic greedy: π(a|s′) = 1 for the\n`;
+      o+=`  best action and 0 for every other. So\n\n`;
+      o+=`     Σ_a π(a|s′) Q(s′,a)  =  1·max_a Q(s′,a)  =  max_a Q(s′,a)\n\n`;
+      o+=`  The expectation COLLAPSES onto the maximum. Q-learning is Expected\n`;
+      o+=`  Sarsa with a greedy target policy — a special case, not a rival.\n`;
+    } else {
+      o+=`  THE THREE TARGETS ARE ${[s.tS,s.tE,s.tQ].map(t=>t.toFixed(3)).join(', ')} — same transition,\n`;
+      o+=`  same reward, three different numbers, purely because of what each\n`;
+      o+=`  method put after R + γ.\n\n`;
+      o+=`  SARSA depends on the draw. Move the "which a′ was drawn" dial: its\n`;
+      o+=`  target swings from ${(R+G*Math.min(...s.row)).toFixed(3)} to ${(R+G*Math.max(...s.row)).toFixed(3)} while the other two do not move\n`;
+      o+=`  at all. That swing is the variance Expected Sarsa removes.\n\n`;
+      o+=`  Q-LEARNING ignores the policy entirely. Change ε and its target does\n`;
+      o+=`  not flicker — the max does not care how likely that action was.\n\n`;
+      o+=`  EXPECTED SARSA sits between them, at the policy-weighted average.\n`;
+    }
+    o+=`\n  AVERAGED OVER THE POLICY, Sarsa's target has mean ${s.mean.toFixed(4)} and\n`;
+    o+=`  standard deviation ${s.sd.toFixed(4)}. Expected Sarsa's is ${s.tE.toFixed(4)} with\n`;
+    o+=`  standard deviation 0 — ${Math.abs(s.mean-s.tE)<1e-9?'the SAME mean':'mean differs by '+Math.abs(s.mean-s.tE).toFixed(6)}.\n`;
+    $('#c3Out').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 14 : where does the variance go? ===== */
+window.__demos.push(function(){
+  const gN=makeSlider($('#vrCtl'),{id:'vrN',label:'updates simulated',min:50,max:4000,step:50,value:2000},
+    ()=>{draw();report();});
+  const ge=makeSlider($('#vrCtl'),{id:'vre',label:'ε',min:0,max:1,step:0.05,value:0.45},
+    ()=>{draw();report();});
+  const gs=makeSlider($('#vrCtl'),{id:'vrs',label:'spread of the next-state values',min:0,max:12,step:0.5,value:9},
+    ()=>{draw();report();});
+  mkbtn($('#vrBtns'),'the notes’ setting',()=>{setv('#vrN',2000);setv('#vre',0.45);setv('#vrs',9);});
+  mkbtn($('#vrBtns'),'all actions equal',()=>{setv('#vrs',0);});
+  mkbtn($('#vrBtns'),'ε = 0 (no sampling at all)',()=>{setv('#vre',0);});
+  mkbtn($('#vrBtns'),'wide spread, heavy exploring',()=>{setv('#vrs',12);setv('#vre',0.8);});
+  const G=0.9;
+  function S(){
+    const N=gN(),e=ge(),sp=gs();
+    const row=[5,5-sp/3,5-sp];
+    let probs;
+    if(Math.abs(e-0.45)<1e-9) probs=[0.7,0.2,0.1];
+    else probs=row.map((_,i)=>e/3+(i===0?1-e:0));
+    const exp=probs.reduce((a,p,i)=>a+p*row[i],0);
+    const r=rng(97);
+    const samples=[];
+    for(let k=0;k<N;k++){
+      const u=r();let acc=0,pick=0;
+      for(let i=0;i<3;i++){acc+=probs[i];if(u<acc){pick=i;break;}pick=i;}
+      samples.push(G*row[pick]);
+    }
+    const m=samples.reduce((a,b)=>a+b,0)/N;
+    const v=samples.reduce((a,b)=>a+(b-m)*(b-m),0)/N;
+    const theoM=probs.reduce((a,p,i)=>a+p*G*row[i],0);
+    const theoV=probs.reduce((a,p,i)=>a+p*Math.pow(G*row[i]-theoM,2),0);
+    return {N:N,e:e,sp:sp,row:row,probs:probs,exp:exp,samples:samples,
+            m:m,sd:Math.sqrt(v),theoM:theoM,theoSd:Math.sqrt(theoV),esT:G*exp};
+  }
+  const {redraw:draw}=setupCanvas($('#vrCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const am=cv('--amber','#ffb454'),gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const lo=Math.min(...s.samples,s.esT)-0.6,hi=Math.max(...s.samples,s.esT)+0.6;
+    const x0=W*0.08,x1=W*0.93,bt=H*0.74,tp=H*0.18;
+    const px=v=>x0+((v-lo)/Math.max(1e-9,hi-lo))*(x1-x0);
+    /* histogram of Sarsa's target */
+    const BINS=48,h=new Array(BINS).fill(0);
+    s.samples.forEach(v=>{const b=Math.min(BINS-1,Math.max(0,
+      Math.floor(((v-lo)/Math.max(1e-9,hi-lo))*BINS)));h[b]++;});
+    const mx=Math.max(1,...h);
+    h.forEach((c,i)=>{
+      if(!c)return;
+      const x=x0+(i/BINS)*(x1-x0),w=(x1-x0)/BINS;
+      const hh=(c/mx)*(bt-tp);
+      ctx.fillStyle=am;ctx.globalAlpha=0.75;
+      ctx.fillRect(x,bt-hh,Math.max(w-1,1),hh);ctx.globalAlpha=1;
+    });
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    /* expected sarsa: a single spike */
+    ctx.strokeStyle=gr;ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(px(s.esT),bt);ctx.lineTo(px(s.esT),tp);ctx.stroke();
+    ctx.fillStyle=gr;ctx.font='11px ui-monospace';
+    ctx.fillText('Expected Sarsa: '+s.esT.toFixed(4),px(s.esT),tp-6);
+    /* the measured mean */
+    ctx.strokeStyle=am;ctx.setLineDash([4,3]);ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(px(s.m),bt+6);ctx.lineTo(px(s.m),tp+20);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=am;ctx.font='10.5px ui-monospace';
+    ctx.fillText('Sarsa mean '+s.m.toFixed(4),px(s.m),bt+20);
+    ctx.fillStyle=dim;ctx.font='10px system-ui';
+    ctx.fillText('γ × continuation value',W*0.5,H*0.93);
+    ctx.fillStyle=mu;ctx.font='11.5px system-ui';
+    ctx.fillText('Sarsa draws from the orange histogram; Expected Sarsa always returns the green line',
+                 W*0.5,H*0.99);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  ${s.N} SIMULATED UPDATES on one transition. γ = ${G}, ε = ${s.e.toFixed(2)}.\n`;
+    o+=`  Next-state values ${s.row.map(q=>q.toFixed(2)).join(', ')} with probabilities `;
+    o+=`${s.probs.map(p=>p.toFixed(3)).join(', ')}.\n\n`;
+    o+=`                        mean        std dev\n`;
+    o+=`  --------------------------------------------\n`;
+    o+=`  Sarsa (measured)   ${s.m.toFixed(5).padStart(10)}  ${s.sd.toFixed(5).padStart(12)}\n`;
+    o+=`  Sarsa (exact)      ${s.theoM.toFixed(5).padStart(10)}  ${s.theoSd.toFixed(5).padStart(12)}\n`;
+    o+=`  Expected Sarsa     ${s.esT.toFixed(5).padStart(10)}  ${(0).toFixed(5).padStart(12)}\n\n`;
+    const se=s.theoSd/Math.sqrt(s.N);
+    const gapM=Math.abs(s.m-s.esT);
+    o+=`  SARSA'S SAMPLED MEAN IS ${gapM.toFixed(5)} FROM EXPECTED SARSA'S VALUE.\n`;
+    o+=`  The standard error of that sampled mean is ${se.toFixed(5)}, so the gap is\n`;
+    o+=`  ${se>0?(gapM/se).toFixed(2):'0.00'} standard errors${se>0&&gapM/se<2?' — sampling noise, nothing more':''}.\n\n`;
+    o+=`  AND THE EXACT MEANS ARE IDENTICAL BY CONSTRUCTION: Expected Sarsa\n`;
+    o+=`  computes the very expectation that Sarsa draws from, so they cannot\n`;
+    o+=`  differ. Push the sample count up and watch the measured mean close in.\n\n`;
+    if(s.theoSd<1e-9){
+      o+=`  AND HERE THE STANDARD DEVIATIONS MATCH TOO, AT ZERO.\n\n`;
+      o+=`  You have removed the thing Expected Sarsa was built to remove — either\n`;
+      o+=`  every action has the same value (nothing to be uncertain about), or\n`;
+      o+=`  ε = 0 so the policy is deterministic and there is no draw to make.\n\n`;
+      o+=`  IN EITHER CASE EXPECTED SARSA BUYS NOTHING HERE, and still costs one\n`;
+      o+=`  sum per update. The technique is not free, and this panel is where\n`;
+      o+=`  you can see it earning nothing.\n`;
+    } else {
+      o+=`  THE STANDARD DEVIATIONS DO NOT MATCH: ${s.theoSd.toFixed(4)} against 0.\n\n`;
+      o+=`  SAME MEAN, NO VARIANCE. That is the entire claim, and it is why the\n`;
+      o+=`  trade is so one-sided: you give up one sum per update and get a\n`;
+      o+=`  target with none of the action-sampling noise in it.\n\n`;
+      const lowest=G*Math.min(...s.row),highest=G*Math.max(...s.row);
+      o+=`  LOOK AT THE SPREAD THE HISTOGRAM ACTUALLY COVERS: from ${lowest.toFixed(3)} to\n`;
+      o+=`  ${highest.toFixed(3)}. A single Sarsa update can land anywhere in there, and\n`;
+      o+=`  the low end only happens because the agent EXPLORED.\n`;
+    }
+    o+=`\n  WHAT IS NOT REMOVED. Reward randomness and next-state randomness are\n`;
+    o+=`  untouched. Those come from the environment, and averaging over them\n`;
+    o+=`  would need p(s′,r|s,a) — a model. The agent can only average away its\n`;
+    o+=`  OWN randomness, because it is the only distribution it knows exactly.\n`;
+    $('#vrOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 15 : the cliff ===== */
+window.__demos.push(function(){
+  const ge=makeSlider($('#clCtl'),{id:'cle',label:'ε (held fixed throughout)',min:0,max:0.4,step:0.02,value:0.1},
+    ()=>{draw();report();});
+  const gE=makeSlider($('#clCtl'),{id:'clE',label:'episodes',min:20,max:600,step:20,value:400},
+    ()=>{draw();report();});
+  const ga=makeSlider($('#clCtl'),{id:'cla',label:'α',min:0.1,max:1,step:0.1,value:0.5},
+    ()=>{draw();report();});
+  mkbtn($('#clBtns'),'ε = 0.1, the classic',()=>{setv('#cle',0.1);setv('#clE',400);setv('#cla',0.5);});
+  mkbtn($('#clBtns'),'ε = 0.02, barely exploring',()=>{setv('#cle',0.02);});
+  mkbtn($('#clBtns'),'ε = 0, no exploration at all',()=>{setv('#cle',0);});
+  mkbtn($('#clBtns'),'ε = 0.3, reckless',()=>{setv('#cle',0.3);});
+  const ROWS=4,COLS=12,MV=[[1,0],[-1,0],[0,1],[0,-1]];
+  function run(method,e,E,a,seed){
+    const r=rng(seed);
+    const Q=[];for(let i=0;i<ROWS;i++){Q.push([]);for(let j=0;j<COLS;j++)Q[i].push([0,0,0,0]);}
+    const rews=[];
+    const pick=(i,j)=>{
+      if(r()<e)return Math.floor(r()*4)%4;
+      const row=Q[i][j];let b=0;for(let k=1;k<4;k++)if(row[k]>row[b])b=k;return b;};
+    for(let ep=0;ep<E;ep++){
+      let i=0,j=0,act=pick(i,j),tot=0;
+      for(let st=0;st<300;st++){
+        const [di,dj]=MV[act];
+        let ni=Math.min(Math.max(i+di,0),ROWS-1),nj=Math.min(Math.max(j+dj,0),COLS-1);
+        let rew=-1;
+        if(ni===0&&nj>0&&nj<COLS-1){rew=-100;ni=0;nj=0;}
+        tot+=rew;
+        const done=(ni===0&&nj===COLS-1);
+        const na=pick(ni,nj);
+        let tgt;
+        if(done)tgt=rew;
+        else if(method==='sarsa')tgt=rew+Q[ni][nj][na];
+        else tgt=rew+Math.max(...Q[ni][nj]);
+        Q[i][j][act]+=a*(tgt-Q[i][j][act]);
+        i=ni;j=nj;act=na;
+        if(done)break;
+      }
+      rews.push(tot);
+    }
+    return {Q:Q,rews:rews};
+  }
+  function path(Q){
+    let i=0,j=0;const p=[[0,0]];
+    for(let k=0;k<50;k++){
+      const row=Q[i][j];let b=0;for(let m=1;m<4;m++)if(row[m]>row[b])b=m;
+      const [di,dj]=MV[b];
+      i=Math.min(Math.max(i+di,0),ROWS-1);j=Math.min(Math.max(j+dj,0),COLS-1);
+      p.push([i,j]);
+      if((i===0&&j===COLS-1)||(i===0&&j>0&&j<COLS-1))break;
+      if(p.length>2&&p[p.length-1][0]===p[p.length-3][0]&&p[p.length-1][1]===p[p.length-3][1])break;
+    }
+    return p;
+  }
+  function S(){
+    const e=ge(),E=gE(),a=ga();
+    const sa=run('sarsa',e,E,a,11),ql=run('q',e,E,a,11);
+    const tail=Math.max(1,Math.floor(E*0.25));
+    const mean=xs=>xs.slice(-tail).reduce((p,q)=>p+q,0)/tail;
+    return {e:e,E:E,a:a,sa:sa,ql:ql,msa:mean(sa.rews),mql:mean(ql.rews),
+            psa:path(sa.Q),pql:path(ql.Q)};
+  }
+  const {redraw:draw}=setupCanvas($('#clCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'),am=cv('--amber','#ffb454');
+    const rd=cv('--red','#ff6b81'),gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    /* the grid */
+    const gx=W*0.03,gy=H*0.10,gw=W*0.44,gh=H*0.44;
+    const cw=gw/COLS,chh=gh/ROWS;
+    for(let i=0;i<ROWS;i++)for(let j=0;j<COLS;j++){
+      const isC=(i===0&&j>0&&j<COLS-1);
+      ctx.fillStyle=isC?rd:'#16203a';ctx.globalAlpha=isC?0.65:0.85;
+      ctx.fillRect(gx+j*cw,gy+(ROWS-1-i)*chh,cw-1.2,chh-1.2);ctx.globalAlpha=1;
+    }
+    const drawPath=(p,col,off)=>{
+      ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.beginPath();
+      p.forEach((c,k)=>{
+        const x=gx+(c[1]+0.5)*cw+off,y=gy+(ROWS-1-c[0]+0.5)*chh+off;
+        k?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+      ctx.stroke();};
+    drawPath(s.pql,am,2.5);drawPath(s.psa,cy2,-2.5);
+    ctx.fillStyle=gr;ctx.font='bold 11px system-ui';
+    ctx.fillText('G',gx+(COLS-0.5)*cw,gy+(ROWS-0.5)*chh+4);
+    ctx.fillStyle=mu;ctx.fillText('S',gx+0.5*cw,gy+(ROWS-0.5)*chh+4);
+    ctx.fillStyle=cy2;ctx.font='10.5px system-ui';
+    ctx.fillText('Sarsa',gx+gw*0.26,gy+gh+16);
+    ctx.fillStyle=am;ctx.fillText('Q-learning',gx+gw*0.72,gy+gh+16);
+    ctx.fillStyle=rd;ctx.font='9.5px system-ui';
+    ctx.fillText('the cliff: −100, back to S',gx+gw*0.5,gy+gh+32);
+    /* the reward curves */
+    const rx0=W*0.54,rx1=W*0.96,bt=H*0.74,tp=H*0.12;
+    const sm=xs=>{const o=[],k=Math.max(1,Math.floor(xs.length/60));
+      for(let i=0;i<xs.length;i+=k){
+        const w=xs.slice(i,i+k);o.push(w.reduce((p,q)=>p+q,0)/w.length);}
+      return o;};
+    const cs=sm(s.sa.rews),cq=sm(s.ql.rews);
+    const lo=-120,hi=0;
+    const py=v=>bt-((Math.max(lo,Math.min(hi,v))-lo)/(hi-lo))*(bt-tp);
+    [[cs,cy2],[cq,am]].forEach(c=>{
+      ctx.strokeStyle=c[1];ctx.lineWidth=1.9;ctx.beginPath();
+      c[0].forEach((v,i)=>{const x=rx0+(i/Math.max(1,c[0].length-1))*(rx1-rx0);
+        i?ctx.lineTo(x,py(v)):ctx.moveTo(x,py(v));});
+      ctx.stroke();});
+    axes(ctx,rx0,bt,rx1-rx0,bt-tp,dim);
+    ctx.fillStyle=dim;ctx.font='10px system-ui';
+    ctx.fillText('reward per episode  (−120 … 0)',(rx0+rx1)/2,tp-5);
+    ctx.fillText('episodes',(rx0+rx1)/2,bt+16);
+    ctx.fillStyle=cy2;ctx.font='11.5px ui-monospace';
+    ctx.fillText('Sarsa  '+s.msa.toFixed(1),rx0+(rx1-rx0)*0.25,bt+36);
+    ctx.fillStyle=am;
+    ctx.fillText('Q-learn  '+s.mql.toFixed(1),rx0+(rx1-rx0)*0.75,bt+36);
+    ctx.fillStyle=mu;ctx.font='11px system-ui';
+    ctx.fillText('mean over the last quarter of training',(rx0+rx1)/2,bt+54);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    const rowOf=p=>Math.max(...p.map(c=>c[0]));
+    const saTop=rowOf(s.psa),qlTop=rowOf(s.pql);
+    let o=`  CLIFF WALKING.  ε = ${s.e.toFixed(2)} (fixed), α = ${s.a.toFixed(1)}, ${s.E} episodes.\n`;
+    o+=`  Every step costs −1; stepping into the cliff costs −100 and returns\n`;
+    o+=`  you to the start.\n\n`;
+    o+=`  ONLINE REWARD, averaged over the last quarter of training:\n\n`;
+    o+=`     Sarsa        ${s.msa.toFixed(2).padStart(9)}\n`;
+    o+=`     Q-learning   ${s.mql.toFixed(2).padStart(9)}\n`;
+    o+=`     difference   ${(s.msa-s.mql).toFixed(2).padStart(9)}\n\n`;
+    o+=`  GREEDY ROUTE EACH ONE LEARNED (highest row reached, 0 = the cliff row):\n`;
+    o+=`     Sarsa reaches row ${saTop},  Q-learning reaches row ${qlTop}.\n\n`;
+    if(s.e===0){
+      o+=`  AT ε = 0 THERE IS NO EXPLORATION, and the two methods have nothing to\n`;
+      o+=`  disagree about. Sarsa's A′ is always the greedy action, so\n`;
+      o+=`  Q(S′,A′) = max_a Q(S′,a) and the targets are literally identical.\n\n`;
+      o+=`  THE CLIFF EFFECT IS NOT A PROPERTY OF THE ALGORITHMS. It is a\n`;
+      o+=`  property of algorithms PLUS persistent exploration. Remove the\n`;
+      o+=`  exploration and the distinction evaporates.\n\n`;
+      o+=`  (Both may also fail to find the goal at all here, since with no\n`;
+      o+=`  exploration a tabular agent starting from zeros can get stuck.)\n`;
+    } else if(s.msa>s.mql){
+      o+=`  SARSA EARNED MORE REWARD, BY ${(s.msa-s.mql).toFixed(1)} PER EPISODE, and this is the\n`;
+      o+=`  result worth understanding.\n\n`;
+      o+=`  Q-learning has learned the BETTER POLICY. Walking the cliff edge\n`;
+      o+=`  genuinely is optimal — if the agent could act greedily it would get\n`;
+      o+=`  about −13, the shortest path.\n\n`;
+      o+=`  BUT THE AGENT CANNOT ACT GREEDILY. ${(100*s.e).toFixed(0)}% of its steps are random, and\n`;
+      o+=`  a random step on the cliff edge means falling in. Q-learning's max\n`;
+      o+=`  assumes the next action will be the good one, so those falls never\n`;
+      o+=`  enter its value estimates.\n\n`;
+      o+=`  SARSA'S TARGET CONTAINS A′ — the action the exploratory policy\n`;
+      o+=`  actually takes. The −100s therefore DO flow back into the states\n`;
+      o+=`  near the edge, making them look bad. Which they are, for an agent\n`;
+      o+=`  that explores.\n\n`;
+      o+=`  NEITHER IS WRONG. They are answering different questions:\n`;
+      o+=`  Q-learning: "what is the best policy?"\n`;
+      o+=`  Sarsa:      "what is the best policy I can SAFELY FOLLOW while\n`;
+      o+=`               still exploring ${(100*s.e).toFixed(0)}% of the time?"\n\n`;
+      o+=`  Turn ε down and watch the gap close — the question becomes the same\n`;
+      o+=`  question.\n`;
+    } else {
+      o+=`  AT THIS SETTING Q-LEARNING IS AHEAD BY ${(s.mql-s.msa).toFixed(1)} PER EPISODE.\n\n`;
+      o+=`  The cliff effect needs enough exploration to actually cause falls,\n`;
+      o+=`  and enough episodes for Sarsa's safer route to pay for itself. With\n`;
+      o+=`  ε this small, or this few episodes, the random step that punishes\n`;
+      o+=`  the edge route is rare enough that Q-learning's shorter path wins.\n\n`;
+      o+=`  THAT IS THE HONEST VERSION OF THE RESULT. "Sarsa does better on the\n`;
+      o+=`  cliff" is true at ε = 0.1 with enough training — not universally.\n`;
+      o+=`  Set ε = 0.1 and 400 episodes to see the textbook case.\n`;
+    }
+    $('#clOut').textContent=o;
+  }
+  draw();report();
+});
+/* ===== Lab 16 : measure the maximization bias ===== */
+window.__demos.push(function(){
+  const gn=makeSlider($('#mbCtl'),{id:'mbn',label:'number of actions',min:2,max:20,step:1,value:2},
+    ()=>{draw();report();});
+  const gs=makeSlider($('#mbCtl'),{id:'mbs',label:'noise σ in each estimate',min:0.1,max:3,step:0.1,value:1},
+    ()=>{draw();report();});
+  const gN=makeSlider($('#mbCtl'),{id:'mbN',label:'samples',min:500,max:40000,step:500,value:20000},
+    ()=>{draw();report();});
+  mkbtn($('#mbBtns'),'two actions, σ = 1',()=>{setv('#mbn',2);setv('#mbs',1);setv('#mbN',20000);});
+  mkbtn($('#mbBtns'),'ten actions',()=>{setv('#mbn',10);});
+  mkbtn($('#mbBtns'),'almost no noise',()=>{setv('#mbs',0.1);});
+  mkbtn($('#mbBtns'),'very noisy estimates',()=>{setv('#mbs',3);});
+  function S(){
+    const n=gn(),sd=gs(),N=gN();
+    const r=rng(31337);
+    let tot=0,pos=0;const samples=[];
+    for(let k=0;k<N;k++){
+      let m=-Infinity;
+      for(let i=0;i<n;i++){const e=gauss(r)*sd;if(e>m)m=e;}
+      tot+=m;if(m>0)pos++;
+      if(k<6000)samples.push(m);
+    }
+    const mean=tot/N;
+    const theory2=sd/Math.sqrt(Math.PI);
+    return {n:n,sd:sd,N:N,mean:mean,pos:pos/N,samples:samples,
+            theory2:theory2,exact:(n===2)};
+  }
+  const {redraw:draw}=setupCanvas($('#mbCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const rd=cv('--red','#ff6b81'),gr=cv('--green','#62e88a');
+    const cy2=cv('--cyan2','#38f0d8'),mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const lo=Math.min(...s.samples,-0.6),hi=Math.max(...s.samples,0.6);
+    const x0=W*0.07,x1=W*0.94,bt=H*0.72,tp=H*0.18;
+    const px=v=>x0+((v-lo)/(hi-lo))*(x1-x0);
+    const BINS=56,h=new Array(BINS).fill(0);
+    s.samples.forEach(v=>{const b=Math.min(BINS-1,Math.max(0,
+      Math.floor(((v-lo)/(hi-lo))*BINS)));h[b]++;});
+    const mx=Math.max(1,...h);
+    h.forEach((c,i)=>{
+      if(!c)return;
+      const x=x0+(i/BINS)*(x1-x0),w=(x1-x0)/BINS;
+      const centre=lo+((i+0.5)/BINS)*(hi-lo);
+      ctx.fillStyle=centre>0?rd:cy2;ctx.globalAlpha=0.72;
+      ctx.fillRect(x,bt-(c/mx)*(bt-tp),Math.max(w-1,1),(c/mx)*(bt-tp));ctx.globalAlpha=1;
+    });
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    /* the true max */
+    ctx.strokeStyle=gr;ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.moveTo(px(0),bt+8);ctx.lineTo(px(0),tp);ctx.stroke();
+    ctx.fillStyle=gr;ctx.font='11px ui-monospace';
+    ctx.fillText('the TRUE max = 0',px(0),tp-6);
+    /* the measured mean */
+    ctx.strokeStyle=rd;ctx.lineWidth=2.4;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(px(s.mean),bt+8);ctx.lineTo(px(s.mean),tp+18);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=rd;ctx.font='bold 12px ui-monospace';
+    ctx.fillText('E[max] = '+s.mean.toFixed(4),px(s.mean),tp+12);
+    ctx.fillStyle=mu;ctx.font='11px system-ui';
+    ctx.fillText('the distribution of max over '+s.n+' unbiased estimates, every true value 0',
+                 W*0.5,H*0.88);
+    ctx.fillStyle=rd;ctx.font='11.5px system-ui';
+    ctx.fillText((100*s.pos).toFixed(1)+'% of samples are above zero',W*0.5,H*0.96);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  ${s.n} ACTIONS. EVERY TRUE VALUE IS 0. Each estimate is q(a) + ε with\n`;
+    o+=`  ε ~ N(0, ${s.sd.toFixed(1)}²), so every individual estimate is UNBIASED.\n\n`;
+    o+=`  Over ${s.N.toLocaleString()} samples:\n\n`;
+    o+=`     E[max_a q̂(a)]  =  ${s.mean.toFixed(6)}\n`;
+    o+=`     max_a q(a)     =  0\n`;
+    o+=`     THE BIAS       =  ${s.mean.toFixed(6)}   (${(s.mean/s.sd).toFixed(4)} σ)\n\n`;
+    o+=`     fraction of samples above zero: ${(100*s.pos).toFixed(2)}%\n\n`;
+    if(s.exact){
+      const err=Math.abs(s.mean-s.theory2);
+      o+=`  FOR EXACTLY TWO ACTIONS THERE IS A CLOSED FORM:\n\n`;
+      o+=`     E[max(ε₁,ε₂)] = σ/√π = ${s.theory2.toFixed(6)}\n\n`;
+      o+=`  The simulation reads ${s.mean.toFixed(6)}, off by ${err.toExponential(2)} — sampling\n`;
+      o+=`  noise, nothing more. Push the sample count up and watch it shrink.\n\n`;
+      o+=`  SO THE BIAS IS MORE THAN HALF A STANDARD DEVIATION, every time, with\n`;
+      o+=`  only two actions. It is not a rare accident.\n`;
+    } else {
+      o+=`  MORE ACTIONS MEANS MORE BIAS. With ${s.n} draws instead of 2, there are\n`;
+      o+=`  more chances for one of them to come out large and positive — and\n`;
+      o+=`  the max keeps whichever one did.\n\n`;
+      o+=`  Set the action count back to 2 to compare against the exact value\n`;
+      o+=`  σ/√π = ${s.theory2.toFixed(4)}.\n`;
+    }
+    o+=`\n  WHY THIS HAPPENS. max is a CONVEX function, so by Jensen's inequality\n`;
+    o+=`  E[max ε] ≥ max E[ε] = 0, strictly unless the errors are degenerate.\n\n`;
+    o+=`  Concretely: an action looks best either because it IS best, or because\n`;
+    o+=`  its noise happened to be large and positive. Both routes lead to being\n`;
+    o+=`  selected; only one reflects reality. THE WINNER IS SYSTEMATICALLY AN\n`;
+    o+=`  OVER-ESTIMATE.\n\n`;
+    o+=`  AND NOTICE THE σ DIAL. The bias scales linearly with the noise, so\n`;
+    o+=`  Q-learning is most over-optimistic exactly when its estimates are\n`;
+    o+=`  worst — early in learning, with few samples per pair.\n`;
+    $('#mbOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* ===== Lab 17 : Double Q-learning ===== */
+window.__demos.push(function(){
+  const gn=makeSlider($('#dqCtl'),{id:'dqn',label:'number of actions',min:2,max:20,step:1,value:8},
+    ()=>{draw();report();});
+  const gs=makeSlider($('#dqCtl'),{id:'dqs',label:'noise σ',min:0.1,max:3,step:0.1,value:1},
+    ()=>{draw();report();});
+  const gN=makeSlider($('#dqCtl'),{id:'dqN',label:'samples',min:500,max:40000,step:500,value:20000},
+    ()=>{draw();report();});
+  mkbtn($('#dqBtns'),'eight actions',()=>{setv('#dqn',8);setv('#dqs',1);setv('#dqN',20000);});
+  mkbtn($('#dqBtns'),'two actions',()=>{setv('#dqn',2);});
+  mkbtn($('#dqBtns'),'twenty actions',()=>{setv('#dqn',20);});
+  mkbtn($('#dqBtns'),'very noisy',()=>{setv('#dqs',3);});
+  function S(){
+    const n=gn(),sd=gs(),N=gN();
+    const r=rng(5150);
+    let single=0,dbl=0;
+    const hs=[],hd=[];
+    for(let k=0;k<N;k++){
+      const q1=[],q2=[];
+      for(let i=0;i<n;i++){q1.push(gauss(r)*sd);q2.push(gauss(r)*sd);}
+      /* ordinary: same table selects AND evaluates */
+      let m=-Infinity;for(let i=0;i<n;i++)if(q1[i]>m)m=q1[i];
+      single+=m;
+      /* double: q1 selects, q2 evaluates */
+      let bi=0;for(let i=1;i<n;i++)if(q1[i]>q1[bi])bi=i;
+      dbl+=q2[bi];
+      if(k<6000){hs.push(m);hd.push(q2[bi]);}
+    }
+    return {n:n,sd:sd,N:N,single:single/N,dbl:dbl/N,hs:hs,hd:hd,
+            theory2:sd/Math.sqrt(Math.PI)};
+  }
+  const {redraw:draw}=setupCanvas($('#dqCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const rd=cv('--red','#ff6b81'),gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'),dim=cv('--dim','#5b6a8c');
+    const s=S();ctx.textAlign='center';
+    const all=s.hs.concat(s.hd);
+    const lo=Math.min(...all),hi=Math.max(...all);
+    const x0=W*0.07,x1=W*0.94,bt=H*0.68,tp=H*0.16;
+    const px=v=>x0+((v-lo)/Math.max(1e-9,hi-lo))*(x1-x0);
+    const BINS=56;
+    const hist=xs=>{const h=new Array(BINS).fill(0);
+      xs.forEach(v=>{const b=Math.min(BINS-1,Math.max(0,
+        Math.floor(((v-lo)/Math.max(1e-9,hi-lo))*BINS)));h[b]++;});return h;};
+    const a=hist(s.hs),b=hist(s.hd);
+    const mx=Math.max(1,...a,...b);
+    [[a,rd],[b,gr]].forEach(hc=>{
+      ctx.strokeStyle=hc[1];ctx.lineWidth=2;ctx.beginPath();
+      hc[0].forEach((c,i)=>{const x=x0+((i+0.5)/BINS)*(x1-x0),y=bt-(c/mx)*(bt-tp);
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
+      ctx.stroke();
+      ctx.globalAlpha=0.18;ctx.fillStyle=hc[1];
+      ctx.beginPath();ctx.moveTo(x0,bt);
+      hc[0].forEach((c,i)=>ctx.lineTo(x0+((i+0.5)/BINS)*(x1-x0),bt-(c/mx)*(bt-tp)));
+      ctx.lineTo(x1,bt);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+    });
+    axes(ctx,x0,bt,x1-x0,bt-tp,dim);
+    ctx.strokeStyle=mu;ctx.lineWidth=1.8;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(px(0),bt+8);ctx.lineTo(px(0),tp);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=mu;ctx.font='10.5px ui-monospace';ctx.fillText('0 = the truth',px(0),tp-6);
+    ctx.strokeStyle=rd;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(px(s.single),bt+6);ctx.lineTo(px(s.single),bt-12);ctx.stroke();
+    ctx.strokeStyle=gr;
+    ctx.beginPath();ctx.moveTo(px(s.dbl),bt+6);ctx.lineTo(px(s.dbl),bt-12);ctx.stroke();
+    ctx.fillStyle=rd;ctx.font='11.5px ui-monospace';ctx.textAlign='left';
+    ctx.fillText('ordinary max:  '+s.single.toFixed(4),W*0.07,H*0.80);
+    ctx.fillStyle=gr;
+    ctx.fillText('double (select ≠ evaluate):  '+s.dbl.toFixed(4),W*0.07,H*0.87);
+    ctx.fillStyle=mu;ctx.font='11px system-ui';
+    ctx.fillText('both distributions have the same true value, 0',W*0.07,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const s=S();
+    let o=`  ${s.n} ACTIONS, ALL WITH TRUE VALUE 0, noise σ = ${s.sd.toFixed(1)}, ${s.N.toLocaleString()} samples.\n\n`;
+    o+=`  TWO TABLES of independent unbiased estimates, Q₁ and Q₂.\n\n`;
+    o+=`  ORDINARY (one table does both jobs):\n`;
+    o+=`     target = max_a Q₁(a)                 mean = ${s.single.toFixed(6)}\n\n`;
+    o+=`  DOUBLE (Q₁ selects, Q₂ evaluates):\n`;
+    o+=`     a* = argmax_a Q₁(a),  target = Q₂(a*)  mean = ${s.dbl.toFixed(6)}\n\n`;
+    const red=Math.abs(s.single)>1e-9?(1-Math.abs(s.dbl)/Math.abs(s.single)):0;
+    o+=`  THE BIAS FELL FROM ${s.single.toFixed(4)} TO ${s.dbl.toFixed(4)}`;
+    o+=` — ${(100*red).toFixed(1)}% of it removed.\n\n`;
+    o+=`  AND NOTICE THAT THE SECOND NUMBER IS ESSENTIALLY ZERO, which is the\n`;
+    o+=`  whole point. Q₂(a*) is an unbiased estimate of q(a*), because Q₂ had\n`;
+    o+=`  no part in choosing a*. Selecting on Q₁'s noise tells you nothing\n`;
+    o+=`  about Q₂'s.\n\n`;
+    o+=`  READ THE TWO CURVES ABOVE. The red one — the ordinary max — sits\n`;
+    o+=`  entirely to the right of zero: it is the distribution of a maximum,\n`;
+    o+=`  and maxima of several draws are mostly positive. The green one is\n`;
+    o+=`  centred on zero and SYMMETRIC, because it is just one unbiased draw\n`;
+    o+=`  that happened to be indexed by a*.\n\n`;
+    o+=`  THE WORKED EXAMPLE FROM THE NOTES, for comparison:\n`;
+    o+=`     Q₁(s′,a₁) = 5,  Q₁(s′,a₂) = 3   →  Q₁ selects a₁\n`;
+    o+=`     Q₂(s′,a₁) = 1,  Q₂(s′,a₂) = 4   →  the target uses 1\n`;
+    o+=`  NOT 4 (Q₂'s own max) and NOT 5 (Q₁'s value for a₁).\n\n`;
+    o+=`  WHAT IS ACTUALLY REQUIRED. The two tables need NOT be independent in\n`;
+    o+=`  practice — they share experience, so they cannot be. The requirement\n`;
+    o+=`  is only that the estimate used for SELECTION differs from the one\n`;
+    o+=`  used for EVALUATION. That alone breaks the correlation between "this\n`;
+    o+=`  action was chosen" and "this action's value was inflated".\n\n`;
+    o+=`  AND THE COST: twice the storage, and each table sees about half the\n`;
+    o+=`  updates, so learning is somewhat slower. Double DQN pays exactly this\n`;
+    o+=`  price in the deep setting, and it is considered well worth it.\n`;
+    $('#dqOut').textContent=o;
+  }
+  draw();report();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

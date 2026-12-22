@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M6 — Evaluating Regression, Basis Functions and Bias-Variance</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML &middot; Unit M6<small>Evaluation &amp; Complexity</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-why">1 · The question this unit answers</a>
+  <a href="#s-metrics">2 · The error metrics</a>
+  <a href="#s-r2">3 · R², the goodness of fit</a>
+  <a href="#s-demo">4 · The demonstration that matters</a>
+  <a href="#s-basis">5 · Linear basis functions</a>
+  <a href="#s-bv">6 · Bias and variance</a>
+  <a href="#s-fix">7 · The three ways to handle overfitting</a>
+  <a href="#s-ex">8 · Exam checklist</a>
+  </nav>
+</aside>
+
+
+<section id="s-why"><h2>1 · The question this unit answers</h2>
+<p>You can now fit a line two ways. Neither M4 nor M5 ever asked whether the line was any <i>good</i> — both took it for granted that the one minimising \(J\) on the training data was the one you wanted.</p>
+<p>This unit takes that assumption apart. It turns out to be wrong in a specific, measurable and very common way, and the rest of your machine-learning life is organised around the fix.</p>
+<div id="d-why"></div></section>
+
+<section id="s-metrics"><h2>2 · The error metrics</h2>
+<p>You met the first three in M4. Here they are together, with what each is actually <i>for</i> — and a demonstration that RMSE and MAE can rank two models differently, which is the most useful thing about having both.</p>
+<div id="d-metrics"></div></section>
+
+<section id="s-r2"><h2>3 · R², the goodness of fit</h2>
+<p>RMSE is meaningful but incomparable across problems: is 29.9 good? For house prices in thousands, yes. For body temperature, catastrophic. \(R^2\) fixes this by asking a question with no units in it — <b>of all the variation in \(y\), what fraction does the model explain?</b></p>
+<p style="text-align:center">\[ R^2 = 1 - \frac{SS_{res}}{SS_{tot}} = 1 - \frac{\sum(y_i-\hat y_i)^2}{\sum(y_i-\bar y)^2} \]</p>
+<div id="d-r2"></div></section>
+
+<section id="s-demo"><h2>4 · The demonstration that matters</h2>
+<p>The heart of this unit, and it runs entirely on the four cars you already have. Fit a line, then a parabola, then a cubic. Score each twice: on the cars it was fitted to, and on two cars it has never seen.</p>
+<div id="d-demo"></div></section>
+
+<section id="s-basis"><h2>5 · Linear basis functions</h2>
+<p>The deck asks the obvious question: <i>what if the output is a non-linear function of the input vector?</i> The answer needs less new machinery than you would expect — in fact it needs none at all.</p>
+<p style="text-align:center">\[ y(x,\mathbf{w}) = w_0 + \sum_{j=1}^{M-1} w_j\,\phi_j(x) \]</p>
+<div id="d-basis"></div></section>
+
+<section id="s-bv"><h2>6 · Bias and variance</h2>
+<p>You have now seen a model too simple to fit the truth and one so flexible it fit the noise. These failures have names, and the names are useful because they tell you what to <i>do</i> about each.</p>
+<div id="d-bv"></div></section>
+
+<section id="s-fix"><h2>7 · The three ways to handle overfitting</h2>
+<p>The deck names three, and then spends the rest of the session on a fourth. Each one closes the same gap — between how much freedom the model has and how much evidence constrains it — from a different side.</p>
+<div id="d-fix"></div></section>
+
+<section id="s-ex"><h2>8 · Exam checklist</h2>
+<p>The formulas, the numbers from the car table, and the six answers that reliably lose marks.</p>
+<div id="d-ex"></div></section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-why",k:"Motive",t:"The question this unit answers",
+  s:"M4 and M5 never asked whether the fitted line was any good."},
+ {id:"s-metrics",k:"Tools",t:"The error metrics",
+  s:"SSE, MSE, RMSE, MAE — and why having two of them is useful."},
+ {id:"s-r2",k:"Core",t:"R², the goodness of fit",
+  s:"A score with no units: what fraction of the variation is explained?"},
+ {id:"s-demo",k:"Key",t:"The demonstration that matters",
+  s:"Four cars, three degrees. R² = 1.000, and a catastrophe."},
+ {id:"s-basis",k:"Core",t:"Linear basis functions",
+  s:"Fit curves with the linear machinery you already have."},
+ {id:"s-bv",k:"Key",t:"Bias and variance",
+  s:"Consistent error versus inconsistent error, and the U-curve."},
+ {id:"s-fix",k:"Practice",t:"Handling overfitting",
+  s:"More data, less complexity, stop early — and M7's fourth way."},
+ {id:"s-ex",k:"Revision",t:"Exam checklist",
+  s:"The formulas, the numbers, and the six answers that lose marks."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function wrap(s,n){return s.replace(new RegExp('(.{1,'+n+'})(\\s|$)','g'),'$1\n  ');}
+function f(v,d){return (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toFixed(d);}
+function com(v){return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+const INK='#e8eeff', DIM='#93a4c8', LINE='#2a3a5c', TEAL='#38f0d8',
+      PINK='#ff6b81', AMB='#ffb454', VIO='#9b8cff', GRN='#62e88a';
+const CX=[9.80,9.12,9.50,10.00], CY=[10.48,1.75,6.95,2.51];
+const UX=[7.50,10.00], UY=[9.25,6.50];
+
+/* least squares on a design matrix (normal equations, partial pivoting) */
+function lsq(A,b){
+  const n=A.length, k=A[0].length, M=[];
+  for(let r=0;r<k;r++){
+    const row=[];
+    for(let c=0;c<k;c++){let s=0;for(let i=0;i<n;i++)s+=A[i][r]*A[i][c];row.push(s);}
+    let s=0;for(let i=0;i<n;i++)s+=A[i][r]*b[i];row.push(s);M.push(row);
+  }
+  for(let c=0;c<k;c++){
+    let p=c;for(let r=c;r<k;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+    const t=M[c];M[c]=M[p];M[p]=t;
+    if(Math.abs(M[c][c])<1e-14)M[c][c]=1e-14;
+    for(let r=0;r<k;r++)if(r!==c){
+      const fq=M[r][c]/M[c][c];
+      for(let q=c;q<=k;q++)M[r][q]-=fq*M[c][q];}
+  }
+  const w=[];for(let i=0;i<k;i++)w.push(M[i][k]/M[i][i]);return w;
+}
+function polyfit(xs,ys,deg){
+  const c=xs.reduce((a,b)=>a+b,0)/xs.length;
+  const A=xs.map(x=>{const r=[];for(let j=0;j<=deg;j++)r.push(Math.pow(x-c,j));return r;});
+  const w=lsq(A,ys);
+  return function(x){let s=0;for(let j=0;j<=deg;j++)s+=w[j]*Math.pow(x-c,j);return s;};
+}
+function sse(y,p){let s=0;for(let i=0;i<y.length;i++){const e=y[i]-p[i];s+=e*e;}return s;}
+function r2of(y,p){
+  const m=y.reduce((a,b)=>a+b,0)/y.length;
+  const tot=y.reduce((a,v)=>a+(v-m)*(v-m),0);
+  return tot===0?0:1-sse(y,p)/tot;
+}
+
+/* ===== 1. the question ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-why');if(!host)return;
+  const c=cv('why',{w:640,h:180});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('three questions, in order',w/2,20);
+    const Q=[['how do you SCORE\na fitted model?','SSE · MSE · RMSE\nMAE · R²',TEAL],
+             ['what if the truth\nis not a line?','linear basis\nfunctions',GRN],
+             ['why does a BETTER FIT\noften mean a WORSE model?','bias, variance\nand the U-curve',PINK]];
+    Q.forEach((q,i)=>{
+      const bw=(w-56)/3, x=28+i*bw;
+      g.strokeStyle=q[2];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(x+5,34,bw-14,106,8);g.stroke();
+      g.fillStyle=q[2];g.font='bold 9.6px system-ui';
+      q[0].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,56+k*14));
+      g.strokeStyle=LINE;g.lineWidth=1;
+      g.beginPath();g.moveTo(x+24,94);g.lineTo(x+bw-34,94);g.stroke();
+      g.fillStyle=DIM;g.font='9px ui-monospace';
+      q[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,112+k*13));
+    });
+    g.fillStyle=DIM;g.font='italic 9px system-ui';
+    g.fillText('the third one is why this unit exists',w/2,166);
+  });
+  let s='WHAT M4 AND M5 QUIETLY ASSUMED\n\n';
+  s+='  Both of them took it for granted that the θ minimising J on\n';
+  s+='  the TRAINING DATA is the θ you want. M4 solved for it exactly;\n';
+  s+='  M5 walked downhill to it. Neither ever asked whether the\n';
+  s+='  resulting line was any GOOD.\n\n';
+  s+='  That assumption is wrong, in a specific and measurable way,\n';
+  s+='  and the rest of your machine-learning life is organised\n';
+  s+='  around the fix.\n\n';
+  s+='  Here is a preview of how wrong, using the deck’s own four\n';
+  s+='  cars. Fit a line, a parabola and a cubic:\n\n';
+  s+='    model        train SSE   train R²    UNSEEN SSE\n';
+  s+='    degree 1       45.06       0.097          116\n';
+  s+='    degree 2       12.32       0.753       22,863\n';
+  s+='    degree 3        0.00       1.000      658,571\n\n';
+  s+='  Along the training columns, EVERYTHING IMPROVES. The cubic\n';
+  s+='  achieves a perfect score. And it is, by a factor of five and\n';
+  s+='  a half thousand, the worst model of the three.\n\n';
+  s+='  Section 4 takes that table apart line by line.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  WHY THIS MATTERS MORE THAN ANYTHING ELSE SO FAR.\n\n';
+  s+='  M1 told you the goal is to do well on records you have not\n';
+  s+='  seen. M4 and M5 gave you machinery that optimises something\n';
+  s+='  else entirely — performance on records you HAVE seen.\n\n';
+  s+='  Most of the time those two line up well enough. This unit is\n';
+  s+='  about the times they do not, how to detect it, and the four\n';
+  s+='  things you can do about it.\n\n';
+  s+='  Everything after this — regularization in M7, validation in\n';
+  s+='  M13, pruning in M11, ensembles in M20 — is another answer to\n';
+  s+='  the question this unit poses.';
+  out.textContent=s;
+});
+
+/* ===== 2. the metrics ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-metrics');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('metrics',{w:640,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getK=makeSlider(ctr,{id:'m6-k',label:'how badly wrong the ONE bad prediction is',
+    min:0,max:14,step:0.5,value:9},()=>render());
+  /* model A: many small errors. model B: all but one perfect, one terrible. */
+  const BASE=[1.6,-1.5,1.7,-1.6,1.5,-1.7,1.6,-1.5];
+  function errsA(){return BASE.slice();}
+  function errsB(k){const e=[0,0,0,0,0,0,0,0];e[3]=k;return e;}
+  function mae(e){return e.reduce((a,v)=>a+Math.abs(v),0)/e.length;}
+  function rmse(e){return Math.sqrt(e.reduce((a,v)=>a+v*v,0)/e.length);}
+  function render(){
+    const k=getK(), A=errsA(), B=errsB(k);
+    let s='TWO MODELS, THE SAME EIGHT PREDICTIONS TO MAKE.\n\n';
+    s+='  MODEL A is wrong by about 1.6 on every single one.\n';
+    s+='  MODEL B is PERFECT on seven of them and wrong by '+f(k,1)+'\n';
+    s+='          on the eighth.\n\n';
+    s+='            MAE        RMSE\n';
+    s+='  model A  '+pad(f(mae(A),4),7)+'    '+pad(f(rmse(A),4),7)+'\n';
+    s+='  model B  '+pad(f(mae(B),4),7)+'    '+pad(f(rmse(B),4),7)+'\n\n';
+    const maeW = mae(A)<mae(B)?'A':(mae(A)>mae(B)?'B':'tied');
+    const rmW  = rmse(A)<rmse(B)?'A':(rmse(A)>rmse(B)?'B':'tied');
+    s+='  MAE  prefers model '+maeW+'\n';
+    s+='  RMSE prefers model '+rmW+'\n\n';
+    if(maeW!==rmW&&maeW!=='tied'&&rmW!=='tied'){
+      s+='  >>> THEY DISAGREE. And that disagreement is INFORMATION:\n';
+      s+='      one model is making many small errors, the other a few\n';
+      s+='      large ones. Which you prefer is a question about your\n';
+      s+='      PROBLEM, not about statistics.\n\n';
+    } else {
+      s+='  They agree here. Drag the slider until they do not.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE FOUR METRICS\n\n';
+    s+='  SSE  = Σ (yᵢ − ŷᵢ)²\n';
+    s+='         the raw quantity least squares minimises. GROWS WITH n,\n';
+    s+='         so it cannot compare one dataset with another.\n\n';
+    s+='  MSE  = (1/n) Σ (yᵢ − ŷᵢ)²\n';
+    s+='         SSE per example, so dataset size no longer matters.\n';
+    s+='         Its units are y SQUARED, which mean nothing to anyone.\n\n';
+    s+='  RMSE = √MSE\n';
+    s+='         back in the UNITS OF y. This is the one to report. An\n';
+    s+='         RMSE of 29.9 on house prices in thousands means the\n';
+    s+='         model is typically off by about $30,000, and anyone\n';
+    s+='         can act on that sentence.\n\n';
+    s+='  MAE  = (1/n) Σ |yᵢ − ŷᵢ|\n';
+    s+='         the average miss, treating a miss of 10 as TWICE a\n';
+    s+='         miss of 5 rather than four times.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  RMSE VS MAE IS A QUESTION ABOUT WHAT YOU WANT TO PUNISH.\n\n';
+    s+='  RMSE squares first, so one terrible prediction hurts far more\n';
+    s+='  than several mediocre ones. Use it when a large error is\n';
+    s+='  DISPROPORTIONATELY bad — a delivery estimate four hours out\n';
+    s+='  does more damage than four estimates an hour out.\n\n';
+    s+='  MAE treats all errors in proportion. Use it when a miss is a\n';
+    s+='  miss, and when the data has outliers you do not want\n';
+    s+='  dictating the fit.\n\n';
+    s+='  >>> A FREE DIAGNOSTIC ALMOST NOBODY RUNS. RMSE is always at\n';
+    s+='  least as large as MAE, and THE GAP BETWEEN THEM measures how\n';
+    s+='  uneven your errors are. If RMSE is much bigger than MAE, a\n';
+    s+='  few predictions are badly wrong — go and look at them.\n\n';
+    s+='  Right now: model A gap = '+f(rmse(A)-mae(A),3)+'   model B gap = '+f(rmse(B)-mae(B),3);
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const k=getK(), SETS=[['model A — many small errors',errsA(),TEAL,0.27],
+                          ['model B — one large error',errsB(k),PINK,0.73]];
+    const mx=Math.max(14,k)+1;
+    SETS.forEach(S=>{
+      const cx=w*S[3], bw=w*0.40;
+      const X=i=>cx-bw/2+(i+0.5)*(bw/8), Y=v=>h/2+12-(v/mx)*(h/2-34);
+      g.strokeStyle=LINE;g.lineWidth=1;
+      g.beginPath();g.moveTo(cx-bw/2,Y(0));g.lineTo(cx+bw/2,Y(0));g.stroke();
+      S[1].forEach((v,i)=>{
+        g.fillStyle=S[2];
+        const y0=Y(0),y1=Y(v);
+        g.fillRect(X(i)-7,Math.min(y0,y1),14,Math.abs(y1-y0)||1.4);
+      });
+      g.fillStyle=S[2];g.font='bold 9.6px system-ui';g.textAlign='center';
+      g.fillText(S[0],cx,22);
+      const e=S[1];
+      const m=e.reduce((a,v)=>a+Math.abs(v),0)/8, r=Math.sqrt(e.reduce((a,v)=>a+v*v,0)/8);
+      g.fillStyle=INK;g.font='bold 10px ui-monospace';
+      g.fillText('MAE '+f(m,2)+'    RMSE '+f(r,2),cx,h-18);
+    });
+    g.fillStyle=DIM;g.font='italic 8.6px system-ui';g.textAlign='center';
+    g.fillText('same number of predictions — the errors are distributed differently',w/2,h-4);
+  });
+  render();
+});
+
+/* ===== 3. R-squared ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-r2');if(!host)return;
+  const S=[
+   {n:'1 the mean',b:
+    '  ȳ = (10.48 + 1.75 + 6.95 + 2.51) / 4\n'+
+    '    = 21.69 / 4\n'+
+    '    = 5.4225\n\n'+
+    '  This is the "dumb competitor": a model that ignores mileage\n'+
+    '  entirely and always predicts 5.4225.'},
+   {n:'2 SS_tot',b:
+    '  SS_tot = Σ (yᵢ − ȳ)²\n\n'+
+    '    (10.48−5.4225)² = ( 5.058)² = 25.578\n'+
+    '    ( 1.75−5.4225)² = (−3.673)² = 13.487\n'+
+    '    ( 6.95−5.4225)² = ( 1.527)² =  2.333\n'+
+    '    ( 2.51−5.4225)² = (−2.913)² =  8.483\n'+
+    '                                 -------\n'+
+    '                                  49.88\n\n'+
+    '  How much the prices vary AT ALL. This is the benchmark, and\n'+
+    '  it does not depend on your model in any way.'},
+   {n:'3 SS_res',b:
+    '  Fit the best line by the closed form of M4:\n'+
+    '      ŷ = −26.35 + 3.308 x\n\n'+
+    '  SS_res = Σ (yᵢ − ŷᵢ)² = 45.06\n\n'+
+    '  How much variation is LEFT OVER after the model has had its\n'+
+    '  say. This is simply the SSE under its other name.'},
+   {n:'4 the ratio',b:
+    '  R² = 1 − SS_res / SS_tot\n'+
+    '     = 1 − 45.06 / 49.88\n'+
+    '     = 1 − 0.903\n'+
+    '     = 0.097\n\n'+
+    '  THE BEST POSSIBLE straight line through these four cars\n'+
+    '  explains under a TENTH of why their prices differ.\n\n'+
+    '  That is not a failure of least squares — least squares did\n'+
+    '  its job perfectly and no line does better. It is a statement\n'+
+    '  about the DATA: four cars with nearly identical mileage have\n'+
+    '  prices from 1.75 to 10.48 crore, and no function of mileage\n'+
+    '  alone can account for that.\n\n'+
+    '  An R² this low is useful information, not an error to debug.\n'+
+    '  It says: FIND ANOTHER FEATURE.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('r2',{w:640,h:230});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  S.forEach((s,i)=>mkbtn(bar,s.n.split(' ')[0],()=>{cur=i;render();}));
+  function render(){
+    let s='R² ON THE DECK’S FOUR CARS\n\n';
+    s+='  mileage   9.80   9.12   9.50  10.00\n';
+    s+='  price    10.48   1.75   6.95   2.51\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='STEP '+S[cur].n.toUpperCase()+'\n\n'+S[cur].b+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHAT R² IS ACTUALLY COMPARING AGAINST.\n\n';
+    s+='  A very dumb competitor: the model that ignores x entirely\n';
+    s+='  and always predicts ȳ. That model’s SSE is EXACTLY SS_tot.\n\n';
+    s+='  So R² = 0.75 means "this model leaves a quarter of the error\n';
+    s+='  that just guessing the average would have left."\n';
+    s+='  And R² = 0 means "no better than guessing the average."\n\n';
+    s+='  >>> CAN R² BE NEGATIVE? The slides do not ask, and the\n';
+    s+='  answer is YES — whenever the model is WORSE than guessing\n';
+    s+='  the average. On data it was fitted to, ordinary least\n';
+    s+='  squares cannot manage this. On data it was NOT fitted to,\n';
+    s+='  it manages it easily. Section 4 shows one doing so.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> THE TRAP: R² NEVER GOES DOWN WHEN YOU ADD A FEATURE.\n\n';
+    s+='  Add anything at all — the car’s colour, a column of random\n';
+    s+='  numbers — and R² will not decrease. In the worst case the\n';
+    s+='  model gives the useless feature a weight of zero and R²\n';
+    s+='  stays put; usually it finds some accidental correlation and\n';
+    s+='  R² creeps up.\n\n';
+    s+='  SO R² CANNOT CHOOSE BETWEEN MODELS WITH DIFFERENT NUMBERS\n';
+    s+='  OF FEATURES. It will always pick the biggest one.\n\n';
+    s+='  ADJUSTED R² charges rent for each feature:\n\n';
+    s+='      R²_adj = 1 − (1 − R²)(n − 1) / (n − k − 1)\n\n';
+    s+='  with k features and n examples. Unlike R² this one CAN go\n';
+    s+='  down, and it does whenever a new feature earns less than it\n';
+    s+='  costs. Use it whenever the models differ in size.\n\n';
+    s+='  Today’s lab adds eight columns of pure Gaussian noise to a\n';
+    s+='  working model and watches plain R² climb every single time.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const yb=5.4225, t0=-26.3517, t1=3.3081;
+    const X=v=>62+((v-8.95)/1.30)*(w-110), Y=v=>h-36-((v-0.6)/10.6)*(h-62);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(58,h-36);g.lineTo(w-32,h-36);g.stroke();
+    g.beginPath();g.moveTo(58,14);g.lineTo(58,h-36);g.stroke();
+    if(cur>=1){
+      g.strokeStyle=DIM;g.lineWidth=1.4;g.setLineDash([6,4]);
+      g.beginPath();g.moveTo(58,Y(yb));g.lineTo(w-32,Y(yb));g.stroke();g.setLineDash([]);
+      g.fillStyle=DIM;g.font='8.6px ui-monospace';g.textAlign='left';
+      g.fillText('ȳ = 5.42',w-92,Y(yb)-6);
+    }
+    if(cur>=2){
+      g.strokeStyle=TEAL;g.lineWidth=2;
+      g.beginPath();g.moveTo(X(8.95),Y(t0+t1*8.95));g.lineTo(X(10.2),Y(t0+t1*10.2));g.stroke();
+    }
+    for(let i=0;i<4;i++){
+      const x=X(CX[i]), p=t0+t1*CX[i];
+      if(cur>=1){g.strokeStyle=VIO;g.lineWidth=5;
+        g.beginPath();g.moveTo(x-5,Y(yb));g.lineTo(x-5,Y(CY[i]));g.stroke();}
+      if(cur>=2){g.strokeStyle=PINK;g.lineWidth=5;
+        g.beginPath();g.moveTo(x+5,Y(p));g.lineTo(x+5,Y(CY[i]));g.stroke();}
+      g.fillStyle=INK;g.beginPath();g.arc(x,Y(CY[i]),4.8,0,7);g.fill();
+    }
+    g.textAlign='left';g.font='bold 9.4px system-ui';
+    if(cur>=1){g.fillStyle=VIO;g.fillText('█ yᵢ − ȳ   total variation = 49.88',66,26);}
+    if(cur>=2){g.fillStyle=PINK;g.fillText('█ yᵢ − ŷᵢ   unexplained = 45.06',66,42);}
+    if(cur>=3){
+      g.fillStyle=AMB;g.font='bold 15px ui-monospace';g.textAlign='right';
+      g.fillText('R² = 0.097',w-36,32);}
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('mileage (kmpl)',w/2,h-18);
+    g.fillStyle=DIM;g.font='italic 8.4px system-ui';
+    g.fillText('R² is one minus the ratio of the pink total to the purple total',w/2,h-4);
+  });
+  render();
+});
+
+/* ===== 4. the demonstration ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-demo');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('demo',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getD=makeSlider(ctr,{id:'m6-d',label:'polynomial degree',
+    min:1,max:3,step:1,value:1},()=>render());
+  const FIT=[null,polyfit(CX,CY,1),polyfit(CX,CY,2),polyfit(CX,CY,3)];
+  const TR=[0,0,0,0], R2=[0,0,0,0], UN=[0,0,0,0];
+  for(let d=1;d<=3;d++){
+    const p=CX.map(FIT[d]);
+    TR[d]=sse(CY,p); R2[d]=r2of(CY,p);
+    UN[d]=sse(UY,UX.map(FIT[d]));
+  }
+  function render(){
+    const d=getD();
+    let s='FOUR CARS, FITTED THREE WAYS\n\n';
+    s+='   degree     train SSE    train R²     UNSEEN SSE\n';
+    for(let k=1;k<=3;k++){
+      s+='   '+(k===d?'>>> ':'    ')+k+'      '+pad(f(TR[k],4),11)+'  '+
+         pad(f(R2[k],4),10)+'  '+pad(com(UN[k]),15)+'\n';
+    }
+    s+='\n  THIS MODEL (degree '+d+'):\n\n';
+    s+='     mileage   price   predicted    residual\n';
+    for(let i=0;i<4;i++){
+      const p=FIT[d](CX[i]);
+      s+='     '+pad(f(CX[i],2),7)+'  '+pad(f(CY[i],2),6)+'  '+
+         pad(f(p,3),10)+'  '+pad((p-CY[i]>=0?'+':'')+f(p-CY[i],3),11)+'\n';
+    }
+    s+='\n     on the two UNSEEN cars:\n';
+    for(let i=0;i<2;i++){
+      const p=FIT[d](UX[i]);
+      s+='     '+pad(f(UX[i],2),7)+'  '+pad(f(UY[i],2),6)+'  '+
+         pad(f(p,3),10)+'  '+pad(f(p-UY[i],3),11)+'\n';
+    }
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    if(d===1){
+      s+='  THE LINE. It misses every point, and its R² of 0.097 says\n';
+      s+='  so honestly. But on the two cars it has never seen its SSE\n';
+      s+='  is 116 — the best of the three by an enormous margin.\n\n';
+    } else if(d===2){
+      s+='  THE PARABOLA. Training SSE down to 12.32, R² up to 0.753.\n';
+      s+='  By any training-set measure this is a far better model.\n\n';
+      s+='  On unseen data its SSE is 22,863 — nearly TWO HUNDRED TIMES\n';
+      s+='  worse than the line it just beat.\n\n';
+    } else {
+      s+='  THE CUBIC. Training SSE is exactly ZERO. R² is exactly\n';
+      s+='  1.000. A PERFECT SCORE on every training metric there is.\n\n';
+      s+='  And on unseen data its SSE is 658,571 — about five and a\n';
+      s+='  half THOUSAND times worse than the humble line.\n\n';
+      s+='  WHY IT SCORES 1.000: four parameters, four data points.\n';
+      s+='  Four equations, four unknowns — the system has an exact\n';
+      s+='  solution, so the curve is FORCED through every point. The\n';
+      s+='  zero is arithmetic, not insight.\n\n';
+      s+='  WHAT IT ACTUALLY LEARNED: not the relationship between\n';
+      s+='  mileage and price. It learned THESE FOUR CARS, including\n';
+      s+='  whatever accidents of history set their individual prices.\n';
+      s+='  Between the points it does whatever the algebra requires,\n';
+      s+='  which here means swinging wildly. Outside them it leaves\n';
+      s+='  the planet.\n\n';
+    }
+    s+='  >>> THE SENTENCE TO REMEMBER:\n\n';
+    s+='      A model that fits the training data perfectly has not\n';
+    s+='      learned the pattern. It has MEMORISED the data, and\n';
+    s+='      the two are opposites.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  ON THE DECK’S OWN TWO MODELS. The slide introduces this\n';
+    s+='  topic with two specific equations:\n\n';
+    s+='      Model 1:  8.5 + 0.5m − 1.5m²\n';
+    s+='      Model 2:  −5.5 + 1.5m\n\n';
+    s+='  Substitute the actual mileages and they do not fit the\n';
+    s+='  slide’s own data: Model 1 predicts about −130 crore for\n';
+    s+='  every car, against real prices of 1.75 to 10.48, and Model\n';
+    s+='  2 gives R² = −0.91 — worse than guessing the average.\n\n';
+    s+='  They are placeholders for the SHAPE of the comparison, not\n';
+    s+='  a fitted pair. The structure the slide teaches — two rival\n';
+    s+='  models, one curved and one straight, scored on training\n';
+    s+='  data and then on unseen data — is exactly right, and the\n';
+    s+='  table above is that structure carried out with coefficients\n';
+    s+='  that actually come from the data.\n\n';
+    s+='  CHECK THE ARITHMETIC ON ANY WORKED EXAMPLE YOU ARE GIVEN.\n';
+    s+='  It is a two-minute habit, it will save you in an exam, and\n';
+    s+='  it is how this table came to exist.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const d=getD(), fn=FIT[d];
+    const COL=[0,TEAL,AMB,PINK][d];
+    const X=v=>54+((v-7.3)/3.0)*(w-86), Y=v=>h-38-((v+2)/15)*(h-62);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(50,Y(0));g.lineTo(w-28,Y(0));g.stroke();
+    g.beginPath();g.moveTo(50,12);g.lineTo(50,h-38);g.stroke();
+    g.save();g.beginPath();g.rect(50,10,w-78,h-50);g.clip();
+    g.strokeStyle=COL;g.lineWidth=2.2;g.beginPath();
+    for(let i=0;i<=260;i++){const x=7.3+3.0*i/260;
+      i?g.lineTo(X(x),Y(fn(x))):g.moveTo(X(x),Y(fn(x)));}
+    g.stroke();g.restore();
+    for(let i=0;i<4;i++){
+      g.strokeStyle=DIM;g.lineWidth=1;g.setLineDash([2,2]);
+      g.beginPath();g.moveTo(X(CX[i]),Y(CY[i]));g.lineTo(X(CX[i]),Y(fn(CX[i])));
+      g.stroke();g.setLineDash([]);
+      g.fillStyle=INK;g.beginPath();g.arc(X(CX[i]),Y(CY[i]),5,0,7);g.fill();}
+    for(let i=0;i<2;i++){
+      g.strokeStyle=VIO;g.lineWidth=2;
+      g.beginPath();g.arc(X(UX[i]),Y(UY[i]),6,0,7);g.stroke();}
+    g.fillStyle=COL;g.font='bold 11px system-ui';g.textAlign='left';
+    g.fillText('degree '+d+(d===1?'  (a line)':(d===2?'  (a parabola)':'  (a cubic)')),56,26);
+    g.fillStyle=INK;g.font='9.4px ui-monospace';
+    g.fillText('train SSE '+f(TR[d],2)+'   R² '+f(R2[d],3),56,44);
+    g.fillStyle=PINK;g.font='bold 9.8px ui-monospace';
+    g.fillText('UNSEEN SSE '+com(UN[d]),56,60);
+    g.fillStyle=INK;g.font='8.4px system-ui';g.textAlign='right';
+    g.fillText('● training (4 cars)',w-32,26);
+    g.fillStyle=VIO;g.fillText('○ unseen (2 cars)',w-32,40);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('mileage (kmpl)',w/2,h-18);
+    g.fillStyle=DIM;g.font='italic 8.4px system-ui';
+    g.fillText('drag the degree — the fit improves, and the model gets worse',w/2,h-4);
+  });
+  render();
+});
+
+/* ===== 5. basis functions ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-basis');if(!host)return;
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('basis',{w:640,h:240});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const FAM=[
+   {n:'polynomial',col:TEAL,form:'φⱼ(x) = xʲ',
+    fs:[0,1,2,3,4].map(j=>(x=>Math.pow(x,j))),
+    d:'The familiar one. Each basis is a higher power, so the fit is a polynomial. These are GLOBAL: every basis is non-zero almost everywhere, so every data point influences the curve EVERYWHERE. Move one point on the left and the curve shifts on the right. That is exactly the wild behaviour you saw in the cubic.'},
+   {n:'Gaussian',col:GRN,form:'φⱼ(x) = exp(−(x−μⱼ)² / 2s²)',
+    fs:[-0.8,-0.4,0,0.4,0.8].map(m=>(x=>Math.exp(-((x-m)*(x-m))/(2*0.22*0.22)))),
+    d:'Each basis is a BUMP at its own place. These are LOCAL: φⱼ is essentially zero away from its own centre, so a point here cannot move the curve over there. Usually the better-behaved choice, and the reason the deck shows more than one family.'},
+   {n:'sigmoid',col:VIO,form:'φⱼ(x) = σ((x−μⱼ)/s)',
+    fs:[-0.8,-0.4,0,0.4,0.8].map(m=>(x=>1/(1+Math.exp(-(x-m)/0.12)))),
+    d:'Each basis is a soft STEP. A sum of steps makes a staircase that can approximate almost any shape. If this feels familiar it should — it is a neural network with one hidden layer and the weights of the first layer FIXED rather than learned.'}];
+  /* a fixed noisy dataset */
+  let sd=991; const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};
+  const DX=[], DY=[];
+  for(let i=0;i<26;i++){const x=-0.92+1.84*i/25;
+    DX.push(x);DY.push(Math.sin(3.1*x)+0.35*x+(rnd()+rnd()+rnd()-1.5)*0.22);}
+  const WS=FAM.map(F=>lsq(DX.map(x=>F.fs.map(f=>f(x))),DY));
+  FAM.forEach((F,i)=>mkbtn(bar,F.n,()=>{cur=i;render();}));
+  function render(){
+    const F=FAM[cur];
+    let s='WHAT IF THE OUTPUT IS A NON-LINEAR FUNCTION OF THE INPUT?\n\n';
+    s+='  Replace each input x with a set of FIXED FUNCTIONS of x,\n';
+    s+='  then run exactly the same linear regression on those.\n\n';
+    s+='      y(x, w) = w₀ + Σⱼ wⱼ φⱼ(x)\n\n';
+    s+='  The φⱼ are the BASIS FUNCTIONS. Conventionally φ₀(x) = 1, so\n';
+    s+='  w₀ acts as the bias — M4’s leading column of ones, one more\n';
+    s+='  time. In the simplest case φⱼ(x) = xʲ and this is just an\n';
+    s+='  M-th order polynomial.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='THIS FAMILY: '+F.n.toUpperCase()+'\n\n';
+    s+='  '+F.form+'\n\n  '+wrap(F.d,58)+'\n\n';
+    s+='  the five weights fitted above:\n    ';
+    s+=WS[cur].map(v=>f(v,3)).join('   ')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> THE DECK’S SENTENCE, and it is the whole point:\n\n';
+    s+='      "They are called linear models because this function\n';
+    s+='       is linear in w."\n\n';
+    s+='  "LINEAR" NEVER MEANT A STRAIGHT LINE IN x. It means the\n';
+    s+='  prediction is a WEIGHTED SUM of fixed quantities. Whether\n';
+    s+='  those quantities are x, or x², or sin x, or the output of a\n';
+    s+='  lookup table, is irrelevant to the mathematics.\n\n';
+    s+='  AND THE CONSEQUENCE IS LARGE. Everything from M4 and M5\n';
+    s+='  still works, unchanged:\n\n';
+    s+='    · the cost is still convex, so there is still one answer\n';
+    s+='    · the normal equation still applies — build X out of\n';
+    s+='      φⱼ(xᵢ) instead of xᵢⱼ and the formula is identical\n';
+    s+='    · gradient descent still works, same derivative\n\n';
+    s+='  You have gained the ability to fit curves and paid nothing.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  A SOUND ENGINEER cannot change the shape of a waveform\n';
+    s+='  directly. What they have is a graphic equaliser: a row of\n';
+    s+='  sliders, one per frequency band. Each slider has a FIXED,\n';
+    s+='  unchangeable shape — it controls this band and no other —\n';
+    s+='  and the sound you hear is the sum of all the bands at their\n';
+    s+='  current levels.\n\n';
+    s+='  The basis functions are the bands: fixed in shape, chosen\n';
+    s+='  before you start. The weights wⱼ are the slider positions.\n';
+    s+='  Fitting the model is finding the slider settings, and that\n';
+    s+='  is a LINEAR problem however curvy each band happens to be.\n\n';
+    s+='  >>> AND THE WARNING. Choosing more basis functions is\n';
+    s+='  choosing more complexity, which is section 6’s subject. The\n';
+    s+='  equaliser with thirty bands can reproduce your recording\n';
+    s+='  perfectly, including the hiss.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const F=FAM[cur], W=WS[cur];
+    const half=w*0.47;
+    /* left: the basis functions */
+    const X=v=>34+((v+1.05)/2.1)*(half-54), Y=v=>h*0.58-(v*(h*0.40));
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(30,Y(0));g.lineTo(half-16,Y(0));g.stroke();
+    F.fs.forEach((fn,k)=>{
+      g.strokeStyle=F.col;g.globalAlpha=0.42+0.13*k;g.lineWidth=1.7;
+      g.beginPath();
+      for(let i=0;i<=140;i++){const x=-1+2*i/140;
+        i?g.lineTo(X(x),Y(fn(x))):g.moveTo(X(x),Y(fn(x)));}
+      g.stroke();g.globalAlpha=1;});
+    g.fillStyle=F.col;g.font='bold 10px system-ui';g.textAlign='left';
+    g.fillText('five '+F.n+' basis functions',32,22);
+    g.fillStyle=INK;g.font='9.4px ui-monospace';
+    g.fillText(F.form,32,h-14);
+    /* right: the fit */
+    const bx=w*0.55, BW=w-bx-24;
+    const XB=v=>bx+((v+1.0)/2.0)*BW, YB=v=>h*0.56-(v*(h*0.30));
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(bx,YB(-1.6));g.lineTo(bx+BW,YB(-1.6));g.stroke();
+    DX.forEach((x,i)=>{g.fillStyle=INK;g.globalAlpha=.72;
+      g.beginPath();g.arc(XB(x),YB(DY[i]),3.2,0,7);g.fill();g.globalAlpha=1;});
+    g.strokeStyle=F.col;g.lineWidth=2.2;g.beginPath();
+    for(let i=0;i<=160;i++){const x=-0.95+1.9*i/160;
+      let v=0;F.fs.forEach((fn,k)=>v+=W[k]*fn(x));
+      i?g.lineTo(XB(x),YB(v)):g.moveTo(XB(x),YB(v));}
+    g.stroke();
+    g.fillStyle=INK;g.font='bold 10px system-ui';
+    g.fillText('the fit from 5 of them',bx+2,22);
+    g.fillStyle=DIM;g.font='italic 8.4px system-ui';g.textAlign='center';
+    g.fillText('all three are LINEAR models — a weighted sum of fixed functions of x',w/2,h-2);
+  });
+  render();
+});
+
+/* ===== 6. bias and variance ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bv');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('bv',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getD=makeSlider(ctr,{id:'m6-deg',label:'model complexity (polynomial degree)',
+    min:1,max:9,step:1,value:1},()=>render());
+  const truth=x=>1.4-2.2*x+2.4*x*x;
+  /* five independent training samples, fixed */
+  let sd=31337; const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};
+  const gauss=()=>(rnd()+rnd()+rnd()+rnd()+rnd()+rnd()-3)*0.42;
+  const SAMP=[];
+  for(let r=0;r<5;r++){
+    const xs=[],ys=[];
+    for(let i=0;i<14;i++){const x=i/13*0.96+0.02+(rnd()-0.5)*0.05;
+      xs.push(x);ys.push(truth(x)+gauss()*0.24);}
+    SAMP.push([xs,ys]);
+  }
+  const TX=[],TY=[];
+  for(let i=0;i<160;i++){const x=rnd();TX.push(x);TY.push(truth(x)+gauss()*0.24);}
+  const CURVE={}, TE={}, TR={};
+  for(let d=1;d<=9;d++){
+    CURVE[d]=SAMP.map(S=>polyfit(S[0],S[1],d));
+    let te=0,tr=0;
+    CURVE[d].forEach((fn,r)=>{
+      te+=sse(TY,TX.map(fn))/TX.length;
+      tr+=sse(SAMP[r][1],SAMP[r][0].map(fn))/SAMP[r][0].length;});
+    TE[d]=te/5; TR[d]=tr/5;
+  }
+  function render(){
+    const d=getD();
+    let s='THE SAME MODEL FITTED TO FIVE INDEPENDENT SAMPLES\n';
+    s+='from the SAME underlying quadratic.\n\n';
+    s+='  degree      avg train MSE     avg test MSE\n';
+    for(let k=1;k<=9;k++){
+      s+='  '+(k===d?'>>> ':'    ')+pad(k,2)+'      '+pad(f(TR[k],5),13)+'  '+
+         pad(TE[k]>9999?TE[k].toExponential(2):f(TE[k],5),15)+'\n';
+    }
+    let best=1;for(let k=2;k<=9;k++)if(TE[k]<TE[best])best=k;
+    s+='\n  the test error bottoms out at degree '+best+'\n';
+    s+='  — and the function that made the data IS a quadratic.\n';
+    s+='  The U-curve found the truth without being told it.\n\n';
+    /* spread of the five curves at x = 0.5 */
+    const at=CURVE[d].map(fn=>fn(0.5));
+    const mn=Math.min.apply(null,at), mx=Math.max.apply(null,at);
+    s+='  AT x = 0.5 the five fitted curves predict:\n    ';
+    s+=at.map(v=>f(v,3)).join('   ')+'\n';
+    s+='    spread = '+f(mx-mn,4)+'   (true value '+f(truth(0.5),3)+')\n\n';
+    if(d===1){
+      s+='  >>> HIGH BIAS. All five lines are nearly identical — the\n';
+      s+='      spread is tiny. They agree with each other and they are\n';
+      s+='      all WRONG in the same way. Give this model fresh data\n';
+      s+='      and it makes the same mistake again.\n\n';
+      s+='      MORE DATA WILL NOT HELP. No line fits a curve.\n\n';
+    } else if(d<=3){
+      s+='  >>> ABOUT RIGHT. The five curves agree closely AND they\n';
+      s+='      track the truth. Low bias and low variance together —\n';
+      s+='      which is only possible when the complexity matches.\n\n';
+    } else {
+      s+='  >>> HIGH VARIANCE. The five curves now disagree with each\n';
+      s+='      other by '+f(mx-mn,3)+' at a single point. Each one fitted its\n';
+      s+='      OWN sample faithfully, and they are different samples,\n';
+      s+='      so they are different models.\n\n';
+      s+='      That disagreement IS variance. Not an error you can see\n';
+      s+='      in one fit — only by refitting and comparing.\n\n';
+      s+='      MORE DATA WOULD HELP HERE. Section 7, way 1.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  TWO ARCHERS.\n\n';
+    s+='  The first has a BENT SIGHT. Every arrow lands in a tight\n';
+    s+='  cluster, ten centimetres left of the bullseye. Consistent,\n';
+    s+='  repeatable, consistently wrong — HIGH BIAS, LOW VARIANCE.\n';
+    s+='  More practice will not help. The sight needs fixing.\n\n';
+    s+='  The second has a TRUE SIGHT BUT SHAKES. The arrows scatter\n';
+    s+='  all round the target; the average of a hundred is dead\n';
+    s+='  centre, but no individual arrow is. LOW BIAS, HIGH VARIANCE.\n';
+    s+='  More arrows, or a steadier rest, will help.\n\n';
+    s+='  The useful part is the PRESCRIPTION. For the first archer\n';
+    s+='  you change the equipment — a more flexible model, a better\n';
+    s+='  feature. For the second you reduce the noise — more data, a\n';
+    s+='  simpler model, regularization. Diagnosing which archer you\n';
+    s+='  have is most of the work.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHY THEY TRADE AGAINST EACH OTHER: both are driven by the\n';
+    s+='  SAME dial — model complexity — in opposite directions.\n\n';
+    s+='  A simple model cannot represent much, so it misses the truth\n';
+    s+='  (high bias) but it also cannot chase noise, having too few\n';
+    s+='  parameters to do so (low variance).\n\n';
+    s+='  A complex model can represent anything, so it can match the\n';
+    s+='  truth (low bias) — but it can equally well match the noise,\n';
+    s+='  and it has NO WAY TO TELL THE DIFFERENCE (high variance).\n\n';
+    s+='      total error ≈ bias² + variance + irreducible noise\n\n';
+    s+='  The first term falls with complexity, the second rises, and\n';
+    s+='  the sum is U-SHAPED. There is a best complexity, it is not\n';
+    s+='  the smallest and not the largest, and finding it is what\n';
+    s+='  MODEL SELECTION means.\n\n';
+    s+='  That third term matters too: it is the noise in the data\n';
+    s+='  itself, and no model of any kind gets below it. Chasing an\n';
+    s+='  error lower than the noise floor is not ambition — it is\n';
+    s+='  overfitting with extra steps.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const d=getD(), half=w*0.52;
+    const X=v=>36+v*(half-62), Y=v=>h-36-((v-0.2)/2.6)*(h-60);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(32,h-36);g.lineTo(half-20,h-36);g.stroke();
+    g.save();g.beginPath();g.rect(32,10,half-50,h-48);g.clip();
+    g.strokeStyle=DIM;g.lineWidth=2;g.setLineDash([6,4]);
+    g.beginPath();
+    for(let i=0;i<=120;i++){const x=i/120;
+      i?g.lineTo(X(x),Y(truth(x))):g.moveTo(X(x),Y(truth(x)));}
+    g.stroke();g.setLineDash([]);
+    const col = d===1?TEAL:(d<=3?GRN:PINK);
+    CURVE[d].forEach(fn=>{
+      g.strokeStyle=col;g.globalAlpha=0.62;g.lineWidth=1.5;
+      g.beginPath();
+      for(let i=0;i<=160;i++){const x=i/160;
+        i?g.lineTo(X(x),Y(fn(x))):g.moveTo(X(x),Y(fn(x)));}
+      g.stroke();g.globalAlpha=1;});
+    g.restore();
+    g.fillStyle=col;g.font='bold 10.4px system-ui';g.textAlign='left';
+    g.fillText('degree '+d+' fitted to 5 different samples',34,24);
+    g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('dashed: the true quadratic',34,40);
+    /* right: the U-curve */
+    const bx=w*0.60, BW=w-bx-26;
+    const lo=Math.min.apply(null,Object.values(TE)), hi=Math.max.apply(null,Object.values(TE));
+    const lg=v=>Math.log10(Math.max(v,1e-4));
+    const XB=k=>bx+((k-1)/8)*BW, YB=v=>h-36-((lg(v)-lg(lo)*1.08)/(lg(hi)-lg(lo)*1.08))*(h-62);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(bx,h-36);g.lineTo(bx+BW,h-36);g.stroke();
+    g.beginPath();g.moveTo(bx,12);g.lineTo(bx,h-36);g.stroke();
+    [[TR,GRN,'train'],[TE,PINK,'test']].forEach(S=>{
+      g.strokeStyle=S[1];g.lineWidth=1.9;g.beginPath();
+      for(let k=1;k<=9;k++){k>1?g.lineTo(XB(k),YB(S[0][k])):g.moveTo(XB(k),YB(S[0][k]));}
+      g.stroke();
+      for(let k=1;k<=9;k++){g.fillStyle=S[1];
+        g.beginPath();g.arc(XB(k),YB(S[0][k]),3,0,7);g.fill();}});
+    g.strokeStyle=AMB;g.lineWidth=1.4;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(XB(d),12);g.lineTo(XB(d),h-36);g.stroke();g.setLineDash([]);
+    g.fillStyle=GRN;g.font='bold 8.6px system-ui';
+    g.fillText('— training error',bx+6,26);
+    g.fillStyle=PINK;g.fillText('— test error',bx+6,40);
+    g.fillStyle=DIM;g.font='8.4px system-ui';g.textAlign='center';
+    g.fillText('complexity (degree)',bx+BW/2,h-20);
+    g.fillStyle=DIM;g.font='italic 8.2px system-ui';
+    g.fillText('training error always falls · test error is U-shaped',bx+BW/2,h-6);
+  });
+  render();
+});
+
+/* ===== 7. the three ways ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-fix');if(!host)return;
+  const W=[
+   {n:'way 1: more data',col:TEAL,
+    q:'"Size of training dataset needs to be large to prevent overfitting when a higher-order model is used."',
+    d:'Measured, with the model held fixed at degree 9: 12 points gives a typical test MSE of about 168; 40 points gives 0.0174; 300 points gives 0.0125.\n\nTHE SAME MODEL EVERY TIME. We never simplified it and never regularized it. We just gave it more evidence, and it stopped being able to invent explanations.\n\nBut look at the sizes: 12 to 40 buys a factor of ten thousand; 40 to 300 buys about 30%. THE FIRST FEW EXAMPLES DO NEARLY ALL THE WORK — encouraging, and a warning against assuming that ten times the data means ten times the model.'},
+   {n:'way 2: less complexity',col:GRN,
+    q:'"Underlying target function is quadratic. Linear model results in under fitting with large bias. Polynomial of order 300 results in a large variance."',
+    d:'In practice this means choosing the polynomial degree, the number of basis functions, the depth of a tree (M11), or the number of hidden units.\n\nTHE U-CURVE IS HOW YOU CHOOSE: fit several complexities, score each on data it has not seen, take the bottom of the curve.\n\nAND NOTE THE ASYMMETRY of that curve. One degree too simple costs you a factor of four. A few degrees too complex costs you a factor of hundreds of thousands. WHEN YOU ARE UNSURE, ERR SIMPLE — the penalty is far smaller on that side.'},
+   {n:'way 3: stop early',col:AMB,
+    q:'"Early stop the training."',
+    d:'Train iteratively, as in M5, and watch the VALIDATION error each iteration. Training error falls steadily. Validation error falls, bottoms out, and starts to climb — and that upturn is the moment the model stops learning the pattern and starts learning the sample. Stop there.\n\nEARLY STOPPING IS WAY 2 IN DISGUISE. A partly-trained model has not yet used all the flexibility its parameters allow, so stopping early IS limiting complexity — you are just doing it with the clock instead of the architecture. That is why it works, and why it is sometimes called an implicit form of regularization.'},
+   {n:'way 4: M7',col:VIO,
+    q:'"Regularization. (This notion is common for both Linear Regression – Module 3 and Logistic Regression – Module 4.)"',
+    d:'The deck names it here and then devotes the rest of the session to it, so this unit stops at its doorstep.\n\nThe idea in one sentence: INSTEAD OF LIMITING WHAT THE MODEL CAN DO, add a term to the cost that makes large weights expensive, so the model CHOOSES simplicity on its own.\n\nThat is M7, and it is the most widely used of the four by a wide margin — because unlike ways 1 and 2 it needs no new data and no architectural decision, and unlike way 3 it is a property of the objective rather than an accident of when you stopped.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('fix',{w:640,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  W.forEach((x,i)=>mkbtn(bar,x.n.split(': ')[1],()=>{cur=i;render();}));
+  function render(){
+    const x=W[cur];
+    let s=x.n.toUpperCase()+'\n\n';
+    s+='  the deck:\n  '+wrap(x.q,56)+'\n\n';
+    s+='  '+wrap(x.d,58).replace(/\n\n/g,'\n\n  ')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  ALL FOUR CLOSE THE SAME GAP. Overfitting is a MISMATCH\n';
+    s+='  between how much freedom the model has and how much evidence\n';
+    s+='  constrains it.\n\n';
+    s+='  A degree-9 polynomial has ten parameters. Give it twelve\n';
+    s+='  points and it is barely pinned down — it can satisfy them\n';
+    s+='  all and still do nearly anything in between. Give it three\n';
+    s+='  hundred and the data outvotes it everywhere.\n\n';
+    s+='  So you can close the gap from EITHER SIDE: take freedom away\n';
+    s+='  from the model (ways 2, 3, 4), or add evidence (way 1).\n';
+    s+='  Same fix, opposite ends — which is why any of them works.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  HOW TO TELL UNDERFITTING FROM OVERFITTING IN PRACTICE.\n\n';
+    s+='  Compare your TRAINING error with your TEST error. The gap is\n';
+    s+='  the diagnosis.\n\n';
+    s+='    both high, close together  →  UNDERFITTING\n';
+    s+='        the model cannot even fit the data it has.\n';
+    s+='        add complexity, add features, train longer.\n\n';
+    s+='    training low, test higher  →  OVERFITTING\n';
+    s+='        it fits what it saw and nothing else.\n';
+    s+='        add data, reduce complexity, regularize.\n\n';
+    s+='    both low                   →  you are done.\n\n';
+    s+='    training HIGH, test low    →  something is wrong with\n';
+    s+='        your SETUP, not your model. Usually the test set is\n';
+    s+='        easier than the training set, or they overlap.\n\n';
+    s+='  One comparison, four diagnoses. It costs nothing and it is\n';
+    s+='  the first thing to do when a model disappoints.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE DECK’S OWN TABLE, worth keeping in its own words:\n\n';
+    s+='    OVERFITTING              UNDERFITTING\n';
+    s+='    fitting the data too     learning too little of\n';
+    s+='    well                     the true concept\n\n';
+    s+='    features are noisy /     features don’t capture\n';
+    s+='    uncorrelated to the      the concept\n';
+    s+='    concept                  too much bias in model\n\n';
+    s+='  >>> AND ONE CAUTION FOR WAYS 2 AND 3. Both say "score it on\n';
+    s+='  data it has not seen", and that phrase is doing a great deal\n';
+    s+='  of work. If you choose the degree by looking at your TEST\n';
+    s+='  set, that set has helped build the model and can no longer\n';
+    s+='  tell you how it will do on genuinely new data. The fix — a\n';
+    s+='  separate validation set, or cross-validation — is M13.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.2px system-ui';
+    g.fillText('the gap between what the model CAN do and what the data CONSTRAINS',w/2,20);
+    /* the gap picture */
+    const cy=96, L=70, R=w-70;
+    const freedom = cur===0?0.82:(cur===3?0.42:0.40);
+    const evidence= cur===0?0.80:0.40;
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(L,cy);g.lineTo(R,cy);g.stroke();
+    g.fillStyle=PINK;g.globalAlpha=.22;
+    g.fillRect(L,cy-34,(R-L)*freedom,28);g.globalAlpha=1;
+    g.strokeStyle=PINK;g.lineWidth=1.5;g.strokeRect(L,cy-34,(R-L)*freedom,28);
+    g.fillStyle=TEAL;g.globalAlpha=.22;
+    g.fillRect(L,cy+6,(R-L)*evidence,28);g.globalAlpha=1;
+    g.strokeStyle=TEAL;g.lineWidth=1.5;g.strokeRect(L,cy+6,(R-L)*evidence,28);
+    g.fillStyle=PINK;g.font='bold 9.4px system-ui';g.textAlign='left';
+    g.fillText('the model’s FREEDOM',L+8,cy-16);
+    g.fillStyle=TEAL;g.fillText('the data’s EVIDENCE',L+8,cy+24);
+    const gap=Math.max(0,freedom-evidence);
+    g.fillStyle=gap>0.1?PINK:GRN;g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText(gap>0.1?'a GAP this wide is where overfitting lives'
+                      :'freedom matched to evidence — no gap to exploit',w/2,cy+62);
+    g.fillStyle=W[cur].col;g.font='bold 10.4px system-ui';
+    g.fillText(W[cur].n,w/2,h-10);
+  });
+  render();
+});
+
+/* ===== 8. exam checklist ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('exam',{w:640,h:170});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 12px system-ui';
+    g.fillText('M6 in one picture',w/2,20);
+    const B=[['score it','RMSE in units of y\nR² = 1 − SSres/SStot\nadjusted R² to compare',TEAL],
+             ['curve it','y = Σ wⱼ φⱼ(x)\nlinear IN w, so M4\nand M5 still apply',GRN],
+             ['diagnose it','bias: consistent error\nvariance: inconsistent\ntotal error is U-shaped',AMB],
+             ['fix it','more data · less\ncomplexity · stop early\n· regularize (M7)',VIO]];
+    B.forEach((b,i)=>{
+      const bw=(w-50)/4-8, x=25+i*((w-50)/4);
+      g.strokeStyle=b[2];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(x,34,bw,98,7);g.stroke();
+      g.fillStyle=b[2];g.font='bold 10px ui-monospace';g.fillText(b[0],x+bw/2,54);
+      g.fillStyle=DIM;g.font='8.2px system-ui';
+      b[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,72+k*11));
+    });
+    g.fillStyle=DIM;g.font='italic 9.2px system-ui';
+    g.fillText('a perfect fit on the training data is a WARNING, not an achievement.',w/2,h-10);
+  });
+  let s='FORMULAS TO WRITE FROM MEMORY:\n\n';
+  s+='  SSE  = Σ (yᵢ − ŷᵢ)²\n';
+  s+='  MSE  = SSE / n           RMSE = √MSE\n';
+  s+='  MAE  = (1/n) Σ |yᵢ − ŷᵢ|\n\n';
+  s+='  SS_tot = Σ (yᵢ − ȳ)²      SS_res = Σ (yᵢ − ŷᵢ)²\n';
+  s+='  R²     = 1 − SS_res / SS_tot\n\n';
+  s+='  R²_adj = 1 − (1 − R²)(n − 1) / (n − k − 1)\n\n';
+  s+='  y(x, w) = w₀ + Σⱼ wⱼ φⱼ(x)        (linear basis model)\n\n';
+  s+='  total error ≈ bias² + variance + irreducible noise\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='NUMBERS FROM THE CAR TABLE:\n\n';
+  s+='  (9.80, 10.48) (9.12, 1.75) (9.50, 6.95) (10.00, 2.51)\n';
+  s+='  unseen: (7.50, 9.25) (10.00, 6.50)\n\n';
+  s+='    ȳ = 5.4225        SS_tot = 49.88\n\n';
+  s+='    degree 1:  SSE 45.06   R² 0.097   unseen     116\n';
+  s+='    degree 2:  SSE 12.32   R² 0.753   unseen  22,863\n';
+  s+='    degree 3:  SSE  0.00   R² 1.000   unseen 658,571\n\n';
+  s+='  Four parameters, four points — so the cubic is FORCED through\n';
+  s+='  every point and its zero is arithmetic, not insight.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='THE SIX ANSWERS THAT RELIABLY LOSE MARKS:\n\n';
+  s+='  >>> "The model with the highest R² is the best." Only if the\n';
+  s+='      models have the SAME number of features, and only on data\n';
+  s+='      the model did not see. Otherwise use adjusted R².\n\n';
+  s+='  >>> "R² is between 0 and 1." Not on unseen data. A model worse\n';
+  s+='      than predicting ȳ has a NEGATIVE R².\n\n';
+  s+='  >>> "y = w₀ + w₁x + w₂x² is not a linear model." IT IS —\n';
+  s+='      linear IN THE PARAMETERS. The test: with the inputs fixed,\n';
+  s+='      is the prediction a weighted SUM of the w’s?\n\n';
+  s+='  >>> Calling high training error "overfitting". Overfitting is\n';
+  s+='      LOW training error with HIGH test error. High training\n';
+  s+='      error is UNDERFITTING.\n\n';
+  s+='  >>> "More data fixes bias." It does not. Bias is consistent\n';
+  s+='      error from a model too simple to represent the truth; no\n';
+  s+='      line ever fits a curve, however many points you have.\n';
+  s+='      More data fixes VARIANCE.\n\n';
+  s+='  >>> Reporting MSE rather than RMSE. MSE’s units are y SQUARED\n';
+  s+='      and mean nothing to anyone.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='LIKELY QUESTIONS:\n\n';
+  s+='  "Compute R² for the following model and data."\n';
+  s+='    Four steps, always the same: ȳ, SS_tot, SS_res, then the\n';
+  s+='    ratio. Show all four. Then INTERPRET it in a sentence —\n';
+  s+='    "the model explains 75% of the variation" — because that\n';
+  s+='    sentence usually carries a mark.\n\n';
+  s+='  "Model A has training R² 0.99 and test R² 0.42. Diagnose."\n';
+  s+='    Overfitting; the gap is the symptom. Prescribe more data,\n';
+  s+='    lower complexity, early stopping or regularization.\n\n';
+  s+='  "Distinguish bias and variance."\n';
+  s+='    Bias: consistent error from an insufficiently flexible\n';
+  s+='    model; more data does NOT help. Variance: inconsistent\n';
+  s+='    error from an over-flexible model fitting the sample rather\n';
+  s+='    than the pattern; more data DOES help. Give the archers.\n\n';
+  s+='  "State three ways to handle overfitting."\n';
+  s+='    The deck’s three, in its own words: increase the size of\n';
+  s+='    the dataset; reduce the complexity of the model; stop the\n';
+  s+='    training early. Mention regularization as the fourth.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='ONE LINE TO CARRY FORWARD:\n\n';
+  s+='  The score that matters is the one on data the model has never\n';
+  s+='  seen. Everything else — regularization in M7, validation in\n';
+  s+='  M13, pruning in M11, ensembles in M20 — is a different answer\n';
+  s+='  to the question this unit asked.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

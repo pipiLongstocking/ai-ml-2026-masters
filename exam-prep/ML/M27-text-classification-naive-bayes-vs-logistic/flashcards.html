@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M27 — Text Classification: Naive Bayes vs Logistic Regression</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+<article class="fc-card" data-group="bag">
+<div class="fc-face fc-front"><p>What is the <b>bag of words</b> representation, and what does it throw away?</p></div>
+<div class="fc-face fc-back"><p>Keep the <b>counts</b> of each vocabulary word, discard the <b>order</b>.</p>
+<p>A document of any length becomes a fixed-width feature vector, one column per vocabulary word.</p>
+<p>Lost: sentence structure, negation, every joke. "not good" and "good" become nearly the same bag. Kept: enough signal to decide what a document is <i>about</i>.</p></div>
+</article>
+
+<article class="fc-card" data-group="bag">
+<div class="fc-face fc-front"><p>In multinomial naive Bayes, what are the <b>three different totals</b> you compute from the training set?</p></div>
+<div class="fc-face fc-back"><p><b>Documents</b> &rarr; the prior \(P(c)\).</p>
+<p><b>Tokens</b> (word occurrences) &rarr; the denominator of \(P(w \mid c)\).</p>
+<p><b>Distinct words</b> &rarr; \(|V|\), the smoothing term added to that denominator.</p>
+<p>Swapping any two is the commonest way to get the arithmetic wrong.</p>
+<canvas class="fc-canvas" data-diagram="totals" width="430" height="200"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="model">
+<div class="fc-face fc-front"><p>Write the multinomial estimate \(\hat{P}(w \mid c)\), unsmoothed.</p></div>
+<div class="fc-face fc-back"><p>$$\hat{P}(w \mid c) = \frac{n_c(w)}{\sum_{w' \in V} n_c(w')}$$</p>
+<p>\(n_c(w)\) = how many <b>times</b> \(w\) appears across all documents of class \(c\).</p>
+<p>Denominator = total word <b>tokens</b> in class \(c\). Not documents.</p></div>
+</article>
+
+<article class="fc-card" data-group="model">
+<div class="fc-face fc-front"><p>How does multinomial naive Bayes score a test document?</p></div>
+<div class="fc-face fc-back"><p>$$\hat{P}(c \mid d) \propto \hat{P}(c) \prod_{j=1}^{\text{len}(d)} \hat{P}(u_j \mid c)$$</p>
+<p>One factor per word <b>position</b> &mdash; so a word appearing three times contributes its factor <b>three times</b>.</p>
+<p>That repeat-counting is the whole difference from the Bernoulli model.</p></div>
+</article>
+
+<article class="fc-card" data-group="model">
+<div class="fc-face fc-front"><p>Name the <b>three</b> naive Bayes event models and when each is used.</p></div>
+<div class="fc-face fc-back"><p><b>Multivariate Bernoulli</b> &mdash; \(P(X \mid Y)\) Bernoulli; binary presence/absence features.</p>
+<p><b>Multinomial</b> &mdash; \(P(X \mid Y)\) multinomial; count features, the standard for text.</p>
+<p><b>Gaussian</b> &mdash; \(P(X \mid Y) \sim \mathcal{N}(\mu,\sigma^2)\); real-valued features.</p>
+<p>"Naive Bayes" alone does not name a classifier.</p></div>
+</article>
+
+<article class="fc-card" data-group="ex1">
+<div class="fc-face fc-front"><p>Sports example: 3 Sports sentences, 2 Not. What are the token totals and \(|V|\)?</p></div>
+<div class="fc-face fc-back"><p>Sports: <b>11 tokens</b>. Not Sports: <b>9 tokens</b>. These are the two denominators.</p>
+<p>\(|V| = \mathbf{14}\) distinct words across the whole training set &mdash; <i>a, but, clean, close, election, forgettable, game, great, it, match, over, the, very, was</i>.</p>
+<p>Priors: \(3/5\) and \(2/5\), from <b>document</b> counts.</p></div>
+</article>
+
+<article class="fc-card" data-group="ex1">
+<div class="fc-face fc-front"><p>Unsmoothed, what does the sports example give for "a very close game"?</p></div>
+<div class="fc-face fc-back"><p><b>Both classes score exactly zero.</b></p>
+<p>\(P(\text{close} \mid S) = 0/11\) kills Sports; <i>very</i> and <i>game</i> never appear in a Not-Sports sentence, so \(0/9\) kills Not Sports too.</p>
+<p>The classifier is not biased here &mdash; it is <b>undefined</b>. There is nothing to compare.</p>
+<canvas class="fc-canvas" data-diagram="veto" width="430" height="200"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="ex1">
+<div class="fc-face fc-front"><p>With \(\alpha = 1\), what are the two scores in the sports example?</p></div>
+<div class="fc-face fc-back"><p>Denominators become \(11+14 = 25\) and \(9+14 = 23\).</p>
+<p>$$P(S\mid X) \propto \tfrac{3}{25}\tfrac{2}{25}\tfrac{1}{25}\tfrac{3}{25}\cdot\tfrac{3}{5} = 2.765\times10^{-5}$$</p>
+<p>$$P(N\mid X) \propto \tfrac{2}{23}\tfrac{1}{23}\tfrac{2}{23}\tfrac{1}{23}\cdot\tfrac{2}{5} = 5.72\times10^{-6}$$</p>
+<p><b>Sports wins</b>, ratio 4.84, \(P(\text{Sports}\mid X) = 0.83\).</p></div>
+</article>
+
+<article class="fc-card" data-group="ex1">
+<div class="fc-face fc-front"><p>The slide gives the Not-Sports score as \(2.396\times10^{-5}\). What is wrong with that?</p></div>
+<div class="fc-face fc-back"><p>It could not be reproduced under any reading &mdash; the correct value is \(5.72\times10^{-6}\), about <b>4.2&times; smaller</b>.</p>
+<p>The <b>verdict</b> is unaffected: Sports wins either way.</p>
+<p>The <b>confidence</b> is not. The slide implies \(P(\text{Sports}) = 0.54\), a near coin toss; it is really <b>0.83</b>.</p></div>
+</article>
+
+<article class="fc-card" data-group="smooth">
+<div class="fc-face fc-front"><p>Write the add-\(\alpha\) (Laplace) smoothed estimate, and say why \(\alpha|V|\) is in the denominator.</p></div>
+<div class="fc-face fc-back"><p>$$\hat{P}(w \mid c) = \frac{n_c(w) + \alpha}{\sum_{w'} n_c(w') + \alpha|V|}$$</p>
+<p>We add \(\alpha\) to <b>each</b> of the \(|V|\) word counts, so the denominator must grow by \(\alpha|V|\) for the probabilities to still sum to one.</p></div>
+</article>
+
+<article class="fc-card" data-group="smooth">
+<div class="fc-face fc-front"><p>Is \(\alpha\) just a technicality to avoid dividing by zero?</p></div>
+<div class="fc-face fc-back"><p><b>No.</b> On the sports example \(P(\text{Sports}\mid X)\) runs from <b>0.996</b> at \(\alpha = 0.01\) to <b>0.627</b> at \(\alpha = 20\).</p>
+<p>Heavy smoothing swamps the real counts, pushing every \(P(w\mid c)\) toward \(1/|V|\), so the words stop carrying evidence and only the prior (0.6) is left.</p>
+<p>Choosing \(\alpha\) is choosing a point on that curve.</p>
+<canvas class="fc-canvas" data-diagram="alpha" width="430" height="200"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="ex2">
+<div class="fc-face fc-front"><p>China example: give \(\hat{P}(\textsc{Chinese} \mid c)\) and \(\hat{P}(\textsc{Tokyo} \mid c)\).</p></div>
+<div class="fc-face fc-back"><p>\(|V| = 6\); 8 tokens in China, 3 in not-China. <i>Chinese</i> appears 5 times in China.</p>
+<p>$$\hat{P}(\textsc{Chinese}\mid c) = \frac{5+1}{8+6} = \frac{6}{14} = \frac{3}{7}$$</p>
+<p>$$\hat{P}(\textsc{Tokyo}\mid c) = \frac{0+1}{14} = \frac{1}{14}$$</p></div>
+</article>
+
+<article class="fc-card" data-group="ex2">
+<div class="fc-face fc-front"><p>China example: what are the two final scores, and who wins?</p></div>
+<div class="fc-face fc-back"><p>$$P(c\mid d_5) \propto \tfrac{3}{4}\left(\tfrac{3}{7}\right)^3\tfrac{1}{14}\tfrac{1}{14} = 3.01\times10^{-4}$$</p>
+<p>$$P(\bar c\mid d_5) \propto \tfrac{1}{4}\left(\tfrac{2}{9}\right)^3\tfrac{2}{9}\tfrac{2}{9} = 1.35\times10^{-4}$$</p>
+<p><b>China wins</b>, odds 2.22 : 1, \(P(\text{China}) = 0.69\).</p></div>
+</article>
+
+<article class="fc-card" data-group="ex2">
+<div class="fc-face fc-front"><p>In the China example, what actually carries the decision &mdash; the repeated word, or something else?</p></div>
+<div class="fc-face fc-back"><p>Split the odds: prior \(3.00\) &times; <i>Chinese</i>\(^3\) \(7.17\) &times; <i>Tokyo,Japan</i> \(0.103\).</p>
+<p>The two <b>word</b> factors multiply to <b>0.741 &mdash; below one</b>. On the words alone it looks like a <i>not</i>-China document.</p>
+<p><b>The prior carries it.</b> But both are needed: equal priors &rarr; 0.741, flips; count <i>Chinese</i> once &rarr; 0.598, flips.</p>
+<canvas class="fc-canvas" data-diagram="odds" width="430" height="200"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="bern">
+<div class="fc-face fc-front"><p>How does multivariate Bernoulli naive Bayes differ from multinomial?</p></div>
+<div class="fc-face fc-back"><p>Bernoulli asks <b>"does \(w\) occur?"</b>, not "how often" &mdash; repeats count once.</p>
+<p>And it loops over the <b>whole vocabulary</b>, multiplying by \((1-p_w)\) for every <b>absent</b> word. Multinomial only ever touches the words that are present.</p></div>
+</article>
+
+<article class="fc-card" data-group="bern">
+<div class="fc-face fc-front"><p>Run Bernoulli NB on the China example. What happens?</p></div>
+<div class="fc-face fc-back"><p><b>It answers "not China"</b> &mdash; 0.0219 against 0.0052. The two models disagree on a four-document example.</p>
+<p>Why: <i>Chinese</i> counts once, and the absent words <i>Beijing, Shanghai, Macao</i> &mdash; each common in China documents &mdash; each contribute a \((1-p)\) penalty to China. Three absences outvote one presence.</p></div>
+</article>
+
+<article class="fc-card" data-group="gen">
+<div class="fc-face fc-front"><p>Generative vs discriminative: what does each learn?</p></div>
+<div class="fc-face fc-back"><p><b>Generative</b> learns how the data was <i>made</i>: \(P(Y)\) and \(P(X\mid Y)\), then applies Bayes. Can sample new data. (Naive Bayes, GMM, Bayes optimal.)</p>
+<p><b>Discriminative</b> learns \(P(Y\mid X)\) directly &mdash; only the boundary, no account of where \(X\) came from. Cannot generate. (Logistic regression.)</p></div>
+</article>
+
+<article class="fc-card" data-group="form">
+<div class="fc-face fc-front"><p>What four assumptions take Gaussian naive Bayes to the logistic form?</p></div>
+<div class="fc-face fc-back"><p>1. \(Y\) Boolean, \(P(Y{=}1) = \pi\) (Bernoulli).</p>
+<p>2. \(X\) real-valued.</p>
+<p>3. The \(X_i\) conditionally independent given \(Y\).</p>
+<p>4. \(P(X_i \mid Y{=}y_k) = \mathcal{N}(\mu_{ik}, \sigma_i)\) &mdash; note \(\sigma_i\) has <b>no \(k\)</b>: the variance is <b>shared across classes</b>. This one does the work.</p></div>
+</article>
+
+<article class="fc-card" data-group="form">
+<div class="fc-face fc-front"><p>Give the four steps of the GNB \(\to\) logistic derivation.</p></div>
+<div class="fc-face fc-back"><p>1. <b>Bayes rule</b> on \(P(Y{=}1\mid X)\).</p>
+<p>2. <b>Divide</b> top and bottom by \(P(Y{=}1)P(X\mid Y{=}1)\) &rarr; \(1/(1+\text{ratio})\).</p>
+<p>3. <b>Write the ratio as \(\exp(\ln(\cdot))\)</b> &rarr; products become sums (this is where independence is used).</p>
+<p>4. <b>Plug the Gaussians in</b> &rarr; the per-feature term is linear in \(X_i\).</p></div>
+</article>
+
+<article class="fc-card" data-group="form">
+<div class="fc-face fc-front"><p>Why do the Gaussian normalising constants cancel, and why does it matter?</p></div>
+<div class="fc-face fc-back"><p>In \(\ln \frac{P(X_i\mid Y=0)}{P(X_i\mid Y=1)}\) both densities carry \(1/(\sigma_i\sqrt{2\pi})\) &mdash; and \(\sigma_i\) is the <b>same in both classes</b>, so it cancels.</p>
+<p>Expanding the squares, the \(X_i^2\) terms cancel too. What remains is <b>linear</b> in \(X_i\).</p>
+<p>Drop the shared-variance assumption and the \(X_i^2\) survives &mdash; you get a <b>quadratic</b> boundary, not a logistic one.</p></div>
+</article>
+
+<article class="fc-card" data-group="form">
+<div class="fc-face fc-front"><p>State \(\theta_i\) and \(\theta_0\) for the GNB-implied logistic model.</p></div>
+<div class="fc-face fc-back"><p>$$\theta_i = \frac{\mu_{i0}-\mu_{i1}}{\sigma_i^2}$$</p>
+<p>$$\theta_0 = \ln\frac{1-\pi}{\pi} + \sum_i \frac{\mu_{i1}^2-\mu_{i0}^2}{2\sigma_i^2}$$</p>
+<p>in \(P(Y{=}1\mid X) = 1/(1+\exp(\theta_0 + \sum_i\theta_i X_i))\).</p></div>
+</article>
+
+<article class="fc-card" data-group="form">
+<div class="fc-face fc-front"><p>How exact is the GNB&ndash;logistic correspondence?</p></div>
+<div class="fc-face fc-back"><p><b>Exact.</b> Checked on 4000 points, the closed form and the Gaussian NB posterior agree to \(8.3\times10^{-16}\) &mdash; machine precision.</p>
+<p>It is an <b>identity</b>, not an approximation. A shared-variance Gaussian naive Bayes <i>is</i> a logistic model.</p></div>
+</article>
+
+<article class="fc-card" data-group="form">
+<div class="fc-face fc-front"><p>Watch the sign: how does the lecture's form relate to the usual logistic one?</p></div>
+<div class="fc-face fc-back"><p>Lecture: \(1/(1+\exp(\theta_0 + \sum_i\theta_i X_i))\).</p>
+<p>Usual: \(1/(1+\exp(-\boldsymbol\beta^\top x))\).</p>
+<p>They agree with \(\boldsymbol\beta = -\boldsymbol\theta\). Nothing is wrong &mdash; but a dropped minus sign flips every prediction.</p></div>
+</article>
+
+<article class="fc-card" data-group="form">
+<div class="fc-face fc-front"><p>If they share the same hypothesis form, what is left to differ?</p></div>
+<div class="fc-face fc-back"><p><b>How they choose within the family.</b></p>
+<p>Naive Bayes estimates \(\pi\), the means and the variances, then <i>computes</i> the weights from them.</p>
+<p>Logistic regression ignores all that and <i>tunes</i> the weights to fit the labels directly.</p>
+<p>Same data, mean slope difference \(\approx 0.022\) &mdash; different members of the same family.</p></div>
+</article>
+
+<article class="fc-card" data-group="race">
+<div class="fc-face fc-front"><p>When the independence assumption <b>holds</b>, which wins, and how does that change with \(n\)?</p></div>
+<div class="fc-face fc-back"><p><b>Naive Bayes is ahead at every size</b>, and its lead <b>decays</b>: \(+0.061\) at \(n{=}10\) down to \(+0.003\) at \(n{=}1500\) (20 features, paired, every row beyond 2 s.e.).</p>
+<p>A true assumption is free information &mdash; far fewer examples are needed to pin down a few means and variances than to find the boundary from labels alone.</p>
+<canvas class="fc-canvas" data-diagram="race" width="430" height="200"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="race">
+<div class="fc-face fc-front"><p>When independence <b>fails</b> (\(\rho = 0.9\)), what happens?</p></div>
+<div class="fc-face fc-back"><p>Logistic regression reaches <b>0.999</b>. Naive Bayes stalls near <b>0.68</b> and gets no better with more data.</p>
+<p>The paired gap is \(-0.317\) at \(n{=}1500\) &mdash; no smaller than at \(n{=}40\). <b>It never closes.</b></p></div>
+</article>
+
+<article class="fc-card" data-group="race">
+<div class="fc-face fc-front"><p>Why can't more data rescue naive Bayes when its assumption is false?</p></div>
+<div class="fc-face fc-back"><p>Because it is not an <b>estimation</b> problem but a <b>modelling</b> one.</p>
+<p>Naive Bayes isn't short of data &mdash; it is confidently fitting the <i>wrong model</i>, and more examples only let it fit the wrong model more precisely.</p>
+<p><b>No amount of data repairs a false assumption.</b></p></div>
+</article>
+
+<article class="fc-card" data-group="race">
+<div class="fc-face fc-front"><p>Two closing points the lecture makes about Bayesian learning generally.</p></div>
+<div class="fc-face fc-back"><p><b>Feature:</b> each example <i>incrementally</i> raises or lowers a hypothesis's probability &mdash; gentler than eliminating a hypothesis on one inconsistency, and so robust to noisy labels.</p>
+<p><b>Cost:</b> it needs many initial probabilities, and the Bayes optimal hypothesis costs time <b>linear in the number of candidate hypotheses</b> &mdash; which is why every practical method here is an approximation.</p></div>
+</article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  totals(g,w,h){
+    const rows=[['documents','5','the PRIOR','#ff6b81'],
+                ['tokens','11 + 9','the DENOMINATOR','#6aa6ff'],
+                ['distinct words','14','|V|, the SMOOTHING term','#62e88a']];
+    g.font='12px system-ui';
+    rows.forEach((r,i)=>{
+      const y=30+i*52;
+      g.fillStyle=r[3];
+      g.beginPath(); g.roundRect(14,y-15,96,30,6); g.fill();
+      g.fillStyle='#0d1626'; g.font='bold 12px system-ui';
+      g.fillText(r[0],22,y+4);
+      g.fillStyle='#e8eefc'; g.font='bold 14px ui-monospace,monospace';
+      g.fillText(r[1],124,y+5);
+      g.fillStyle='#93a4c8'; g.font='11px system-ui';
+      g.fillText('-> '+r[2],190,y+5);
+    });
+    g.fillStyle='#93a4c8'; g.font='11px system-ui';
+    g.fillText('three totals, one training set -- do not swap them',14,h-14);
+  },
+  veto(g,w,h){
+    const words=['a','very','close','game'];
+    const S=['2/11','1/11','0/11','2/11'], N=['1/9','0/9','1/9','0/9'];
+    g.font='12px ui-monospace,monospace';
+    [['Sports',S,34],['Not Sports',N,104]].forEach(row=>{
+      g.fillStyle='#93a4c8'; g.font='12px system-ui';
+      g.fillText(row[0],14,row[2]-16);
+      row[1].forEach((v,i)=>{
+        const x=14+i*100, zero=v.charAt(0)==='0';
+        g.fillStyle=zero?'#2a1420':'#1b2742';
+        g.strokeStyle=zero?'#ff6b81':'#2a3a5c'; g.lineWidth=1.4;
+        g.beginPath(); g.roundRect(x,row[2]-14,86,30,6); g.fill(); g.stroke();
+        g.fillStyle=zero?'#ff6b81':'#e8eefc'; g.font='13px ui-monospace,monospace';
+        g.fillText(v,x+10,row[2]+5);
+        g.fillStyle='#93a4c8'; g.font='10px system-ui';
+        g.fillText(words[i],x+10,row[2]-20);
+      });
+      g.fillStyle='#ff6b81'; g.font='bold 13px system-ui';
+      g.fillText('= 0',14+4*100-8,row[2]+5);
+    });
+    g.fillStyle='#ff6b81'; g.font='bold 12px system-ui';
+    g.fillText('BOTH classes vetoed -- the classifier is undefined',14,h-14);
+  },
+  alpha(g,w,h){
+    const pts=[[-2,0.9963],[-1,0.9675],[-0.301,0.8864],[0,0.8286],
+               [0.301,0.7642],[0.699,0.6891],[1.301,0.6271]];
+    const L=-2.2,R=1.5,pad=40;
+    const X=v=>pad+((v-L)/(R-L))*(w-pad-18);
+    const Y=p=>h-34-((p-0.58)/0.44)*(h-58);
+    g.strokeStyle='#2a3a5c'; g.lineWidth=1;
+    [0.6,0.8,1.0].forEach(p=>{g.beginPath();g.moveTo(pad,Y(p));g.lineTo(w-18,Y(p));g.stroke();
+      g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';g.fillText(p.toFixed(1),10,Y(p)+3);});
+    g.strokeStyle='#ff6b81'; g.setLineDash([4,3]); g.lineWidth=1.5;
+    g.beginPath(); g.moveTo(pad,Y(0.6)); g.lineTo(w-18,Y(0.6)); g.stroke(); g.setLineDash([]);
+    g.fillStyle='#ff6b81'; g.font='10px system-ui'; g.fillText('prior 0.6',w-66,Y(0.6)-6);
+    g.strokeStyle='#6aa6ff'; g.lineWidth=2.4; g.beginPath();
+    pts.forEach((p,i)=>{i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1]));});
+    g.stroke();
+    pts.forEach(p=>{g.fillStyle='#6aa6ff';g.beginPath();g.arc(X(p[0]),Y(p[1]),3.4,0,7);g.fill();});
+    g.fillStyle='#62e88a'; g.beginPath(); g.arc(X(0),Y(0.8286),6,0,7); g.fill();
+    g.fillStyle='#62e88a'; g.font='bold 10px system-ui';
+    g.fillText('alpha=1: 0.829',X(0)+9,Y(0.8286)-6);
+    g.fillStyle='#93a4c8'; g.font='10px system-ui';
+    g.fillText('alpha (log scale)   0.01 ..... 20',pad,h-12);
+    g.fillText('P(Sports | X)',pad,14);
+  },
+  odds(g,w,h){
+    const facs=[['prior',3.00,'#ff6b81'],['"Chinese" x3',7.17,'#6aa6ff'],
+                ['Tokyo, Japan',0.103,'#ffb454'],['ALL',2.223,'#62e88a']];
+    const cx=w*0.52, half=w*0.34, mx=1.1;
+    g.strokeStyle='#2a3a5c'; g.lineWidth=1.4;
+    g.beginPath(); g.moveTo(cx,16); g.lineTo(cx,h-30); g.stroke();
+    g.fillStyle='#93a4c8'; g.font='10px system-ui'; g.fillText('x1',cx-6,12);
+    facs.forEach((fc,i)=>{
+      const y=26+i*38, lv=Math.log10(fc[1]), len=(lv/mx)*half;
+      g.fillStyle=fc[2]; g.globalAlpha=i===3?1:0.8;
+      g.beginPath(); g.roundRect(Math.min(cx,cx+len),y,Math.max(Math.abs(len),2),17,4);
+      g.fill(); g.globalAlpha=1;
+      g.fillStyle='#e8eefc'; g.font=(i===3?'bold ':'')+'10px ui-monospace,monospace';
+      const lab=fc[0]+' x'+fc[1];
+      if(len>=0) g.fillText(lab,cx+len+6,y+13);
+      else {const tw=g.measureText(lab).width; g.fillText(lab,cx+len-tw-6,y+13);}
+    });
+    g.fillStyle='#93a4c8'; g.font='10px system-ui';
+    g.fillText('words alone: 7.17 x 0.103 = 0.741  (below 1)',10,h-14);
+  },
+  race(g,w,h){
+    const ns=[10,20,40,80,160,400,1500];
+    const G=[0.757,0.835,0.873,0.894,0.904,0.910,0.912];
+    const L=[0.696,0.777,0.832,0.864,0.888,0.902,0.909];
+    const pad=36, X=i=>pad+(i/(ns.length-1))*(w-pad-14);
+    const Y=a=>h-30-((a-0.66)/0.28)*(h-50);
+    g.strokeStyle='#2a3a5c'; g.lineWidth=1;
+    [0.7,0.8,0.9].forEach(a=>{g.beginPath();g.moveTo(pad,Y(a));g.lineTo(w-14,Y(a));g.stroke();
+      g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';g.fillText(a.toFixed(1),8,Y(a)+3);});
+    [[G,'#6aa6ff','naive Bayes'],[L,'#ffb454','logistic']].forEach((S,si)=>{
+      g.strokeStyle=S[1]; g.lineWidth=2.4; g.beginPath();
+      S[0].forEach((a,i)=>{i?g.lineTo(X(i),Y(a)):g.moveTo(X(i),Y(a));});
+      g.stroke();
+      S[0].forEach((a,i)=>{g.fillStyle=S[1];g.beginPath();g.arc(X(i),Y(a),3,0,7);g.fill();});
+      g.fillStyle=S[1]; g.font='10px system-ui';
+      g.fillText(S[2], w-82, 16+si*14);
+    });
+    g.fillStyle='#62e88a'; g.font='bold 10px system-ui';
+    g.fillText('+0.061',X(0)+6,Y(L[0])+13);
+    g.fillText('+0.003',X(6)-44,Y(G[6])-8);
+    g.fillStyle='#93a4c8'; g.font='10px system-ui';
+    g.fillText('n = 10 ................. 1500',pad,h-10);
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

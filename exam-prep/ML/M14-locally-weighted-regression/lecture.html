@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M14 — Locally Weighted Regression</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML · M14<small>Locally Weighted Regression</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-why">1 · Stop voting, start fitting</a>
+  <a href="#s-fresh">2 · A fresh model per query</a>
+  <a href="#s-kernel">3 · The kernel</a>
+  <a href="#s-err">4 · Three ways to define the error</a>
+  <a href="#s-rule">5 · The update rule</a>
+  <a href="#s-worked">6 · The worked example</a>
+  <a href="#s-hidden">7 · What the deck's answer hides</a>
+  <a href="#s-cost">8 · What it costs</a>
+  </nav>
+</aside>
+
+
+<section id="s-why">
+<h2>1 &middot; Stop voting, start fitting</h2>
+
+<p>M12 built a predictor out of a vote. M13 built the distance that vote
+depends on. This unit asks the question both of them left on the table.</p>
+
+<p>When kNN predicts a number, it averages its neighbours. That average is a
+<i>flat</i> summary: it uses the neighbours' \(y\) values and throws away where
+those neighbours actually sat. If the three nearest points lie on a clear
+upward trend, the average ignores the trend entirely and returns the
+middle.</p>
+
+<p>Locally weighted regression keeps the trend.</p>
+
+<div class="callout intuition">
+<p>Imagine estimating what a flat should cost on a particular street.</p>
+<p><b>The kNN approach:</b> find the five nearest flats that sold recently and
+average their prices. Simple, and not bad. But it ignores something you
+obviously know &mdash; that bigger flats cost more. If your flat is the largest
+of the five, the average undersells it.</p>
+<p><b>The LWR approach:</b> take those same nearby flats and <i>fit a line</i>
+through them, then read your flat's size off that line. You still only looked
+at the neighbours &mdash; but instead of flattening them to a single average,
+you used the shape they make.</p>
+<p>And here is what makes it <i>local</i>: you fit that line again, from
+scratch, for the next flat you are asked about. There is no single line for the
+whole city. There is a line for here.</p>
+</div>
+
+<p>The deck unpacks the name one word at a time, and the words are the
+method.</p>
+
+<p><b>Locally</b> &mdash; the function is approximated using data near the query
+point, not all the data. <b>Weighted</b> &mdash; each training example's
+contribution is weighted by its distance from the query point.
+<b>Regression</b> &mdash; it approximates a real-valued target function.</p>
+
+<p>Two more terms the deck defines in passing. The <b>residual</b> is the error
+in approximating the target function. The <b>kernel function</b> is the
+function of distance that determines each example's weight: a function \(K\)
+with \(w_i = K(d(x_q, x_i))\).</p>
+
+<p>Below, the same twelve points fitted three ways. Watch what the averaging
+throws away.</p>
+
+<div class="demo" id="d-vs"></div>
+</section>
+
+<section id="s-fresh">
+<h2>2 &middot; A fresh model per query</h2>
+
+<p>The deck makes the key structural point plainly, and it inverts everything
+from M4 through M8:</p>
+
+<blockquote>We need to solve a new regression problem for every query point
+&mdash; that is what it means to be local. In ordinary linear regression we
+solved the regression problem once, globally, and then used the same \(h_w\)
+for any query point.</blockquote>
+
+<div class="callout keytake">
+<p><b>Ordinary regression:</b> fit once, answer many times. All the cost is at
+training time; a query is one dot product.</p>
+<p><b>Locally weighted regression:</b> fit once <i>per query</i>. Training
+costs nothing, because there is none; every query pays for a whole
+regression.</p>
+<p>This is M12's lazy/eager trade taken to its extreme. kNN at least only
+<i>looked</i> at the neighbours. LWR <i>refits a model</i> on them, every
+single time.</p>
+</div>
+
+<p>Drag the query point below and watch the local line be rebuilt at each
+position. The green curve is the path the prediction traces out.</p>
+
+<div class="demo" id="d-slide"></div>
+
+<p>That curve is the striking part. It bends, and no quadratic or cubic was
+ever fitted &mdash; every point on it is the output of a <i>straight line</i>,
+just a different straight line each time.</p>
+</section>
+
+<section id="s-kernel">
+<h2>3 &middot; The kernel</h2>
+
+<p>The deck's kernel is the Gaussian:</p>
+
+\[ K(d(x_q, x_i)) = \exp\left( -\frac{d(x_q,x_i)^2}{2b^2} \right) \]
+
+<p>with \(b\) the bandwidth. At \(d=0\) the weight is 1; as \(d\) grows the
+weight falls away, and the square in the exponent makes it fall <i>fast</i>.</p>
+
+<div class="demo" id="d-kernel"></div>
+
+<div class="callout keytake">
+<p><b>Nobody chose &ldquo;five neighbours&rdquo;.</b> The deck's question says
+5-NN, but look at what the kernel does on its own at \(b=1\): the rows with
+\(K \ge 0.01\) are sizes 6, 5, 5, 10 and 10 &mdash; and those are
+<i>exactly</i> the five nearest neighbours of \(x_q = 7\).</p>
+<p>That is the cleanest way to see what LWR is: <b>a soft version of kNN</b>,
+where instead of a hard in-or-out cut at \(k\), membership fades away smoothly
+with distance.</p>
+</div>
+
+<p>Bandwidth is not a detail. It is the whole bias&ndash;variance dial of M6,
+wearing a new hat.</p>
+
+<div class="demo" id="d-band"></div>
+
+<div class="callout everyday">
+<p>Think of \(b\) as how far you are willing to look for comparable sales.</p>
+<p>Only the three flats on this street? Very responsive to local conditions,
+and very easily thrown off by one unusual sale.</p>
+<p>Every flat in the city? Stable, and blind to the fact that this street has a
+park at the end of it.</p>
+<p>There is no universally right answer, and that is not a flaw in the method.
+It is the question the method asks you.</p>
+</div>
+</section>
+
+<section id="s-err">
+<h2>4 &middot; Three ways to define the error</h2>
+
+<p>Before the update rule, the deck poses a question that is easy to skip and
+genuinely matters: <i>which</i> error are we minimising? It gives three
+answers.</p>
+
+<p><b>Option 1</b> &mdash; squared error over just the \(k\) nearest:</p>
+\[ E_1(x_q) \equiv \frac{1}{2} \sum_{x \in k\text{ nearest}}
+   \left(f(x) - \hat{f}(x)\right)^2 \]
+
+<p><b>Option 2</b> &mdash; squared error over the entire set \(D\), each
+example weighted by \(K\):</p>
+\[ E_2(x_q) \equiv \frac{1}{2} \sum_{x \in D}
+   \left(f(x) - \hat{f}(x)\right)^2 K(d(x_q,x)) \]
+
+<p><b>Option 3</b> &mdash; combine them:</p>
+\[ E_3(x_q) \equiv \frac{1}{2} \sum_{x \in k\text{ nearest}}
+   \left(f(x) - \hat{f}(x)\right)^2 K(d(x_q,x)) \]
+
+<div class="callout intuition">
+<p>The difference is where the boundary of &ldquo;local&rdquo; lives.</p>
+<p>\(E_1\) draws a hard line: you are one of the \(k\) nearest or you are
+nothing, and inside the circle everybody is equal. That is kNN's own notion of
+locality.</p>
+<p>\(E_2\) draws no line at all. Everyone participates, but the kernel turns
+down the volume with distance.</p>
+<p>\(E_3\) does both: a hard cut at \(k\), and smooth weighting inside it.</p>
+</div>
+
+<div class="callout watchout">
+<p><b>\(E_2\) and \(E_3\) are nearly the same computation, but only one
+scales.</b></p>
+<p>\(E_2\) sums over every point in \(D\). For a million rows that is a million
+kernel evaluations <i>per query</i> &mdash; and past four distance units the
+weights are 0.0003 and falling. Almost all that work is spent on rows that
+cannot affect the answer.</p>
+<p>\(E_3\) cuts to the \(k\) nearest first, then weights. Numerically almost
+identical, and the cost is bounded by \(k\).</p>
+<p>This unit's own numbers show the gap is real but tiny: all twelve rows give
+\(w_1 = 0.432256\); the five the kernel actually weights give \(0.432847\).
+The difference lands in the fourth decimal.</p>
+</div>
+</section>
+
+<section id="s-rule">
+<h2>5 &middot; The update rule</h2>
+
+<p>For a given query point \(x_q\) we solve the weighted regression problem by
+gradient descent:</p>
+
+\[ w_j \leftarrow w_j + \alpha \sum_{i \in k\text{ nbrs}}
+   K\left(d(x_q,x_i)\right)\left(f(x_i) - \hat{f}(x_i)\right) a_j(x_i) \]
+
+<p>where \(a_j(x_i)\) is the \(j\)th attribute of example \(i\) &mdash; so
+\(a_0 = 1\) for the intercept and \(a_1 = x\) for the slope.</p>
+
+<p>Compare this with the plain LMS rule from M5. It is the same rule with one
+factor inserted: \(K(d(x_q,x_i))\). <b>Everything LWR does differently from
+ordinary gradient descent is contained in that one multiplier.</b></p>
+
+<div class="callout watchout">
+<p><b>Mind the sign &mdash; the deck changes it between slides and says so.</b></p>
+<p>Its note: &ldquo;+ sign in weight update rule as in \(\Delta w_i\) (actual
+&minus; prediction) is used. If we use (prediction &minus; actual) then instead
+of &lsquo;+&rsquo;, &lsquo;&minus;&rsquo; sign will be used.&rdquo;</p>
+<p>Both are correct; they are the same step written two ways. In an exam, write
+down which convention you are using before substituting numbers. Getting it
+backwards sends the weights the wrong way and the error up.</p>
+</div>
+</section>
+
+<section id="s-worked">
+<h2>6 &middot; The worked example</h2>
+
+<p>Twelve products with a size and a scaled-down price. What is the price of a
+product of size 7, taking 5-NN? Kernel \(K(d) = \exp(-d^2/2b^2)\) with
+\(b=1\); start from \(y = 3.5 + 0.8x\); learning rate \(\alpha = 0.2\); update
+the weights after one iteration.</p>
+
+<p>Step through it below, one stage at a time.</p>
+
+<div class="demo" id="d-work"></div>
+
+<p>The two gradient sums come out at \(-1.8358\) and \(-0.3521\), giving</p>
+
+\[ w_1 \leftarrow 0.8 + 0.2(-1.8358) = 0.4328 \qquad
+   w_0 \leftarrow 3.5 + 0.2(-0.3521) = 3.4296 \]
+
+<p>which to two decimals is \(w_0 = \mathbf{3.43}\), \(w_1 = \mathbf{0.43}\)
+&mdash; exactly the deck's stated answer. The prediction at size 7 moves from
+\(9.1000\) to \(\mathbf{6.4595}\), matching the deck's \(6.459515\) to five
+decimal places.</p>
+
+<div class="callout intuition">
+<p><b>Why the line moved that way.</b> The starting line predicts \(11.5\) for
+a size-10 product; the actual size-10 products sold for 5 and 9. Near the query
+the line is simply too high, so the step pulls it down &mdash; and because the
+gradient is weighted by \(x\), the correction lands mostly on the
+<i>slope</i>.</p>
+<p>One row pushes the other way. The size-6 product sold for 9 against a
+predicted \(8.3\), so it wants the line <i>steeper</i>. It carries the largest
+weight of any row (0.6065) and it still loses, because four rows outvote it.</p>
+</div>
+</section>
+
+<section id="s-hidden">
+<h2>7 &middot; What the deck's answer hides</h2>
+
+<p>This example rewards a careful reading, because the slide contains a
+contradiction, an unanswered question, and an unstable learning rate.</p>
+
+<h3>The table and the answer disagree</h3>
+
+<p>The working table on slide 41 ends with &ldquo;New weight = 0.44&rdquo;. The
+answer written underneath says \(w_1 = 0.43\). Both are on the same slide, and
+the exact value is \(0.4328\), which rounds to <b>0.43</b>.</p>
+
+<div class="demo" id="d-round"></div>
+
+<div class="callout watchout">
+<p>So <b>0.44 is not an alternative answer</b>. It is 0.43 with a rounding
+error baked in &mdash; and the error entered exactly where the largest weight
+met the arithmetic, which is where rounding hurts most.</p>
+<p><b>And it is one cell, not a policy.</b> Rounding \(K\) to two decimals and
+then multiplying exactly gives a column sum of \(-1.838\) and \(w_1 = 0.4324\)
+&mdash; still 0.43. Rounding each gradient term to a fixed number of decimals
+gives 0.40 (0 dp), 0.42 (1 dp) and 0.43 (2 dp or finer). <i>No uniform rule
+reproduces 0.44.</i> It takes a table that keeps four cells at two decimals and
+writes the fifth &mdash; the one carrying the largest weight &mdash; at one.
+The demo above lets you try every setting and then press the button to see it.</p>
+<p>Carry full precision through the multiplication and round only at the end.
+Rounding inputs to make the hand-arithmetic easier is the most reliable way to
+produce a wrong answer in this kind of question.</p>
+</div>
+
+<h3>The question is never clearly answered</h3>
+
+<p>The deck asks for &ldquo;the prize of the product with size 7&rdquo;. There
+are four defensible answers from this data, and they are far apart:</p>
+
+<table>
+<thead><tr><th>what you compute</th><th>answer</th></tr></thead>
+<tbody>
+<tr><td>unweighted mean of the 5 nearest neighbours</td><td>6.6000</td></tr>
+<tr><td>kernel-weighted mean of those same 5</td><td>7.7468</td></tr>
+<tr><td>the regression line <i>before</i> the gradient step</td><td>9.1000</td></tr>
+<tr><td>the regression line <i>after</i> one gradient step</td><td>6.4595</td></tr>
+</tbody>
+</table>
+
+<p>The deck's answer box gives the last. But that is the value of a line after
+<i>one</i> step from an arbitrary starting point &mdash; not a converged
+answer, and not a 5-NN answer.</p>
+
+<h3>And the learning rate is unstable</h3>
+
+<p>Gradient descent on a quadratic converges only while</p>
+
+\[ \alpha < \frac{2}{\sum_i K(d(x_q,x_i))\, x_i^2} \]
+
+<p>because that sum is the curvature of the weighted cost along \(w_1\). Here
+the sum is \(30.83\), so \(\alpha\) must stay below <b>0.0649</b>. The deck
+uses \(\alpha = 0.2\) &mdash; about three times the limit.</p>
+
+<div class="demo" id="d-diverge"></div>
+
+<div class="callout watchout">
+<p>The first iteration is the deck's answer, and it looks perfectly sensible.
+It is sensible only because one step from a sensible starting point lands
+somewhere sensible &mdash; not because the procedure is converging.</p>
+<p>At a stable rate (\(\alpha = 0.05\)) the same problem settles near
+\(w_1 = 0.755\) and \(\hat{y}(7) \approx 8.70\), nowhere near 6.46.</p>
+<p>None of this makes the deck's answer wrong <i>to the question asked</i>: it
+asks for one iteration at \(\alpha = 0.2\), and that is \(3.43\) and
+\(0.43\). Answer what is asked &mdash; but do not carry away the idea that
+6.4595 is what this model converges to. It is a number the weights passed
+through on their way out of control.</p>
+</div>
+</section>
+
+<section id="s-cost">
+<h2>8 &middot; What it costs</h2>
+
+<p>The deck closes the module by listing where nearest-neighbour methods, LWR
+included, are a good idea and where they hurt.</p>
+
+<p><b>Suitable when:</b> the data is low-dimensional (M13 explained why); local
+information yields highly adaptive behaviour; there is a lot of training data;
+you need complex target functions without losing information; and &mdash; with
+distance weighting &mdash; when the data is noisy, because a weighted average
+of nearby neighbours smooths out isolated noisy examples.</p>
+
+<p><b>The challenges:</b></p>
+<ol>
+<li><b>The value of \(k\)</b> &mdash; how many neighbours to retrieve. For LWR
+the equivalent knob is the bandwidth \(b\).</li>
+<li><b>The choice of distance metric.</b> All of M13.</li>
+<li><b>Expensive and slow at query time.</b> To find the nearest neighbour of a
+query you must compute the distance to all \(N\) training examples.</li>
+<li><b>Storage.</b> You must keep all the training data.</li>
+</ol>
+
+<p>For the last two the deck gives two remedies: <b>pre-sort into fast data
+structures</b> such as kd-trees &mdash; which, as M13 showed, work precisely
+because the triangle inequality lets a search discard points without measuring
+them &mdash; and <b>remove redundant data</b>, called <b>condensing</b>: keep
+only the examples near a decision boundary and discard those buried deep inside
+a region where every neighbour agrees anyway.</p>
+
+<div class="demo" id="d-condense"></div>
+
+<div class="callout keytake">
+<p><b>What to be able to produce from memory.</b></p>
+<p><b>1.</b> The three words: <b>locally</b> (fit near the query),
+<b>weighted</b> (by kernel distance), <b>regression</b> (predicts a number).
+Plus <i>residual</i> and <i>kernel function</i>.</p>
+<p><b>2.</b> That a new regression problem is solved <b>for every query
+point</b> &mdash; the defining property, and the whole cost.</p>
+<p><b>3.</b> \(K(d) = \exp(-d^2/2b^2)\), and what \(b\) does: small is very
+local and high-variance, large collapses to ordinary global regression.</p>
+<p><b>4.</b> The three error criteria \(E_1\), \(E_2\), \(E_3\). \(E_3\) is
+the practical one.</p>
+<p><b>5.</b> The update rule, and that it is the LMS rule with \(K\) inserted.
+State your sign convention.</p>
+<p><b>6.</b> The worked example end to end: \(K\) values 0.6065, 0.1353,
+0.0111; gradient sums \(-1.8358\) and \(-0.3521\); new weights
+\(w_0 = \mathbf{3.43}\), \(w_1 = \mathbf{0.43}\); prediction
+\(\mathbf{9.1} \to \mathbf{6.4595}\).</p>
+<p><b>7.</b> That the deck's table says 0.44 and is wrong, and that its
+\(\alpha = 0.2\) is above the stability bound 0.0649.</p>
+<p><b>8.</b> The four challenges and the two remedies (kd-trees,
+condensing).</p>
+</div>
+
+<div class="callout intuition">
+<p><b>Where this goes next.</b></p>
+<p>Three units have now been built on one unexamined act of faith. M12 chose
+\(k\). M13 chose a distance, a scaling and an encoding. M14 chose a bandwidth,
+a learning rate and a stopping point.</p>
+<p>Every one was presented as a judgement call, and every time the honest
+answer to &ldquo;so what should I pick?&rdquo; was deferred to the same
+place.</p>
+<p>M15 is that place &mdash; the only mechanism in this course that settles
+such a question with evidence rather than taste: hold data back, and let
+performance on data the model has never seen decide.</p>
+</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {id:"s-why",    t:"Stop voting, start fitting",
+  s:"kNN averages its neighbours and throws away the shape they make. LWR fits a line through them instead."},
+ {id:"s-fresh",  t:"A fresh model per query",
+  s:"A new regression problem is solved for every query point. That is what 'local' means, and it is the whole cost."},
+ {id:"s-kernel", t:"The kernel",
+  s:"K(d) = exp(-d\u00b2/2b\u00b2) turns distance into influence. At b=1 it picks out exactly the 5 nearest neighbours by itself."},
+ {id:"s-err",    t:"Three ways to define the error",
+  s:"Hard cut at k, soft kernel over everything, or both. The third is what gets implemented, and the reason is cost."},
+ {id:"s-rule",   t:"The update rule",
+  s:"The LMS rule from M5 with one factor inserted: K(d). That single multiplier is the whole of LWR."},
+ {id:"s-worked", t:"The worked example",
+  s:"Gradient sums -1.8358 and -0.3521 give w0 = 3.43, w1 = 0.43, and the prediction moves 9.1 \u2192 6.4595."},
+ {id:"s-hidden", t:"What the deck's answer hides",
+  s:"The table says 0.44, the answer says 0.43. The answer is right \u2014 and the learning rate is three times the stable limit."},
+ {id:"s-cost",   t:"What it costs",
+  s:"Every query pays for a whole regression, and you must keep all the data. kd-trees and condensing are the remedies."},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){if(typeof v!=='number'||!isFinite(v))return '\u2014';
+  const x=Math.round(v*Math.pow(10,n))/Math.pow(10,n);
+  return (Object.is(x,-0)?0:x).toFixed(n);}
+function pad(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function com(v){return (''+v).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff';
+
+/* ---- the deck's training set (slide 40): size, scaled-down price ---- */
+const DATA=[[10,5],[5,5],[2,2],[3,3],[5,5],[15,5],[30,9],[20,8],
+            [6,9],[2,3],[10,9],[13,8]];
+const XQ=7, W0=3.5, W1=0.8, ALPHA=0.2;
+function K(d,b){b=b||1;return Math.exp(-(d*d)/(2*b*b));}
+
+/* one row of the deck's table */
+function rows(w0,w1,xq,b){
+  w0=(w0===undefined)?W0:w0; w1=(w1===undefined)?W1:w1;
+  xq=(xq===undefined)?XQ:xq; b=b||1;
+  return DATA.map(function(p){
+    const d=Math.abs(p[0]-xq), yh=w0+w1*p[0];
+    return {x:p[0],y:p[1],d:d,k:K(d,b),yh:yh,e:p[1]-yh};
+  });
+}
+/* kernel-weighted gradient sums; idx limits which rows take part */
+function grads(w0,w1,xq,b,idx){
+  const R=rows(w0,w1,xq,b); let g0=0,g1=0;
+  const use=idx||R.map(function(r,i){return i;});
+  for(const i of use){g0+=R[i].k*R[i].e; g1+=R[i].k*R[i].e*R[i].x;}
+  return {g0:g0,g1:g1};
+}
+const GREEN=[0,1,4,8,10];      /* the five rows the deck keeps */
+function gstep(w0,w1,a,xq,b,idx){
+  const g=grads(w0,w1,xq,b,idx);
+  return {w0:w0+a*g.g0, w1:w1+a*g.g1, g0:g.g0, g1:g.g1};
+}
+/* closed-form weighted least squares -- what the fit CONVERGES to */
+function wls(xq,b){
+  let sw=0,sx=0,sy=0,sxx=0,sxy=0;
+  for(const p of DATA){
+    const w=K(Math.abs(p[0]-xq),b);
+    sw+=w; sx+=w*p[0]; sy+=w*p[1]; sxx+=w*p[0]*p[0]; sxy+=w*p[0]*p[1];
+  }
+  const det=sw*sxx-sx*sx;
+  if(Math.abs(det)<1e-9) return null;
+  const w1=(sw*sxy-sx*sy)/det;
+  return {w0:(sy-w1*sx)/sw, w1:w1};
+}
+function knnIdx(k,xq){
+  return DATA.map(function(p,i){return {i:i,d:Math.abs(p[0]-xq)};})
+             .sort(function(a,b){return a.d-b.d||a.i-b.i;})
+             .slice(0,k).map(function(o){return o.i;});
+}
+/* a reusable scatter-plot frame */
+function frame(ctx,w,h,pad,xmax,ymax){
+  ctx.strokeStyle=LINE;ctx.lineWidth=1;
+  for(let gx=0;gx<=xmax;gx+=5){
+    const X=pad+gx/xmax*(w-1.5*pad);
+    ctx.beginPath();ctx.moveTo(X,h-pad);ctx.lineTo(X,pad*0.5);ctx.stroke();
+  }
+  for(let gy=0;gy<=ymax;gy+=2){
+    const Y=h-pad-gy/ymax*(h-1.5*pad);
+    ctx.beginPath();ctx.moveTo(pad,Y);ctx.lineTo(w-pad*0.5,Y);ctx.stroke();
+  }
+}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-vs');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('vs',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, mode=0;
+  const MODES=['5-NN average','kernel-weighted average','locally weighted line'];
+  mkbtn(ctl,'5-NN average',function(){mode=0;if(api)api.redraw();});
+  mkbtn(ctl,'weighted average',function(){mode=1;if(api)api.redraw();});
+  mkbtn(ctl,'LWR line',function(){mode=2;if(api)api.redraw();});
+  const getQ=makeSlider(ctl,{id:'vsq',label:'query size',min:2,max:20,step:0.5,value:7},
+    ()=>{if(api)api.redraw();});
+
+  function predict(xq){
+    const nn=knnIdx(5,xq);
+    if(mode===0) return nn.reduce((s,i)=>s+DATA[i][1],0)/nn.length;
+    if(mode===1){
+      let a=0,b=0;
+      for(const i of nn){const w=K(Math.abs(DATA[i][0]-xq),1);a+=w*DATA[i][1];b+=w;}
+      return b?a/b:0;
+    }
+    const r=wls(xq,2.5);
+    return r?r.w0+r.w1*xq:0;
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=46, XM=32, YM=12;
+    const X=v=>P+v/XM*(w-1.5*P), Y=v=>h-P-v/YM*(h-1.5*P);
+    frame(ctx,w,h,P,XM,YM);
+    const xq=getQ(), nn=knnIdx(5,xq);
+    const inn={};nn.forEach(i=>inn[i]=1);
+    /* the prediction curve across all query positions */
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.2;ctx.beginPath();
+    for(let i=0;i<=200;i++){
+      const q=2+i/200*18, p=predict(q);
+      if(i===0)ctx.moveTo(X(q),Y(p));else ctx.lineTo(X(q),Y(p));
+    }
+    ctx.stroke();
+    if(mode===2){
+      const r=wls(xq,2.5);
+      if(r){ctx.strokeStyle=AMB;ctx.lineWidth=1.6;ctx.setLineDash([5,4]);
+        ctx.beginPath();ctx.moveTo(X(Math.max(0,xq-7)),Y(r.w0+r.w1*Math.max(0,xq-7)));
+        ctx.lineTo(X(xq+7),Y(r.w0+r.w1*(xq+7)));ctx.stroke();ctx.setLineDash([]);}
+    }
+    DATA.forEach(function(p,i){
+      ctx.fillStyle=inn[i]?AMB:DIM;
+      ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),inn[i]?6:4,0,2*Math.PI);ctx.fill();
+    });
+    ctx.strokeStyle=BLU;ctx.setLineDash([3,4]);ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(X(xq),Y(0));ctx.lineTo(X(xq),Y(YM));ctx.stroke();
+    ctx.setLineDash([]);
+    const pr=predict(xq);
+    ctx.fillStyle=PINK;ctx.beginPath();ctx.arc(X(xq),Y(pr),7,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=INK;ctx.font='12px ui-monospace,monospace';
+    ctx.fillText(MODES[mode],P,24);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('size \u2192',w-70,h-16);
+    ctx.save();ctx.translate(14,h/2);ctx.rotate(-Math.PI/2);
+    ctx.fillText('price',0,0);ctx.restore();
+  });
+  function render(){
+    const xq=getQ(), nn=knnIdx(5,xq);
+    let o='';
+    o+='  query size '+f(xq,1)+'    method: '+MODES[mode]+'\n\n';
+    o+='  the 5 nearest: ';
+    o+=nn.map(i=>'size '+DATA[i][0]+' (y='+DATA[i][1]+')').join(', ')+'\n\n';
+    const a=[0,1,2].map(m=>{const sv=mode;mode=m;const p=predict(xq);mode=sv;return p;});
+    o+='    5-NN average             '+rpad(f(a[0],4),9)+'\n';
+    o+='    kernel-weighted average  '+rpad(f(a[1],4),9)+'\n';
+    o+='    locally weighted line    '+rpad(f(a[2],4),9)+'\n\n';
+    if(Math.abs(a[2]-a[0])>0.4)
+      o+='  The line and the average DISAGREE by '+f(Math.abs(a[2]-a[0]),3)+'.\n'+
+         '  The neighbours are trending, and only the line uses that.\n'+
+         '  An average of five points cannot know which way they lean.\n';
+    else
+      o+='  Here the neighbours are flat enough that the line and the\n'+
+         '  average nearly agree. Drag the query somewhere steeper.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-slide');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('slide',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, trail=true;
+  const getQ=makeSlider(ctl,{id:'slq',label:'query point $x_q$',min:1,max:30,step:0.25,value:7},
+    ()=>{if(api)api.redraw();});
+  const getB=makeSlider(ctl,{id:'slb',label:'bandwidth b',min:1,max:12,step:0.25,value:3},
+    ()=>{if(api)api.redraw();});
+  mkbtn(ctl,'hide the trace',function(){trail=!trail;
+    this.textContent=trail?'hide the trace':'show the trace';if(api)api.redraw();});
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=46, XM=32, YM=12;
+    const X=v=>P+v/XM*(w-1.5*P), Y=v=>h-P-v/YM*(h-1.5*P);
+    frame(ctx,w,h,P,XM,YM);
+    const xq=getQ(), b=getB();
+    if(trail){
+      ctx.strokeStyle=GRN;ctx.lineWidth=2.2;ctx.beginPath();
+      let started=false;
+      for(let i=0;i<=240;i++){
+        const q=1+i/240*30, r=wls(q,b);
+        if(!r){started=false;continue;}
+        const yv=r.w0+r.w1*q;
+        if(!started){ctx.moveTo(X(q),Y(yv));started=true;}
+        else ctx.lineTo(X(q),Y(yv));
+      }
+      ctx.stroke();
+    }
+    /* the local line at this query, drawn only where the kernel has weight */
+    const r=wls(xq,b);
+    if(r){
+      const span=2.2*b;
+      ctx.strokeStyle=AMB;ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.moveTo(X(Math.max(0,xq-span)),Y(r.w0+r.w1*Math.max(0,xq-span)));
+      ctx.lineTo(X(Math.min(XM,xq+span)),Y(r.w0+r.w1*Math.min(XM,xq+span)));ctx.stroke();
+    }
+    /* each point's dot size shows the weight it is getting right now */
+    DATA.forEach(function(p){
+      const k=K(Math.abs(p[0]-xq),b);
+      ctx.fillStyle=DIM;ctx.globalAlpha=0.35+0.65*k;
+      ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),3.5+5*k,0,2*Math.PI);ctx.fill();
+      ctx.globalAlpha=1;
+    });
+    ctx.strokeStyle=BLU;ctx.setLineDash([3,4]);ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(X(xq),Y(0));ctx.lineTo(X(xq),Y(YM));ctx.stroke();
+    ctx.setLineDash([]);
+    if(r){ctx.fillStyle=PINK;ctx.beginPath();
+      ctx.arc(X(xq),Y(r.w0+r.w1*xq),7,0,2*Math.PI);ctx.fill();}
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('dot size = the weight that point has right now',P,22);
+  });
+  function render(){
+    const xq=getQ(), b=getB(), r=wls(xq,b);
+    let o='';
+    o+='  query '+f(xq,2)+'   bandwidth '+f(b,2)+'\n\n';
+    if(!r){ro.textContent=o+'  No two points carry enough weight to fit a line here.\n';return;}
+    o+='  the local line at THIS query:\n';
+    o+='    y = '+f(r.w0,4)+' + '+f(r.w1,4)+' x        prediction '+f(r.w0+r.w1*xq,4)+'\n\n';
+    const far=wls(xq+4,b);
+    if(far){
+      o+='  the local line 4 units to the right:\n';
+      o+='    y = '+f(far.w0,4)+' + '+f(far.w1,4)+' x\n\n';
+      const dd=Math.abs(far.w1-r.w1);
+      o+= dd>0.15
+        ? '  Two different lines, '+f(dd,3)+' apart in slope, for two query\n'+
+          '  points 4 units apart. There is no single model here \u2014 there is\n'+
+          '  a model per question.\n'
+        : '  At this bandwidth the two lines are nearly the same ('+f(dd,3)+'\n'+
+          '  apart in slope). Widen b far enough and every query gets the\n'+
+          '  SAME line, which is ordinary global regression.\n';
+    }
+    const g=wls(xq,1e6);
+    if(g) o+='\n  for comparison, the global (unweighted) line:\n    y = '+
+            f(g.w0,4)+' + '+f(g.w1,4)+' x        prediction '+f(g.w0+g.w1*xq,4)+'\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-kernel');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('kernel',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const getB=makeSlider(ctl,{id:'kb',label:'bandwidth b',min:0.4,max:8,step:0.05,value:1},
+    ()=>{if(api)api.redraw();});
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=48, DM=24;
+    const X=v=>P+v/DM*(w-1.5*P), Y=v=>h-P-v*(h-1.6*P);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(const g of [0,0.25,0.5,0.75,1]){
+      ctx.beginPath();ctx.moveTo(P,Y(g));ctx.lineTo(w-P*0.5,Y(g));ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(f(g,2),12,Y(g)+3);
+    }
+    const b=getB();
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.4;ctx.beginPath();
+    for(let i=0;i<=320;i++){const d=i/320*DM;
+      if(i===0)ctx.moveTo(X(d),Y(K(d,b)));else ctx.lineTo(X(d),Y(K(d,b)));}
+    ctx.stroke();
+    ctx.strokeStyle=DIM;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(P,Y(0.01));ctx.lineTo(w-P*0.5,Y(0.01));ctx.stroke();
+    ctx.setLineDash([]);
+    const seen={};
+    for(const p of DATA){const d=Math.abs(p[0]-XQ);seen[d]=(seen[d]||0)+1;}
+    Object.keys(seen).map(Number).sort((a,b2)=>a-b2).forEach(function(d){
+      const k=K(d,b);
+      ctx.fillStyle=k>=0.01?AMB:LINE;
+      ctx.beginPath();ctx.arc(X(d),Y(k),5.5,0,2*Math.PI);ctx.fill();
+      if(k>=0.01){ctx.fillStyle=INK;ctx.font='9px ui-monospace,monospace';
+        ctx.fillText('d='+d,X(d)-7,Y(k)-10);}
+    });
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('distance from the query \u2192',w-190,h-16);
+    ctx.fillText('K = 0.01',P+4,Y(0.01)-5);
+  });
+  function render(){
+    const b=getB(), R=rows(W0,W1,XQ,b);
+    const keep=R.map((r,i)=>({r:r,i:i})).filter(o=>o.r.k>=0.01);
+    const nn=knnIdx(5,XQ);
+    let o='';
+    o+='  bandwidth b = '+f(b,2)+'\n\n';
+    o+='   d      K(d)        rows at this distance\n';
+    const seen={};
+    for(const r of R){ (seen[r.d]=seen[r.d]||[]).push(r.x); }
+    Object.keys(seen).map(Number).sort((a,c)=>a-c).forEach(function(d){
+      o+='  '+rpad(d,2)+'   '+rpad(f(K(d,b),6),9)+'    size '+seen[d].join(', ')+'\n';
+    });
+    o+='\n  rows with K >= 0.01: '+keep.length+'   ('+keep.map(o2=>o2.r.x).join(', ')+')\n';
+    o+='  the 5 nearest neighbours: '+nn.map(i=>DATA[i][0]).join(', ')+'\n\n';
+    const ks=keep.map(o2=>o2.i).sort((a,c)=>a-c).join(',');
+    const ns=nn.slice().sort((a,c)=>a-c).join(',');
+    if(ks===ns)
+      o+='  *** IDENTICAL SETS ***\n'+
+         '  Nobody chose "five". At this bandwidth the kernel selected\n'+
+         '  exactly the 5 nearest neighbours by itself. That is what makes\n'+
+         '  LWR a SOFT version of kNN \u2014 membership fades instead of\n'+
+         '  stopping at a hard cut.\n';
+    else if(keep.length>5)
+      o+='  The kernel is now wider than 5-NN: it is keeping '+keep.length+' rows.\n'+
+         '  Locality is slipping away \u2014 past b \u2248 4 almost every row counts.\n';
+    else
+      o+='  The kernel is now NARROWER than 5-NN: only '+keep.length+' row(s) have\n'+
+         '  real weight. Fitting a line to that few points is unstable.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-band');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('band',{w:640,h:290});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const getB=makeSlider(ctl,{id:'bb',label:'bandwidth b',min:0.6,max:40,step:0.2,value:2},
+    ()=>{if(api)api.redraw();});
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=46, XM=32, YM=12;
+    const X=v=>P+v/XM*(w-1.5*P), Y=v=>h-P-v/YM*(h-1.5*P);
+    frame(ctx,w,h,P,XM,YM);
+    const b=getB();
+    /* the global line, faint, as the thing we collapse into */
+    const g=wls(XQ,1e6);
+    if(g){ctx.strokeStyle=DIM;ctx.lineWidth=1.3;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(X(0),Y(g.w0));ctx.lineTo(X(XM),Y(g.w0+g.w1*XM));
+      ctx.stroke();ctx.setLineDash([]);}
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.4;ctx.beginPath();
+    let started=false;
+    for(let i=0;i<=240;i++){
+      const q=1+i/240*30, r=wls(q,b);
+      if(!r){started=false;continue;}
+      const yv=Math.max(-40,Math.min(50,r.w0+r.w1*q));
+      if(!started){ctx.moveTo(X(q),Y(yv));started=true;}else ctx.lineTo(X(q),Y(yv));
+    }
+    ctx.stroke();
+    DATA.forEach(p=>{ctx.fillStyle=DIM;ctx.beginPath();
+      ctx.arc(X(p[0]),Y(p[1]),4.5,0,2*Math.PI);ctx.fill();});
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('dashed = the ordinary global regression line',P,22);
+  });
+  function render(){
+    const b=getB(), r=wls(XQ,b), g=wls(XQ,1e6);
+    const n=DATA.filter(p=>K(Math.abs(p[0]-XQ),b)>=0.01).length;
+    let o='';
+    o+='  bandwidth b = '+f(b,2)+'     rows with K >= 0.01: '+n+' of 12\n\n';
+    if(!r){ro.textContent=o+'  Too few weighted points to fit a line at all.\n';return;}
+    o+='  locally weighted fit at x_q = 7:\n';
+    o+='    y = '+f(r.w0,4)+' + '+f(r.w1,4)+' x       prediction '+f(r.w0+r.w1*XQ,4)+'\n\n';
+    o+='  ordinary least squares, no weights:\n';
+    o+='    y = '+f(g.w0,4)+' + '+f(g.w1,4)+' x       prediction '+f(g.w0+g.w1*XQ,4)+'\n\n';
+    const gap=Math.abs(r.w1-g.w1);
+    if(b<1.2)
+      o+='  VERY LOCAL. Only a handful of rows count, so the line is fitted\n'+
+         '  to almost nothing and swings hard. High variance \u2014 one odd\n'+
+         '  point near the query moves the answer a long way.\n';
+    else if(gap<0.02)
+      o+='  *** LWR HAS COLLAPSED INTO GLOBAL REGRESSION ***\n'+
+         '  The two lines now agree to '+f(gap,4)+' in slope. Every row is\n'+
+         '  getting essentially the same weight, so the weighting stops\n'+
+         '  meaning anything and you are back in M4.\n';
+    else
+      o+='  In between. The fit still differs from the global line by '+f(gap,3)+'\n'+
+         '  in slope, so locality is still doing something \u2014 but less of it\n'+
+         '  the further you push b.\n';
+    o+='\n  This is the bias-variance trade of M6 with b as the dial.\n';
+    o+='  Nothing in this unit tells you where to set it. That is M15.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-work');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('work',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, stage=0;
+  const STAGES=['1. the distances','2. the kernel weights','3. the predictions',
+                '4. the residuals','5. the gradient terms','6. the update'];
+  mkbtn(ctl,'\u25c0 back',function(){stage=Math.max(0,stage-1);if(api)api.redraw();});
+  mkbtn(ctl,'next \u25b6',function(){stage=Math.min(5,stage+1);if(api)api.redraw();});
+  mkbtn(ctl,'restart',function(){stage=0;if(api)api.redraw();});
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=46, XM=32, YM=12;
+    const X=v=>P+v/XM*(w-1.5*P), Y=v=>h-P-v/YM*(h-1.5*P);
+    frame(ctx,w,h,P,XM,YM);
+    const R=rows();
+    const st=gstep(W0,W1,ALPHA,XQ,1,GREEN);
+    /* the starting line always; the updated line once we reach stage 5 */
+    ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([6,4]);
+    ctx.beginPath();ctx.moveTo(X(0),Y(W0));ctx.lineTo(X(XM),Y(W0+W1*XM));
+    ctx.stroke();ctx.setLineDash([]);
+    if(stage>=5){
+      ctx.strokeStyle=GRN;ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.moveTo(X(0),Y(st.w0));ctx.lineTo(X(XM),Y(st.w0+st.w1*XM));
+      ctx.stroke();
+    }
+    R.forEach(function(r,i){
+      const on=r.k>=0.01;
+      if(stage>=3&&on){
+        ctx.strokeStyle=r.e>0?GRN:PINK;ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.moveTo(X(r.x),Y(r.y));ctx.lineTo(X(r.x),Y(r.yh));ctx.stroke();
+      }
+      if(stage>=2&&on){
+        ctx.fillStyle=AMB;ctx.globalAlpha=0.55;
+        ctx.beginPath();ctx.arc(X(r.x),Y(r.yh),4,0,2*Math.PI);ctx.fill();
+        ctx.globalAlpha=1;
+      }
+      const sz=(stage>=1&&on)?(3.5+6*r.k):4;
+      ctx.fillStyle=on?AMB:DIM;ctx.globalAlpha=on?1:0.5;
+      ctx.beginPath();ctx.arc(X(r.x),Y(r.y),sz,0,2*Math.PI);ctx.fill();
+      ctx.globalAlpha=1;
+      if(stage===0&&on){
+        ctx.strokeStyle=BLU;ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(X(XQ),Y(r.y));ctx.lineTo(X(r.x),Y(r.y));ctx.stroke();
+      }
+    });
+    ctx.strokeStyle=BLU;ctx.setLineDash([3,4]);ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(X(XQ),Y(0));ctx.lineTo(X(XQ),Y(YM));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK;ctx.font='12px ui-monospace,monospace';
+    ctx.fillText(STAGES[stage],P,22);
+  });
+
+  function render(){
+    const R=rows(), st=gstep(W0,W1,ALPHA,XQ,1,GREEN);
+    let o='';
+    o+='  '+STAGES[stage]+'\n\n';
+    if(stage===0){
+      o+='  One attribute, so d = |x - 7|.\n\n  size    d\n';
+      for(const r of R) o+='  '+rpad(r.x,4)+'  '+rpad(r.d,4)+'\n';
+    } else if(stage===1){
+      o+='  K(d) = exp(-d\u00b2/2), since b = 1.\n\n  size    d        K\n';
+      for(const r of R) o+='  '+rpad(r.x,4)+'  '+rpad(r.d,4)+'  '+rpad(f(r.k,6),10)+
+        (r.k>=0.01?'   <- counts':'')+'\n';
+      o+='\n  Five rows carry essentially everything.\n';
+    } else if(stage===2){
+      o+='  The current line is y = 3.5 + 0.8x.\n\n  size    y     y_hat\n';
+      for(const i of GREEN) o+='  '+rpad(R[i].x,4)+'  '+rpad(R[i].y,4)+'  '+rpad(f(R[i].yh,2),7)+'\n';
+    } else if(stage===3){
+      o+='  residual = y - y_hat   (the deck\u2019s sign convention)\n\n';
+      o+='  size    y     y_hat   y - y_hat\n';
+      for(const i of GREEN) o+='  '+rpad(R[i].x,4)+'  '+rpad(R[i].y,4)+'  '+
+        rpad(f(R[i].yh,2),7)+'  '+rpad(f(R[i].e,2),10)+'\n';
+      o+='\n  Four of the five sit BELOW the line. Only size 6 is above it.\n';
+    } else if(stage===4){
+      o+='  size     K        y-y_hat    K(y-y_hat)x    K(y-y_hat)\n';
+      let g0=0,g1=0;
+      for(const i of GREEN){const r=R[i];
+        g0+=r.k*r.e; g1+=r.k*r.e*r.x;
+        o+='  '+rpad(r.x,4)+'  '+rpad(f(r.k,4),8)+'  '+rpad(f(r.e,2),9)+'  '+
+          rpad(f(r.k*r.e*r.x,6),13)+'  '+rpad(f(r.k*r.e,6),12)+'\n';}
+      o+='\n  sums'+rpad('',22)+rpad(f(g1,6),13)+'  '+rpad(f(g0,6),12)+'\n';
+      o+='\n  Size 6 pulls the slope UP (+2.5474) and loses: the other four\n'+
+         '  together pull it down by 4.3832.\n';
+    } else {
+      o+='  w1 = 0.8 + 0.2 \u00d7 ('+f(st.g1,4)+') = '+f(st.w1,6)+'  \u2192  '+f(st.w1,2)+'\n';
+      o+='  w0 = 3.5 + 0.2 \u00d7 ('+f(st.g0,4)+') = '+f(st.w0,6)+'  \u2192  '+f(st.w0,2)+'\n\n';
+      o+='  the deck\u2019s stated answer:  w0 = 3.43,  w1 = 0.43\n';
+      o+='  match: '+((f(st.w0,2)==='3.43'&&f(st.w1,2)==='0.43')?'YES':'NO')+'\n\n';
+      o+='  prediction at size 7\n';
+      o+='    before : '+f(W0+W1*XQ,4)+'\n';
+      o+='    after  : '+f(st.w0+st.w1*XQ,6)+'\n';
+      o+='    deck   : 6.459515\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-round');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('round',{w:640,h:260});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, showDeck=false;
+  /* the five values the slide actually prints in its K(y-y')a column */
+  const DECK=[-0.65,-1.75,-1.75,2.6,-0.25];
+  const getDp=makeSlider(ctl,{id:'rdp',label:'decimals kept in each term before summing',
+    min:0,max:6,step:1,value:2},()=>{showDeck=false;if(api)api.redraw();});
+  mkbtn(ctl,'use the deck\u2019s printed column',function(){
+    showDeck=!showDeck;
+    this.textContent=showDeck?'back to rounded terms':'use the deck\u2019s printed column';
+    if(api)api.redraw();});
+  function rnd(v,dp){const m=Math.pow(10,dp);return Math.round(v*m)/m;}
+  function state(){
+    const dp=getDp(), R=rows();
+    const terms=GREEN.map(function(i,n){
+      const r=R[i], ex=r.k*r.e*r.x;
+      return {x:r.x, k:r.k, e:r.e, exact:ex,
+              used: showDeck?DECK[n]:rnd(ex,dp)};
+    });
+    const se=terms.reduce((s,t)=>s+t.exact,0);
+    const su=terms.reduce((s,t)=>s+t.used,0);
+    return {dp:dp,terms:terms,se:se,su:su,we:W1+ALPHA*se,wu:W1+ALPHA*su};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const st=state(), P=58, top=48, rh=30, zx=P+90, mx=3.0;
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText(showDeck?'the deck\u2019s printed column vs the exact term'
+                         :'each term rounded to '+st.dp+' dp vs the exact term',P,24);
+    st.terms.forEach(function(t,i){
+      const y=top+i*rh;
+      const we=(t.exact/mx)*(w-zx-74), wu=(t.used/mx)*(w-zx-74);
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText('size '+t.x,P,y+12);
+      ctx.fillStyle=t.exact>0?GRN:PINK;ctx.globalAlpha=0.9;
+      ctx.fillRect(zx,y,we,9);ctx.globalAlpha=1;
+      const bad=Math.abs(t.exact-t.used)>0.04;
+      ctx.fillStyle=bad?AMB:DIM;ctx.globalAlpha=0.85;
+      ctx.fillRect(zx,y+11,wu,9);ctx.globalAlpha=1;
+      if(bad){
+        ctx.fillStyle=AMB;ctx.font='9px ui-monospace,monospace';
+        ctx.fillText('\u0394 '+f(t.used-t.exact,3),
+                     zx+Math.max(we,wu)+6,y+16);
+      }
+    });
+    ctx.strokeStyle=LINE;
+    ctx.beginPath();ctx.moveTo(zx,top-8);ctx.lineTo(zx,top+5*rh);ctx.stroke();
+    ctx.fillStyle=GRN;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('exact',w-66,top-12);
+    ctx.fillStyle=AMB;ctx.fillText('as used',w-66,top-1);
+  });
+  function render(){
+    const st=state();
+    let o='';
+    o+= showDeck
+      ? '  using the five values the slide actually prints\n\n'
+      : '  each gradient term rounded to '+st.dp+' decimal place(s)\n\n';
+    o+='  size      K         y-y_hat    term exact     term as used\n';
+    for(const t of st.terms)
+      o+='  '+rpad(t.x,4)+'   '+rpad(f(t.k,6),9)+'  '+rpad(f(t.e,2),9)+'  '+
+        rpad(f(t.exact,6),12)+'   '+rpad(f(t.used,6),12)+'\n';
+    o+='\n  sum  exact = '+f(st.se,6)+'      w1 = '+f(st.we,6)+'  \u2192 '+f(st.we,2)+'\n';
+    o+='  sum  used  = '+f(st.su,6)+'      w1 = '+f(st.wu,6)+'  \u2192 '+f(st.wu,2)+'\n\n';
+    if(showDeck){
+      o+='  *** THIS IS WHERE 0.44 COMES FROM ***\n';
+      o+='  Four of the five cells are the rounded-K products exactly:\n';
+      o+='  0.01\u00d7(-6.5)\u00d710 = -0.65, 0.14\u00d7(-2.5)\u00d75 = -1.75, and so on.\n';
+      o+='  The fifth is not. 0.61 \u00d7 0.7 \u00d7 6 = 2.562, and the slide\n';
+      o+='  writes 2.6 \u2014 the ONE cell carrying the largest weight is\n';
+      o+='  rounded harder than the other four.\n\n';
+      o+='  That single cell moves the sum from -1.8358 to -1.80, and\n';
+      o+='  0.8 + 0.2(-1.80) = 0.44.\n';
+    } else if(f(st.wu,2)!==f(st.we,2)){
+      o+='  At '+st.dp+' dp the answer becomes '+f(st.wu,2)+' instead of '+f(st.we,2)+'.\n';
+      o+='  But note: it is NOT 0.44. Try every setting of this slider \u2014\n';
+      o+='  0 dp gives 0.40, 1 dp gives 0.42, and 2 dp or finer gives 0.43.\n';
+      o+='  No uniform rounding rule produces the deck\u2019s 0.44.\n';
+    } else {
+      o+='  At '+st.dp+' dp the rounding does not change the answer: both\n';
+      o+='  give '+f(st.we,2)+'.\n\n';
+      o+='  In fact NO setting of this slider gives 0.44 \u2014 0 dp gives 0.40,\n';
+      o+='  1 dp gives 0.42, and 2 dp or finer gives 0.43. The deck\u2019s 0.44\n';
+      o+='  is not the result of a rounding POLICY at all. Press the button\n';
+      o+='  to see where it really comes from.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-diverge');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('diverge',{w:640,h:290});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const getA=makeSlider(ctl,{id:'dva',label:'learning rate \u03b1',min:0.005,max:0.3,step:0.005,value:0.2},
+    ()=>{if(api)api.redraw();});
+  const getN=makeSlider(ctl,{id:'dvn',label:'iterations',min:1,max:25,step:1,value:1},
+    ()=>{if(api)api.redraw();});
+  /* curvature of the weighted cost along w1 -> the stability bound */
+  function bound(){
+    let s=0;
+    for(const i of GREEN){const p=DATA[i];s+=K(Math.abs(p[0]-XQ),1)*p[0]*p[0];}
+    return {sum:s, amax:2/s};
+  }
+  function trace(){
+    const a=getA(), n=getN(), out=[{w0:W0,w1:W1,pred:W0+W1*XQ}];
+    let w0=W0,w1=W1;
+    for(let i=0;i<n;i++){
+      const s=gstep(w0,w1,a,XQ,1,GREEN);
+      w0=s.w0;w1=s.w1;
+      out.push({w0:w0,w1:w1,pred:w0+w1*XQ});
+      if(!isFinite(w0)||!isFinite(w1)||Math.abs(w1)>1e8)break;
+    }
+    return out;
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const t=trace(), P=52;
+    const vals=t.map(o=>o.pred).filter(v=>isFinite(v));
+    let lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals);
+    const sym=Math.max(Math.abs(lo),Math.abs(hi),12);
+    const useLog=sym>60;
+    const Yv=v=>{
+      if(!useLog) return h-P-(v+sym)/(2*sym)*(h-1.6*P);
+      const s=Math.sign(v)*Math.log10(1+Math.abs(v));
+      const m=Math.log10(1+sym);
+      return h-P-(s+m)/(2*m)*(h-1.6*P);
+    };
+    const X=i=>P+i/Math.max(1,t.length-1)*(w-1.5*P);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(P,Yv(0));ctx.lineTo(w-P*0.5,Yv(0));ctx.stroke();
+    ctx.strokeStyle=DIM;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(P,Yv(6.4595));ctx.lineTo(w-P*0.5,Yv(6.4595));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('6.4595  (the deck\u2019s answer)',P+4,Yv(6.4595)-5);
+    const b=bound(), stable=getA()<b.amax;
+    ctx.strokeStyle=stable?GRN:PINK;ctx.lineWidth=2.4;ctx.beginPath();
+    t.forEach(function(o,i){
+      const yv=isFinite(o.pred)?Math.max(-1e9,Math.min(1e9,o.pred)):0;
+      if(i===0)ctx.moveTo(X(i),Yv(yv));else ctx.lineTo(X(i),Yv(yv));
+    });
+    ctx.stroke();
+    t.forEach(function(o,i){
+      ctx.fillStyle=stable?GRN:PINK;
+      ctx.beginPath();ctx.arc(X(i),Yv(o.pred),3.5,0,2*Math.PI);ctx.fill();
+    });
+    ctx.fillStyle=INK;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('prediction at x=7 after each iteration'+(useLog?'   (log scale)':''),P,22);
+  });
+  function render(){
+    const a=getA(), b=bound(), t=trace();
+    let o='';
+    o+='  \u03b1 = '+f(a,3)+'     iterations = '+getN()+'\n\n';
+    o+='  stability bound:  \u03b1 < 2 / \u03a3 K x\u00b2  =  2 / '+f(b.sum,2)+'  =  '+f(b.amax,4)+'\n';
+    o+='  this \u03b1 is '+(a<b.amax?'INSIDE':'OUTSIDE')+' the bound'+
+      (a<b.amax?'':'  ('+f(a/b.amax,1)+'\u00d7 too large)')+'\n\n';
+    o+='  iter        w0            w1          pred at x=7\n';
+    t.slice(0,9).forEach(function(s,i){
+      o+='  '+rpad(i,4)+'  '+rpad(f(s.w0,4),13)+'  '+rpad(f(s.w1,4),13)+'  '+
+        rpad(f(s.pred,4),14)+(i===1?'   <- the deck stops here':'')+'\n';
+    });
+    if(t.length>9)o+='  ...\n';
+    const last=t[t.length-1];
+    o+='\n';
+    if(!isFinite(last.pred)||Math.abs(last.pred)>1e6){
+      o+='  *** DIVERGED ***\n';
+      o+='  The deck\u2019s \u03b1 = 0.2 is about three times the stable limit.\n';
+      o+='  Iteration 1 still LOOKS fine \u2014 one step from a sensible start\n';
+      o+='  lands somewhere sensible \u2014 but the procedure is not converging.\n';
+      o+='  It is overshooting, and each overshoot is bigger than the last.\n';
+    } else if(a<b.amax){
+      o+='  Stable. After '+getN()+' iteration(s) the prediction is '+f(last.pred,4)+'.\n';
+      if(getN()>=20)
+        o+='  Settling near 8.7 \u2014 nowhere near the 6.4595 that ONE step of\n'+
+           '  an unstable descent produced. That number was not an estimate\n'+
+           '  of anything; it was a value the weights passed through.\n';
+      else
+        o+='  Push the iteration count up and watch where it actually settles.\n';
+    } else {
+      o+='  Outside the bound, but it has not blown up yet at this few\n';
+      o+='  iterations. Add more and it will.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-condense');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('condense',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, show=0;   /* 0 all points, 1 condensed set, 2 both */
+
+  /* a deterministic two-class set with a curved boundary */
+  let seed=20250714;
+  function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+  const PTS=[];
+  for(let i=0;i<220;i++){
+    const x=rnd()*10, y=rnd()*10;
+    const bnd=5+1.8*Math.sin(x*0.62);
+    PTS.push({x:x,y:y,c:(y>bnd)?1:0});
+  }
+  /* 1-NN label of q using a given reference set */
+  function lab(q,ref){
+    let best=1e9,bc=0;
+    for(const p of ref){
+      if(p===q)continue;
+      const d=(p.x-q.x)*(p.x-q.x)+(p.y-q.y)*(p.y-q.y);
+      if(d<best){best=d;bc=p.c;}
+    }
+    return bc;
+  }
+  /* CNN-style condensing: keep only points the current store misclassifies */
+  const STORE=[];
+  (function condense(){
+    STORE.push(PTS[0]);
+    for(let pass=0;pass<4;pass++){
+      let added=0;
+      for(const p of PTS){
+        if(STORE.indexOf(p)>=0)continue;
+        if(lab(p,STORE)!==p.c){STORE.push(p);added++;}
+      }
+      if(!added)break;
+    }
+  })();
+  const inS={};STORE.forEach(p=>inS[PTS.indexOf(p)]=1);
+
+  /* how often do the two reference sets agree, on a fresh grid? */
+  let agree=0,total=0;
+  for(let i=0;i<40;i++)for(let j=0;j<40;j++){
+    const q={x:i/39*10,y:j/39*10};
+    total++;
+    if(lab(q,PTS)===lab(q,STORE))agree++;
+  }
+
+  mkbtn(ctl,'all 220 points',function(){show=0;if(api)api.redraw();});
+  mkbtn(ctl,'the condensed set',function(){show=1;if(api)api.redraw();});
+  mkbtn(ctl,'overlay both',function(){show=2;if(api)api.redraw();});
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=40;
+    const X=v=>P+v/10*(w-1.6*P), Y=v=>h-P-v/10*(h-1.6*P);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let g=0;g<=10;g+=2){
+      ctx.beginPath();ctx.moveTo(X(g),Y(0));ctx.lineTo(X(g),Y(10));ctx.stroke();
+      ctx.beginPath();ctx.moveTo(X(0),Y(g));ctx.lineTo(X(10),Y(g));ctx.stroke();
+    }
+    /* the true boundary */
+    ctx.strokeStyle=DIM;ctx.setLineDash([5,4]);ctx.lineWidth=1.4;ctx.beginPath();
+    for(let i=0;i<=120;i++){const x=i/120*10, y=5+1.8*Math.sin(x*0.62);
+      if(i===0)ctx.moveTo(X(x),Y(y));else ctx.lineTo(X(x),Y(y));}
+    ctx.stroke();ctx.setLineDash([]);
+    PTS.forEach(function(p,i){
+      const keep=!!inS[i];
+      if(show===1&&!keep)return;
+      const faint=(show===2&&!keep);
+      ctx.globalAlpha=faint?0.18:1;
+      ctx.fillStyle=p.c?BLU:AMB;
+      ctx.beginPath();ctx.arc(X(p.x),Y(p.y),keep&&show!==0?4.6:3.2,0,2*Math.PI);ctx.fill();
+      if(keep&&show===2){ctx.globalAlpha=1;ctx.strokeStyle=GRN;ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.arc(X(p.x),Y(p.y),6.4,0,2*Math.PI);ctx.stroke();}
+      ctx.globalAlpha=1;
+    });
+    ctx.fillStyle=INK;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText(['all 220 stored','only the '+STORE.length+' kept',
+                  'kept points ringed'][show],P,22);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('dashed = the true class boundary',P,h-14);
+  });
+  function render(){
+    let o='';
+    o+='  training set        220 points\n';
+    o+='  condensed store     '+STORE.length+' points   ('+
+      f(100*STORE.length/220,1)+'% of the original)\n\n';
+    o+='  1-NN labels from the two sets agree on '+agree+' of '+total+'\n';
+    o+=('  grid positions \u2014 '+f(100*agree/total,2)+'%\n\n');
+    o+='  The kept points are the ones NEAR THE BOUNDARY. A point buried\n'+
+       '  deep inside a region where every neighbour already agrees can be\n'+
+       '  thrown away: nothing it would ever have decided changes.\n\n';
+    o+='  That is condensing. '+f(220/STORE.length,1)+'\u00d7 less storage and '+
+       f(220/STORE.length,1)+'\u00d7 fewer\n'+
+       '  distance computations per query, for '+f(100-100*agree/total,2)+
+       '% disagreement.\n\n';
+    o+='  Note what it does NOT fix: the query still costs a scan of the\n'+
+       '  whole store. Condensing shrinks N. kd-trees attack the log of it.\n'+
+       '  The two remedies are complementary, which is why the deck gives\n'+
+       '  both.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M5 — Gradient Descent and Its Variants</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML &middot; Unit M5<small>Gradient Descent</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-why">1 · Why a second method</a>
+  <a href="#s-idea">2 · The fog walk</a>
+  <a href="#s-rule">3 · The update rule</a>
+  <a href="#s-deriv">4 · The derivative</a>
+  <a href="#s-worked">5 · A full iteration, worked</a>
+  <a href="#s-alpha">6 · Choosing α</a>
+  <a href="#s-scale">7 · Feature scaling</a>
+  <a href="#s-variants">8 · Batch, mini-batch, stochastic</a>
+  <a href="#s-ex">9 · Exam checklist</a>
+  </nav>
+</aside>
+
+
+<section id="s-why"><h2>1 · Why a second method</h2>
+<p>M4 ended well. For linear regression, \(\theta = (X^\top X)^{-1}X^\top y\) hands you the exact best parameters in one calculation — nothing to tune, nothing to iterate. So why spend a whole session on something slower that only gets <i>close</i>?</p>
+<p>Three reasons, and the third is the one that matters.</p>
+<div id="d-why"></div></section>
+
+<section id="s-idea"><h2>2 · The fog walk</h2>
+<p>You are on a hillside in thick fog. You want the bottom of the valley. You cannot see it — but you can feel which way the ground slopes under your feet. So you feel the slope, step downhill, stop, feel again, step again.</p>
+<p>That is the whole algorithm. Walk it below and watch what each part of the picture corresponds to.</p>
+<div id="d-idea"></div></section>
+
+<section id="s-rule"><h2>3 · The update rule</h2>
+<p style="text-align:center">\[ \theta_j := \theta_j - \alpha\,\frac{\partial}{\partial\theta_j}J(\theta_0,\theta_1) \]</p>
+<p>Four pieces, and one of them — the minus sign — is doing all the work. Click through them, then watch the rule handle both sides of the valley without being told which side it is on.</p>
+<div id="d-rule"></div></section>
+
+<section id="s-deriv"><h2>4 · The derivative</h2>
+<p>So far \(\partial J/\partial\theta_j\) has been an abstraction. For linear regression we can write it down completely, and the derivation is four lines. More useful than the lines is what the two results <i>mean</i> — two sentences you can use to rebuild both formulas in an exam.</p>
+<div id="d-deriv"></div></section>
+
+<section id="s-worked"><h2>5 · A full iteration, worked</h2>
+<p>The deck runs one complete iteration on three patients: predict coronary-heart-disease risk from BMI and diastolic pressure. Every digit below is the deck's own, and every one of them checks out.</p>
+<div id="d-worked"></div></section>
+
+<section id="s-alpha"><h2>6 · Choosing α</h2>
+<p>The learning rate is the one hyperparameter gradient descent cannot do without — and the commonest reason a run fails. Drag it and watch the three regimes appear.</p>
+<div id="d-alpha"></div></section>
+
+<section id="s-scale"><h2>7 · Feature scaling</h2>
+<p>Here is where M3's scaling section finally pays. Scaling does not change <i>which</i> \(\theta\) is best — it changes how hard that \(\theta\) is to <i>find</i> by stepping.</p>
+<div id="d-scale"></div></section>
+
+<section id="s-variants"><h2>8 · Batch, mini-batch, stochastic</h2>
+<p>Everything so far uses <i>all</i> the data before taking one step. That is one choice of three, and they differ in a single number: how many examples go into each step.</p>
+<div id="d-variants"></div></section>
+
+<section id="s-ex"><h2>9 · Exam checklist</h2>
+<p>The rule, the two derivatives, the worked numbers, and the five answers that reliably lose marks.</p>
+<div id="d-ex"></div></section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-why",k:"Motive",t:"Why a second method",
+  s:"The closed form is better here — and useless almost everywhere else."},
+ {id:"s-idea",k:"Picture",t:"The fog walk",
+  s:"Feel the slope, step downhill, repeat. Walk it yourself."},
+ {id:"s-rule",k:"Core",t:"The update rule",
+  s:"Why subtracting the slope heads downhill from either side."},
+ {id:"s-deriv",k:"Core",t:"The derivative",
+  s:"Four lines of calculus, and two sentences that replace them."},
+ {id:"s-worked",k:"Worked",t:"A full iteration",
+  s:"Three patients, three weights, every digit of the deck's example."},
+ {id:"s-alpha",k:"Key",t:"Choosing α",
+  s:"Too small crawls. Too large diverges. Drag it and see both."},
+ {id:"s-scale",k:"Key",t:"Feature scaling",
+  s:"Why it matters here and mattered not at all in M4."},
+ {id:"s-variants",k:"Variants",t:"Batch, mini-batch, stochastic",
+  s:"Accuracy per step against number of steps."},
+ {id:"s-ex",k:"Revision",t:"Exam checklist",
+  s:"The formulas, the numbers, and the five answers that lose marks."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function wrap(s,n){return s.replace(new RegExp('(.{1,'+n+'})(\\s|$)','g'),'$1\n  ');}
+function f(v,d){return (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toFixed(d);}
+const INK='#e8eeff', DIM='#93a4c8', LINE='#2a3a5c', TEAL='#38f0d8',
+      PINK='#ff6b81', AMB='#ffb454', VIO='#9b8cff', GRN='#62e88a';
+const PAT=[[35,80,1.81],[25,80,1.22],[30,100,1.71]];
+const W0=[5,-0.03,-0.03], AL=0.02;
+
+/* ===== 1. why a second method ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-why');if(!host)return;
+  const R=[
+   {n:'the inverse can fail',c:PINK,
+    d:'You saw both ways in M4. Redundant columns — size in square feet alongside size in square metres — make two columns linearly dependent, the determinant zero, and the inverse non-existent. More features than examples does the same for a different reason: 100 columns and 50 rows gives a matrix of rank at most 50. When X’X is singular the closed form has nothing to return. Gradient descent does not care: it never inverts anything, so it just keeps stepping.'},
+   {n:'the inverse gets expensive',c:AMB,
+    d:'Inverting a d x d matrix costs roughly O(d^3). At ten features that is nothing — microseconds. At ten thousand features, an ordinary size for text or genomic data, it is a wall: a thousand times more features means a BILLION times more work. Gradient descent’s cost per step is linear in d.'},
+   {n:'almost nothing else has one',c:TEAL,
+    d:'This is the one that matters. Logistic regression (M8) has no closed-form solution for its parameters. Neural networks have none. Nearly every model in the second half of this course has none. What they ALL have is a cost function you can differentiate — and that is precisely what gradient descent needs and all it needs.'}];
+  let cur=2;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('why',{w:640,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  R.forEach((r,i)=>mkbtn(bar,r.n,()=>{cur=i;render();}));
+  function render(){
+    let s='REASON '+(cur+1)+':  '+R[cur].n.toUpperCase()+'\n\n  '+wrap(R[cur].d,58)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  SO GRADIENT DESCENT IS NOT THE BACKUP PLAN. It is the general\n';
+    s+='  method. Linear regression is simply the rare case where you can\n';
+    s+='  CHECK its answer against one you already know.\n\n';
+    s+='  That makes this unit unusually comfortable, and you should take\n';
+    s+='  advantage of it: you can watch the method work and verify the\n';
+    s+='  result. You will never be able to do that again in this course.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE HONEST COMPARISON, which is a standard exam question:\n\n';
+    s+='                      CLOSED FORM      GRADIENT DESCENT\n';
+    s+='    iterations        none, one calc   many, until converged\n';
+    s+='    learning rate     none to choose   must choose; a bad\n';
+    s+='                                       choice breaks the run\n';
+    s+='    feature scaling   irrelevant       matters a great deal\n';
+    s+='    cost in d         ~O(d^3)          scales well\n';
+    s+='    X’X singular      fails outright   unaffected\n';
+    s+='    other models      NO               YES, almost all\n\n';
+    s+='  For a small, well-conditioned linear regression the closed form\n';
+    s+='  is simply better — fewer decisions, exact answer. Enjoy it.\n';
+    s+='  It is the last time in this course you will be able to say so.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('two routes to the bottom of the same valley',w/2,20);
+    const B=[['CLOSED FORM','θ = (XᵀX)⁻¹Xᵀy','one calculation\nexact answer\nno tuning',TEAL,0.27],
+             ['GRADIENT DESCENT','θ := θ − α∇J','many small steps\nnever quite exact\nworks on anything',AMB,0.73]];
+    B.forEach(b=>{
+      const x=w*b[4];
+      g.strokeStyle=b[3];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(x-130,34,260,116,8);g.stroke();
+      g.fillStyle=b[3];g.font='bold 10.4px system-ui';g.fillText(b[0],x,54);
+      g.fillStyle=INK;g.font='bold 13px ui-monospace';g.fillText(b[1],x,78);
+      g.fillStyle=DIM;g.font='8.6px system-ui';
+      b[2].split('\n').forEach((ln,k)=>g.fillText(ln,x,98+k*13));
+    });
+    g.fillStyle=R[cur].c;g.font='bold 10px system-ui';
+    g.fillText('reason '+(cur+1)+': '+R[cur].n,w/2,172);
+  });
+  render();
+});
+
+/* ===== 2. the fog walk ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-idea');if(!host)return;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('fog',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null, k=0;
+  const Jf=t=>0.42*t*t+0.5, dJ=t=>0.84*t, A=0.42;
+  const path=[2.55];
+  for(let i=0;i<20;i++)path.push(path[i]-A*dJ(path[i]));
+  mkbtn(bar,'one step',()=>{k=Math.min(k+1,20);render();});
+  mkbtn(bar,'five steps',()=>{k=Math.min(k+5,20);render();});
+  mkbtn(bar,'back to the start',()=>{k=0;render();});
+  function render(){
+    const t=path[k], d=dJ(t);
+    let s='STEP '+k+' OF THE WALK\n\n';
+    s+='  where you are standing   θ = '+f(t,4)+'\n';
+    s+='  height of the ground     J = '+f(Jf(t),4)+'\n';
+    s+='  slope under your feet    dJ/dθ = '+f(d,4)+'\n';
+    s+='  your stride              α = '+A+'\n\n';
+    if(k<20){
+      const nx=t-A*d;
+      s+='  the next step:\n';
+      s+='    θ := '+f(t,4)+' − '+A+' × ('+f(d,4)+')\n';
+      s+='       = '+f(t,4)+' '+(d>0?'− '+f(A*d,4):'+ '+f(-A*d,4))+'\n';
+      s+='       = '+f(nx,4)+'\n\n';
+      s+='    you move '+(d>0?'LEFT':'RIGHT')+', and the ground there is\n';
+      s+='    '+f(Jf(t)-Jf(nx),4)+' lower than where you are now.\n\n';
+    } else {
+      s+='  you have stopped. the slope is '+f(d,6)+' — essentially flat.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  NOTICE WHAT IS SHRINKING. Step sizes so far:\n\n   ';
+    for(let i=0;i<Math.min(k,8);i++)s+=f(Math.abs(path[i+1]-path[i]),3)+'  ';
+    if(k===0)s+='(none yet — take a step)';
+    s+='\n\n';
+    s+='  GRADIENT DESCENT AUTOMATICALLY SLOWS AS IT ARRIVES, because\n';
+    s+='  the slope it multiplies by is shrinking. You do not have to\n';
+    s+='  arrange this — it falls out of the rule. It is also why a\n';
+    s+='  well-chosen α does not need reducing over time on a problem\n';
+    s+='  shaped like this one.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE TRANSLATION, once and for all:\n\n';
+    s+='    where you are standing   →  the parameters θ\n';
+    s+='    the height of the ground →  the cost J(θ)\n';
+    s+='    the slope under your feet→  the derivative ∂J/∂θ\n';
+    s+='    the size of your stride  →  the learning rate α\n\n';
+    s+='  AND THE REASON IT GENERALISES: the derivative is LOCAL\n';
+    s+='  information. You never need to know where the minimum is.\n';
+    s+='  You only need to know which way is downhill RIGHT HERE —\n';
+    s+='  and that is something the mathematics can always tell you,\n';
+    s+='  on cost surfaces nobody could draw.\n\n';
+    s+='  THE DECK’S THREE-STEP PROCEDURE:\n';
+    s+='    1. start with some θ₀, θ₁ (0 and 0 will do)\n';
+    s+='    2. keep changing them to reduce J(θ₀, θ₁)\n';
+    s+='    3. stop at a minimum — or close enough to one';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const X=v=>w/2+v*(w*0.165), Y=v=>h-38-((Jf(v)-0.5)/3.0)*(h-72);
+    const YY=j=>h-38-((j-0.5)/3.0)*(h-72);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(24,h-38);g.lineTo(w-24,h-38);g.stroke();
+    /* the fog */
+    g.fillStyle='rgba(147,164,200,.10)';
+    g.fillRect(0,0,X(path[k])-62,h-38);
+    g.fillRect(X(path[k])+62,0,w,h-38);
+    g.strokeStyle=INK;g.lineWidth=2.2;g.beginPath();
+    for(let i=0;i<=200;i++){const t=-2.75+5.5*i/200;
+      i?g.lineTo(X(t),YY(Jf(t))):g.moveTo(X(t),YY(Jf(t)));}
+    g.stroke();
+    /* the trail */
+    for(let i=0;i<k;i++){
+      g.fillStyle='rgba(56,240,216,.45)';
+      g.beginPath();g.arc(X(path[i]),YY(Jf(path[i])),3.4,0,7);g.fill();}
+    /* the tangent */
+    const t=path[k], d=dJ(t);
+    g.strokeStyle=AMB;g.lineWidth=1.6;g.setLineDash([5,3]);
+    g.beginPath();
+    g.moveTo(X(t-0.78),YY(Jf(t)-0.78*d));g.lineTo(X(t+0.78),YY(Jf(t)+0.78*d));
+    g.stroke();g.setLineDash([]);
+    /* the walker */
+    g.fillStyle=TEAL;g.beginPath();g.arc(X(t),YY(Jf(t)),7,0,7);g.fill();
+    g.fillStyle='*'===''?INK:AMB;g.font='bold 8.6px system-ui';g.textAlign='center';
+    g.fillText('slope '+f(d,2),X(t),YY(Jf(t))-16);
+    g.fillStyle=VIO;g.beginPath();g.moveTo(X(0),h-38);
+    g.lineTo(X(0)-7,h-28);g.lineTo(X(0)+7,h-28);g.closePath();g.fill();
+    g.fillStyle=VIO;g.font='8.4px system-ui';
+    g.fillText('the valley floor (you cannot see it)',X(0),h-14);
+    g.fillStyle=INK;g.font='bold 10.4px system-ui';g.textAlign='left';
+    g.fillText('step '+k+' — you can only see one stride either way',28,22);
+    g.textAlign='right';g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('J = '+f(Jf(t),3),w-28,22);
+  });
+  render();
+});
+
+/* ===== 3. the update rule ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-rule');if(!host)return;
+  const P=[
+   {k:':=',t:'ASSIGNMENT, not equality',c:VIO,
+    d:'Read it as "becomes". The instruction θ := θ − 3 changes θ; the mathematical STATEMENT θ = θ − 3 would be false for every θ there is. The deck is careful about this symbol and so should you be.'},
+   {k:'∂J/∂θⱼ',t:'the SLOPE under your feet',c:TEAL,
+    d:'The partial derivative: how fast the cost changes if you nudge THIS ONE parameter and hold the others still. It is the only part that looks at the data.'},
+   {k:'−',t:'the whole trick',c:PINK,
+    d:'The derivative’s SIGN already encodes which way is uphill. Subtracting flips it to point downhill — from either side, without the rule ever knowing which side it is on. See the two cases below.'},
+   {k:'α',t:'the LEARNING RATE',c:AMB,
+    d:'How big a step to take. A positive number YOU choose, typically something like 0.01 or 0.1. Section 6 is entirely about getting it right.'}];
+  let cur=2;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('rule',{w:640,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  P.forEach((p,i)=>mkbtn(bar,p.k,()=>{cur=i;render();}));
+  function render(){
+    let s='θⱼ  :=  θⱼ  −  α · ∂J/∂θⱼ\n\n';
+    s+='  THIS PIECE:  '+P[cur].k+'   —   '+P[cur].t+'\n\n  '+wrap(P[cur].d,58)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE TWO CASES, IN NUMBERS.  Take J(θ) = ½θ², so dJ/dθ = θ,\n';
+    s+='  and α = 0.45. The minimum is at θ = 0.\n\n';
+    s+='  STARTING TO THE RIGHT, at θ = 2.1.\n';
+    s+='    the derivative is +2.1 — POSITIVE, the ground rises as\n';
+    s+='    you move right.\n';
+    s+='      θ := 2.1 − 0.45 × (+2.1) = 2.1 − 0.945 = 1.155\n';
+    s+='    we moved LEFT, towards zero. Correct.\n\n';
+    s+='  STARTING TO THE LEFT, at θ = −2.1.\n';
+    s+='    the derivative is −2.1 — NEGATIVE, the ground falls as\n';
+    s+='    you move right.\n';
+    s+='      θ := −2.1 − 0.45 × (−2.1) = −2.1 + 0.945 = −1.155\n';
+    s+='    we moved RIGHT, towards zero. Also correct.\n\n';
+    s+='  The rule needed no knowledge of where zero was. It needed\n';
+    s+='  only the sign of the slope where it was standing.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> UPDATE ALL PARAMETERS SIMULTANEOUSLY. <<<\n\n';
+    s+='  With more than one parameter, apply the rule to all of them\n';
+    s+='  FROM THE SAME STARTING POINT. Compute every partial\n';
+    s+='  derivative first, using the current θ values; only then\n';
+    s+='  overwrite anything.\n\n';
+    s+='    CORRECT:\n';
+    s+='      temp₀ := θ₀ − α · ∂J/∂θ₀ (θ₀, θ₁)\n';
+    s+='      temp₁ := θ₁ − α · ∂J/∂θ₁ (θ₀, θ₁)\n';
+    s+='      θ₀ := temp₀   ;   θ₁ := temp₁\n\n';
+    s+='    WRONG: updating θ₀ and then computing θ₁’s derivative with\n';
+    s+='    the NEW θ₀. That is a different algorithm.\n\n';
+    s+='  And here is why the bug is nasty: it OFTEN STILL CONVERGES.\n';
+    s+='  Just not to the right place, and not reliably. A run that\n';
+    s+='  crashes teaches you something; a run that quietly returns\n';
+    s+='  the wrong model teaches you nothing. Exams ask about this.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    /* the formula */
+    const parts=[['θⱼ  ',null],[':=',0],['  θⱼ  ',null],['−',2],['  ',null],
+                 ['α',3],['  ·  ',null],['∂J/∂θⱼ',1]];
+    g.font='bold 19px ui-monospace';
+    let tot=0;parts.forEach(p=>tot+=g.measureText(p[0]).width);
+    let x=(w-tot)/2;g.textAlign='left';
+    parts.forEach(p=>{
+      const on=p[1]===cur;
+      g.fillStyle=on?P[cur].c:(p[1]===null?DIM:INK);
+      g.font=(on?'bold 22px':'bold 19px')+' ui-monospace';
+      g.fillText(p[0],x,38);
+      if(on){g.strokeStyle=P[cur].c;g.lineWidth=1.6;
+        g.beginPath();g.moveTo(x-1,47);g.lineTo(x+g.measureText(p[0]).width+1,47);g.stroke();}
+      x+=g.measureText(p[0]).width;});
+    g.textAlign='center';g.fillStyle=P[cur].c;g.font='bold 10.4px system-ui';
+    g.fillText(P[cur].t,w/2,66);
+    /* the two cases */
+    const Jf=t=>0.5*t*t+0.5;
+    [[2.1,PINK,'POSITIVE slope → step LEFT',0.27],
+     [-2.1,TEAL,'NEGATIVE slope → step RIGHT',0.73]].forEach(cs=>{
+      const cx=w*cs[3], sw=w*0.21;
+      const X=v=>cx+v*(sw/3.0), Y=v=>h-28-((v-0.5)/5.0)*(h-110);
+      g.strokeStyle=INK;g.lineWidth=1.6;g.beginPath();
+      for(let i=0;i<=80;i++){const t=-2.9+5.8*i/80;
+        i?g.lineTo(X(t),Y(Jf(t))):g.moveTo(X(t),Y(Jf(t)));}
+      g.stroke();
+      const p=cs[0], nx=p-0.45*p;
+      g.strokeStyle=cs[1];g.lineWidth=1.4;g.setLineDash([4,3]);
+      g.beginPath();g.moveTo(X(p-0.9),Y(Jf(p)-0.9*p));g.lineTo(X(p+0.9),Y(Jf(p)+0.9*p));
+      g.stroke();g.setLineDash([]);
+      g.fillStyle=cs[1];g.beginPath();g.arc(X(p),Y(Jf(p)),5.4,0,7);g.fill();
+      g.fillStyle=GRN;g.beginPath();g.arc(X(nx),Y(Jf(nx)),5.4,0,7);g.fill();
+      g.fillStyle=AMB;g.beginPath();g.arc(X(0),Y(0.5),4,0,7);g.fill();
+      g.strokeStyle=GRN;g.lineWidth=1.8;
+      g.beginPath();g.moveTo(X(p),h-22);g.lineTo(X(nx),h-22);g.stroke();
+      g.beginPath();g.moveTo(X(nx),h-22);
+      g.lineTo(X(nx)+(p>0?5:-5),h-25);g.lineTo(X(nx)+(p>0?5:-5),h-19);
+      g.closePath();g.fillStyle=GRN;g.fill();
+      g.fillStyle=cs[1];g.font='bold 8.8px system-ui';g.textAlign='center';
+      g.fillText(cs[2],cx,86);
+    });
+  });
+  render();
+});
+
+/* ===== 4. the derivative ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-deriv');if(!host)return;
+  const S=[
+   {n:'start',b:'  J(θ₀, θ₁) = (1/2n) · Σ ( θ₀ + θ₁xᵢ − yᵢ )²\n\n'+
+    '  The cost from M4, with the hypothesis substituted in so\n'+
+    '  that the θs are visible and we can differentiate them.'},
+   {n:'chain rule',b:'  The chain rule: bring the power down, keep the inside,\n'+
+    '  multiply by the derivative of the inside.\n\n'+
+    '  For θ₀, the derivative of (θ₀ + θ₁xᵢ − yᵢ) is simply 1.\n'+
+    '  For θ₁, it is xᵢ.\n\n'+
+    '  That single difference is where the two formulas part\n'+
+    '  company — everything else about them is identical.'},
+   {n:'∂J/∂θ₀',b:'  ∂J/∂θ₀ = (1/2n) · Σ 2(θ₀ + θ₁xᵢ − yᵢ) · 1\n\n'+
+    '          = (1/n) · Σ ( h(xᵢ) − yᵢ )\n\n'+
+    '  THERE IS THE ½ EARNING ITS KEEP. The 2 that falls out of\n'+
+    '  the power cancels it exactly — which is the only reason\n'+
+    '  it was ever written into J in the first place.'},
+   {n:'∂J/∂θ₁',b:'  ∂J/∂θ₁ = (1/2n) · Σ 2(θ₀ + θ₁xᵢ − yᵢ) · xᵢ\n\n'+
+    '          = (1/n) · Σ ( h(xᵢ) − yᵢ ) · xᵢ\n\n'+
+    '  Same derivation, one extra factor — the xᵢ that came out\n'+
+    '  of the inside derivative.'},
+   {n:'in general',b:'  ∂J/∂θⱼ = (1/n) · Σ ( h(xᵢ) − yᵢ ) · xᵢⱼ\n\n'+
+    '  where xᵢⱼ is feature j of example i. Any number of inputs,\n'+
+    '  one formula.\n\n'+
+    '  And ∂J/∂θ₀ is just this with xᵢ₀ = 1 — the leading column\n'+
+    '  of ones from M4, doing the same job it did there.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('deriv',{w:640,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  S.forEach((s,i)=>mkbtn(bar,s.n,()=>{cur=i;render();}));
+  function render(){
+    let s='DERIVING THE GRADIENT FOR LINEAR REGRESSION\n\n';
+    s+='STEP '+(cur+1)+' — '+S[cur].n.toUpperCase()+'\n\n'+S[cur].b+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> NOW READ THEM IN WORDS, and they stop being formulas.\n\n';
+    s+='  ∂J/∂θ₀ IS THE AVERAGE ERROR.\n';
+    s+='    If the model predicts too high across the board this is\n';
+    s+='    positive, and the update lowers the intercept. Too low,\n';
+    s+='    and it rises. The intercept simply chases the average\n';
+    s+='    mistake.\n\n';
+    s+='  ∂J/∂θ₁ IS THE AVERAGE ERROR WEIGHTED BY x.\n';
+    s+='    An example with a large x gets more say in the slope than\n';
+    s+='    one with a small x — which is right, because tilting the\n';
+    s+='    line moves a far-out point a long way and a near-in point\n';
+    s+='    hardly at all. The slope listens hardest to the examples\n';
+    s+='    that the slope most affects.\n\n';
+    s+='  Two sentences, no symbols, and you can now reconstruct both\n';
+    s+='  formulas from scratch in an exam. That is worth more than\n';
+    s+='  memorising them.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHERE THIS GOES NEXT. The derivation above used ONE fact\n';
+    s+='  about the model: that h is θ₀ + θ₁x, so its derivative with\n';
+    s+='  respect to θⱼ is xⱼ. Change the model and only that factor\n';
+    s+='  changes; the shape (1/n)·Σ(error)·(something) survives.\n\n';
+    s+='  In M8 you will differentiate logistic regression and get a\n';
+    s+='  formula that looks almost identical to this one — same\n';
+    s+='  error term, same sum, same 1/n. That is not a coincidence,\n';
+    s+='  and it is one of the more satisfying moments in the course.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('one cost, two derivatives, and the single factor that differs',w/2,20);
+    const E=[['∂J/∂θ₀','(1/n) Σ ( h(xᵢ) − yᵢ ) · 1','the AVERAGE ERROR',TEAL,0.27],
+             ['∂J/∂θ₁','(1/n) Σ ( h(xᵢ) − yᵢ ) · xᵢ','the error WEIGHTED BY x',AMB,0.73]];
+    E.forEach((e,i)=>{
+      const x=w*e[4], on=(cur>=2&&i===0)||(cur>=3&&i===1)||cur===4;
+      g.strokeStyle=on?e[3]:LINE;g.lineWidth=on?1.8:1;
+      g.beginPath();g.roundRect(x-146,36,292,96,8);g.stroke();
+      g.fillStyle=on?e[3]:DIM;g.font='bold 13px ui-monospace';g.fillText(e[0],x,58);
+      g.fillStyle=on?INK:DIM;g.font='11px ui-monospace';g.fillText(e[1],x,84);
+      g.fillStyle=on?e[3]:DIM;g.font='bold 9.4px system-ui';g.fillText(e[2],x,110);
+    });
+    g.fillStyle=PINK;g.font='bold 9.6px system-ui';
+    g.fillText('the ONLY difference is the last factor — 1 for the intercept, xᵢ for the slope',w/2,156);
+    g.fillStyle=DIM;g.font='italic 8.8px system-ui';
+    g.fillText('and that factor came from the chain rule’s inside derivative',w/2,176);
+  });
+  render();
+});
+
+/* ===== 5. the worked iteration ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-worked');if(!host)return;
+  const pred=PAT.map(p=>W0[0]+W0[1]*p[0]+W0[2]*p[1]);
+  const err=pred.map((p,i)=>p-PAT[i][2]);
+  const A=err.reduce((a,b)=>a+b,0);
+  const B=err.reduce((a,e,i)=>a+e*PAT[i][0],0);
+  const Cc=err.reduce((a,e,i)=>a+e*PAT[i][1],0);
+  const kk=AL/3;
+  const nw=[W0[0]-kk*A, W0[1]-kk*B, W0[2]-kk*Cc];
+  const S=[
+   {n:'1 predict',b:
+    '  ŷ = 5 − 0.03·BMI − 0.03·DP\n\n'+
+    '  patient 1:  5 − 0.03(35) − 0.03(80)  = 5 − 1.05 − 2.40 = 1.55\n'+
+    '  patient 2:  5 − 0.03(25) − 0.03(80)  = 5 − 0.75 − 2.40 = 1.85\n'+
+    '  patient 3:  5 − 0.03(30) − 0.03(100) = 5 − 0.90 − 3.00 = 1.10'},
+   {n:'2 errors',b:
+    '  e = ŷ − y   (prediction minus truth — KEEP THIS ORDER, it is\n'+
+    '               the order the derivative was written in)\n\n'+
+    '    patient    ŷ       y      e\n'+
+    '      1      1.55    1.81   −0.26    under-predicted\n'+
+    '      2      1.85    1.22   +0.63    over-predicted\n'+
+    '      3      1.10    1.71   −0.61    under-predicted'},
+   {n:'3 Sum A',b:
+    '  Sum A is for w₀, so each error is weighted by x₀ = 1 — which\n'+
+    '  is to say, not weighted at all. It is the total error.\n\n'+
+    '    A = (−0.26) + (0.63) + (−0.61) = −0.24\n\n'+
+    '  ALMOST ZERO. The one over-prediction nearly cancels the two\n'+
+    '  under-predictions, so the intercept is roughly right already.'},
+   {n:'4 Sum B',b:
+    '  Sum B is for w₁, so each error is weighted by that patient’s\n'+
+    '  BMI.\n\n'+
+    '    B = (−0.26)(35) + (0.63)(25) + (−0.61)(30)\n'+
+    '      = −9.10 + 15.75 − 18.30\n'+
+    '      = −11.65\n\n'+
+    '  SOLIDLY NEGATIVE — and here is why. The one patient the model\n'+
+    '  over-predicts happens to have the SMALLEST BMI, so its\n'+
+    '  positive error gets the smallest weight. The errors cancel in\n'+
+    '  the plain average and do NOT cancel once weighted. That is\n'+
+    '  the whole reason the slope needs its own sum.'},
+   {n:'5 Sum C',b:
+    '  Sum C is for w₂, weighted by diastolic pressure.\n\n'+
+    '    C = (−0.26)(80) + (0.63)(80) + (−0.61)(100)\n'+
+    '      = −20.80 + 50.40 − 61.00\n'+
+    '      = −31.40\n\n'+
+    '  Larger again, because DP is a larger number than BMI. Note\n'+
+    '  that this has nothing to do with DP being more IMPORTANT —\n'+
+    '  it is purely the scale of the column. Section 7 is about\n'+
+    '  exactly this.'},
+   {n:'6 update',b:
+    '  The common factor:   α/n = 0.02 / 3 = 0.006667\n'+
+    '  The rule:            w′ = w − (α/n) · (its sum)\n\n'+
+    '    w₀′ = 5     − (0.006667)(−0.24)  = 5 + 0.0016   = 5.0016\n'+
+    '    w₁′ = −0.03 − (0.006667)(−11.65) = −0.03 + 0.0777 = 0.0477\n'+
+    '    w₂′ = −0.03 − (0.006667)(−31.40) = −0.03 + 0.2093 = 0.1793\n\n'+
+    '  All three sums were negative, so all three weights INCREASED.'},
+   {n:'7 read it',b:
+    '  BOTH FEATURE WEIGHTS FLIPPED SIGN, from −0.03 to positive.\n\n'+
+    '  In one step the model stopped claiming that higher BMI and\n'+
+    '  higher blood pressure REDUCE the risk of heart disease. That\n'+
+    '  is a large correction, and it happened because the starting\n'+
+    '  guess was wrong in a consistent direction across all three\n'+
+    '  patients — which is exactly the situation a gradient is good\n'+
+    '  at detecting.\n\n'+
+    '  THE THREE SLIPS THAT COST MARKS HERE:\n\n'+
+    '  >>> Getting the error backwards. Use ŷ − y, matching the\n'+
+    '      derivative. With y − ŷ you must then ADD rather than\n'+
+    '      subtract, and mixing conventions sends the weights uphill.\n\n'+
+    '  >>> Forgetting the 1/n. Here it turns α = 0.02 into 0.006667,\n'+
+    '      a factor of three in every single step.\n\n'+
+    '  >>> Updating sequentially. All three sums above use the\n'+
+    '      ORIGINAL weights (5, −0.03, −0.03). Compute every sum\n'+
+    '      before you change anything.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('worked',{w:640,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  S.forEach((s,i)=>mkbtn(bar,s.n.split(' ')[0],()=>{cur=i;render();}));
+  function render(){
+    let s='PREDICT CHD RISK FROM BMI AND DIASTOLIC PRESSURE\n\n';
+    s+='   patient    BMI (x₁)    DP (x₂)    actual risk (y)\n';
+    PAT.forEach((p,i)=>{s+='      '+(i+1)+'        '+pad(p[0],4)+'        '+pad(p[1],5)+'          '+f(p[2],2)+'\n';});
+    s+='\n   starting:  w₀ = 5,  w₁ = −0.03,  w₂ = −0.03,  α = 0.02\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='STEP '+S[cur].n.toUpperCase()+'\n\n'+S[cur].b+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  EVERY NUMBER ABOVE IS THE DECK’S OWN, and every one of them\n';
+    s+='  reproduces exactly when you compute it yourself:\n\n';
+    s+='    Sum A  = '+f(A,4)+'      deck: −0.24\n';
+    s+='    Sum B  = '+f(B,4)+'     deck: −11.65\n';
+    s+='    Sum C  = '+f(Cc,4)+'     deck: −31.40\n';
+    s+='    α/n    = '+f(kk,6)+'    deck: 0.006667\n';
+    s+='    w₀′    = '+f(nw[0],4)+'      deck: 5.0016\n';
+    s+='    w₁′    = '+f(nw[1],4)+'      deck: 0.0477\n';
+    s+='    w₂′    = '+f(nw[2],4)+'      deck: 0.1793\n\n';
+    s+='  Today’s lab has you write this algorithm yourself and check\n';
+    s+='  it against these same seven numbers — then run it past the\n';
+    s+='  first iteration and watch what happens next.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const bw=(w-70)/3;
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 10.6px system-ui';
+    g.fillText(cur<2?'the starting model’s predictions against the truth'
+                    :'each sum, and the weight it updates',w/2,18);
+    if(cur<2){
+      const mx=2.6;
+      PAT.forEach((p,i)=>{
+        const x=35+i*bw+bw/2;
+        const hy=v=>h-44-(v/mx)*(h-78);
+        g.fillStyle=TEAL;g.fillRect(x-30,hy(p[2]),26,h-44-hy(p[2]));
+        g.fillStyle=AMB;g.fillRect(x+4,hy(pred[i]),26,h-44-hy(pred[i]));
+        if(cur>=1){
+          g.strokeStyle=PINK;g.lineWidth=1.6;
+          g.beginPath();g.moveTo(x+17,hy(pred[i]));g.lineTo(x+17,hy(p[2]));g.stroke();
+          g.fillStyle=PINK;g.font='bold 9px ui-monospace';
+          g.fillText((err[i]>0?'+':'')+f(err[i],2),x+17,Math.min(hy(pred[i]),hy(p[2]))-7);
+        }
+        g.fillStyle=DIM;g.font='8.4px system-ui';
+        g.fillText('patient '+(i+1),x,h-28);
+        g.fillText('BMI '+p[0]+', DP '+p[1],x,h-16);
+      });
+      g.fillStyle=TEAL;g.font='bold 8.6px system-ui';g.textAlign='left';
+      g.fillText('■ actual y',40,34);
+      g.fillStyle=AMB;g.fillText('■ predicted ŷ',110,34);
+    } else {
+      const R=[['w₀',W0[0],A,nw[0],'Σ e',TEAL,cur>=2],
+               ['w₁',W0[1],B,nw[1],'Σ e·x₁',GRN,cur>=3],
+               ['w₂',W0[2],Cc,nw[2],'Σ e·x₂',VIO,cur>=4]];
+      R.forEach((r,i)=>{
+        const y=48+i*54;
+        g.strokeStyle=r[6]?r[5]:LINE;g.lineWidth=r[6]?1.6:1;
+        g.beginPath();g.roundRect(30,y-18,w-60,42,6);g.stroke();
+        g.textAlign='center';
+        g.fillStyle=r[6]?r[5]:DIM;g.font='bold 12px ui-monospace';g.fillText(r[0],62,y-2);
+        g.fillStyle=DIM;g.font='8.4px ui-monospace';g.fillText(f(r[1],2),62,y+14);
+        g.fillStyle=DIM;g.font='8.6px system-ui';g.fillText(r[4],w*0.32,y-2);
+        g.fillStyle=r[6]?INK:DIM;g.font='bold 11px ui-monospace';
+        g.fillText(r[6]?f(r[2],2):'—',w*0.32,y+14);
+        if(cur>=5){
+          g.strokeStyle=r[5];g.lineWidth=1.5;
+          g.beginPath();g.moveTo(w*0.50,y);g.lineTo(w*0.62,y);g.stroke();
+          g.beginPath();g.moveTo(w*0.62,y);g.lineTo(w*0.62-5,y-3);g.lineTo(w*0.62-5,y+3);
+          g.closePath();g.fillStyle=r[5];g.fill();
+          g.fillStyle=r[5];g.font='bold 14px ui-monospace';
+          g.fillText((r[3]>0?'+':'')+f(r[3],4),w*0.79,y+4);
+        }
+      });
+      if(cur>=6){
+        g.fillStyle=PINK;g.font='bold 9.4px system-ui';g.textAlign='center';
+        g.fillText('w₁ and w₂ FLIPPED SIGN — in one step',w/2,h-8);
+      }
+    }
+  });
+  render();
+});
+
+/* ===== 6. the learning rate ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-alpha');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('alpha',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getA=makeSlider(ctr,{id:'m5-a',label:'the learning rate α',
+    min:0.02,max:2.40,step:0.02,value:0.55},()=>render());
+  function runA(a,n){const p=[2.8];for(let i=0;i<n;i++){
+    const t=p[i]-a*p[i];if(!isFinite(t)||Math.abs(t)>1e9){p.push(t);break;}p.push(t);}return p;}
+  function render(){
+    const a=getA(), p=runA(a,40);
+    const Jf=t=>0.5*t*t+0.4;
+    const fin=p[p.length-1], jf=Jf(fin);
+    let s='α = '+f(a,2)+'\n\n';
+    s+='  J(θ) = ½θ² ,  starting at θ = 2.8 ,  40 iterations\n\n';
+    s+='  iter      θ            J\n';
+    [0,1,2,5,10,20,39].forEach(k=>{
+      if(k<p.length)s+='  '+pad(k,4)+'   '+pad(f(p[k],6),12)+'  '+pad(isFinite(Jf(p[k]))?f(Jf(p[k]),6):'overflow',12)+'\n';
+    });
+    s+='\n';
+    const regime = a<0.12?'TOO SMALL' : (a<1.90?'ABOUT RIGHT':(a<2.0?'OSCILLATING, but still converging':'TOO LARGE'));
+    s+='  VERDICT: '+regime+'\n\n';
+    if(a<0.12){
+      s+='  Every step is tiny. The run WILL converge — eventually —\n';
+      s+='  but may need thousands of iterations where dozens would\n';
+      s+='  have done. After 40 steps θ is still '+f(Math.abs(fin),4)+' from zero.\n\n';
+      s+='  The symptom to recognise: a cost curve that is STILL\n';
+      s+='  VISIBLY FALLING when you run out of patience.\n\n';
+    } else if(a<1.90){
+      s+='  The cost drops quickly and then flattens. Because the\n';
+      s+='  derivative shrinks near the minimum, so do the steps: the\n';
+      s+='  run settles without you intervening.\n\n';
+      s+='  After 40 steps θ = '+(isFinite(fin)?fin.toExponential(2):'overflow')+' — arrived.\n\n';
+    } else if(a<2.0){
+      s+='  Watch the sign of θ alternate: the run is overshooting the\n';
+      s+='  minimum every step and landing on the other side. But it\n';
+      s+='  lands slightly CLOSER each time, so it still converges —\n';
+      s+='  slowly, and visibly badly. Right at the edge.\n\n';
+    } else {
+      s+='  Each step overshoots the minimum and lands FURTHER UP the\n';
+      s+='  other side than it started. The next step overshoots more.\n';
+      s+='  The cost grows without bound and the run is lost.\n\n';
+      s+='  After 40 steps: J = '+(isFinite(jf)?jf.toExponential(2):'overflow')+'\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  ON THIS PARTICULAR BOWL you can see exactly where the\n';
+    s+='  boundary is. The update is\n\n';
+    s+='      θ := θ − αθ = θ(1 − α)\n\n';
+    s+='  so the run converges when |1 − α| < 1, that is whenever\n';
+    s+='  0 < α < 2, and diverges above α = 2. Drag across 2.00 and\n';
+    s+='  watch it happen.\n\n';
+    s+='  Real problems have no such tidy threshold — but the\n';
+    s+='  BEHAVIOUR on either side of it is exactly the same.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  HOW TO ACTUALLY DIAGNOSE IT: plot J against iteration.\n\n';
+    s+='  It costs nothing and it tells you at a glance which of the\n';
+    s+='  three cases you are in — still falling steeply (too small,\n';
+    s+='  or just unfinished), flattened out (good), or rising (too\n';
+    s+='  large). A run that is not working almost always announces\n';
+    s+='  which it is on that one plot.\n\n';
+    s+='  The standard recipe: try α on a logarithmic ladder —\n';
+    s+='  0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1 — and take the\n';
+    s+='  LARGEST value whose cost curve still falls smoothly. Do not\n';
+    s+='  tune α by staring at the final parameters. Look at the curve.\n\n';
+    s+='  STRIDE LENGTH ON THE FOGGY HILLSIDE. Shuffle forward in\n';
+    s+='  centimetres and you reach the valley floor long after dark.\n';
+    s+='  Take running jumps and you sail clean over it and land\n';
+    s+='  higher up the far slope — then jump again, from higher\n';
+    s+='  still. Neither failure is about your sense of direction.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const a=getA(), p=runA(a,40), Jf=t=>0.5*t*t+0.4;
+    const half=w*0.47;
+    const X=v=>36+((v+3.6)/7.2)*(half-56), Y=v=>h-40-((v-0.4)/7.0)*(h-74);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(32,h-40);g.lineTo(half-12,h-40);g.stroke();
+    g.strokeStyle=INK;g.lineWidth=2;g.beginPath();
+    for(let i=0;i<=160;i++){const t=-3.5+7*i/160;
+      i?g.lineTo(X(t),Y(Jf(t))):g.moveTo(X(t),Y(Jf(t)));}
+    g.stroke();
+    const col = a<0.12?AMB:(a<1.90?GRN:PINK);
+    g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();
+    let drew=0;
+    for(let i=0;i<p.length;i++){
+      if(!isFinite(p[i])||Math.abs(p[i])>3.6)break;
+      drew?g.lineTo(X(p[i]),Y(Jf(p[i]))):g.moveTo(X(p[i]),Y(Jf(p[i])));drew++;}
+    g.stroke();
+    for(let i=0;i<Math.min(p.length,40);i++){
+      if(!isFinite(p[i])||Math.abs(p[i])>3.6)break;
+      g.fillStyle=col;g.beginPath();g.arc(X(p[i]),Y(Jf(p[i])),3,0,7);g.fill();}
+    g.fillStyle=TEAL;g.beginPath();g.arc(X(0),Y(0.4),5,0,7);g.fill();
+    g.fillStyle=col;g.font='bold 10.4px system-ui';g.textAlign='left';
+    g.fillText('α = '+f(a,2)+'  —  '+(a<0.12?'too small':(a<1.90?'about right':(a<2?'oscillating':'DIVERGING'))),38,24);
+    /* right: cost vs iteration */
+    const bx=w*0.55, BW=w-bx-24;
+    const vals=p.map(t=>Jf(t)).filter(v=>isFinite(v));
+    const mx=Math.max.apply(null,vals.concat([1]));
+    const lg=mx>60;
+    const XB=i=>bx+(i/39)*BW;
+    const YB=v=>{const q=lg?Math.log10(Math.max(v,1e-8)):v,
+                 lo=lg?-8:0, hi=lg?Math.log10(mx):mx;
+                 return h-40-((q-lo)/(hi-lo))*(h-74);};
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(bx,h-40);g.lineTo(bx+BW,h-40);g.stroke();
+    g.beginPath();g.moveTo(bx,16);g.lineTo(bx,h-40);g.stroke();
+    g.strokeStyle=col;g.lineWidth=2;g.beginPath();
+    let d2=0;
+    for(let i=0;i<p.length;i++){const v=Jf(p[i]);
+      if(!isFinite(v))break; d2?g.lineTo(XB(i),YB(v)):g.moveTo(XB(i),YB(v));d2++;}
+    g.stroke();
+    g.fillStyle=INK;g.font='bold 9.4px system-ui';
+    g.fillText('cost against iteration'+(lg?'  (log scale)':''),bx+4,24);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('iteration',bx+BW/2,h-22);
+    g.fillStyle=DIM;g.font='italic 8.6px system-ui';
+    g.fillText('this is the plot that tells you which of the three you are in',bx+BW/2,h-6);
+  });
+  render();
+});
+
+/* ===== 7. feature scaling ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-scale');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('scale',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getR=makeSlider(ctr,{id:'m5-r',label:'how different the two feature scales are (1 = identical)',
+    min:1,max:40,step:1,value:22},()=>render());
+  function path(r){
+    const a=0.85/Math.max(1,r*r), p=[[2.3,2.2]], MAX=70;
+    for(let i=0;i<MAX;i++){
+      const q=p[i];
+      p.push([q[0]-a*2*q[0], q[1]-a*2*r*r*q[1]]);
+    }
+    return p;
+  }
+  function render(){
+    const r=getR(), p=path(r);
+    const fin=p[p.length-1], d=Math.sqrt(fin[0]*fin[0]+fin[1]*fin[1]);
+    let s='SCALE RATIO BETWEEN THE TWO FEATURES: '+r+' : 1\n\n';
+    s+='  After 70 steps the run is '+f(d,4)+' from the minimum.\n';
+    s+='    θ₁ = '+f(fin[0],5)+'    θ₂ = '+f(fin[1],6)+'\n\n';
+    if(r<3){
+      s+='  >>> ROUND BOWL. The gradient points almost straight at the\n';
+      s+='      bottom, and the run heads there directly.\n\n';
+    } else if(r<12){
+      s+='  >>> MILDLY ELONGATED. You can see the path starting to\n';
+      s+='      bend — it no longer aims at the minimum.\n\n';
+    } else {
+      s+='  >>> A RAVINE. The path zig-zags from wall to wall and\n';
+      s+='      creeps along the floor. Look at the two coordinates:\n';
+      s+='      θ₂ collapsed almost instantly while θ₁ has barely\n';
+      s+='      moved. One α cannot serve both.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHY THIS HAPPENS, from the formula you derived in section 4:\n\n';
+    s+='      ∂J/∂θⱼ = (1/n) Σ ( h(xᵢ) − yᵢ ) · xᵢⱼ\n\n';
+    s+='  The derivative for θⱼ is WEIGHTED BY ITS OWN COLUMN. So if\n';
+    s+='  x₁ is a proportion running 0 to 1 and x₂ is an income\n';
+    s+='  running 0 to 100,000, the two partial derivatives differ by\n';
+    s+='  FIVE ORDERS OF MAGNITUDE — and a single α multiplies both.\n\n';
+    s+='  Whatever you pick is far too large for one parameter or far\n';
+    s+='  too small for the other. Usually both, in turn.\n\n';
+    s+='  GEOMETRICALLY: the cost surface stops being a round bowl and\n';
+    s+='  becomes a long narrow ravine. The gradient at any point in\n';
+    s+='  a ravine points mostly ACROSS it, not along it — so the run\n';
+    s+='  ricochets wall to wall and creeps towards the bottom.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> AND HERE IS THE PART THAT CATCHES PEOPLE OUT. <<<\n\n';
+    s+='  Feature scaling does NOT change which θ is best. The closed\n';
+    s+='  form from M4 returns exactly the same fitted model whether\n';
+    s+='  you scale or not — which is precisely why scaling never\n';
+    s+='  came up in M4 at all.\n\n';
+    s+='  What it changes is how hard that θ is to FIND by stepping.\n\n';
+    s+='  THIS IS AN OPTIMISATION ISSUE, NOT A MODELLING ONE. Say that\n';
+    s+='  sentence in the exam and the mark is yours.\n\n';
+    s+='  Today’s lab measures it: on the deck’s own CHD data,\n';
+    s+='  unscaled gradient descent covers 70% of the distance to the\n';
+    s+='  minimum in FOUR HUNDRED THOUSAND iterations. Scaled, it\n';
+    s+='  reaches machine zero in three hundred.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=getR(), p=path(r);
+    const cx=w/2, cy=(h-20)/2+8, S=Math.min(w,h-30)*0.40;
+    const X=v=>cx+v*(S/2.7), Y=v=>cy-v*(S/2.7);
+    /* elliptical contours */
+    for(let k=1;k<=8;k++){
+      const lv=k*k*0.09;
+      g.strokeStyle='rgba(155,140,255,'+(0.22+k*0.045)+')';g.lineWidth=1;
+      g.beginPath();
+      for(let i=0;i<=90;i++){
+        const th=i/90*Math.PI*2;
+        const ax=Math.sqrt(lv), ay=Math.sqrt(lv)/r;
+        const xx=X(ax*Math.cos(th)), yy=Y(ay*Math.sin(th));
+        i?g.lineTo(xx,yy):g.moveTo(xx,yy);}
+      g.closePath();g.stroke();
+    }
+    const col = r<3?GRN:(r<12?AMB:PINK);
+    g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();
+    for(let i=0;i<p.length;i++){
+      if(Math.abs(p[i][0])>2.8||Math.abs(p[i][1])>2.8)continue;
+      i?g.lineTo(X(p[i][0]),Y(p[i][1])):g.moveTo(X(p[i][0]),Y(p[i][1]));}
+    g.stroke();
+    for(let i=0;i<Math.min(p.length,70);i+=1){
+      if(Math.abs(p[i][0])>2.8||Math.abs(p[i][1])>2.8)continue;
+      g.fillStyle=col;g.beginPath();g.arc(X(p[i][0]),Y(p[i][1]),2.4,0,7);g.fill();}
+    g.fillStyle=AMB;g.beginPath();
+    for(let i=0;i<10;i++){const th=i*Math.PI/5, rr=i%2?3.6:8;
+      i?g.lineTo(X(0)+rr*Math.cos(th-Math.PI/2),Y(0)+rr*Math.sin(th-Math.PI/2))
+       :g.moveTo(X(0)+rr*Math.cos(th-Math.PI/2),Y(0)+rr*Math.sin(th-Math.PI/2));}
+    g.closePath();g.fill();
+    g.textAlign='center';g.fillStyle=col;g.font='bold 11px system-ui';
+    g.fillText(r<3?'round bowl — the gradient points at the bottom'
+              :(r<12?'elongating — the path begins to bend'
+                    :'a ravine — the path zig-zags across it'),w/2,20);
+    g.fillStyle=DIM;g.font='8.8px system-ui';
+    g.fillText('θ₁ (the small-scale feature)',w/2,h-8);
+    g.save();g.translate(16,cy);g.rotate(-Math.PI/2);
+    g.fillText('θ₂ (the large-scale feature)',0,0);g.restore();
+  });
+  render();
+});
+
+/* ===== 8. the variants ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-variants');if(!host)return;
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('variants',{w:640,h:240});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const V=[{n:'batch',bs:200,lr:0.55,col:GRN,steps:60,
+    d:'calculating the derivative from ALL training data before calculating an update'},
+           {n:'mini-batch',bs:16,lr:0.35,col:AMB,steps:95,
+    d:'calculating the derivative of MINI GROUPS of training data before calculating an update'},
+           {n:'stochastic',bs:1,lr:0.09,col:PINK,steps:240,
+    d:'calculating the derivative from EACH training data instance and calculating the update immediately'}];
+  /* a fixed pseudo-random dataset, so the picture is stable */
+  let sd=12345;
+  const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};
+  const N=200, DX=[], DY=[];
+  for(let i=0;i<N;i++){const x=-1.6+3.2*rnd();
+    DX.push(x);DY.push(1.1+0.9*x+(rnd()+rnd()+rnd()-1.5)*0.75);}
+  function runV(v){
+    let t0=-0.35,t1=2.1;const p=[[t0,t1]],hist=[];
+    let s2=777;const rr=()=>{s2=(s2*1103515245+12345)&0x7fffffff;return s2/0x7fffffff;};
+    for(let s=0;s<v.steps;s++){
+      let g0=0,g1=0;
+      for(let k=0;k<v.bs;k++){
+        const i=v.bs>=N?k:Math.floor(rr()*N);
+        const e=t0+t1*DX[i]-DY[i];g0+=e;g1+=e*DX[i];}
+      t0-=v.lr*g0/v.bs; t1-=v.lr*g1/v.bs;
+      p.push([t0,t1]);
+      let J=0;for(let i=0;i<N;i++){const e=t0+t1*DX[i]-DY[i];J+=e*e;}
+      hist.push(J/(2*N));
+    }
+    return {p:p,hist:hist};
+  }
+  const RUNS=V.map(runV);
+  V.forEach((v,i)=>mkbtn(bar,v.n,()=>{cur=i;render();}));
+  function render(){
+    const v=V[cur], R=RUNS[cur];
+    let s='THE DECK’S THREE DEFINITIONS, verbatim:\n\n';
+    V.forEach((x,i)=>{
+      s+='  '+(i===cur?'>>> ':'    ')+x.n.toUpperCase()+' gradient descent refers to\n';
+      s+='      '+wrap(x.d,54).replace(/\n  /g,'\n      ')+'\n\n';
+    });
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THIS RUN:  '+v.n.toUpperCase()+'\n';
+    s+='    examples per step  '+(v.bs>=N?'all '+N:v.bs)+'\n';
+    s+='    steps taken        '+v.steps+'\n';
+    s+='    final cost         '+f(R.hist[R.hist.length-1],5)+'\n';
+    let jit=0;
+    for(let i=R.hist.length-30;i<R.hist.length-1;i++)
+      if(i>0)jit+=Math.abs(R.hist[i+1]-R.hist[i]);
+    s+='    wobble over the last 30 steps  '+f(jit,5)+'\n\n';
+    if(cur===0)s+='    Perfectly smooth — every step is the true direction of\n    steepest descent, and the run settles exactly.\n\n';
+    if(cur===1)s+='    Nearly smooth. The wobble is small enough to ignore and\n    each step cost an eighth of what a batch step cost.\n\n';
+    if(cur===2)s+='    It never settles: the wobble does not go to zero. SGD\n    orbits the minimum rather than stopping at it.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='                    BATCH        MINI-BATCH     STOCHASTIC\n';
+    s+='  examples/step     all n        a group (32)   1\n';
+    s+='  steps per pass    1            n/32           n\n';
+    s+='  each step is      exact        approximate    very noisy\n';
+    s+='  path              smooth       fairly smooth  jittery\n';
+    s+='  settles exactly?  yes          nearly         no\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE TRADE IS ACCURACY PER STEP AGAINST NUMBER OF STEPS.\n\n';
+    s+='  A BATCH step is the true direction of steepest descent —\n';
+    s+='  but you looked at every example to earn it. On a million\n';
+    s+='  rows that is a million evaluations to move ONCE.\n\n';
+    s+='  A STOCHASTIC step costs one evaluation. Its direction is\n';
+    s+='  wrong — it is the direction that would help that single\n';
+    s+='  example — but it is wrong in a DIFFERENT way each time, and\n';
+    s+='  the errors largely cancel over many steps. You get a\n';
+    s+='  million steps for the price of one batch step, and their\n';
+    s+='  average points roughly where the batch step did.\n\n';
+    s+='  MINI-BATCH takes the middle, and in practice it is what\n';
+    s+='  almost everybody uses — not only for the statistical\n';
+    s+='  compromise but because a group of 32 or 256 maps neatly\n';
+    s+='  onto what a CPU or GPU processes at once. One mini-batch\n';
+    s+='  step costs barely more wall-clock time than one stochastic\n';
+    s+='  step, and is far less noisy.\n\n';
+    s+='  >>> SGD DOES NOT CONVERGE IN THE STRICT SENSE. Because each\n';
+    s+='  step is driven by one example, it never comes to rest: it\n';
+    s+='  circles the minimum in a small noisy orbit. Normally fine —\n';
+    s+='  the orbit is tight enough that any point in it is a good\n';
+    s+='  model — but it means you CANNOT test for convergence by\n';
+    s+='  asking whether the parameters stopped changing. Either\n';
+    s+='  decay α over time so the orbit shrinks, or stop after a\n';
+    s+='  fixed budget.\n\n';
+    s+='  One point in SGD’s favour that the slides hint at: that\n';
+    s+='  same noise lets it ESCAPE shallow local minima that batch\n';
+    s+='  descent would settle into. For linear regression, with its\n';
+    s+='  single convex bowl, this is irrelevant. For neural networks\n';
+    s+='  it is one of the reasons SGD is the default.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const half=w*0.48;
+    /* left: paths */
+    const X=v=>34+((v+0.7)/3.5)*(half-54), Y=v=>h-38-((v+0.6)/3.1)*(h-70);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(30,h-38);g.lineTo(half-16,h-38);g.stroke();
+    g.beginPath();g.moveTo(30,16);g.lineTo(30,h-38);g.stroke();
+    for(let k=1;k<=7;k++){
+      g.strokeStyle='rgba(155,140,255,'+(0.16+k*0.04)+')';g.lineWidth=1;
+      g.beginPath();
+      for(let i=0;i<=70;i++){const th=i/70*Math.PI*2;
+        const xx=X(1.08+k*0.20*Math.cos(th)), yy=Y(0.95+k*0.17*Math.sin(th));
+        i?g.lineTo(xx,yy):g.moveTo(xx,yy);}
+      g.closePath();g.stroke();}
+    RUNS.forEach((R,i)=>{
+      const on=i===cur;
+      g.strokeStyle=V[i].col;g.lineWidth=on?1.8:1;g.globalAlpha=on?1:0.26;
+      g.beginPath();
+      R.p.forEach((q,k)=>{k?g.lineTo(X(q[0]),Y(q[1])):g.moveTo(X(q[0]),Y(q[1]));});
+      g.stroke();g.globalAlpha=1;});
+    g.fillStyle=INK;g.beginPath();
+    for(let i=0;i<10;i++){const th=i*Math.PI/5-Math.PI/2, rr=i%2?3.2:7;
+      i?g.lineTo(X(1.08)+rr*Math.cos(th),Y(0.95)+rr*Math.sin(th))
+       :g.moveTo(X(1.08)+rr*Math.cos(th),Y(0.95)+rr*Math.sin(th));}
+    g.closePath();g.fill();
+    g.fillStyle=V[cur].col;g.font='bold 10px system-ui';g.textAlign='left';
+    g.fillText(V[cur].n+' — '+(V[cur].bs>=200?'all 200':V[cur].bs)+' example'+(V[cur].bs===1?'':'s')+' per step',34,26);
+    /* right: cost curves */
+    const bx=w*0.56, BW=w-bx-22;
+    const XB=(i,n)=>bx+(i/(n-1))*BW, YB=v=>h-38-((v-0.14)/0.70)*(h-70);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(bx,h-38);g.lineTo(bx+BW,h-38);g.stroke();
+    g.beginPath();g.moveTo(bx,16);g.lineTo(bx,h-38);g.stroke();
+    RUNS.forEach((R,i)=>{
+      const on=i===cur;
+      g.strokeStyle=V[i].col;g.lineWidth=on?1.8:1;g.globalAlpha=on?1:0.24;
+      g.beginPath();
+      R.hist.forEach((v,k)=>{const x=XB(k,R.hist.length), y=YB(Math.min(v,0.84));
+        k?g.lineTo(x,y):g.moveTo(x,y);});
+      g.stroke();g.globalAlpha=1;});
+    g.fillStyle=INK;g.font='bold 9.6px system-ui';
+    g.fillText('cost against progress through the run',bx+4,26);
+    g.fillStyle=DIM;g.font='italic 8.4px system-ui';g.textAlign='center';
+    g.fillText('batch is smooth · SGD gets down sooner but never stops moving',bx+BW/2,h-8);
+    g.textAlign='left';
+    V.forEach((v,i)=>{
+      g.fillStyle=i===cur?v.col:DIM;g.font=(i===cur?'bold ':'')+'8.4px system-ui';
+      g.fillText('— '+v.n,bx+BW-96,40+i*13);});
+  });
+  render();
+});
+
+/* ===== 9. exam checklist ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('exam',{w:640,h:170});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 12px system-ui';
+    g.fillText('M5 in one picture',w/2,20);
+    const B=[['the rule','θⱼ := θⱼ − α ∂J/∂θⱼ\nsubtracting the slope\ngoes downhill either way',TEAL],
+             ['the gradient','(1/n) Σ (h−y)·xⱼ\naverage error,\nweighted by xⱼ',GRN],
+             ['the stride','α too small: crawls\nα too large: diverges\nplot J per iteration',AMB],
+             ['the batch','all · a group · one\naccuracy per step vs\nnumber of steps',VIO]];
+    B.forEach((b,i)=>{
+      const bw=(w-50)/4-8, x=25+i*((w-50)/4);
+      g.strokeStyle=b[2];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(x,34,bw,98,7);g.stroke();
+      g.fillStyle=b[2];g.font='bold 10px ui-monospace';g.fillText(b[0],x+bw/2,54);
+      g.fillStyle=DIM;g.font='8.2px system-ui';
+      b[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,72+k*11));
+    });
+    g.fillStyle=DIM;g.font='italic 9.2px system-ui';
+    g.fillText('feel the slope · take a step · repeat. everything else is detail.',w/2,h-10);
+  });
+  let s='FORMULAS TO WRITE FROM MEMORY:\n\n';
+  s+='  θⱼ := θⱼ − α · ∂J/∂θⱼ          (update all θ SIMULTANEOUSLY)\n\n';
+  s+='  ∂J/∂θ₀ = (1/n) Σ ( h(xᵢ) − yᵢ )\n';
+  s+='  ∂J/∂θ₁ = (1/n) Σ ( h(xᵢ) − yᵢ ) xᵢ\n';
+  s+='  ∂J/∂θⱼ = (1/n) Σ ( h(xᵢ) − yᵢ ) xᵢⱼ      (general)\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='NUMBERS FROM THE WORKED ITERATION:\n\n';
+  s+='  three patients: (35, 80, 1.81) (25, 80, 1.22) (30, 100, 1.71)\n';
+  s+='  start w = (5, −0.03, −0.03),  α = 0.02\n\n';
+  s+='    predictions   1.55, 1.85, 1.10\n';
+  s+='    errors        −0.26, +0.63, −0.61\n';
+  s+='    Sum A         −0.24\n';
+  s+='    Sum B         −11.65\n';
+  s+='    Sum C         −31.40\n';
+  s+='    α/n           0.006667\n';
+  s+='    new weights   5.0016,  0.0477,  0.1793\n\n';
+  s+='  On the bowl J = ½θ² the update is θ(1−α), so it converges\n';
+  s+='  for 0 < α < 2 and diverges above 2.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='THE FIVE ANSWERS THAT RELIABLY LOSE MARKS:\n\n';
+  s+='  >>> "If α is too large the run is slow." NO — it DIVERGES.\n';
+  s+='      Slow is the too-SMALL failure. Say "diverges".\n\n';
+  s+='  >>> Updating parameters one at a time. Every partial\n';
+  s+='      derivative must be evaluated at the SAME point. Using a\n';
+  s+='      partly-updated θ computes the slope at a point you are\n';
+  s+='      not standing on.\n\n';
+  s+='  >>> Writing the error as y − ŷ and then still subtracting.\n';
+  s+='      Pick ŷ − y and subtract, or y − ŷ and add. Mixing the\n';
+  s+='      two sends the weights uphill.\n\n';
+  s+='  >>> "Scaling makes the model more accurate." NO — it does\n';
+  s+='      not change WHICH θ is best. It changes how hard that θ\n';
+  s+='      is to FIND. An optimisation issue, not a modelling one.\n\n';
+  s+='  >>> Defining the variants by anything other than how many\n';
+  s+='      examples go into one update. All n · a group · one.\n';
+  s+='      Then give the consequence: smooth and expensive versus\n';
+  s+='      noisy and cheap.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='LIKELY QUESTIONS, AND HOW TO LAY THEM OUT:\n\n';
+  s+='  "Perform one iteration of gradient descent on this data."\n';
+  s+='    Table it: predictions, then errors, then one sum per\n';
+  s+='    weight, then the updates. Show α/n explicitly. Marks go\n';
+  s+='    to the layout as much as the answer.\n\n';
+  s+='  "Why is scaling needed for GD but not the normal equation?"\n';
+  s+='    The derivative for θⱼ is weighted by xⱼ, so features on\n';
+  s+='    wildly different scales give derivatives on wildly\n';
+  s+='    different scales and no single α suits them. The normal\n';
+  s+='    equation solves for θ directly and never takes a step.\n\n';
+  s+='  "Distinguish batch, mini-batch and stochastic GD."\n';
+  s+='    Quote the definitions by examples-per-update, then the\n';
+  s+='    consequence for smoothness and cost.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='ONE LINE TO CARRY FORWARD:\n\n';
+  s+='  You can always walk downhill, even in the dark. That is why\n';
+  s+='  this method, and not the elegant closed form of M4, is the\n';
+  s+='  one that still works in M8, in M22, and in every neural\n';
+  s+='  network you will ever train.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

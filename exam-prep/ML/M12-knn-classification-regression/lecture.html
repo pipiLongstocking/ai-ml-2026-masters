@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M12 — Instance-Based Learning: kNN for Classification and Regression</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML · M12<small>k-Nearest Neighbours</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-lazy">1 · Lazy and eager</a>
+  <a href="#s-alg">2 · The algorithm</a>
+  <a href="#s-reg">3 · Predicting numbers</a>
+  <a href="#s-k">4 · Choosing k</a>
+  <a href="#s-ex1">5 · How far to look</a>
+  <a href="#s-wt">6 · Distance weighting</a>
+  <a href="#s-ex2">7 · When weighting changes the answer</a>
+  <a href="#s-cost">8 · What it costs</a>
+  </nav>
+</aside>
+
+
+<section id="s-lazy">
+<h2>1 &middot; Lazy and eager</h2>
+
+<p>Every algorithm so far has worked the same way. You hand it training data,
+it chews on that data once, and it hands back a <b>model</b> &mdash; a line, a
+set of weights, a tree. From that moment the training data is finished with.
+You could delete it.</p>
+
+<p>This unit's algorithm refuses to do that.</p>
+
+<div class="callout intuition">
+<p>Think about identifying a bird you have never seen before.</p>
+<p>One approach is to learn the rules: waterfowl have webbed feet, raptors have
+hooked beaks. You study hard once, distil the rules, and carry the rules
+around. That is <b>eager learning</b>.</p>
+<p>The other is to carry a field guide. You learn nothing in advance. When you
+see the bird you flip through, find the pictures that look most like it, and go
+with what most of them say. That is <b>lazy learning</b>.</p>
+<p>The field guide is not a worse method. It is a different trade.</p>
+</div>
+
+<p><b>Instance-based learning</b> keeps the training examples themselves and
+compares each query against them directly. Its best-known member is
+<b>k-nearest neighbours</b>. Because it defers everything until a query
+arrives, it is a <b>lazy learner</b>; everything from M4 to M11 is
+<b>eager</b>.</p>
+
+<div class="demo" id="d-lazy"></div>
+
+<div class="callout watchout">
+<p>&ldquo;Training is instant&rdquo; is the most over-sold fact about kNN. It
+is true and it is almost never what matters.</p>
+<p>What matters is where the cost <em>went</em>. A tree you trained once answers
+a million queries for the price of a million short walks down its branches. kNN
+answers a million queries by scanning the entire training set a million times.</p>
+<p>kNN moves cost from a moment when you have time to spare &mdash; offline
+training &mdash; to a moment when you usually do not. That is the trade, and it
+is a bad one as often as a good one.</p>
+</div>
+
+<p>There is a second consequence, and it is the more interesting one. An eager
+learner commits to a model before seeing any query, so it must pick <em>one</em>
+shape that works tolerably everywhere. A lazy learner never commits. It can
+behave one way in a dense region and completely differently in a sparse one,
+because it builds its answer fresh each time from whatever happens to be
+nearby.</p>
+</section>
+
+<section id="s-alg">
+<h2>2 &middot; The algorithm</h2>
+
+<p>Here it is in full. There is genuinely no more to it.</p>
+
+<ol>
+<li><b>Training.</b> Store every example. That is the whole of training.</li>
+<li><b>A query arrives.</b> Compute its distance to every stored example.</li>
+<li><b>Keep the k closest.</b></li>
+<li><b>Combine their answers</b> &mdash; majority vote for a class, mean for a
+number.</li>
+</ol>
+
+<p>Formally, for classification, where \(\delta(a,b)=1\) when \(a=b\) and
+\(0\) otherwise:</p>
+
+<p>\[ \hat{f}(x_q) = \operatorname*{arg\,max}_{v \in V}
+   \sum_{i=1}^{k}\delta\!\left(v, f(x_i)\right) \]</p>
+
+<p>That notation makes a tally look harder than it is. For each candidate class
+\(v\), the sum counts how many neighbours carry it; \(\operatorname{arg\,max}\)
+picks the biggest count. It is counting, written longhand.</p>
+
+<div class="demo" id="d-knn"></div>
+
+<div class="callout everyday">
+<p>&ldquo;If it walks like a duck and quacks like a duck, it is probably a
+duck&rdquo; is the entire algorithm, and the deck says so.</p>
+<p>What makes kNN worth studying is not the idea &mdash; the idea is obvious
+&mdash; but what the obvious idea implies. It has no parameters to fit, yet it
+can represent decision boundaries of arbitrary complexity. And its two
+apparently innocent free choices, <b>k</b> and the <b>distance function</b>,
+turn out to carry all of the modelling.</p>
+</div>
+
+<div class="callout watchout">
+<p><b>kNN is not &ldquo;non-parametric&rdquo; in the sense of &ldquo;no
+assumptions&rdquo;.</b> The phrase means its complexity grows with the data
+rather than being fixed in advance &mdash; not that it is assumption-free.</p>
+<p>It assumes nearness in <em>your</em> chosen distance means similarity in the
+target. It assumes every attribute deserves the weight your distance gives it.
+It assumes the data is dense enough around the query that the nearest points
+are genuinely similar. M13 is largely about how spectacularly those can
+fail.</p>
+</div>
+</section>
+
+<section id="s-reg">
+<h2>3 &middot; Predicting numbers</h2>
+
+<p>The same algorithm predicts numbers. Instead of voting, the neighbours
+average:</p>
+
+<p>\[ \hat{f}(x_q) = \frac{1}{k}\sum_{i=1}^{k} f(x_i) \]</p>
+
+<p>The deck's example is house prices: find the \(k\) houses closest in size and
+average what they sold for.</p>
+
+<div class="demo" id="d-reg"></div>
+
+<p>Two things in that demo matter more than the formula.</p>
+
+<p><b>The prediction is a step function.</b> This surprises people. kNN
+regression does not give a smooth curve &mdash; it gives a staircase, because
+nothing changes until the <em>set</em> of neighbours changes, and then
+everything changes at once. If you need smoothness, plain kNN will not give it
+to you; that is M14.</p>
+
+<p><b>k is the bias&ndash;variance dial again.</b> At \(k=1\) the model has very
+low bias and very high variance. At large \(k\), high bias and low variance.
+This is exactly M6's trade-off appearing in a completely different algorithm
+&mdash; a good sign you understood M6 rather than memorised it.</p>
+
+<div class="callout watchout">
+<p>The deck also offers the <b>median</b> of the k neighbours instead of the
+mean, and it is easy to skim past. It matters: the median is robust to an
+outlier among the neighbours, the mean is not.</p>
+<p>If one of three neighbours is a data-entry error at &pound;4,600k instead of
+&pound;460k, the mean is wrecked and the median is untouched.</p>
+</div>
+</section>
+
+<section id="s-k">
+<h2>4 &middot; Choosing k</h2>
+
+<p>k is kNN's one real hyperparameter, and the algorithm gives you no help
+choosing it. The deck offers two aids: the rule of thumb \(k=\sqrt{N}\), and
+the <b>elbow method</b> &mdash; plot the error against k and take the value
+past which it stops improving.</p>
+
+<div class="demo" id="d-k"></div>
+
+<div class="callout watchout">
+<p><b>The deck's own elbow slide needs correcting.</b> It says that as k
+approaches the total number of instances, &ldquo;the error function drops down
+to zero&rdquo;. Read literally that is <em>backwards</em> &mdash; as k grows
+towards N every query gets the global majority and the error gets
+<em>worse</em>.</p>
+<p>What it means is the other end: at \(k=1\) the <b>training</b> error is zero,
+because every training point is its own nearest neighbour. Same trap as a tree
+grown to purity (M11) &mdash; zero training error restates the algorithm, it is
+not evidence about it.</p>
+<p>So plot the elbow on <b>validation</b> error. On training error the curve
+rises monotonically from zero and tells you to pick \(k=1\) every time.</p>
+</div>
+
+<p>Two practical points the slides skip. <b>Use an odd k for two classes</b>,
+or an even k can tie. And <b>k interacts with class imbalance</b> &mdash; if
+95% of your data is one class, a large k predicts it almost everywhere, which
+is the M9 problem arriving by another route.</p>
+</section>
+
+<section id="s-ex1">
+<h2>5 &middot; How far to look</h2>
+
+<p>The deck's Problem Type 1. Eight labelled points; what class does \((1,1)\)
+get, and does the answer depend on k?</p>
+
+<div class="demo" id="d-ex1"></div>
+
+<div class="callout keytake">
+<p>The numbers to carry: <b>3&ndash;0 at k = 3</b>, <b>3&ndash;2 at k = 5</b>,
+<b>3&ndash;4 at k = 7</b>. The verdict flips.</p>
+<p>And the reason is not subtle. Three Positives sit together at distance
+exactly 1, so small k is unanimous. Four of the eight points are Negative and
+they all sit in the middle distances, so a large enough k is <em>guaranteed</em>
+to find them.</p>
+<p>A query whose verdict depends on k is a query near a boundary. That is a
+reason to report the instability, not to pick the k that gives the answer you
+wanted.</p>
+</div>
+</section>
+
+<section id="s-wt">
+<h2>6 &middot; Distance weighting</h2>
+
+<p>Here is the obvious complaint about everything above. Among the 7 nearest
+neighbours one sits at distance 1 and another at distance 2, and the algorithm
+counts them equally. Why should it?</p>
+
+<p>It should not. Weight each vote by how close it is:</p>
+
+<p>\[ \hat{f}(x_q) = \frac{\sum_{i=1}^{k} w_i f(x_i)}{\sum_{i=1}^{k} w_i} \]</p>
+
+<p>Note the denominator. The weights do not sum to 1 by themselves, so you must
+divide by their total &mdash; otherwise the prediction's scale drifts with how
+far away the neighbours happen to be.</p>
+
+<div class="demo" id="d-kernel"></div>
+
+<div class="callout watchout">
+<p><b>The \(d_0\) in the second kernel is not decoration.</b> Plain \(1/d^2\)
+divides by zero when the query coincides exactly with a training point &mdash;
+which happens more than you would expect: duplicate rows, a query that is also
+in the training set, discretised features that collide.</p>
+<p>Implementations either add the \(d_0\) term, or special-case it: if any
+neighbour is at distance 0, return its value and ignore the rest. An exam
+question that puts the query exactly on a training point is testing whether you
+noticed.</p>
+</div>
+
+<div class="callout intuition">
+<p>Weighting changes what <b>k</b> means.</p>
+<p>With an unweighted vote, k is a hard cut-off: the 7th neighbour counts fully
+and the 8th not at all, however similar their distances. That is a strange
+discontinuity in a method whose whole premise is that nearness matters
+smoothly.</p>
+<p>With a kernel, the cut-off softens. Push it far enough &mdash; let k be
+<em>all</em> the points and let the kernel do the selecting &mdash; and every
+point votes, quietly. The next demo does exactly that, and M14 builds locally
+weighted regression on the same idea.</p>
+</div>
+</section>
+
+<section id="s-ex2">
+<h2>7 &middot; When weighting changes the answer</h2>
+
+<p>The deck's Problem Type 2, and the best example in the lecture &mdash;
+because the two answers <em>disagree</em>.</p>
+
+<div class="demo" id="d-weight"></div>
+
+<p>Both of the deck's worked examples needed a distance over mixed attribute
+types, and the deck quietly uses a <em>different</em> one in each. That is
+worth seeing directly.</p>
+
+<div class="demo" id="d-dist"></div>
+
+<div class="callout watchout">
+<p>The lesson is not that the deck is careless. It is that <b>the distance
+function is a modelling choice that you make, and it changes the answer</b>.</p>
+<p>Nothing in kNN chooses it for you. There is no default, no &ldquo;standard&rdquo;
+mixed-type distance, and no way to tell from the algorithm which of two
+reasonable choices is right. That is why M13 is a whole unit on distance.</p>
+</div>
+</section>
+
+<section id="s-cost">
+<h2>8 &middot; What it costs</h2>
+
+<p><b>Query time.</b> One query means \(N\) distances over \(p\) attributes,
+then a selection: \(O(Np)\), where every other model you have met is \(O(p)\)
+or better. The remedies are spatial structures (<b>kd-trees</b>) or throwing
+away redundant points (<b>condensing</b>).</p>
+
+<div class="demo" id="d-cost"></div>
+
+<div class="callout watchout">
+<p>kd-trees are often presented as <em>the</em> answer. They are not, past a
+handful of dimensions.</p>
+<p>A kd-tree gives roughly \(O(\log N)\) lookups in 2 or 3 dimensions. By around
+15 or 20 it degrades to scanning nearly everything &mdash; the same curse of
+dimensionality M13 describes, arriving in the data structure instead of the
+distances. High-dimensional work uses <em>approximate</em> nearest-neighbour
+methods instead, giving up the guarantee in exchange for speed.</p>
+</div>
+
+<p><b>Storage.</b> You keep every training row, forever. A tree trained on a
+million rows might be kilobytes; kNN on a million rows is a million rows.</p>
+
+<div class="callout keytake">
+<p><b>The seven things to drill.</b></p>
+<p><b>1.</b> Lazy vs eager, and where the cost goes in each.</p>
+<p><b>2.</b> The algorithm: store, measure, keep k, vote or average.</p>
+<p><b>3.</b> k is the smoothing dial and it is bias&ndash;variance in different
+clothes.</p>
+<p><b>4.</b> \(k=\sqrt{N}\) and the elbow &mdash; on <b>validation</b> error.</p>
+<p><b>5.</b> Weighting: \(w_i = 1/d^2\), with the weight sum in the denominator
+for regression.</p>
+<p><b>6.</b> Problem Type 1: 3&ndash;0, 3&ndash;2, 3&ndash;4. The verdict
+flips.</p>
+<p><b>7.</b> Problem Type 2: unweighted L2 (3 to 2), weighted L1
+(2.0597 to 1.5943). The verdict reverses, because \(C_3\) at distance 2.2019
+carries a weight of only 0.2063.</p>
+</div>
+
+<div class="callout intuition">
+<p><b>What is still missing.</b></p>
+<p>Every number here rests on a distance, and we have computed distances as
+though that were obvious. It is not. What is the distance between
+&ldquo;Doctor&rdquo; and &ldquo;Carpenter&rdquo;? Between a salary and a
+house? Between two customers who agree on four attributes out of a hundred?</p>
+<p>Worse: the deck's own two examples answer that differently and get different
+nearest neighbours. That is <b>M13</b> &mdash; along with the reason kNN
+quietly stops working once you have more than a few dozen attributes.</p>
+<p>Then <b>M14</b> pushes weighting to its conclusion: if a kernel can decide
+how loudly each point votes, why stop at voting? Let it weight a whole
+regression, fitted fresh for every query.</p>
+</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {id:"s-lazy", t:"Lazy and eager",
+  s:"Eager learners pay once, up front, and keep a small model. Lazy learners pay nothing up front and everything per query."},
+ {id:"s-alg",  t:"The algorithm",
+  s:"Store everything. Measure every distance. Keep the k nearest. Vote. There is genuinely no more to it."},
+ {id:"s-reg",  t:"Predicting numbers",
+  s:"Average the neighbours instead of voting. The prediction is a STAIRCASE \u2014 it moves only when the neighbour set changes."},
+ {id:"s-k",    t:"Choosing k",
+  s:"k is the smoothing dial, and it is bias-variance in different clothes. Plot the elbow on VALIDATION error, never training."},
+ {id:"s-ex1",  t:"How far to look",
+  s:"3-0 at k=3, 3-2 at k=5, 3-4 at k=7. The verdict flips, because the Negatives all sit in the middle distances."},
+ {id:"s-wt",   t:"Distance weighting",
+  s:"Why should a neighbour at distance 2 count as loudly as one at distance 1? Weight the vote by 1/d\u00b2."},
+ {id:"s-ex2",  t:"The reversal",
+  s:"Unweighted says L2 on a headcount of 3 to 2. Weighted says L1, 2.0597 to 1.5943. Both are the same five neighbours."},
+ {id:"s-cost", t:"What it costs",
+  s:"O(Np) per query, every row stored forever, and an answer that depends entirely on a distance function you chose."},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){if(typeof v!=='number'||!isFinite(v))return '\u2014';
+  const x=Math.round(v*Math.pow(10,n))/Math.pow(10,n);
+  return (Object.is(x,-0)?0:x).toFixed(n);}
+function pad(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function com(v){return (''+v).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff';
+
+/* ---- Problem Type 1: eight points, query at (1,1) ---- */
+const PTS=[['X1',-1,1,0],['X2',0,1,1],['X3',0,2,0],['X4',1,-1,0],
+           ['X5',1,0,1],['X6',1,2,1],['X7',2,2,0],['X8',2,3,1]];
+const QX=1, QY=1;
+function ranked(){
+  return PTS.map(p=>({n:p[0],x:p[1],y:p[2],c:p[3],
+                      d:Math.hypot(p[1]-QX,p[2]-QY)}))
+            .sort((a,b)=>a.d-b.d||(a.n<b.n?-1:1));
+}
+function tally(k,weighted){
+  const nb=ranked().slice(0,k); let p=0,n=0;
+  for(const q of nb){const w=weighted?(q.d?1/(q.d*q.d):1e9):1;
+    if(q.c)p+=w; else n+=w;}
+  return {p,n,win:p>n?1:(n>p?0:-1),nb,edge:nb[nb.length-1].d};
+}
+
+/* ---- Problem Type 2: five customers, mixed attribute types ---- */
+const CUST={C0:[60000,'Doctor','Hindi',0,'L1'],
+            C1:[70000,'Doctor','Bengali',0,'L2'],
+            C2:[60000,'Carpenter','Hindi',2,'L2'],
+            C3:[80000,'Doctor','Bhojpuri',3,'L2'],
+            C5:[80000,'DataSci','Hindi',1,'L1']};
+const QC=[50000,'DataSci','Hindi',1];
+const nz=v=>(v-50000)/30000;
+function deckD(k){           /* slide 31: Euclidean numerics + averaged categoricals */
+  const r=CUST[k];
+  const num=Math.hypot(nz(r[0])-nz(QC[0]), r[3]/3-QC[3]/3);
+  const cat=((r[1]!==QC[1])+(r[2]!==QC[2]))/2;
+  return {num,cat,tot:num+cat};
+}
+function gowerD(k){          /* slide 21: sum the per-attribute distances, /4 */
+  const r=CUST[k];
+  return (Math.abs(nz(r[0])-nz(QC[0]))+Math.abs(r[3]/3-QC[3]/3)
+          +(r[1]!==QC[1])+(r[2]!==QC[2]))/4;
+}
+function custVote(dfn,weighted){
+  const t={L1:0,L2:0};
+  for(const k in CUST){const d=dfn(k);
+    t[CUST[k][4]]+= weighted ? 1/(d*d) : 1;}
+  return {t, win: t.L1>t.L2?'L1':'L2'};
+}
+
+/* ---- a noisy 1-D regression set, for the kNN-regression demo ---- */
+const RX=[], RY=[];
+(function(){
+  let s=20250611;
+  const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff; return s/0x7fffffff;};
+  const xs=[]; for(let i=0;i<26;i++) xs.push(rnd()*10);
+  xs.sort((a,b)=>a-b);
+  for(const x of xs){
+    RX.push(x);
+    const g=(rnd()+rnd()+rnd()+rnd()-2)*0.52;    /* ~normal */
+    RY.push(2.0+1.4*Math.sin(x*0.9)+0.16*x+g);
+  }
+})();
+function knnReg(q,k){
+  const idx=RX.map((x,i)=>[Math.abs(x-q),i]).sort((a,b)=>a[0]-b[0]);
+  let s=0; for(let i=0;i<k;i++) s+=RY[idx[i][1]];
+  return s/k;
+}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-lazy');if(!host)return;
+  const c=cv('lazy',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getN=makeSlider(host,{id:'lz-n',label:'training rows N',
+    min:100,max:200000,step:100,value:50000},()=>{if(api)api.redraw();});
+  const getQ=makeSlider(host,{id:'lz-q',label:'queries to answer',
+    min:1,max:200000,step:100,value:50000},()=>{if(api)api.redraw();});
+  const P=12;                       /* attributes */
+  function costs(){
+    const N=getN(), Q=getQ();
+    /* eager: one O(N p) fit, then O(p) a query.  lazy: O(N p) EVERY query. */
+    return {N,Q, eagerFit:N*P, eagerQ:Q*P, lazyFit:N, lazyQ:Q*N*P};
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const C=costs();
+    const eT=C.eagerFit+C.eagerQ, lT=C.lazyFit+C.lazyQ;
+    const mx=Math.max(eT,lT);
+    g.clearRect(0,0,w,h);
+    const bx=150, bw=w-210;
+    [['EAGER',C.eagerFit,C.eagerQ,eT,56],
+     ['LAZY', C.lazyFit, C.lazyQ, lT,128]].forEach(q=>{
+      g.textAlign='left';
+      g.fillStyle=q[0]==='EAGER'?BLU:AMB;g.font='bold 10px system-ui';
+      g.fillText(q[0],22,q[4]+4);
+      g.fillStyle='#16203a';g.fillRect(bx,q[4]-11,bw,22);
+      const f1=bw*q[1]/mx, f2=bw*q[2]/mx;
+      g.fillStyle=VIO;g.globalAlpha=0.8;g.fillRect(bx,q[4]-11,f1,22);
+      g.fillStyle=q[0]==='EAGER'?BLU:AMB;g.fillRect(bx+f1,q[4]-11,f2,22);
+      g.globalAlpha=1;
+      g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(bx,q[4]-11,bw,22);
+      g.fillStyle=DIM;g.font='7.6px system-ui';
+      g.fillText('training',22,q[4]+16);
+      g.fillStyle=INK;g.font='bold 9.4px system-ui';g.textAlign='right';
+      g.fillText(com(Math.round(q[3])),w-12,q[4]+4);
+      g.textAlign='left';
+    });
+    g.fillStyle=VIO;g.font='7.8px system-ui';
+    g.fillText('\u25a0 training',bx,28); 
+    g.fillStyle=DIM;g.fillText('\u25a0 answering the queries',bx+72,28);
+    g.textAlign='center';
+    const r=lT/eT;
+    g.fillStyle=r>1?PINK:GRN;g.font='bold 11px system-ui';
+    g.fillText(r>1 ? 'lazy costs '+f(r,1)+'\u00d7 as much work overall'
+                   : 'lazy costs '+f(1/r,1)+'\u00d7 LESS work overall', w/2, 176);
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('both bars are total operations, at '+P+' attributes a row',w/2,194);
+    g.fillStyle=DIM;g.font='8.2px system-ui';
+    g.fillText('lazy only wins while you answer barely any queries at all \u2014 '
+               +'past one or two, eager is ahead for good',w/2,216);
+  });
+  function render(){
+    const C=costs();
+    const eT=C.eagerFit+C.eagerQ, lT=C.lazyFit+C.lazyQ;
+    let s='WHERE THE WORK GOES\n\n';
+    s+='  '+com(C.N)+' training rows, '+com(C.Q)+' queries, 12 attributes\n\n';
+    s+='  EAGER (a tree, a fitted line)\n';
+    s+='    training   '+rpad(com(C.eagerFit),14)+'  one pass to fit\n';
+    s+='    queries    '+rpad(com(C.eagerQ),14)+'  O(p) each, the data is gone\n';
+    s+='    TOTAL      '+rpad(com(eT),14)+'\n\n';
+    s+='  LAZY (kNN)\n';
+    s+='    training   '+rpad(com(C.lazyFit),14)+'  just copy the rows in\n';
+    s+='    queries    '+rpad(com(C.lazyQ),14)+'  O(Np) each, every time\n';
+    s+='    TOTAL      '+rpad(com(lT),14)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(C.Q<=2){
+      s+='  At one or two queries, kNN genuinely wins. You skipped the\n';
+      s+='  fitting entirely and you only pay the scan a couple of times.\n';
+      s+='  This is the case the "training is instant" claim is thinking\n';
+      s+='  of, and it is rare.\n\n';
+    }
+    s+='  Drag the QUERIES slider up and watch the lazy bar run away.\n\n';
+    s+='  The point is not that kNN is slow. It is that "training is\n';
+    s+='  instant" is a claim about ONE MOMENT, not about total cost.\n';
+    s+='  The work did not disappear \u2014 it moved to the moment you\n';
+    s+='  have the least time for it, which is answering a live query.\n\n';
+    s+='  An eager learner pays '+com(C.eagerFit)+' once and then '+(12)+' per\n';
+    s+='  query forever. kNN pays '+com(C.N*12)+' per query, every query,\n';
+    s+='  for the life of the system.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-knn');if(!host)return;
+  const c=cv('knn',{w:640,h:330});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getK=makeSlider(host,{id:'kn-k',label:'k \u2014 how many neighbours vote',
+    min:1,max:8,step:1,value:3},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const k=getK(), T=tally(k,false), R=ranked();
+    g.clearRect(0,0,w,h);
+    const cx=250, cy=165, S=48;
+    const X=x=>cx+x*S, Y=y=>cy-y*S;
+    /* grid */
+    g.strokeStyle='#18233c';g.lineWidth=0.8;
+    for(let i=-3;i<=4;i++){
+      g.beginPath();g.moveTo(X(i),Y(-2.4));g.lineTo(X(i),Y(3.6));g.stroke();
+      g.beginPath();g.moveTo(X(-3.2),Y(i));g.lineTo(X(4),Y(i));g.stroke();}
+    /* the ring */
+    g.strokeStyle=AMB;g.lineWidth=2.4;g.setLineDash([6,4]);
+    g.beginPath();g.arc(X(QX),Y(QY),(T.edge+0.08)*S,0,7);g.stroke();
+    g.setLineDash([]);
+    /* the points */
+    const inSet=new Set(T.nb.map(q=>q.n));
+    R.forEach(q=>{
+      const on=inSet.has(q.n);
+      g.globalAlpha=on?1:0.26;
+      g.fillStyle=q.c?GRN:PINK;
+      g.beginPath();g.arc(X(q.x),Y(q.y),13,0,7);g.fill();
+      g.strokeStyle='#0b1020';g.lineWidth=1.4;g.stroke();
+      g.fillStyle='#0b1020';g.font='bold 13px system-ui';
+      g.textAlign='center';g.textBaseline='middle';
+      g.fillText(q.c?'+':'\u2212',X(q.x),Y(q.y)+0.5);
+      g.textBaseline='alphabetic';
+      g.fillStyle=on?INK:DIM;g.font=on?'bold 8px system-ui':'8px system-ui';
+      g.fillText(q.n,X(q.x),Y(q.y)-19);
+      g.globalAlpha=1;
+    });
+    /* the query star */
+    g.fillStyle=AMB;g.beginPath();
+    for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5, r=i%2?5:11;
+      const px=X(QX)+r*Math.cos(a), py=Y(QY)+r*Math.sin(a);
+      i?g.lineTo(px,py):g.moveTo(px,py);}
+    g.closePath();g.fill();
+    g.strokeStyle='#0b1020';g.lineWidth=1.2;g.stroke();
+    /* the tally panel */
+    g.textAlign='left';
+    g.fillStyle=INK;g.font='bold 10px system-ui';
+    g.fillText('the '+k+' nearest',470,36);
+    T.nb.forEach((q,i)=>{
+      const y=56+i*22;
+      g.fillStyle=q.c?GRN:PINK;
+      g.beginPath();g.arc(480,y-3,7,0,7);g.fill();
+      g.fillStyle='#0b1020';g.font='bold 9px system-ui';g.textAlign='center';
+      g.fillText(q.c?'+':'\u2212',480,y);
+      g.textAlign='left';
+      g.fillStyle=INK;g.font='9px system-ui';
+      g.fillText(q.n,494,y);
+      g.fillStyle=DIM;g.font='8.4px system-ui';
+      g.fillText(f(q.d,4),518,y);
+    });
+    g.textAlign='center';
+    const vc=T.win===1?GRN:(T.win===0?PINK:AMB);
+    g.fillStyle=vc;g.font='bold 13px system-ui';
+    g.fillText(T.win===1?'POSITIVE':(T.win===0?'NEGATIVE':'TIE'),250,312);
+    g.fillStyle=DIM;g.font='9px system-ui';
+    g.fillText(T.p+' positive  vs  '+T.n+' negative',250,295);
+  });
+  function render(){
+    const k=getK(), T=tally(k,false);
+    let s='k-NEAREST NEIGHBOURS, STEP BY STEP\n\n';
+    s+='  query (1, 1)    k = '+k+'\n\n';
+    s+='  rank  point   distance   class\n';
+    ranked().forEach((q,i)=>{
+      s+='   '+(i<k?'>':' ')+rpad(i+1,3)+'   '+pad(q.n,7)+' '+f(q.d,4)+
+         '     '+(q.c?'Pos':'Neg')+(i<k?'   <- voting':'')+'\n';});
+    s+='\n  tally: '+T.p+' Pos, '+T.n+' Neg   ->   '+
+       (T.win===1?'POSITIVE':(T.win===0?'NEGATIVE':'TIE \u2014 no rule decides this'))+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(k%2===0){
+      s+='  *** k IS EVEN ***\n\n';
+      s+='  With two classes an even k can tie, and nothing in the\n';
+      s+='  algorithm tells you what to do when it does. Implementations\n';
+      s+='  fall back on "take the nearest neighbour\u2019s class", which\n';
+      s+='  quietly turns your '+k+'-NN into a 1-NN on exactly the cases\n';
+      s+='  that were hardest.\n\n';
+      s+='  Use an odd k for two classes.\n\n';
+    }
+    if(k===6){
+      s+='  Also notice WHICH six you got. X1 and X4 are both at exactly\n';
+      s+='  2.0000, and k = 6 needs one of them but not the other. The\n';
+      s+='  tie was broken by name here; a real implementation breaks it\n';
+      s+='  by whichever row came first in the file.\n\n';
+      s+='  So kNN\u2019s answer can depend on how your data was SORTED.\n\n';
+    }
+    s+='  WHAT TO NOTICE AS YOU DRAG k.\n\n';
+    s+='  The three nearest points are all Positive and they sit\n';
+    s+='  together at distance exactly 1.0000, so k = 1, 2 and 3 are\n';
+    s+='  unanimous.\n\n';
+    s+='  Four of the eight points are Negative, and they all sit in\n';
+    s+='  the middle distances \u2014 1.4142 and 2.0000. So a large\n';
+    s+='  enough k is GUARANTEED to find them, and at k = 7 they win.\n\n';
+    s+='  Nothing subtle is happening. k decides how far you look, and\n';
+    s+='  how far you look decides what you find.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-reg');if(!host)return;
+  const c=cv('reg',{w:640,h:270});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getK=makeSlider(host,{id:'rg-k',label:'k \u2014 neighbours averaged',
+    min:1,max:21,step:1,value:3},()=>{if(api)api.redraw();});
+  const getQ=makeSlider(host,{id:'rg-q',label:'where to predict',
+    min:0,max:10,step:0.05,value:5.2},()=>{if(api)api.redraw();});
+  const truth=x=>2.0+1.4*Math.sin(x*0.9)+0.16*x;
+  api=setupCanvas(c,(g,w,h)=>{
+    const k=getK(), q=getQ();
+    g.clearRect(0,0,w,h);
+    const x0=46,x1=w-24,y0=18,y1=h-56;
+    const X=v=>x0+v/10*(x1-x0), Y=v=>y1-(v-0.3)/5.9*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    /* the truth */
+    g.beginPath();
+    for(let i=0;i<=300;i++){const x=i/30, px=X(x),py=Y(truth(x));
+      i?g.lineTo(px,py):g.moveTo(px,py);}
+    g.strokeStyle=DIM;g.lineWidth=1.2;g.setLineDash([5,4]);g.stroke();
+    g.setLineDash([]);
+    /* which rows are in the neighbourhood */
+    const idx=RX.map((x,i)=>[Math.abs(x-q),i]).sort((a,b)=>a[0]-b[0])
+               .slice(0,k).map(t=>t[1]);
+    const inSet=new Set(idx);
+    /* the kNN step function */
+    g.beginPath();
+    for(let i=0;i<=560;i++){const x=i/56, px=X(x),py=Y(knnReg(x,k));
+      i?g.lineTo(px,py):g.moveTo(px,py);}
+    g.strokeStyle=k<=2?PINK:(k>=13?BLU:GRN);g.lineWidth=2.2;g.stroke();
+    /* points */
+    RX.forEach((x,i)=>{
+      g.fillStyle=inSet.has(i)?AMB:DIM;
+      g.beginPath();g.arc(X(x),Y(RY[i]),inSet.has(i)?4.6:3,0,7);g.fill();});
+    /* the query */
+    const yh=knnReg(q,k);
+    g.strokeStyle=AMB;g.lineWidth=1.6;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(X(q),y0);g.lineTo(X(q),y1);g.stroke();g.setLineDash([]);
+    g.fillStyle=AMB;g.beginPath();g.arc(X(q),Y(yh),6,0,7);g.fill();
+    g.strokeStyle='#0b1020';g.lineWidth=1.3;g.stroke();
+    g.textAlign='center';g.fillStyle=AMB;g.font='bold 9.4px system-ui';
+    g.fillText('\u0177 = '+f(yh,3),X(q),Y(yh)-12);
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('x',(x0+x1)/2,y1+16);
+    g.fillStyle=k<=2?PINK:(k>=13?BLU:GRN);g.font='bold 9.6px system-ui';
+    g.fillText(k<=2?'chasing every point'
+              :(k>=13?'flattened towards the global mean':'the shape survives'),
+              (x0+x1)/2,y1+34);
+    g.fillStyle=DIM;g.font='8px system-ui';
+    g.fillText('dashed grey: the function the data came from   \u00b7   '
+               +'amber: the k rows being averaged',(x0+x1)/2,y1+50);
+  });
+  function render(){
+    const k=getK(), q=getQ();
+    const idx=RX.map((x,i)=>[Math.abs(x-q),i]).sort((a,b)=>a[0]-b[0]).slice(0,k);
+    let s='kNN REGRESSION: AVERAGE, DO NOT VOTE\n\n';
+    s+='  query x = '+f(q,2)+'   k = '+k+'\n\n';
+    s+='  the '+k+' nearest rows:\n';
+    let sum=0;
+    idx.slice(0,8).forEach(t=>{
+      sum+=RY[t[1]];
+      s+='    x = '+f(RX[t[1]],3)+'   y = '+f(RY[t[1]],3)+
+         '   |x - q| = '+f(t[0],3)+'\n';});
+    if(k>8) s+='    ... and '+(k-8)+' more\n';
+    s+='\n  prediction = mean of those '+k+' y values = '+f(knnReg(q,k),4)+'\n';
+    s+='  the truth here                            = '+
+       f(2.0+1.4*Math.sin(q*0.9)+0.16*q,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  TWO THINGS WORTH MORE THAN THE FORMULA.\n\n';
+    s+='  ONE. THE PREDICTION IS A STAIRCASE. Drag the query slider\n';
+    s+='  slowly and watch the amber dot: it holds perfectly still,\n';
+    s+='  then JUMPS. Nothing changes until the SET of k neighbours\n';
+    s+='  changes, and then everything changes at once.\n\n';
+    s+='  That surprises people who expect a smooth curve. kNN cannot\n';
+    s+='  give you one. If you need smoothness, you need the kernel to\n';
+    s+='  fade neighbours in and out instead of admitting them \u2014\n';
+    s+='  which is locally weighted regression, M14.\n\n';
+    s+='  TWO. k IS THE BIAS-VARIANCE DIAL FROM M6.\n\n';
+    if(k<=2){
+      s+='  At k = '+k+' the model can represent anything (low bias) and\n';
+      s+='  moves whenever any single point moves (high variance). The\n';
+      s+='  curve is tracing the NOISE, not the signal.\n';
+    } else if(k>=13){
+      s+='  At k = '+k+' the curve is pulled hard towards the global mean.\n';
+      s+='  Low variance \u2014 no single point can budge it \u2014 but it has\n';
+      s+='  flattened out real structure. That is high bias.\n';
+    } else {
+      s+='  At k = '+k+' the sine shape survives while most of the noise is\n';
+      s+='  averaged away. This is the useful middle, and nothing in\n';
+      s+='  the algorithm found it for you \u2014 you have to look.\n';
+    }
+    s+='\n  Notice this is EXACTLY the M6 trade-off, in an algorithm\n';
+    s+='  with no parameters and no cost function. That is a good sign\n';
+    s+='  you understood M6 rather than memorised it.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-k');if(!host)return;
+  const c=cv('kchoice',{w:640,h:260});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null;
+  /* a reproducible two-blob set */
+  const A=[],B=[];
+  (function(){let s=777;
+    const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+    const nrm=()=>(rnd()+rnd()+rnd()+rnd()-2)*0.92;
+    for(let i=0;i<40;i++){A.push([-1.1+nrm(),-0.5+nrm()]);
+                          B.push([ 1.15+nrm(), 0.65+nrm()]);}})();
+  const ALL=A.map(p=>[p,0]).concat(B.map(p=>[p,1]));
+  function predAt(x,y,k){
+    const d=ALL.map((r,i)=>[Math.hypot(r[0][0]-x,r[0][1]-y),i])
+               .sort((a,b)=>a[0]-b[0]).slice(0,k);
+    let s=0; for(const t of d) s+=ALL[t[1]][1];
+    return s/k>0.5?1:0;
+  }
+  /* leave-one-out error, which is a real validation estimate */
+  function looErr(k){
+    let bad=0;
+    for(let i=0;i<ALL.length;i++){
+      const d=ALL.map((r,j)=>[Math.hypot(r[0][0]-ALL[i][0][0],
+                                         r[0][1]-ALL[i][0][1]),j])
+                 .filter(t=>t[1]!==i).sort((a,b)=>a[0]-b[0]).slice(0,k);
+      let s=0; for(const t of d) s+=ALL[t[1]][1];
+      if((s/k>0.5?1:0)!==ALL[i][1]) bad++;}
+    return bad/ALL.length;
+  }
+  function trainErr(k){
+    let bad=0;
+    for(let i=0;i<ALL.length;i++)
+      if(predAt(ALL[i][0][0],ALL[i][0][1],k)!==ALL[i][1]) bad++;
+    return bad/ALL.length;
+  }
+  const KS=[]; for(let k=1;k<=31;k+=2) KS.push(k);
+  const LOO={}, TRN={};
+  KS.forEach(k=>{LOO[k]=looErr(k); TRN[k]=trainErr(k);});
+  const getK=makeSlider(host,{id:'kc-k',label:'k',
+    min:1,max:31,step:2,value:1},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const k=getK();
+    g.clearRect(0,0,w,h);
+    /* the boundary, left */
+    const bx=14,by=16,bw=272,bh=200;
+    const X=v=>bx+(v+4)/8*bw, Y=v=>by+(3.4-v)/6.8*bh;
+    for(let i=0;i<34;i++)for(let j=0;j<26;j++){
+      const x=-4+i/33*8, y=-3.4+j/25*6.8;
+      g.fillStyle=predAt(x,y,k)?BLU:PINK;g.globalAlpha=0.14;
+      g.fillRect(X(x)-4.4,Y(y)-4.4,8.8,8.8);}
+    g.globalAlpha=1;
+    ALL.forEach(r=>{g.fillStyle=r[1]?BLU:PINK;
+      g.beginPath();g.arc(X(r[0][0]),Y(r[0][1]),2.9,0,7);g.fill();});
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(bx,by,bw,bh);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 9.6px system-ui';
+    g.fillText('the boundary at k = '+k,bx+bw/2,by+bh+18);
+    g.fillStyle=k===1?PINK:(k>=21?BLU:GRN);g.font='8.4px system-ui';
+    g.fillText(k===1?'every stray point carves an island'
+              :(k>=21?'one straight frontier \u2014 real structure gone'
+                     :'one smooth, plausible frontier'),bx+bw/2,by+bh+34);
+    /* the two error curves, right */
+    const cx=330,cy=22,cw=w-cx-30,ch=176;
+    const PX=kk=>cx+(kk-1)/30*cw, PY=v=>cy+ch-(v/0.42)*ch;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(cx,cy,cw,ch);
+    [[TRN,DIM,'training'],[LOO,AMB,'validation (leave-one-out)']].forEach(q=>{
+      g.beginPath();
+      KS.forEach((kk,i)=>{const px=PX(kk),py=PY(q[0][kk]);
+        i?g.lineTo(px,py):g.moveTo(px,py);});
+      g.strokeStyle=q[1];g.lineWidth=q[1]===AMB?2.4:1.6;
+      if(q[1]===DIM)g.setLineDash([4,3]);
+      g.stroke();g.setLineDash([]);});
+    let best=KS[0]; KS.forEach(kk=>{if(LOO[kk]<LOO[best])best=kk;});
+    g.strokeStyle=GRN;g.lineWidth=2;
+    g.beginPath();g.arc(PX(best),PY(LOO[best]),8,0,7);g.stroke();
+    g.strokeStyle=VIO;g.lineWidth=1.6;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(PX(k),cy);g.lineTo(PX(k),cy+ch);g.stroke();
+    g.setLineDash([]);
+    g.textAlign='left';
+    g.fillStyle=DIM;g.font='8px system-ui';g.fillText('training',cx+6,cy+12);
+    g.fillStyle=AMB;g.fillText('validation',cx+6,cy+24);
+    g.fillStyle=GRN;g.font='bold 8.2px system-ui';
+    g.fillText('best k = '+best,PX(best)-18,PY(LOO[best])-13);
+    g.textAlign='center';g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('k \u2192',cx+cw/2,cy+ch+16);
+    g.fillStyle=INK;g.font='9px system-ui';
+    g.fillText('training error at k = 1 is '+f(TRN[1],4)+
+               '   \u2014  and it means nothing',cx+cw/2,cy+ch+34);
+  });
+  function render(){
+    const k=getK();
+    let best=KS[0]; KS.forEach(kk=>{if(LOO[kk]<LOO[best])best=kk;});
+    let s='CHOOSING k\n\n';
+    s+='  80 points.   sqrt(80) = '+f(Math.sqrt(80),2)+
+       ', so the rule of thumb says k \u2248 9.\n\n';
+    s+='     k    training    validation\n';
+    KS.filter(kk=>kk<=21).forEach(kk=>{
+      s+='   '+(kk===k?'>':' ')+rpad(kk,3)+'    '+f(TRN[kk],4)+
+         '      '+f(LOO[kk],4)+(kk===best?'   <- lowest':'')+'\n';});
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='  *** READ THE TWO COLUMNS AGAINST EACH OTHER ***\n\n';
+    s+='  At k = 1 the TRAINING error is '+f(TRN[1],4)+'. Perfect.\n\n';
+    s+='  It is perfect because every training point is its own\n';
+    s+='  nearest neighbour, so it predicts itself. The number is a\n';
+    s+='  restatement of the algorithm, not evidence about it \u2014\n';
+    s+='  exactly the trap as a decision tree grown to purity in M11.\n\n';
+    s+='  The validation column tells a different story. Its lowest\n';
+    s+='  point is k = '+best+' at '+f(LOO[best],4)+'.\n\n';
+    s+='  SO: PLOT THE ELBOW ON VALIDATION ERROR. On training error\n';
+    s+='  the curve rises monotonically from zero and sends you to\n';
+    s+='  k = 1 every single time.\n\n';
+    s+='  (The deck\u2019s own elbow slide says the error "drops down to\n';
+    s+='  zero" as k approaches N. Read literally that is backwards:\n';
+    s+='  at k = N every query gets the global majority and the error\n';
+    s+='  gets WORSE. The slide means the k = 1 end, on training\n';
+    s+='  error. Worth getting straight before an exam.)\n';
+    out.textContent=s;
+  }
+  mkbtn(bar,'k = 1',()=>{const e=document.querySelector('#kc-k');
+    e.value=1;e.dispatchEvent(new Event('input'));});
+  mkbtn(bar,'the rule of thumb (k = 9)',()=>{
+    const e=document.querySelector('#kc-k');e.value=9;
+    e.dispatchEvent(new Event('input'));});
+  mkbtn(bar,'far too large (k = 31)',()=>{
+    const e=document.querySelector('#kc-k');e.value=31;
+    e.dispatchEvent(new Event('input'));});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex1');if(!host)return;
+  const c=cv('ex1',{w:640,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, k=3, wtd=false;
+  const KS=[1,2,3,4,5,6,7,8];
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=58,x1=w-150,y0=24,y1=150;
+    const PX=i=>x0+(i)/(KS.length-1)*(x1-x0);
+    const rows=KS.map(kk=>tally(kk,wtd));
+    const mx=Math.max.apply(null,rows.map(r=>Math.max(r.p,r.n)))*1.18;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    const PY=v=>y1-(v/mx)*(y1-y0);
+    [['p',GRN,'positive weight'],['n',PINK,'negative weight']].forEach(q=>{
+      g.beginPath();
+      rows.forEach((r,i)=>{const px=PX(i),py=PY(r[q[0]]);
+        i?g.lineTo(px,py):g.moveTo(px,py);});
+      g.strokeStyle=q[1];g.lineWidth=2.4;g.stroke();
+      rows.forEach((r,i)=>{g.fillStyle=q[1];
+        g.beginPath();g.arc(PX(i),PY(r[q[0]]),4,0,7);g.fill();});});
+    /* where the lines cross is where the verdict changes */
+    rows.forEach((r,i)=>{
+      if(i && (rows[i-1].win!==r.win)){
+        const xx=(PX(i)+PX(i-1))/2;
+        g.strokeStyle=AMB;g.lineWidth=2;g.setLineDash([3,3]);
+        g.beginPath();g.moveTo(xx,y0);g.lineTo(xx,y1);g.stroke();g.setLineDash([]);
+        g.fillStyle=AMB;g.font='bold 8.6px system-ui';g.textAlign='center';
+        g.fillText('the verdict flips here',xx,y0-7);}
+      g.fillStyle=KS[i]===k?INK:DIM;
+      g.font=KS[i]===k?'bold 9px system-ui':'8.2px system-ui';
+      g.textAlign='center';g.fillText(KS[i],PX(i),y1+15);});
+    g.strokeStyle=VIO;g.lineWidth=1.6;g.setLineDash([2,3]);
+    g.beginPath();g.moveTo(PX(KS.indexOf(k)),y0);
+    g.lineTo(PX(KS.indexOf(k)),y1);g.stroke();g.setLineDash([]);
+    g.textAlign='center';g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('k \u2192',(x0+x1)/2,y1+32);
+    /* verdict card */
+    const T=tally(k,wtd);
+    const col=T.win===1?GRN:(T.win===0?PINK:AMB);
+    g.textAlign='left';
+    g.fillStyle=INK;g.font='bold 9.6px system-ui';
+    g.fillText('k = '+k+(wtd?'   weighted':'   one row, one vote'),x1+16,46);
+    g.fillStyle=GRN;g.font='9px system-ui';
+    g.fillText('positive  '+f(T.p,wtd?4:0),x1+16,70);
+    g.fillStyle=PINK;g.fillText('negative  '+f(T.n,wtd?4:0),x1+16,88);
+    g.fillStyle=col;g.font='bold 12px system-ui';
+    g.fillText(T.win===1?'POSITIVE':(T.win===0?'NEGATIVE':'TIE'),x1+16,116);
+    g.textAlign='center';
+    const flips=rows.filter((r,i)=>i&&rows[i-1].win!==r.win).length;
+    g.fillStyle=flips?PINK:GRN;g.font='bold 9.6px system-ui';
+    g.fillText(flips? 'the answer changes '+flips+' time'+(flips>1?'s':'')+
+                      ' as k runs from 1 to 8'
+                    : 'the answer never changes, whatever k you pick',w/2,h-12);
+  });
+  function render(){
+    const T=tally(k,wtd);
+    let s='PROBLEM TYPE 1 \u2014 THE DECK\u2019S OWN QUESTION\n\n';
+    s+='  "What is the class of (1,1) under 7-NN? Does it change at\n';
+    s+='   k = 3 and k = 5?"\n\n';
+    s+='     k    positive   negative   verdict\n';
+    KS.forEach(kk=>{const t=tally(kk,wtd);
+      s+='   '+(kk===k?'>':' ')+rpad(kk,3)+'   '+rpad(f(t.p,wtd?4:0),8)+
+         '   '+rpad(f(t.n,wtd?4:0),8)+'   '+
+         (t.win===1?'POSITIVE':(t.win===0?'NEGATIVE':'tie'))+'\n';});
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    if(!wtd){
+      s+='  *** THE ANSWER IS 3-0, 3-2, 3-4 ***\n\n';
+      s+='  k = 3  unanimous Positive\n';
+      s+='  k = 5  Positive, 3 to 2\n';
+      s+='  k = 7  NEGATIVE, 3 to 4\n\n';
+      s+='  The deck then asks what to conclude from all three. Two of\n';
+      s+='  the three say Positive, so a vote of the votes gives\n';
+      s+='  POSITIVE. But that is a weak answer and you should say why.\n\n';
+      s+='  The real finding is that this query sits CLOSE TO A\n';
+      s+='  BOUNDARY, which is exactly where kNN is least trustworthy.\n';
+      s+='  A query whose verdict depends on k is one to flag, not one\n';
+      s+='  to answer confidently.\n\n';
+      s+='  Now press "weight by 1/d\u00b2" and watch what happens.\n';
+    } else {
+      s+='  *** WEIGHTED, THE ANSWER NEVER FLIPS ***\n\n';
+      s+='  Three Positives sit at distance exactly 1.0000, so each\n';
+      s+='  carries a weight of 1/1\u00b2 = 1.0000 and together they hold\n';
+      s+='  3.0000.\n\n';
+      s+='  The Negatives are at 1.4142 and 2.0000, worth 0.5000 and\n';
+      s+='  0.2500 each. All four of them together reach only '+
+         f(tally(8,true).n,4)+'.\n\n';
+      s+='  So no value of k can overturn the near Positives. The\n';
+      s+='  instability was never really about the data \u2014 it was\n';
+      s+='  about a voting rule that counts a neighbour at distance 2\n';
+      s+='  as loudly as one at distance 1.\n\n';
+      s+='  THAT is the argument for distance weighting: it makes the\n';
+      s+='  choice of k far less critical. Set k too large and the\n';
+      s+='  extra neighbours are admitted but nearly silent, instead\n';
+      s+='  of admitted and shouting.\n';
+    }
+    out.textContent=s;
+  }
+  [1,3,5,7].forEach(v=>mkbtn(bar,'k = '+v,()=>{k=v;api.redraw();render();}));
+  mkbtn(bar,'weight by 1/d\u00b2',()=>{wtd=!wtd;api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-kernel');if(!host)return;
+  const c=cv('kernel',{w:640,h:260});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getD0=makeSlider(host,{id:'kr-d0',label:'d\u2080  (the smoothing term)',
+    min:0.05,max:1.5,step:0.05,value:0.5},()=>{if(api)api.redraw();});
+  const getS=makeSlider(host,{id:'kr-s',label:'\u03c3\u2080  (the Gaussian width)',
+    min:0.3,max:3,step:0.05,value:1.0},()=>{if(api)api.redraw();});
+  const K=[
+    ['1 / d\u00b2',            d=>d>0?1/(d*d):Infinity,                PINK],
+    ['1 / (d\u2080 + d)\u00b2', (d,p)=>1/Math.pow(p.d0+d,2),            GRN],
+    ['exp(\u2212(d/\u03c3\u2080)\u00b2)', (d,p)=>Math.exp(-Math.pow(d/p.s,2)), BLU]];
+  api=setupCanvas(c,(g,w,h)=>{
+    const P={d0:getD0(), s:getS()};
+    g.clearRect(0,0,w,h);
+    const x0=50,x1=w-150,y0=20,y1=h-52;
+    const X=d=>x0+d/3*(x1-x0), Y=v=>y1-Math.min(v,4)/4*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    [1,2,3,4].forEach(v=>{
+      g.strokeStyle='#1b2740';g.lineWidth=0.8;
+      g.beginPath();g.moveTo(x0,Y(v));g.lineTo(x1,Y(v));g.stroke();
+      g.fillStyle=DIM;g.font='7.4px system-ui';g.textAlign='right';
+      g.fillText(v,x0-4,Y(v)+3);});
+    K.forEach(q=>{
+      g.beginPath();let started=false;
+      for(let i=0;i<=400;i++){
+        const d=i/400*3, v=q[1](d,P);
+        if(!isFinite(v)||v>4.6){started=false;continue;}
+        const px=X(d),py=Y(v);
+        started?g.lineTo(px,py):g.moveTo(px,py); started=true;}
+      g.strokeStyle=q[2];g.lineWidth=2.3;g.stroke();});
+    /* the five real distances from Problem Type 2 */
+    Object.keys(CUST).map(k=>deckD(k).tot).sort((a,b)=>a-b).forEach(d=>{
+      g.strokeStyle=AMB;g.lineWidth=1;g.setLineDash([2,3]);
+      g.beginPath();g.moveTo(X(d),y0);g.lineTo(X(d),y1);g.stroke();
+      g.setLineDash([]);});
+    g.textAlign='left';
+    K.forEach((q,i)=>{
+      g.fillStyle=q[2];g.font='bold 8.8px system-ui';
+      g.fillText(q[0],x1+14,42+i*34);
+      const at1=q[1](1,P);
+      g.fillStyle=DIM;g.font='7.8px system-ui';
+      g.fillText('at d=1: '+f(at1,3),x1+14,42+i*34+13);});
+    g.fillStyle=AMB;g.font='7.6px system-ui';
+    g.fillText('amber lines: the five',x1+14,152);
+    g.fillText('real distances from',x1+14,163);
+    g.fillText('Problem Type 2',x1+14,174);
+    g.textAlign='center';
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('distance from the query  \u2192',(x0+x1)/2,y1+16);
+    g.fillStyle=PINK;g.font='bold 9px system-ui';
+    g.fillText('1/d\u00b2 runs off the top as d \u2192 0 \u2014 that is the '
+               +'division by zero',(x0+x1)/2,y1+34);
+  });
+  function render(){
+    const P={d0:getD0(), s:getS()};
+    let s='THREE KERNELS, SIDE BY SIDE\n\n';
+    s+='        d        1/d\u00b2     1/(d\u2080+d)\u00b2   exp(-(d/\u03c3\u2080)\u00b2)\n';
+    [0,0.25,0.5,1,1.5,2,2.5,3].forEach(d=>{
+      const a=d>0?1/(d*d):Infinity;
+      s+='    '+rpad(f(d,2),6)+'  '+rpad(isFinite(a)?f(a,4):'INFINITY',10)+
+         '  '+rpad(f(1/Math.pow(P.d0+d,2),4),10)+
+         '  '+rpad(f(Math.exp(-Math.pow(d/P.s,2)),4),10)+'\n';});
+    s+='\n  d\u2080 = '+f(P.d0,2)+'   \u03c3\u2080 = '+f(P.s,2)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  LOOK AT THE FIRST ROW. At d = 0, the plain 1/d\u00b2 kernel is\n';
+    s+='  INFINITE. That is not a corner case you can ignore \u2014 a\n';
+    s+='  query lands exactly on a training point more often than you\n';
+    s+='  would expect: duplicate rows, a query that is also in the\n';
+    s+='  training set, discretised features that collide.\n\n';
+    s+='  The d\u2080 term exists precisely for this. It caps the weight\n';
+    s+='  at 1/d\u2080\u00b2 = '+f(1/(P.d0*P.d0),4)+' instead of letting it diverge.\n\n';
+    s+='  The alternative fix, which most libraries use, is to\n';
+    s+='  special-case it: if any neighbour sits at distance 0,\n';
+    s+='  return its label and ignore everything else.\n\n';
+    s+='  WHAT THE SHAPES MEAN.\n\n';
+    s+='  1/d\u00b2 is scale-free \u2014 it has no notion of "near" beyond\n';
+    s+='  the data itself. Doubling every distance divides every\n';
+    s+='  weight by 4, but the RATIOS are untouched, so the verdict\n';
+    s+='  never changes. That is a genuine virtue.\n\n';
+    s+='  The Gaussian is the opposite: \u03c3\u2080 sets an absolute scale.\n';
+    s+='  At \u03c3\u2080 = '+f(P.s,2)+', a neighbour at distance '+f(P.s*2,2)+
+       ' carries weight\n  '+f(Math.exp(-4),4)+' \u2014 it is effectively not there.\n\n';
+    s+='  That makes \u03c3\u2080 a SOFT k. Drag it down and the kernel keeps\n';
+    s+='  only the very nearest; drag it up and everything votes.\n';
+    s+='  M14 builds locally weighted regression on exactly this.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-weight');if(!host)return;
+  const c=cv('weight',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, wtd=false;
+  const ORDER=Object.keys(CUST).sort((a,b)=>deckD(a).tot-deckD(b).tot);
+  const COL={L1:GRN, L2:PINK};
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=78, bw=268;
+    ORDER.forEach((k,i)=>{
+      const y=36+i*34, D=deckD(k), cls=CUST[k][4], wv=1/(D.tot*D.tot);
+      const frac = wtd ? wv/1.06 : D.tot/2.25;
+      g.textAlign='right';
+      g.fillStyle=INK;g.font='bold 9.6px system-ui';
+      g.fillText(k,x0-10,y+4);
+      g.textAlign='left';
+      g.fillStyle='#16203a';g.fillRect(x0,y-9,bw,18);
+      g.fillStyle=COL[cls];g.globalAlpha=0.78;
+      g.fillRect(x0,y-9,bw*Math.min(1,frac),18);g.globalAlpha=1;
+      g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y-9,bw,18);
+      g.fillStyle='#0b1020';g.font='bold 9px system-ui';
+      g.fillText(cls,x0+6,y+4);
+      g.fillStyle=INK;g.font='8.6px system-ui';
+      g.fillText(wtd?('weight '+f(wv,4)):('d = '+f(D.tot,4)),x0+bw+10,y+4);
+      g.fillStyle=DIM;g.font='7.6px system-ui';
+      g.fillText(wtd?('d = '+f(D.tot,4)):('num '+f(D.num,3)+'  cat '+f(D.cat,1)),
+                 x0+bw+92,y+4);
+    });
+    g.textAlign='left';
+    g.fillStyle=DIM;g.font='bold 8.6px system-ui';
+    g.fillText(wtd?'bars show each neighbour\u2019s WEIGHT \u2014 longer is louder'
+                  :'bars show each neighbour\u2019s DISTANCE \u2014 longer is further',
+               x0,22);
+    /* the tally */
+    const V=custVote(k=>deckD(k).tot, wtd);
+    const mx=Math.max(V.t.L1,V.t.L2);
+    ['L1','L2'].forEach((cl,j)=>{
+      const bx2=160+j*190, by=228;
+      const hh=48*V.t[cl]/mx;
+      g.fillStyle=COL[cl];g.globalAlpha=0.8;
+      g.fillRect(bx2,by-hh,56,hh);g.globalAlpha=1;
+      g.strokeStyle=COL[cl];g.lineWidth=1.4;g.strokeRect(bx2,by-hh,56,hh);
+      g.textAlign='center';
+      g.fillStyle=INK;g.font='bold 9.4px system-ui';
+      g.fillText(wtd?f(V.t[cl],4):f(V.t[cl],0),bx2+28,by-hh-6);
+      g.fillStyle=COL[cl];g.font='bold 10px system-ui';
+      g.fillText(cl,bx2+28,by+14);
+    });
+    g.textAlign='center';
+    g.fillStyle=COL[V.win];g.font='bold 13px system-ui';
+    g.fillText('\u2192  '+V.win,480,224);
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText(wtd?'weighted by 1/d\u00b2':'one row, one vote',480,242);
+    g.fillStyle=wtd?GRN:PINK;g.font='bold 9.6px system-ui';
+    g.fillText(wtd?'the SAME five neighbours now say L1'
+                  :'press the button and watch this change',w/2,h-10);
+  });
+  function render(){
+    const V=custVote(k=>deckD(k).tot, wtd);
+    let s='PROBLEM TYPE 2 \u2014 THE SAME FIVE NEIGHBOURS, TWO ANSWERS\n\n';
+    s+='  query C4:  income 50000,  Data Scientist,  Hindi,  Small Town\n\n';
+    s+='  cust   numeric   categ    distance   weight 1/d\u00b2   class\n';
+    ORDER.forEach(k=>{const D=deckD(k);
+      s+='   '+pad(k,6)+' '+f(D.num,4)+'    '+f(D.cat,1)+'      '+
+         f(D.tot,4)+'     '+rpad(f(1/(D.tot*D.tot),4),9)+'      '+CUST[k][4]+'\n';});
+    s+='\n  unweighted:  L1 = '+custVote(k=>deckD(k).tot,false).t.L1+
+       '          L2 = '+custVote(k=>deckD(k).tot,false).t.L2+'        -> L2\n';
+    s+='  weighted:    L1 = '+f(custVote(k=>deckD(k).tot,true).t.L1,4)+
+       '     L2 = '+f(custVote(k=>deckD(k).tot,true).t.L2,4)+'   -> L1\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  *** THE VERDICT REVERSES ***\n\n';
+    s+='  Same data. Same five neighbours. Same algorithm. The only\n';
+    s+='  thing that changed is whether a vote\u2019s loudness depends on\n';
+    s+='  how close the voter is.\n\n';
+    s+='  WHY. Look at where L2\u2019s three votes come from.\n\n';
+    s+='    C2 at 0.9714  \u2014 genuinely close, weight 1.0597\n';
+    s+='    C1 at 1.7454  \u2014 far,            weight 0.3283\n';
+    s+='    C3 at 2.2019  \u2014 very far,       weight 0.2063\n\n';
+    s+='  C3 sits more than TWICE as far from the query as C0, and an\n';
+    s+='  unweighted vote counts it just as loudly. Together C1 and C3\n';
+    s+='  manage only '+f(0.3283+0.2063,4)+' \u2014 about half of one near neighbour.\n\n';
+    s+='  L2 won the headcount because it had MORE MEMBERS, not\n';
+    s+='  because its members were MORE SIMILAR.\n\n';
+    s+='  Headcount asks "how many agree?".\n';
+    s+='  Weighting asks "how similar are the ones that agree?".\n\n';
+    s+='  Those are different questions and they have different\n';
+    s+='  answers. Neither is automatically right \u2014 but you should\n';
+    s+='  know which one you asked.\n';
+    out.textContent=s;
+  }
+  mkbtn(bar,'one row, one vote',()=>{wtd=false;api.redraw();render();});
+  mkbtn(bar,'weight by 1/d\u00b2',()=>{wtd=true;api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-dist');if(!host)return;
+  const c=cv('dist',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const schemes=[['the deck\u2019s slide 31',k=>deckD(k).tot, 2.3, 40],
+                   ['proper Gower, slide 21', gowerD,           1.0, 140]];
+    schemes.forEach(S=>{
+      const ord=Object.keys(CUST).sort((a,b)=>S[1](a)-S[1](b));
+      g.textAlign='left';
+      g.fillStyle=INK;g.font='bold 9.6px system-ui';
+      g.fillText(S[0],22,S[3]-14);
+      ord.forEach((k,i)=>{
+        const x=40+i*118, d=S[1](k), cls=CUST[k][4];
+        const col=cls==='L1'?GRN:PINK;
+        g.fillStyle=col;g.globalAlpha=i===0?0.26:0.1;
+        g.beginPath();g.roundRect(x,S[3],104,52,6);g.fill();g.globalAlpha=1;
+        g.strokeStyle=col;g.lineWidth=i===0?2.2:1.1;
+        g.beginPath();g.roundRect(x,S[3],104,52,6);g.stroke();
+        g.textAlign='center';
+        g.fillStyle=INK;g.font='bold 11px system-ui';
+        g.fillText(k,x+52,S[3]+19);
+        g.fillStyle=col;g.font='bold 8.6px system-ui';
+        g.fillText(cls,x+52,S[3]+33);
+        g.fillStyle=DIM;g.font='8.4px system-ui';
+        g.fillText('d = '+f(d,4),x+52,S[3]+46);
+        if(i===0){g.fillStyle=AMB;g.font='bold 8px system-ui';
+          g.fillText('\u2605 NEAREST',x+52,S[3]-3);}
+      });
+      g.textAlign='left';
+    });
+    const nd=Object.keys(CUST).sort((a,b)=>deckD(a).tot-deckD(b).tot)[0];
+    const ng=Object.keys(CUST).sort((a,b)=>gowerD(a)-gowerD(b))[0];
+    g.textAlign='center';
+    g.fillStyle=nd!==ng?PINK:GRN;g.font='bold 10.4px system-ui';
+    g.fillText(nd!==ng
+      ? 'same data, same query \u2014 and a DIFFERENT nearest neighbour ('
+        +nd+' vs '+ng+')'
+      : 'both schemes agree', w/2, 218);
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('left to right: nearest first',w/2,236);
+  });
+  function render(){
+    const nd=Object.keys(CUST).sort((a,b)=>deckD(a).tot-deckD(b).tot)[0];
+    const ng=Object.keys(CUST).sort((a,b)=>gowerD(a)-gowerD(b))[0];
+    let s='TWO MIXED-TYPE DISTANCES, ON IDENTICAL DATA\n\n';
+    s+='  Both of the deck\u2019s worked examples say "give equal weight\n';
+    s+='  to each attribute". They then compute distance differently.\n\n';
+    s+='  SLIDE 21 (Gower):   add the four per-attribute distances,\n';
+    s+='                      divide by 4.\n';
+    s+='  SLIDE 31:           Euclidean over the two numerics, average\n';
+    s+='                      the two categoricals, ADD the two parts.\n\n';
+    s+='  cust    slide 31    Gower     class\n';
+    Object.keys(CUST).sort((a,b)=>deckD(a).tot-deckD(b).tot).forEach(k=>{
+      s+='   '+pad(k,6)+'  '+rpad(f(deckD(k).tot,4),8)+'  '+
+         rpad(f(gowerD(k),4),8)+'    '+CUST[k][4]+'\n';});
+    s+='\n  nearest under slide 31:  '+nd+'\n';
+    s+='  nearest under Gower:     '+ng+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  *** THEY DISAGREE ***\n\n';
+    s+='  Under Gower, C5 is nearest. Under the deck\u2019s slide-31\n';
+    s+='  scheme, C0 is. Same five rows, same query, same algorithm.\n\n';
+    s+='  Only "equal weight to each attribute" is literally true of\n';
+    s+='  Gower. The slide-31 scheme gives the numeric pair a joint\n';
+    s+='  Euclidean treatment and the categorical pair an average, so\n';
+    s+='  the four attributes are NOT on equal footing.\n\n';
+    const gv=custVote(gowerD,true), dv=custVote(k=>deckD(k).tot,true);
+    s+='  Does the final answer survive? Here, yes:\n\n';
+    s+='    weighted verdict, slide 31:  '+dv.win+'   ('+f(dv.t.L1,3)+
+       ' vs '+f(dv.t.L2,3)+')\n';
+    s+='    weighted verdict, Gower:     '+gv.win+'   ('+f(gv.t.L1,3)+
+       ' vs '+f(gv.t.L2,3)+')\n\n';
+    s+='  Both land on L1. But notice it survived by LUCK, not by\n';
+    s+='  design \u2014 the nearest neighbour genuinely changed, and on\n';
+    s+='  a 1-NN the two schemes would have given opposite answers.\n\n';
+    s+='  THE LESSON IS NOT THAT THE DECK IS CARELESS.\n\n';
+    s+='  It is that the distance function is a MODELLING CHOICE that\n';
+    s+='  you make, and it changes the answer. There is no default,\n';
+    s+='  no standard mixed-type distance, and nothing in the kNN\n';
+    s+='  algorithm to tell you which of two reasonable choices is\n';
+    s+='  right.\n\n';
+    s+='  Which is why M13 is a whole unit on distance.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cost');if(!host)return;
+  const c=cv('cost',{w:640,h:230});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getN=makeSlider(host,{id:'co-n',label:'training rows N',
+    min:1000,max:1000000,step:1000,value:100000},()=>{if(api)api.redraw();});
+  const getP=makeSlider(host,{id:'co-p',label:'attributes p (dimensions)',
+    min:2,max:60,step:1,value:3},()=>{if(api)api.redraw();});
+  const OPS=2e8;                 /* operations a second, roughly */
+
+  api=setupCanvas(c,(g,w,h)=>{
+    const N=getN(), p=getP();
+    const brute=N*p;
+    const kd=Math.min(brute, Math.max(Math.log2(N), Math.pow(2,p)*Math.log2(N))*p);
+    g.clearRect(0,0,w,h);
+    const bx=176, bw=w-250;
+    [['brute-force scan',brute,PINK,58],['with a kd-tree',kd,GRN,112]].forEach(q=>{
+      g.textAlign='left';
+      g.fillStyle=q[2];g.font='bold 9.6px system-ui';
+      g.fillText(q[0],20,q[3]+4);
+      g.fillStyle='#16203a';g.fillRect(bx,q[3]-11,bw,22);
+      g.fillStyle=q[2];g.globalAlpha=0.78;
+      g.fillRect(bx,q[3]-11,bw*Math.min(1,q[1]/brute),22);g.globalAlpha=1;
+      g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(bx,q[3]-11,bw,22);
+      g.fillStyle=INK;g.font='bold 9px system-ui';g.textAlign='right';
+      g.fillText(com(Math.round(q[1]))+' ops',w-14,q[3]+4);});
+    const sp=brute/kd;
+    g.textAlign='center';
+    g.fillStyle=sp>4?GRN:(sp>1.3?AMB:PINK);g.font='bold 11.6px system-ui';
+    g.fillText(sp>1.3 ? 'the kd-tree is '+f(sp,1)+'\u00d7 faster'
+                      : 'the kd-tree buys you essentially nothing',w/2,160);
+    g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('backtracking makes a kd-tree inspect roughly 2\u1d56 leaves \u2014 '
+               +'here 2\u1d56 = '+com(Math.round(Math.pow(2,p))),w/2,180);
+    g.fillStyle=INK;g.font='9px system-ui';
+    g.fillText('one query takes about '+f(brute/OPS*1000,2)+
+               ' ms brute force, '+f(kd/OPS*1000,2)+' ms with the tree',w/2,202);
+    g.fillStyle=DIM;g.font='8px system-ui';
+    g.fillText('(at a rough 200 million operations a second)',w/2,218);
+  });
+  function render(){
+    const N=getN(), p=getP();
+    const brute=N*p;
+    const kd=Math.min(brute, Math.max(Math.log2(N), Math.pow(2,p)*Math.log2(N))*p);
+    let s='WHAT ONE QUERY COSTS\n\n';
+    s+='  '+com(N)+' training rows, '+p+' attributes\n\n';
+    s+='  brute force   '+rpad(com(Math.round(brute)),14)+' ops   = O(Np)\n';
+    s+='  kd-tree       '+rpad(com(Math.round(kd)),14)+' ops\n';
+    s+='  speedup       '+f(brute/kd,1)+'x   (a rough model: a kd-tree\n';
+    s+='                inspects about 2^p leaves because of backtracking,\n';
+    s+='                and can never beat a full scan)\n\n';
+    s+='  storage       every one of the '+com(N)+' rows, forever\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  Compare that to the models you already know. A fitted line\n';
+    s+='  answers a query in '+p+' multiplications and keeps '+p+' numbers.\n';
+    s+='  A decision tree walks a handful of comparisons and might fit\n';
+    s+='  in a few kilobytes however large the training set was.\n\n';
+    s+='  kNN keeps all '+com(N)+' rows and touches all of them, every\n';
+    s+='  single query, for the life of the system.\n\n';
+    s+='  *** NOW DRAG THE DIMENSIONS SLIDER ***\n\n';
+    if(p<=4){
+      s+='  At p = '+p+' the kd-tree is doing real work: '+f(brute/kd,1)+'x faster.\n';
+      s+='  This is the regime textbooks describe, and it is why\n';
+      s+='  kd-trees have the reputation they do.\n';
+    } else if(brute/kd>1.3){
+      s+='  At p = '+p+' the tree still helps, but less: '+f(brute/kd,1)+'x.\n';
+      s+='  Each extra dimension splits the space in two, so the tree\n';
+      s+='  can rule out less and less of it on each query.\n';
+    } else {
+      s+='  At p = '+p+' the kd-tree has STOPPED HELPING. It is scanning\n';
+      s+='  essentially the whole dataset, so it is no faster than the\n';
+      s+='  brute-force search it was supposed to replace \u2014 and it\n';
+      s+='  costs memory and build time on top.\n\n';
+      s+='  This is the curse of dimensionality arriving in the DATA\n';
+      s+='  STRUCTURE rather than in the distances. Same cause: in\n';
+      s+='  high dimensions, "nearby" stops carving out a small region.\n';
+    }
+    s+='\n  So kd-trees are not THE answer, whatever a textbook implies.\n';
+    s+='  Past 15 or 20 dimensions, practitioners switch to\n';
+    s+='  APPROXIMATE nearest-neighbour methods \u2014 locality-sensitive\n';
+    s+='  hashing, HNSW graphs \u2014 which give up the guarantee of\n';
+    s+='  finding the true nearest neighbour in exchange for speed.\n\n';
+    s+='  Giving up the guarantee sounds bad. In high dimensions the\n';
+    s+='  true nearest neighbour is barely nearer than the hundredth,\n';
+    s+='  so you are giving up less than it sounds. M13 shows why.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U7 — Masking-Based Autoregressive Models · Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="The masking idea" data-tag="key">
+      <div class="fc-front"><p>What is the key property of <b>masking-based</b> autoregressive models?</p></div>
+      <div class="fc-back"><p><b>Parallelised computation of all conditionals.</b> One forward pass produces every \(p(x_j\mid x_{<j})\) at once during training.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The masking idea" data-tag="how">
+      <div class="fc-front"><p>How is that achieved?</p></div>
+      <div class="fc-back"><p>By <b>multiplying the weight matrices by a fixed 0/1 mask</b>, so information cannot flow backwards along the ordering. The architecture is otherwise unchanged. These models also <b>share parameters across positions</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The masking idea" data-tag="map">
+      <div class="fc-front"><p>Name the three masking families in the slides.</p></div>
+      <div class="fc-back"><p><b>Masked MLP</b> (MADE); <b>masked convolutions</b> (1-D masked conv, WaveNet, PixelCNN and variants); <b>masked self-attention</b> (PixelSNAIL).</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="course" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The masking idea" data-tag="trap">
+      <div class="fc-front"><p>What does masking NOT fix?</p></div>
+      <div class="fc-back"><p><b>Sampling.</b> It stays \(D\) sequential forward passes, because \(x_j\) is an <i>input</i> to the computation of \(p(x_{j+1}\mid x_{\le j})\). Masking buys fast <b>training</b>, never fast sampling.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="def">
+      <div class="fc-front"><p>What problem does MADE solve, and how?</p></div>
+      <div class="fc-back"><p>An ordinary autoencoder's \(\hat{x}_i\) depends on <b>all</b> of \(x\), including \(x_i\) — that is cheating, not a distribution. MADE <b>keeps the architecture and masks the weights</b> so \(\hat{x}_i\) sees only \(x_1,\dots,x_{i-1}\).</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="made" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="def">
+      <div class="fc-front"><p>State MADE's two mask rules.</p></div>
+      <div class="fc-back"><p>Input \(x_j\) has degree \(j\); hidden unit \(k\) gets \(m(k)\sim\{1,\dots,D-1\}\); output \(\hat{x}_i\) has degree \(i\).<br><br>\(M^1_{kj}=\mathbb{1}[m(k)\geq j]\)<br>\(M^2_{ik}=\mathbb{1}[i > m(k)]\)</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="int">
+      <div class="fc-front"><p>What does a <b>degree</b> mean, intuitively?</p></div>
+      <div class="fc-back"><p>``How much of the input this unit is allowed to know.'' A hidden unit of degree 3 may look at \(x_1,x_2,x_3\) and no further; an output of index 5 may read any hidden unit knowing <b>strictly less</b> than 5. The bookkeeping is just comparing integers.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="num">
+      <div class="fc-front"><p>How do you <b>prove</b> the masks work?</p></div>
+      <div class="fc-back"><p>Look at the Jacobian \(J=(W^2\odot M^2)(W^1\odot M^1)\). Measured at \(D=5\): max \(|J|\) on and above the diagonal \(=\mathbf{0.0}\); below, \(2.6264\).</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="jac" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="trap">
+      <div class="fc-front"><p>Why is the output rule \(i > m(k)\) and not \(i \geq m(k)\)?</p></div>
+      <div class="fc-back"><p>With \(\geq\) the Jacobian's diagonal stops being zero — measured: \(-1.4382\), \(-0.0104\), \(-0.9950\), \(0.5998\), \(0\). So \(\hat{x}_i\) can see \(x_i\): the model <b>predicts each variable from itself</b>, drives the loss to zero, and learns nothing.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="cheat" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="alg">
+      <div class="fc-front"><p>Give MADE's sampling procedure.</p></div>
+      <div class="fc-back"><p>1. Random \(x\), set \(i=1\).<br>2. Feed \(x\) through; set \(p=\hat{x}_i\).<br>3. \(x_i \sim \mathrm{Bernoulli}(p)\).<br>4. Increment \(i\), repeat until \(i>D\).</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="why">
+      <div class="fc-front"><p>Why is MADE's sampling slow?</p></div>
+      <div class="fc-back"><p>Each pass runs the <b>whole network</b> and uses exactly <b>one</b> of its \(D\) outputs — the rest were conditioned on a prefix that is still garbage. \(D\) sequential passes.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="key">
+      <div class="fc-front"><p>What do multiple <b>orderings</b> buy MADE?</p></div>
+      <div class="fc-back"><p>The chain rule is exact under any permutation, so only the <b>masks</b> change and the <b>weights are shared</b>. Resampling masks each minibatch trains an <b>ensemble for free</b>. All orderings reach roughly the same NLL; the samples differ.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="MADE" data-tag="trap">
+      <div class="fc-front"><p>Why sample \(m(k)\) from \(\{1,\dots,D-1\}\) and not \(\{1,\dots,D\}\)?</p></div>
+      <div class="fc-back"><p>A hidden unit whose degree is never exceeded by any output index <b>feeds nothing</b> — dead weight. (Separately: \(\hat{x}_1\) having no inputs is <i>correct</i>, since \(p(x_1)\) is unconditional.)</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Causal convolution" data-tag="key">
+      <div class="fc-front"><p>List the advantages of masked 1-D convolution.</p></div>
+      <div class="fc-back"><p><b>Easy to implement</b> (mask part of the kernel); <b>constant parameter count</b> for variable-length data; <b>efficient</b> — convolution is hyper-optimised on all hardware.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Causal convolution" data-tag="trap">
+      <div class="fc-front"><p>And its one disadvantage?</p></div>
+      <div class="fc-back"><p><b>Limited receptive field, linear in the number of layers:</b> \(1+L(k-1)\). For \(k=3\) that is just two more samples per layer.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Causal convolution" data-tag="num">
+      <div class="fc-front"><p>Receptive field of \(L\) <b>dilated</b> causal convs with dilations \(1,2,4,\dots\)?</p></div>
+      <div class="fc-back"><p>\(1+(k-1)(2^L-1)\) — <b>exponential</b>.<br>At \(k=3\): 4 layers → 31, 8 → 511, 12 → 8191.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="dilate" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Causal convolution" data-tag="num">
+      <div class="fc-front"><p>One second of 16 kHz audio — how many layers?</p></div>
+      <div class="fc-back"><p>plain causal: <b>8000</b><br>dilated causal: <b>13</b><br>a factor of about <b>615</b>. That ratio is why WaveNet exists.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Causal convolution" data-tag="int">
+      <div class="fc-front"><p>Why do dilations \(1,2,4,8\) work so neatly?</p></div>
+      <div class="fc-back"><p>They are the <b>binary place values</b>. A dilation-\(d\) layer bridges a gap of \(d\), and the layers below have filled in everything finer — so between them they reach any offset in range, just as the bits of a binary number express any integer.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Causal convolution" data-tag="trap">
+      <div class="fc-front"><p>What happens if the dilated stack does <b>not</b> start at \(d=1\)?</p></div>
+      <div class="fc-back"><p>Holes. A \((2,4,8)\) stack reaches only <b>15</b> inputs across a span of <b>29</b> — <b>14</b> positions inside its own receptive field are invisible. This is also why WaveNet uses <b>multiple stacks</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Causal convolution" data-tag="key">
+      <div class="fc-front"><p>The slides' two-line summary of WaveNet?</p></div>
+      <div class="fc-back"><p><b>Improved receptive field</b> — dilated convolution with exponential dilation.<br><b>Better expressivity</b> — gated residual blocks with skip connections.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="PixelCNN" data-tag="def">
+      <div class="fc-front"><p>What ordering does PixelCNN impose, and why a masked ConvNet?</p></div>
+      <div class="fc-back"><p><b>Raster scan</b>: left to right along each row, then top to bottom. Images flatten to 1-D but are <b>fundamentally 2-D</b>, and a masked ConvNet exploits that structure.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="PixelCNN" data-tag="def">
+      <div class="fc-front"><p>What is the difference between masks A and B?</p></div>
+      <div class="fc-back"><p>Both zero everything after the centre in raster order. <b>Mask A additionally zeroes the CENTRE tap</b> and is used in the <b>first layer only</b>; <b>mask B keeps it</b>, in all later layers.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="masks" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="PixelCNN" data-tag="why">
+      <div class="fc-front"><p>Why does mask A zero the centre but mask B keep it?</p></div>
+      <div class="fc-back"><p>In the <b>first</b> layer the centre tap sits directly on \(x_{ij}\) — the pixel being predicted. In <b>later</b> layers that position holds a summary of <i>earlier</i> pixels from the layer below, so keeping it is both safe and necessary: discarding it would throw away the network's accumulated context.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="PixelCNN" data-tag="int">
+      <div class="fc-front"><p>What does a 256-way softmax output buy, and cost?</p></div>
+      <div class="fc-back"><p><b>Buys:</b> no assumption about the shape of the distribution — bimodal, skewed, spiky, whatever the data demands. That is why PixelCNN's samples look sharp.<br><b>Costs:</b> 256 numbers, and no notion of order.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The blind spot" data-tag="def">
+      <div class="fc-front"><p>What is PixelCNN's <b>blind spot</b>?</p></div>
+      <div class="fc-back"><p>A region of pixels that are <b>causal</b> (earlier in raster order) and <b>inside the receptive field</b>, yet can never influence the prediction.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="blind" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The blind spot" data-tag="trap">
+      <div class="fc-front"><p>Does the blind spot violate causality?</p></div>
+      <div class="fc-back"><p><b>No.</b> Measured future-pixel leakage is <b>zero</b> at every depth, so the likelihood is valid. The failure is the opposite: the model is blind to part of its <b>own past</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The blind spot" data-tag="num">
+      <div class="fc-front"><p>How does the blind spot scale with depth?</p></div>
+      <div class="fc-back"><p>It <b>grows</b>, as \(L(L-1)\). Measured with \(5\times5\) kernels: <b>2, 6, 12, 20, 30</b> blind pixels at 2, 3, 4, 5, 6 layers. It never closes.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The blind spot" data-tag="why">
+      <div class="fc-front"><p><i>Why</i> does the blind spot appear?</p></div>
+      <div class="fc-back"><p>A mask-B kernel reaches up and left, but on its own row it <b>stops at the centre</b>. Compose that with itself and the reachable set is bounded by a line of <b>slope \(-1\)</b> rising to the right. Everything above and right of that line is lost.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="key">
+      <div class="fc-front"><p>How does Gated PixelCNN fix the blind spot?</p></div>
+      <div class="fc-back"><p><b>Two streams.</b> A <b>vertical stack</b> covers every row strictly above (a \(\lceil k/2\rceil\times k\) conv, shifted down one row); a <b>horizontal stack</b> covers the current row to the left and <b>reads the vertical stack</b>. The reverse connection would create a cycle.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="twostream" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="num">
+      <div class="fc-front"><p>Gated PixelCNN vs a single stack, at 6 layers?</p></div>
+      <div class="fc-back"><p>single: 282 pixels, <b>30 blind</b><br>two streams: <b>312</b> pixels, <b>0 blind</b><br>future leaked: 0 in both. The 30 recovered pixels are exactly the wedge.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="def">
+      <div class="fc-front"><p>What is a <b>gated residual block</b>?</p></div>
+      <div class="fc-back"><p>\(\tanh(W_f * x)\odot\sigma(W_g * x)\) — one branch proposes a value, the other decides how much passes. The same mechanism as an LSTM gate.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="why">
+      <div class="fc-front"><p>Why does PixelCNN++ abandon the 256-way softmax?</p></div>
+      <div class="fc-back"><p>Because nearby pixel values co-occur, and a softmax sees <b>256 unrelated labels</b> — it must <i>learn</i> that 127 and 128 are similar, spending capacity to relearn the ordering of the integers.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="logistic" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="def">
+      <div class="fc-front"><p>Give the discretised mixture of logistics.</p></div>
+      <div class="fc-back"><p>Write \(F_k(x)=\sigma\!\big(\frac{x-\mu_k}{s_k}\big)\) for the \(k\)th logistic's CDF. Then\[P(v)=\sum_k \pi_k\big[F_k(v^{+})-F_k(v^{-})\big]\]where \(v^{\pm}\) are the bin edges. Three numbers per component: <b>15</b> for \(K=5\) against <b>256</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="why">
+      <div class="fc-front"><p>Why a <b>logistic</b> rather than a Gaussian?</p></div>
+      <div class="fc-back"><p>Its <b>CDF is closed-form</b> (a sigmoid), so discretising — integrating the density across an intensity bin — becomes a simple <b>subtraction</b>. Pixel values are integers, and a continuous density at an integer is not a probability.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="key">
+      <div class="fc-front"><p>What does masked self-attention offer, and cost?</p></div>
+      <div class="fc-back"><p><b>Offers:</b> unlimited receptive field (1 layer connects any two positions), \(O(1)\) parameters in \(D\), parallel computation.<br><b>Costs:</b> \(O(D^2)\) compute vs a convolution's \(O(D)\) — which is why <b>PixelSNAIL interleaves</b> attention with convolution.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="int">
+      <div class="fc-front"><p>Why is masked attention more <b>flexible</b> than masked convolution?</p></div>
+      <div class="fc-back"><p>Any ordering is just a <b>permuted mask</b>. The slides' zigzag ordering needs a whole new kernel geometry for a convolution — and the blind-spot episode shows how that goes — but is <b>trivial</b> with attention.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="def">
+      <div class="fc-front"><p>How does a class-conditional PixelCNN condition on the label?</p></div>
+      <div class="fc-back"><p><b>One-hot</b> label → multiplied by a <b>different learned matrix in each conv layer</b> → added as a <b>bias, channel-wise, broadcast spatially</b>. It changes how readily each feature fires, not what the features are.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="key">
+      <div class="fc-front"><p>State the <b>good</b> of neural autoregressive models.</p></div>
+      <div class="fc-back"><p>Best-in-class modelling performance, from <b>expressivity</b> (the factorisation is fully general) and <b>generalisation</b> (meaningful parameter sharing is a good inductive bias). State of the art across datasets and modalities.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Fixes and the verdict" data-tag="trap">
+      <div class="fc-front"><p>State the <b>bad</b>.</p></div>
+      <div class="fc-back"><p><b>Sampling each pixel = 1 forward pass.</b> 11 minutes for 16 images of \(32\times32\) on a Tesla K40. Every architecture here parallelised <i>training</i>; none parallelised <i>sampling</i>.</p>
+      </div>
+    </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+made(g,w,h){
+
+  const xi=[22,22,22,22], yI=[26,56,86,116];
+  g.font='9px system-ui';
+  const hx=130, hy=[30,58,86,114];
+  const ox=250, oy=[26,56,86,116];
+  // edges: output i reads hidden k if i > m(k); hidden k reads input j if m(k)>=j
+  const m=[1,2,3,3];
+  g.strokeStyle='#2a3a5c';g.lineWidth=0.7;
+  for(let k=0;k<4;k++)for(let j=0;j<4;j++)
+    if(m[k]>=j+1){g.beginPath();g.moveTo(40,yI[j]);g.lineTo(hx-8,hy[k]);g.stroke();}
+  g.strokeStyle='#38f0d8';g.lineWidth=0.9;
+  for(let i=0;i<4;i++)for(let k=0;k<4;k++)
+    if(i+1>m[k]){g.beginPath();g.moveTo(hx+8,hy[k]);g.lineTo(ox-8,oy[i]);g.stroke();}
+  for(let j=0;j<4;j++){g.fillStyle='#9b8cff';g.beginPath();
+    g.arc(32,yI[j],7,0,7);g.fill();g.fillStyle='#0f1629';g.font='bold 8px system-ui';
+    g.textAlign='center';g.fillText('x'+(j+1),32,yI[j]+3);}
+  for(let k=0;k<4;k++){g.fillStyle='#ffb454';g.beginPath();
+    g.arc(hx,hy[k],8,0,7);g.fill();g.fillStyle='#0f1629';
+    g.fillText('m='+m[k],hx,hy[k]+3);}
+  for(let i=0;i<4;i++){g.fillStyle='#38f0d8';g.beginPath();
+    g.arc(ox,oy[i],8,0,7);g.fill();g.fillStyle='#0f1629';
+    g.fillText('x̂'+(i+1),ox,oy[i]+3);}
+  g.textAlign='left';g.fillStyle='#93a4c8';g.font='8px system-ui';
+  g.fillText('m(k) ≥ j',56,14);g.fillStyle='#38f0d8';g.fillText('i > m(k)',190,14);
+  g.fillStyle='#ff6b81';g.font='8px system-ui';
+  g.fillText('x̂1 has no inputs: p(x1) is unconditional',40,h-6);
+},
+jac(g,w,h){
+
+  const n=5, cell=20, x0=96, y0=16;
+  const V=[[0,0,0,0,0],[1.1,0,0,0,0],[2.0,0.1,0,0,0],[2.6,1.3,0.1,0,0],
+           [0.5,1.1,0.9,0.6,0]];
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+    const v=V[i][j];
+    g.fillStyle = v>0 ? 'rgba(56,240,216,'+(0.22+0.26*v)+')' : '#141c2e';
+    g.fillRect(x0+j*cell,y0+i*cell,cell-1.5,cell-1.5);
+    g.fillStyle = v>0?'#0f1629':'#3d4a66';g.font='8px system-ui';g.textAlign='center';
+    g.fillText(v>0?v.toFixed(1):'0',x0+j*cell+cell/2-1,y0+i*cell+cell/2+3);
+  }
+  g.textAlign='left';
+  g.strokeStyle='#ff6ec7';g.lineWidth=1.6;g.beginPath();
+  g.moveTo(x0,y0);g.lineTo(x0+n*cell-1.5,y0+n*cell-1.5);g.stroke();
+  g.fillStyle='#93a4c8';g.font='9px system-ui';
+  g.fillText('\u2202x\u0302\u1d62',10,y0+52);g.fillText('\u2202x\u2c7c',10,y0+66);
+  g.fillStyle='#ff6ec7';g.font='bold 9px system-ui';
+  g.fillText('on and above',x0+n*cell+8,y0+48);
+  g.fillText('the diagonal: 0',x0+n*cell+8,y0+62);
+  g.fillStyle='#38f0d8';g.font='9px system-ui';
+  g.fillText('strictly lower triangular',x0-6,142);
+},
+cheat(g,w,h){
+
+  g.font='10px system-ui';
+  g.fillStyle='#62e88a';g.font='bold 10px system-ui';
+  g.fillText('i > m(k)   (correct)',16,20);
+  g.fillStyle='#93a4c8';g.font='9px system-ui';
+  g.fillText('diagonal: 0  0  0  0  0',16,38);
+  g.fillStyle='#ff6b81';g.font='bold 10px system-ui';
+  g.fillText('i ≥ m(k)   (broken)',16,66);
+  g.fillStyle='#93a4c8';g.font='9px system-ui';
+  g.fillText('diagonal: −1.44  −0.01  −0.99  0.60  0',16,84);
+  g.strokeStyle='#2a3a5c';g.beginPath();g.moveTo(16,98);g.lineTo(w-16,98);g.stroke();
+  g.fillStyle='#ff6b81';g.font='bold 10px system-ui';
+  g.fillText('x̂ᵢ would see xᵢ  →  predict it from itself',16,118);
+  g.fillStyle='#e8eeff';g.font='9px system-ui';
+  g.fillText('loss → 0, and the model learns nothing',16,136);
+},
+dilate(g,w,h){
+
+  const NS=16, x0=18, dx=(w-50)/NS;
+  const rows=[[1,'d=1'],[2,'d=2'],[4,'d=4'],[8,'d=8']];
+  rows.forEach((r,ri)=>{
+    const y=22+ri*30;
+    for(let i=0;i<NS;i++){g.fillStyle='#1d2740';g.beginPath();
+      g.arc(x0+i*dx,y,3.2,0,7);g.fill();}
+    let reach=[NS-1];
+    for(let q=ri;q>=0;q--){const d=rows[q][0],s=new Set();
+      reach.forEach(p=>{for(let t=0;t<3;t++){const v=p-t*d;if(v>=0)s.add(v);}});
+      reach=[...s];}
+    reach.forEach(i=>{g.fillStyle='#38f0d8';g.beginPath();
+      g.arc(x0+i*dx,y,3.2,0,7);g.fill();});
+    g.fillStyle='#93a4c8';g.font='8px system-ui';
+    g.fillText(rows[ri][1],w-28,y+3);
+  });
+  g.fillStyle='#62e88a';g.font='9px system-ui';
+  g.fillText('1 + (k−1)(2^L − 1)   — exponential',x0,h-6);
+},
+masks(g,w,h){
+
+  const k=5,cell=17;
+  [['B',26],['A',150]].forEach(([kind,x0])=>{
+    const c=2;
+    for(let i=0;i<k;i++)for(let j=0;j<k;j++){
+      let on = !(i>c || (i===c && j>c));
+      if(kind==='A' && i===c && j===c) on=false;
+      const ctr = (i===c&&j===c);
+      g.fillStyle = on ? '#38f0d8' : '#1d2740';
+      if(kind==='A'&&ctr) g.fillStyle='#ff6b81';
+      g.fillRect(x0+j*cell,24+i*cell,cell-1.5,cell-1.5);
+      g.fillStyle = on?'#0f1629':'#4a5876';g.font='8px system-ui';g.textAlign='center';
+      g.fillText(on?'1':'0',x0+j*cell+cell/2-1,24+i*cell+cell/2+3);
+    }
+    g.textAlign='left';g.fillStyle='#e8eeff';g.font='bold 10px system-ui';
+    g.fillText('mask '+kind,x0+22,16);
+  });
+  g.fillStyle='#ff6b81';g.font='9px system-ui';
+  g.fillText('A zeroes the CENTRE: the first layer sits on xᵢ itself',18,h-20);
+  g.fillStyle='#62e88a';
+  g.fillText('B keeps it: later layers summarise EARLIER pixels',18,h-6);
+},
+blind(g,w,h){
+
+  const W=13,H=6,cell=11,x0=26,y0=16;
+  for(let yy=0;yy<=H;yy++)for(let xx=0;xx<2*W+1;xx++){
+    const dy=yy-H, dx=xx-W;
+    let col;
+    if(dy===0&&dx===0) col='#ff6b81';
+    else if(dy>0||(dy===0&&dx>0)) col='#0f1629';
+    else {
+      // single stack at 6 layers, c=2: reachable iff dx <= -dy*? bounded by slope -1
+      const reach = (dx <= 12 + dy*2) && (dx >= -12) && (dy >= -12);
+      const inbox = (dx<=12 && dx>=-12 && dy>=-12);
+      col = reach ? '#2b5ca0' : (inbox ? '#f0c23c' : '#1a2235');
+    }
+    g.fillStyle=col;g.fillRect(x0+xx*cell,y0+yy*cell,cell-1,cell-1);
+  }
+  g.fillStyle='#f0c23c';g.font='9px system-ui';
+  g.fillText('amber = causal, in range, NEVER SEEN',x0,h-18);
+  g.fillStyle='#93a4c8';
+  g.fillText('grows as L(L−1): 2, 6, 12, 20, 30 …   leakage always 0',x0,h-5);
+},
+twostream(g,w,h){
+
+  g.font='9px system-ui';
+  const bx=18;
+  g.strokeStyle='#38f0d8';g.lineWidth=1.3;g.strokeRect(bx,20,120,26);
+  g.fillStyle='#38f0d8';g.fillText('VERTICAL stack',bx+8,36);
+  g.fillStyle='#93a4c8';g.font='8px system-ui';
+  g.fillText('every row strictly above',bx+2,58);
+  g.strokeStyle='#62e88a';g.lineWidth=1.3;g.strokeRect(bx,76,120,26);
+  g.fillStyle='#62e88a';g.font='9px system-ui';g.fillText('HORIZONTAL stack',bx+5,92);
+  g.fillStyle='#93a4c8';g.font='8px system-ui';
+  g.fillText('current row, to the left',bx+2,114);
+  g.strokeStyle='#ff6ec7';g.lineWidth=1.6;
+  g.beginPath();g.moveTo(78,47);g.lineTo(78,73);g.stroke();
+  g.beginPath();g.moveTo(74,68);g.lineTo(78,74);g.lineTo(82,68);g.stroke();
+  g.fillStyle='#ff6ec7';g.font='8px system-ui';g.fillText('feeds in',84,64);
+  g.fillStyle='#e8eeff';g.font='bold 9px system-ui';
+  g.fillText('at 6 layers:',168,32);
+  g.fillStyle='#62e88a';g.font='9px system-ui';
+  g.fillText('312 pixels seen',168,50);
+  g.fillText('0 blind spots',168,66);
+  g.fillText('0 future leaked',168,82);
+  g.fillStyle='#93a4c8';g.font='8px system-ui';
+  g.fillText('(single stack: 282, 30)',168,102);
+},
+logistic(g,w,h){
+
+  const x0=20,x1=w-20,base=h-24;
+  const f=v=>Math.exp(-0.5*Math.pow((v-0.38)/0.09,2))
+            +0.55*Math.exp(-0.5*Math.pow((v-0.63)/0.13,2));
+  for(let i=0;i<56;i++){const t=i/56;
+    g.fillStyle='#3d4a66';
+    const bh=f(t)*62;g.fillRect(x0+t*(x1-x0),base-bh,(x1-x0)/58,bh);}
+  g.strokeStyle='#ff6ec7';g.lineWidth=2;g.beginPath();
+  for(let i=0;i<=110;i++){const t=i/110;
+    const Y=base-f(t)*62;i?g.lineTo(x0+t*(x1-x0),Y):g.moveTo(x0+t*(x1-x0),Y);}
+  g.stroke();
+  g.fillStyle='#93a4c8';g.font='9px system-ui';
+  g.fillText('256-way softmax: 256 numbers',x0,16);
+  g.fillStyle='#ff6ec7';
+  g.fillText('mixture of 5 logistics: 15 numbers (π, μ, s)',x0,30);
+  g.fillStyle='#62e88a';g.font='8px system-ui';
+  g.fillText('17× fewer, and the ordering comes free',x0,h-6);
+},
+course(g,w,h){
+
+  const u=['U4 autoenc','U5 sparse','U6 likelihood','U7 masking','next: faster\nsampling'];
+  const y=h/2;
+  u.forEach((t,i)=>{
+    const bw=(w-24)/u.length-5, x=12+i*((w-24)/u.length);
+    const here=i===3, fut=i===4;
+    g.fillStyle = here?'#38f0d8':(fut?'#1a2235':'#1a2540');
+    g.fillRect(x,y-18,bw,36);
+    g.strokeStyle = here?'#38f0d8':'#2a3a5c';g.lineWidth=1;
+    g.strokeRect(x,y-18,bw,36);
+    g.fillStyle = here?'#0f1629':(fut?'#5b6a8c':'#93a4c8');
+    g.font = here?'bold 8px system-ui':'8px system-ui';g.textAlign='center';
+    t.split(/[\s\n]/).forEach((wd,k)=>g.fillText(wd,x+bw/2,y-4+k*10));
+    g.textAlign='left';
+  });
+  g.fillStyle='#93a4c8';g.font='9px system-ui';
+  g.fillText('training got parallel. sampling never did.',12,16);
+  g.fillStyle='#38f0d8';g.fillText('you are here',12,h-8);
+}
+};
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+;
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

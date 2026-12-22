@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M26 — Mixture Models, GMM and EM</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML Companion<small>Module 10 · CS14–15 · Mixture Models, GMM and EM</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">Where k-means runs out of road</a>
+  <a href="#s2">A mixture model, in plain words</a>
+  <a href="#s3">Responsibilities: the E-step</a>
+  <a href="#s4">The M-step</a>
+  <a href="#s5">The lecture's example, every number</a>
+  <a href="#s6">That column is not standard deviations</a>
+  <a href="#s7">It does not converge. It explodes.</a>
+  <a href="#s8">Shapes, and when EM lies to you</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+<h2>Where k-means runs out of road</h2>
+<p>k-means handed every point to exactly one cluster, with total confidence,
+including the points sitting right on the fence. It had no way to say
+<em>this one could go either way</em>. It just picked.</p>
+<p>The lecture's complaint comes in four parts, all symptoms of that one
+choice: overlapping clusters are genuinely ambiguous and
+&ldquo;maybe we should try to remain uncertain&rdquo;; non-circular clusters
+cannot be described by a nearest-centroid rule at all; a small nudge flips a
+borderline point to a different cluster with no warning; and a point near a
+border is better described by &ldquo;roughly 50/50&rdquo; than by a confident
+label that is wrong half the time.</p>
+<p>Think of a doctor reading a blood test. k-means is the doctor who writes
+<em>healthy</em> or <em>ill</em> on every chart and nothing else &mdash;
+including on the chart one point either side of the cutoff. What you want is
+&ldquo;85% likely fine, worth a retest&rdquo;. That number &mdash; how sure
+&mdash; is the whole unit.</p>
+<div class="demo" id="d-soft"></div>
+</section>
+
+<section id="s2">
+<h2>A mixture model, in plain words</h2>
+<p>Instead of &ldquo;here are some centres, go to the nearest&rdquo;, we say:
+the data was generated by a process, and we will guess the process. The
+process is a two-step story for each point. First, roll a weighted die with
+\(K\) faces; face \(k\) comes up with probability \(\pi_k\). Second, draw the
+point from distribution number \(k\).</p>
+<p>You see the point. You never see the die. That hidden roll is the
+<b>latent variable</b> &mdash; the lecture's &ldquo;\(K\) classes are
+latent&rdquo;.</p>
+<p>So the density of a point is a sum over every way it could have been made:</p>
+<p>\[p(\mathbf{x}) = \sum_{j=1}^{K} \pi_j\, p_j(\mathbf{x}),
+\qquad 0 \le \pi_j \le 1, \qquad \sum_j \pi_j = 1\]</p>
+<p>The two constraints just say the die is a real die. Choose Gaussians for the
+components and you have the <b>Gaussian mixture model</b>:</p>
+<p>\[p(\mathbf{x} \mid \boldsymbol\theta) = \sum_{j=1}^{K} \pi_j\,
+\mathcal{N}(\mathbf{x} \mid \boldsymbol\mu_j, \boldsymbol\Sigma_j)\]</p>
+<p>A single Gaussian is <b>unimodal</b> &mdash; one peak, and that is all it can
+ever have. No single Gaussian describes two clumps, however you choose its mean
+and covariance. You do not need a fancier single distribution. You need several,
+added together.</p>
+<div class="demo" id="d-mixture"></div>
+</section>
+
+<section id="s3">
+<h2>Responsibilities: the E-step</h2>
+<p>We want, for each point, the probability it came from component \(k\). That
+is a question about the hidden die given the visible point, so it is Bayes'
+rule:</p>
+<p>\[\gamma(z_{nk}) = \frac{\pi_k\,\mathcal{N}(\mathbf{x}_n \mid
+\boldsymbol\mu_k, \boldsymbol\Sigma_k)}{\sum_{j=1}^{K} \pi_j\,
+\mathcal{N}(\mathbf{x}_n \mid \boldsymbol\mu_j, \boldsymbol\Sigma_j)}\]</p>
+<p>Simpler than it looks. The numerator is one number: how plausible is this
+point under component \(k\), weighted by how popular component \(k\) is to begin
+with. The denominator is the same thing added up over every component. So each
+\(\gamma\) is a <em>share</em>.</p>
+<p>\(\gamma(z_{nk})\) sums to 1 <b>across components for one point</b> &mdash;
+it splits that point up. It does not sum to 1 down a component; that gives
+\(N_k\), a different and equally useful number.</p>
+<p>And note what the GMM uses that k-means could not: not just distance, but
+spread and weight too. A point 3 units from a wide Gaussian can be more
+plausible than a point 2 units from a very tight one.</p>
+<div class="demo" id="d-resp"></div>
+</section>
+
+<section id="s4">
+<h2>The M-step</h2>
+<p>Hold the responsibilities fixed and ask what parameters best explain the
+data. Define the <b>effective count</b> \(N_k = \sum_n \gamma(z_{nk})\) &mdash;
+and <em>effective</em> is doing real work, because it need not be a whole
+number. Three components owning a point at 0.5 each give \(N_k = 1.5\).</p>
+<p>\[\boldsymbol\mu_k = \frac{1}{N_k}\sum_n \gamma(z_{nk})\,\mathbf{x}_n
+\qquad
+\boldsymbol\Sigma_k = \frac{1}{N_k}\sum_n \gamma(z_{nk})
+(\mathbf{x}_n-\boldsymbol\mu_k)(\mathbf{x}_n-\boldsymbol\mu_k)^{\top}
+\qquad
+\pi_k = \frac{N_k}{N}\]</p>
+<p>Every one is an ordinary statistic with the responsibilities used as weights.
+A weighted mean, a weighted covariance, and the share of the data this component
+ended up owning. Set every \(\gamma\) to 0 or 1 and these collapse into the
+k-means M-step exactly: <b>k-means is the hard limit of this algorithm</b>.</p>
+<div class="demo" id="d-mstep"></div>
+</section>
+
+<section id="s5">
+<h2>The lecture's example, every number</h2>
+<p>Three documents with two word counts each: Doc1 (2,2), Doc2 (4,5),
+Doc3 (7,2). Cluster 1 starts at mean (3,3) with spreads (4, 0.707); cluster 2 at
+(4,4) with (0.5, 0.707). Both weights 0.5. The off-diagonal covariance terms are
+assumed zero, as is usual in text analysis, so each component factorises into
+one Gaussian per word and we can just multiply.</p>
+<p>Step through it below &mdash; every density, every responsibility, the
+log-likelihood, and the M-step &mdash; and check each against the slide.</p>
+<div class="demo" id="d-worked"></div>
+</section>
+
+<section id="s6">
+<h2>That column is not standard deviations</h2>
+<p>The lecture writes its M-step output into a table headed
+&ldquo;Means, SDs, Weight&rdquo; and reads cluster 1's spread as
+\((6.32,\ 0.03)\). We computed \((6.2321,\ 0.0268)\) for the <em>variance</em>
+and \((2.4964,\ 0.1637)\) for the standard deviation. The quoted figures track
+the variance.</p>
+<p>That would be a harmless labelling slip, except the <em>initial</em> table
+used the same heading to mean an actual standard deviation &mdash; the 4 in
+(4, 0.707) went into the exponent as \(2\cdot 4^2\). So the deck uses one
+convention going in and the other coming out.</p>
+<div class="demo" id="d-sigma"></div>
+</section>
+
+<section id="s7">
+<h2>It does not converge. It explodes.</h2>
+<p>The next slide says &ldquo;2nd iteration continues&rdquo; and the procedure
+box says &ldquo;repeat E &amp; M step till convergence is achieved&rdquo;.
+Let us actually do it.</p>
+<p>Cluster 2 owns essentially one document &mdash; Doc2, at responsibility
+0.994. So the M-step parks its mean on Doc2 and sets its variance to the spread
+of a single point, which is zero. A Gaussian's peak height is
+\(1/(\sigma\sqrt{2\pi})\), which grows without bound as \(\sigma \to 0\). The
+density at Doc2 runs away, and so does the likelihood.</p>
+<p>This is not a bug in EM. EM is doing exactly what it promised, climbing the
+likelihood. It is a defect in the <b>objective</b>: the likelihood of a Gaussian
+mixture is unbounded, and maximum likelihood applied to it has no maximum to
+find.</p>
+<div class="demo" id="d-blowup"></div>
+</section>
+
+<section id="s8">
+<h2>Shapes, and when EM lies to you</h2>
+<p>Each component's \(\boldsymbol\Sigma\) is what lets it be long, thin or
+tilted. The lecture lists the restrictions scikit-learn offers:
+<b>spherical</b> (round, but each its own diameter), <b>diag</b> (any
+axis-aligned ellipse), <b>tied</b> (all share one shape) and the default
+<b>full</b> (each its own tilted ellipse).</p>
+<p>Below: two flat stripes that never overlap vertically. k-means cannot split
+them &mdash; its boundary is a straight bisector, so it cuts the stripes down
+the middle instead of apart. A mixture can. But run the identical mixture at
+scikit-learn's default tolerance and it returns a chance-level answer
+<em>and reports that it converged</em>.</p>
+<div class="demo" id="d-stripes"></div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {t:"k-means picks a side for every point, even the ones on the fence.",
+  s:"s1"},
+ {t:"A mixture says: the data came from a process. Guess the process.",
+  s:"s2"},
+ {t:"The E-step is Bayes' rule. Each point gets a SHARE of each cluster.",
+  s:"s3"},
+ {t:"The M-step is weighted means and weighted covariances. That is all.",
+  s:"s4"},
+ {t:"Every number on the lecture's slides, reproduced.",
+  s:"s5"},
+ {t:"Its 'SD' column holds variances. Its first one held standard deviations.",
+  s:"s6"},
+ {t:"And its own example runs away to infinity on the third iteration.",
+  s:"s7"},
+ {t:"EM can also stop on a plateau and tell you it converged.",
+  s:"s8"}
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+const CCOL=[BLU,AMB,GRN,VIO];
+
+function cv(name,o){const c=document.createElement('canvas');
+  c.width=(o&&o.w)||820; c.height=(o&&o.h)||300;
+  c.style.width='100%'; c.style.maxWidth=((o&&o.w)||820)+'px';
+  c.style.display='block'; c.style.margin='0 auto'; c.dataset.name=name; return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn'; b.textContent=label; b.onclick=fn; host.appendChild(b); return b;}
+function f(){ }
+function pad(s,n){s=''+s; while(s.length<n)s=' '+s; return s;}
+function rpad(s,n){s=''+s; while(s.length<n)s=s+' '; return s;}
+
+/* ---- the lecture's own data ---- */
+const DOCS=[[2,2],[4,5],[7,2]], DNAME=['Doc1','Doc2','Doc3'];
+const MU0=[[3,3],[4,4]], SD0=[[4,0.707],[0.5,0.707]], PI0=[0.5,0.5];
+const VAR0=SD0.map(s=>[s[0]*s[0],s[1]*s[1]]);
+
+function gaussDiag(x,mu,va){
+  let p=1;
+  for(let i=0;i<x.length;i++)
+    p*=Math.exp(-(x[i]-mu[i])*(x[i]-mu[i])/(2*va[i]))/Math.sqrt(2*Math.PI*va[i]);
+  return p;}
+
+function eStep(X,mu,va,pi){
+  const K=pi.length, W=[], S=[], R=[];
+  for(let n=0;n<X.length;n++){
+    const row=[]; let s=0;
+    for(let k=0;k<K;k++){const v=pi[k]*gaussDiag(X[n],mu[k],va[k]); row.push(v); s+=v;}
+    W.push(row); S.push(s); R.push(row.map(v=>v/s));}
+  let ll=0; for(const s of S) ll+=Math.log(s);
+  return {W:W,S:S,R:R,ll:ll};}
+
+function mStep(X,R){
+  const K=R[0].length, D=X[0].length;
+  const N=[], mu=[], va=[], pi=[];
+  for(let k=0;k<K;k++){
+    let n=0; for(let i=0;i<X.length;i++) n+=R[i][k];
+    N.push(n);
+    const m=new Array(D).fill(0);
+    for(let i=0;i<X.length;i++) for(let d=0;d<D;d++) m[d]+=R[i][k]*X[i][d];
+    for(let d=0;d<D;d++) m[d]/=n;
+    mu.push(m);
+    const v=new Array(D).fill(0);
+    for(let i=0;i<X.length;i++) for(let d=0;d<D;d++)
+      v[d]+=R[i][k]*(X[i][d]-m[d])*(X[i][d]-m[d]);
+    for(let d=0;d<D;d++) v[d]/=n;
+    va.push(v); pi.push(n/X.length);}
+  return {N:N,mu:mu,va:va,pi:pi};}
+
+/* ---- seeded random + blobs ---- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function overlapData(seed,n){
+  const r=mulberry(seed||3), P=[];
+  for(let i=0;i<(n||120);i++) P.push([gauss(r),gauss(r)]);
+  for(let i=0;i<(n||120);i++) P.push([3+gauss(r),gauss(r)]);
+  return P;}
+function stripeData(seed,n){
+  const r=mulberry(seed||7), P=[], T=[];
+  for(let i=0;i<(n||150);i++){P.push([6*gauss(r),0.35*gauss(r)]);T.push(0);}
+  for(let i=0;i<(n||150);i++){P.push([6*gauss(r),3+0.35*gauss(r)]);T.push(1);}
+  return {P:P,T:T};}
+
+/* a full EM run on 2-D data with diagonal covariances */
+function emRun(X,mu,va,pi,iters,tol,floor){
+  mu=mu.map(m=>m.slice()); va=va.map(v=>v.slice()); pi=pi.slice();
+  let prev=-Infinity, steps=0, ll=0, R=null;
+  for(let t=0;t<iters;t++){
+    const E=eStep(X,mu,va,pi); ll=E.ll; R=E.R; steps=t+1;
+    if(isFinite(prev) && Math.abs(ll-prev)<tol) break;
+    prev=ll;
+    const M=mStep(X,R); mu=M.mu; pi=M.pi;
+    va=M.va.map(v=>v.map(q=>Math.max(q,floor||1e-6)));}
+  return {mu:mu,va:va,pi:pi,ll:ll,steps:steps,R:R};}
+
+function hardLabels(R){return R.map(r=>r.indexOf(Math.max.apply(null,r)));}
+function accuracy(lab,truth){let a=0;for(let i=0;i<lab.length;i++)if(lab[i]===truth[i])a++;
+  a/=lab.length; return Math.max(a,1-a);}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-soft'); if(!host)return;
+  const c=cv('soft',{w:820,h:320}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getSep=makeSlider(host,{id:'sf-s',label:'distance between the two clusters (x10)',
+    min:5,max:60,step:1,value:30},()=>{if(api)api.redraw();});
+  const getTh=makeSlider(host,{id:'sf-t',label:'"not sure" threshold (x100)',
+    min:50,max:99,step:1,value:90},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const sep=getSep()/10, th=getTh()/100;
+    const r=mulberry(3), P=[], truth=[];
+    for(let i=0;i<120;i++){P.push([gauss(r),gauss(r)]);truth.push(0);}
+    for(let i=0;i<120;i++){P.push([sep+gauss(r),gauss(r)]);truth.push(1);}
+    const fit=emRun(P,[[0,0],[sep,0]],[[1,1],[1,1]],[0.5,0.5],200,1e-10,1e-6);
+    const x0=w*0.07,x1=w*0.96,yb=h*0.80,yt=h*0.13;
+    const xs=P.map(p=>p[0]), lo=Math.min.apply(null,xs)-0.5, hi=Math.max.apply(null,xs)+0.5;
+    const X=v=>x0+(x1-x0)*(v-lo)/(hi-lo);
+    const Y=v=>(yb+yt)/2-(yb-yt)*v/7;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.stroke();
+    let unsure=0, lt60=0;
+    for(let i=0;i<P.length;i++){
+      const g=fit.R[i][0], top=Math.max(g,1-g);
+      // red (cluster 2) to blue (cluster 1)
+      const cr=Math.round(255*(1-g)+106*g), cg=Math.round(107*(1-g)+166*g),
+            cb=Math.round(129*(1-g)+255*g);
+      ctx.fillStyle='rgb('+cr+','+cg+','+cb+')';
+      ctx.beginPath(); ctx.arc(X(P[i][0]),Y(P[i][1]),3.2,0,7); ctx.fill();
+      if(top<th){unsure++;
+        ctx.strokeStyle=INK; ctx.lineWidth=0.9;
+        ctx.beginPath(); ctx.arc(X(P[i][0]),Y(P[i][1]),6.5,0,7); ctx.stroke();
+        ctx.lineWidth=1;}
+      if(top<0.6)lt60++;}
+    // the k-means boundary: the perpendicular bisector, here a vertical line
+    const mid=(fit.mu[0][0]+fit.mu[1][0])/2;
+    ctx.strokeStyle=PINK; ctx.lineWidth=2; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(X(mid),yt);ctx.lineTo(X(mid),yb); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth=1;
+    ctx.fillStyle=PINK; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='center';
+    ctx.fillText('where k-means would cut',X(mid),yt-5);
+    ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui'; ctx.textAlign='left';
+    ctx.fillText('ringed: top responsibility below '+th.toFixed(2),x0,h*0.07);
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='center';
+    ctx.fillText('colour = responsibility for cluster 1 (blue = 1, red = 0)',w*0.53,h*0.95);
+    let o='';
+    o+='240 points, two clusters, centres '+sep.toFixed(1)+' apart\n\n';
+    o+='  points below the '+th.toFixed(2)+' threshold : '+unsure
+      +'  ('+(100*unsure/240).toFixed(1)+'%)\n';
+    o+='  genuinely undecided (below 0.60)  : '+lt60
+      +'  ('+(100*lt60/240).toFixed(1)+'%)\n\n';
+    o+='  k-means would assign EVERY one of these with full confidence.\n\n';
+    if(sep<1.5){
+      o+='  *** THE CLUSTERS HAVE MERGED ***\n';
+      o+='  At this separation there are not really two groups any more. The\n';
+      o+='  mixture reports that honestly: almost nothing is confidently\n';
+      o+='  anything. k-means would still hand you two tidy clusters and a\n';
+      o+='  straight line between them.\n';
+    } else if(unsure===0){
+      o+='  *** NOT ONE UNCERTAIN POINT ***\n';
+      o+='  Pushed this far apart, every point is assigned with confidence\n';
+      o+='  above '+th.toFixed(2)+'. Here soft and hard clustering agree\n';
+      o+='  completely -- the extra machinery buys you nothing.\n';
+      o+='  Soft assignment earns its keep only where there is real doubt.\n';
+    } else {
+      o+='  The ringed band sits exactly where you would expect: between the\n';
+      o+='  two centres. Drag the clusters apart and it thins out; push them\n';
+      o+='  together and it swallows the picture.\n\n';
+      o+='  That band is the information hard assignment destroys.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mixture'); if(!host)return;
+  const c=cv('mixture',{w:820,h:320}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getP=makeSlider(host,{id:'mx-p',label:'weight of component 1, pi1 (x100)',
+    min:0,max:100,step:5,value:50},()=>{if(api)api.redraw();});
+  const getD=makeSlider(host,{id:'mx-d',label:'gap between the two means (x10)',
+    min:0,max:70,step:2,value:40},()=>{if(api)api.redraw();});
+  const getS=makeSlider(host,{id:'mx-s',label:'width of component 2 (x10)',
+    min:3,max:25,step:1,value:10},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const p1=getP()/100, p2=1-p1, d=getD()/10, s2=getS()/10;
+    const m1=-d/2, m2=d/2, s1=1.0;
+    const x0=w*0.08,x1=w*0.96,yb=h*0.80,yt=h*0.12;
+    const lo=-7, hi=7;
+    const X=v=>x0+(x1-x0)*(v-lo)/(hi-lo);
+    const nrm=(x,m,s)=>Math.exp(-(x-m)*(x-m)/(2*s*s))/(s*Math.sqrt(2*Math.PI));
+    const xs=[]; for(let i=0;i<=400;i++) xs.push(lo+(hi-lo)*i/400);
+    const f1=xs.map(x=>p1*nrm(x,m1,s1)), f2=xs.map(x=>p2*nrm(x,m2,s2));
+    const fm=xs.map((x,i)=>f1[i]+f2[i]);
+    const ymax=Math.max.apply(null,fm)*1.15||1;
+    const Y=v=>yb-(yb-yt)*v/ymax;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.stroke();
+    function curve(arr,col,lw,dash){
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.setLineDash(dash||[]);
+      ctx.beginPath();
+      for(let i=0;i<xs.length;i++){const xx=X(xs[i]),yy=Y(arr[i]);
+        if(i===0)ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);}
+      ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth=1;}
+    curve(f1,BLU,1.6,[5,4]); curve(f2,AMB,1.6,[5,4]); curve(fm,GRN,2.8);
+    ctx.fillStyle=BLU; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='left';
+    ctx.fillText('pi1 x N(mu1, 1.0)',x0+8,yt+2);
+    ctx.fillStyle=AMB; ctx.fillText('pi2 x N(mu2, '+s2.toFixed(1)+')',x0+8,yt+18);
+    ctx.fillStyle=GRN; ctx.fillText('their sum -- the mixture',x0+8,yt+34);
+    // count the peaks of the mixture
+    let peaks=0, px=[];
+    for(let i=1;i<fm.length-1;i++)
+      if(fm[i]>fm[i-1]&&fm[i]>=fm[i+1]&&fm[i]>ymax*0.02){peaks++;px.push(xs[i]);}
+    for(const q of px){
+      ctx.strokeStyle=PINK; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.moveTo(X(q),yb);ctx.lineTo(X(q),Y(ymax*0.92));ctx.stroke();
+      ctx.setLineDash([]);}
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='center';
+    ctx.fillText('x',w*0.52,h*0.93);
+    let o='';
+    o+='pi1 = '+p1.toFixed(2)+'   pi2 = '+p2.toFixed(2)
+      +'   mu = ('+m1.toFixed(2)+', '+m2.toFixed(2)+')   sigma2 = '+s2.toFixed(1)+'\n\n';
+    o+='  pi1 + pi2 = '+(p1+p2).toFixed(2)+'   (it has to be 1 -- it is a die)\n';
+    o+='  peaks in the mixture: '+peaks+'\n\n';
+    if(p1===0||p1===1){
+      o+='  *** ONE COMPONENT HAS WEIGHT ZERO ***\n';
+      o+='  With pi = 0 that component contributes nothing at all, and what is\n';
+      o+='  left is a single Gaussian. A mixture with one live component IS\n';
+      o+='  just a Gaussian -- which is why K = 1 is always available and\n';
+      o+='  always unimodal.\n';
+    } else if(peaks===1){
+      o+='  *** ONE PEAK -- and it is still a MIXTURE ***\n';
+      o+='  Two Gaussians added together need not look like two humps. Pull\n';
+      o+='  the means close, or make one component wide enough, and the sum\n';
+      o+='  is a single lopsided bump.\n\n';
+      o+='  This matters both ways. One hump does not mean one cluster -- and\n';
+      o+='  it is exactly the case where k-means has nothing to find, because\n';
+      o+='  there is no gap to cut at.\n';
+    } else {
+      o+='  *** TWO PEAKS -- and NO single Gaussian can do this ***\n';
+      o+='  A Gaussian is unimodal: one peak, always, whatever mean and\n';
+      o+='  variance you give it. Two humps is proof you need a mixture.\n\n';
+      o+='  This is the lecture\'s geyser data in one line. The answer is not\n';
+      o+='  a cleverer single distribution; it is several, added together.\n';
+    }
+    o+='\n  Each dashed curve is ALREADY scaled by its weight, so the green\n';
+    o+='  curve is their plain sum. Slide pi1 and watch the humps trade\n';
+    o+='  height while the total area stays exactly 1.\n';
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-resp'); if(!host)return;
+  const c=cv('resp',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getX=makeSlider(host,{id:'rs-x',label:'where the point sits, x (x10)',
+    min:-60,max:90,step:1,value:15},()=>{if(api)api.redraw();});
+  const getS=makeSlider(host,{id:'rs-s',label:'width of component 2 (x10)',
+    min:3,max:40,step:1,value:10},()=>{if(api)api.redraw();});
+  const getP=makeSlider(host,{id:'rs-p',label:'weight of component 1, pi1 (x100)',
+    min:5,max:95,step:5,value:50},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const px=getX()/10, s2=getS()/10, p1=getP()/100, p2=1-p1;
+    const m1=0, m2=3, s1=1.0;
+    const nrm=(x,m,s)=>Math.exp(-(x-m)*(x-m)/(2*s*s))/(s*Math.sqrt(2*Math.PI));
+    const a=p1*nrm(px,m1,s1), b=p2*nrm(px,m2,s2);
+    const g1=a/(a+b), g2=b/(a+b);
+    const x0=w*0.08,x1=w*0.96,yb=h*0.74,yt=h*0.14, lo=-6, hi=9;
+    const X=v=>x0+(x1-x0)*(v-lo)/(hi-lo);
+    const xs=[]; for(let i=0;i<=400;i++) xs.push(lo+(hi-lo)*i/400);
+    const f1=xs.map(x=>p1*nrm(x,m1,s1)), f2=xs.map(x=>p2*nrm(x,m2,s2));
+    const ymax=Math.max(Math.max.apply(null,f1),Math.max.apply(null,f2))*1.2||1;
+    const Y=v=>yb-(yb-yt)*v/ymax;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.stroke();
+    function curve(arr,col){ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.beginPath();
+      for(let i=0;i<xs.length;i++){const xx=X(xs[i]),yy=Y(arr[i]);
+        if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);}
+      ctx.stroke();ctx.lineWidth=1;}
+    curve(f1,BLU); curve(f2,AMB);
+    // the point, and the two heights it picks out
+    ctx.strokeStyle=INK; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(X(px),yb);ctx.lineTo(X(px),Y(ymax*0.98));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=BLU; ctx.beginPath(); ctx.arc(X(px),Y(a),6,0,7); ctx.fill();
+    ctx.fillStyle=AMB; ctx.beginPath(); ctx.arc(X(px),Y(b),6,0,7); ctx.fill();
+    ctx.fillStyle=INK; ctx.beginPath(); ctx.arc(X(px),yb,5,0,7); ctx.fill();
+    // the responsibility bar
+    const bw=(x1-x0)*0.55, bx=x0+(x1-x0)*0.22, by=h*0.86;
+    ctx.fillStyle=BLU; ctx.fillRect(bx,by,bw*g1,16);
+    ctx.fillStyle=AMB; ctx.fillRect(bx+bw*g1,by,bw*g2,16);
+    ctx.fillStyle=INK; ctx.font='11px ui-monospace,monospace'; ctx.textAlign='center';
+    ctx.fillText('gamma1 = '+g1.toFixed(3),bx+bw*g1/2,by+12);
+    ctx.fillText('gamma2 = '+g2.toFixed(3),bx+bw*g1+bw*g2/2,by+12);
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='right';
+    ctx.fillText('one point, split:',bx-8,by+12);
+    let o='';
+    o+='the point sits at x = '+px.toFixed(1)+'\n\n';
+    o+='  pi1 * N(x | 0, 1.0)  = '+p1.toFixed(2)+' * '+nrm(px,m1,s1).toExponential(4)
+      +' = '+a.toExponential(4)+'\n';
+    o+='  pi2 * N(x | 3, '+s2.toFixed(1)+')  = '+p2.toFixed(2)+' * '
+      +nrm(px,m2,s2).toExponential(4)+' = '+b.toExponential(4)+'\n';
+    o+='  sum                  = '+(a+b).toExponential(4)+'\n\n';
+    o+='  gamma1 = '+a.toExponential(4)+' / '+(a+b).toExponential(4)
+      +' = '+g1.toFixed(4)+'\n';
+    o+='  gamma2 = '+g2.toFixed(4)+'\n';
+    o+='  gamma1 + gamma2 = '+(g1+g2).toFixed(4)+'   (always, for every point)\n\n';
+    const d1=Math.abs(px-m1), d2=Math.abs(px-m2);
+    o+='  distance to mu1 = '+d1.toFixed(2)+'   distance to mu2 = '+d2.toFixed(2)+'\n';
+    const nearer = d1<d2 ? 1 : 2, wins = g1>g2 ? 1 : 2;
+    o+='  NEARER centre: component '+nearer+'    higher RESPONSIBILITY: component '+wins+'\n\n';
+    if(nearer!==wins){
+      o+='  *** THEY DISAGREE -- and this is the whole point ***\n';
+      o+='  k-means asks only "which centre is nearer" and would hand this\n';
+      o+='  point to component '+nearer+'. The mixture hands it to component '+wins+'\n';
+      o+='  instead, because it also weighs how SPREAD OUT each component is\n';
+      o+='  and how POPULAR it is. A point far from a wide, common component\n';
+      o+='  can be more plausible there than close to a narrow, rare one.\n';
+    } else if(Math.abs(g1-g2)<0.05){
+      o+='  *** A GENUINE COIN FLIP ***\n';
+      o+='  The two responsibilities are within 0.05 of each other. This is\n';
+      o+='  the point k-means had to guess about, and it would have given you\n';
+      o+='  a confident answer with no hint that it was a guess.\n';
+    } else {
+      o+='  Here nearest and most-plausible agree. Widen component 2, or make\n';
+      o+='  it rarer, and watch them come apart.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mstep'); if(!host)return;
+  const c=cv('mstep',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getG=makeSlider(host,{id:'ms-g',label:'responsibility of the middle point for cluster 1 (x100)',
+    min:0,max:100,step:5,value:50},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  const PT=[[1,1],[4,2],[7,1]], PN=['A','B','C'];
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const gm=getG()/100;
+    const R=[[1,0],[gm,1-gm],[0,1]];
+    const M=mStep(PT,R);
+    const x0=w*0.08,x1=w*0.95,yb=h*0.72,yt=h*0.18;
+    const X=v=>x0+(x1-x0)*(v-0)/8.5;
+    const Y=v=>yb-(yb-yt)*(v-0)/3.2;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.stroke();
+    for(let i=0;i<3;i++){
+      const g=R[i][0];
+      const cr=Math.round(255*(1-g)+106*g), cg=Math.round(180*(1-g)+166*g),
+            cb=Math.round(84*(1-g)+255*g);
+      ctx.fillStyle='rgb('+cr+','+cg+','+cb+')';
+      ctx.beginPath(); ctx.arc(X(PT[i][0]),Y(PT[i][1]),9,0,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='center';
+      ctx.fillText(PN[i]+' ('+PT[i][0]+','+PT[i][1]+')',X(PT[i][0]),Y(PT[i][1])-16);}
+    for(let k=0;k<2;k++){
+      ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+      const cx=X(M.mu[k][0]), cy=Y(M.mu[k][1]);
+      ctx.beginPath(); ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+      ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8); ctx.stroke(); ctx.lineWidth=1;
+      ctx.fillStyle=CCOL[k]; ctx.font='bold 11px ui-sans-serif,system-ui';
+      ctx.textAlign='center';
+      ctx.fillText('mu'+(k+1),cx, k===0 ? cy+24 : cy-16);}
+    ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui'; ctx.textAlign='left';
+    ctx.fillText('B belongs '+(100*gm).toFixed(0)+'% to cluster 1',x0,h*0.09);
+    let o='';
+    o+='three points; A is all cluster 1, C is all cluster 2, B is split\n\n';
+    o+='  '+rpad('point',8)+pad('g(zn1)',10)+pad('g(zn2)',10)+'\n';
+    o+='  '+'-'.repeat(28)+'\n';
+    for(let i=0;i<3;i++)
+      o+='  '+rpad(PN[i],8)+pad(R[i][0].toFixed(2),10)+pad(R[i][1].toFixed(2),10)+'\n';
+    o+='\n  N1 = '+R.map(r=>r[0].toFixed(2)).join(' + ')+' = '+M.N[0].toFixed(2)+'\n';
+    o+='  N2 = '+R.map(r=>r[1].toFixed(2)).join(' + ')+' = '+M.N[1].toFixed(2)+'\n';
+    o+='  N1 + N2 = '+(M.N[0]+M.N[1]).toFixed(2)+'   (always N, here 3)\n\n';
+    o+='  mu1 = ('+M.mu[0][0].toFixed(4)+', '+M.mu[0][1].toFixed(4)+')'
+      +'   pi1 = '+M.pi[0].toFixed(4)+'\n';
+    o+='  mu2 = ('+M.mu[1][0].toFixed(4)+', '+M.mu[1][1].toFixed(4)+')'
+      +'   pi2 = '+M.pi[1].toFixed(4)+'\n\n';
+    const whole = Math.abs(M.N[0]-Math.round(M.N[0]))<1e-9;
+    if(gm===0.5){
+      o+='  *** N1 = 1.5 -- HALF A POINT ***\n';
+      o+='  That is what "effective count" means. B contributes half of\n';
+      o+='  itself to each cluster, so neither owns a whole number of\n';
+      o+='  points. There is no rounding anywhere in the M-step.\n';
+    } else if(whole){
+      o+='  *** THE COUNTS ARE WHOLE NUMBERS -- this is k-means ***\n';
+      o+='  With every responsibility at 0 or 1, the weighted mean is just\n';
+      o+='  the plain mean of the members, and N_k is a plain count. The\n';
+      o+='  M-step has collapsed into the k-means M-step exactly.\n';
+      o+='  k-means IS this algorithm with hard responsibilities.\n';
+    } else {
+      o+='  N1 = '+M.N[0].toFixed(2)+' -- not a whole number, and that is fine.\n';
+      o+='  Drag B to 0 or 100 and watch the counts snap to integers: that\n';
+      o+='  is the moment this becomes k-means.\n';
+    }
+    o+='\n  Watch mu1 as you drag. B pulls it with a force of exactly its\n';
+    o+='  responsibility -- a point half-owned moves the mean half as much\n';
+    o+='  as a point fully owned.\n';
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-worked'); if(!host)return;
+  const c=cv('worked',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getS=makeSlider(host,{id:'wk-s',label:'step  (1 densities, 2 responsibilities, 3 log-lik, 4 M-step)',
+    min:1,max:4,step:1,value:1},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  const E=eStep(DOCS,MU0,VAR0,PI0), M=mStep(DOCS,E.R);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const S=getS();
+    const x0=w*0.10,x1=w*0.93,yb=h*0.80,yt=h*0.14;
+    const X=v=>x0+(x1-x0)*(v-1)/7;
+    const Y=v=>yb-(yb-yt)*(v-1)/5;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    const mu = S>=4 ? M.mu : MU0;
+    for(let n=0;n<3;n++){
+      const g=E.R[n][0];
+      const cr=Math.round(255*(1-g)+106*g), cg=Math.round(180*(1-g)+166*g),
+            cb=Math.round(84*(1-g)+255*g);
+      ctx.fillStyle = S>=2 ? 'rgb('+cr+','+cg+','+cb+')' : DIM;
+      ctx.beginPath(); ctx.arc(X(DOCS[n][0]),Y(DOCS[n][1]),9,0,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='center';
+      ctx.fillText(DNAME[n]+' ('+DOCS[n][0]+','+DOCS[n][1]+')',
+                   X(DOCS[n][0]),Y(DOCS[n][1])-16);}
+    for(let k=0;k<2;k++){
+      ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+      const cx=X(mu[k][0]), cy=Y(mu[k][1]);
+      ctx.beginPath(); ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+      ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8); ctx.stroke(); ctx.lineWidth=1;}
+    const TT=['the three documents and the two starting centres',
+              'E-step: each document split between the clusters',
+              'the log-likelihood of the whole dataset',
+              'M-step: the centres move to the weighted means'];
+    ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui'; ctx.textAlign='left';
+    ctx.fillText(TT[S-1],x0,h*0.07);
+    let o='';
+    if(S===1){
+      o+='Each component is a product of one Gaussian per word, because the\n';
+      o+='off-diagonal covariance is assumed zero.\n\n';
+      o+='  Doc1 against cluster 1, factor by factor:\n';
+      const ex=Math.exp(-1/32), den=4*Math.sqrt(2*Math.PI);
+      o+='    Word1:  exp(-(2-3)^2 / (2*4^2))   / (4*sqrt(2pi))\n';
+      o+='         =  exp(-0.03125) / '+den.toFixed(4)+'\n';
+      o+='         =  '+ex.toFixed(5)+' / '+den.toFixed(4)+' = '+(ex/den).toFixed(6)+'\n';
+      const ey=Math.exp(-1), dey=0.707*Math.sqrt(2*Math.PI);
+      o+='    Word2:  exp(-(2-3)^2 / (2*0.707^2)) / (0.707*sqrt(2pi))\n';
+      o+='         =  '+ey.toFixed(6)+' / '+dey.toFixed(5)+' = '+(ey/dey).toFixed(6)+'\n';
+      o+='    product x weight 0.5 = '+E.W[0][0].toFixed(5)+'\n\n';
+      o+='  the slide says 0.01004\n\n';
+      o+='  Note how differently the two words behave. Cluster 1\'s spread is\n';
+      o+='  4 in Word1 and 0.707 in Word2, so the SAME miss of one unit costs\n';
+      o+='  almost nothing in the first and a factor of e^-1 in the second.\n';
+      o+='  Spread is what turns a distance into a plausibility -- and it is\n';
+      o+='  the thing k-means had no slot for.\n';
+    } else if(S===2){
+      o+='E-STEP: divide each density by the row total.\n\n';
+      o+='  '+rpad('',7)+pad('pi1*N1',14)+pad('pi2*N2',14)+pad('sum',12)
+        +pad('g(zn1)',10)+pad('g(zn2)',10)+'\n';
+      o+='  '+'-'.repeat(67)+'\n';
+      for(let n=0;n<3;n++)
+        o+='  '+rpad(DNAME[n],7)+pad(E.W[n][0].toFixed(6),14)
+          +pad(E.W[n][1].toExponential(3),14)+pad(E.S[n].toFixed(6),12)
+          +pad(E.R[n][0].toFixed(4),10)+pad(E.R[n][1].toFixed(4),10)+'\n';
+      o+='\n  the slide gives Doc2 as 0.0005 / 0.0828 / 0.0833 -> 0.006 / 0.994\n\n';
+      o+='  Every row sums to '+(E.R[0][0]+E.R[0][1]).toFixed(4)
+        +'. That is the rule: a responsibility\n';
+      o+='  splits ONE POINT across the clusters. It does not sum to 1 down a\n';
+      o+='  column -- that gives N_k instead.\n\n';
+      o+='  Doc2 is 99.4% cluster 2. Doc1 and Doc3 are essentially all\n';
+      o+='  cluster 1, which is why cluster 2 is about to get into trouble.\n';
+    } else if(S===3){
+      o+='LOG-LIKELIHOOD: log each row sum, then add.\n\n';
+      o+='  ln('+E.S[0].toFixed(6)+') + ln('+E.S[1].toFixed(6)+') + ln('
+        +E.S[2].toFixed(6)+')\n';
+      o+='    = '+Math.log(E.S[0]).toFixed(4)+'  +  '+Math.log(E.S[1]).toFixed(4)
+        +'  +  '+Math.log(E.S[2]).toFixed(4)+'\n';
+      o+='    = '+E.ll.toFixed(3)+'        the slide says -12.16\n\n';
+      const rounded=Math.log(0.010)+Math.log(0.083)+Math.log(0.006);
+      o+='  One small thing. The slide writes it as\n';
+      o+='      ln(0.010) + ln(0.083) + ln(0.006)\n';
+      o+='  but those three ROUNDED numbers give '+rounded.toFixed(2)+', not -12.16.\n';
+      o+='  The -12.16 comes from the unrounded sums.\n\n';
+      o+='  Logs of small numbers are brutally sensitive: rounding 0.006277\n';
+      o+='  to 0.006 moves its log by '
+        +Math.abs(Math.log(0.006277)-Math.log(0.006)).toFixed(3)+' all by itself.\n';
+    } else {
+      o+='M-STEP: weighted counts, weighted means, weighted variances.\n\n';
+      o+='  N1 = '+E.R.map(r=>r[0].toFixed(4)).join(' + ')+' = '+M.N[0].toFixed(4)+'\n';
+      o+='  N2 = '+M.N[1].toFixed(4)+'          the slide says N1 = 2.0059\n\n';
+      o+='  mu1 = ( [0.9999(2) + 0.006(4) + 1(7)] / '+M.N[0].toFixed(4)+' ,\n';
+      o+='          [0.9999(2) + 0.006(5) + 1(2)] / '+M.N[0].toFixed(4)+' )\n';
+      o+='      = ('+M.mu[0][0].toFixed(4)+', '+M.mu[0][1].toFixed(4)+')\n';
+      o+='  mu2 = ('+M.mu[1][0].toFixed(4)+', '+M.mu[1][1].toFixed(4)+')\n\n';
+      o+='  the slide says (4.49, 2) and (3.99, 4.99)\n\n';
+      o+='  variance1 = ('+M.va[0][0].toFixed(4)+', '+M.va[0][1].toFixed(5)+')\n';
+      o+='  variance2 = ('+M.va[1][0].toFixed(6)+', '+M.va[1][1].toFixed(6)+')\n';
+      o+='  pi = ('+M.pi[0].toFixed(4)+', '+M.pi[1].toFixed(4)+')   the slide: 0.67 / 0.33\n\n';
+      o+='  Every number on the slide reproduces. Now look at variance2:\n';
+      o+='  cluster 2 owns essentially one document, so its spread is\n';
+      o+='  collapsing toward the spread of a single point -- which is zero.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sigma'); if(!host)return;
+  const c=cv('sigma',{w:820,h:280}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getR=makeSlider(host,{id:'sg-r',label:'read the table as:  0 = variance (right)   1 = standard deviation (wrong)',
+    min:0,max:1,step:1,value:0},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  const E=eStep(DOCS,MU0,VAR0,PI0), M=mStep(DOCS,E.R);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const asSD=getR()===1;
+    const quoted=6.32;
+    const used = asSD ? quoted*quoted : quoted;
+    const nrm=(x,m,v)=>Math.exp(-(x-m)*(x-m)/(2*v))/Math.sqrt(2*Math.PI*v);
+    const x0=w*0.08,x1=w*0.96,yb=h*0.74,yt=h*0.16, lo=-12, hi=22;
+    const X=v=>x0+(x1-x0)*(v-lo)/(hi-lo);
+    const xs=[]; for(let i=0;i<=400;i++) xs.push(lo+(hi-lo)*i/400);
+    const truth=xs.map(x=>nrm(x,M.mu[0][0],M.va[0][0]));
+    const shown=xs.map(x=>nrm(x,M.mu[0][0],used));
+    const ymax=Math.max.apply(null,truth)*1.15;
+    const Y=v=>yb-(yb-yt)*v/ymax;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.stroke();
+    function curve(arr,col,lw,dash){ctx.strokeStyle=col;ctx.lineWidth=lw;
+      ctx.setLineDash(dash||[]); ctx.beginPath();
+      for(let i=0;i<xs.length;i++){const xx=X(xs[i]),yy=Y(arr[i]);
+        if(i===0)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);}
+      ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=1;}
+    curve(truth,GRN,2.6);
+    curve(shown, asSD?PINK:GRN, asSD?2.6:0.01, asSD?[]:[4,4]);
+    for(let n=0;n<3;n++){
+      ctx.fillStyle=DIM; ctx.beginPath(); ctx.arc(X(DOCS[n][0]),yb,5,0,7); ctx.fill();
+      ctx.fillStyle=DIM; ctx.font='10px ui-sans-serif,system-ui'; ctx.textAlign='center';
+      ctx.fillText(DNAME[n],X(DOCS[n][0]),yb+15);}
+    ctx.fillStyle=GRN; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='left';
+    ctx.fillText('what the M-step actually produced (variance '
+                 +M.va[0][0].toFixed(2)+')',x0+8,yt+2);
+    if(asSD){ctx.fillStyle=PINK;
+      ctx.fillText('what you get if you read 6.32 as sigma (variance '
+                   +used.toFixed(1)+')',x0+8,yt+18);}
+    ctx.fillStyle=INK; ctx.font='bold 12px ui-sans-serif,system-ui'; ctx.textAlign='center';
+    ctx.fillText('cluster 1, Word1',w*0.52,h*0.93);
+    let o='';
+    o+='the slide\'s iteration-2 table says cluster 1 has "SDs (6.32, 0.03)"\n\n';
+    o+='  '+rpad('quoted',10)+pad('our variance',16)+pad('our sd',12)
+      +pad('closer to',12)+'\n';
+    o+='  '+'-'.repeat(50)+'\n';
+    const rows=[[6.32,M.va[0][0]],[0.03,M.va[0][1]]];
+    for(const [q,v] of rows){
+      const sd=Math.sqrt(v);
+      o+='  '+rpad(q.toFixed(3),10)+pad(v.toFixed(4),16)+pad(sd.toFixed(4),12)
+        +pad(Math.abs(q-v)<Math.abs(q-sd)?'VARIANCE':'sd',12)+'\n';}
+    o+='\n  cluster 2\'s quoted (0.001, 0.001) against our variances ('
+      +M.va[1][0].toFixed(6)+', '+M.va[1][1].toFixed(6)+')\n';
+    o+='  and our standard deviations ('+Math.sqrt(M.va[1][0]).toFixed(4)+', '
+      +Math.sqrt(M.va[1][1]).toFixed(4)+')  -- same verdict.\n\n';
+    if(!asSD){
+      o+='  *** READ AS VARIANCE: this matches what the M-step produced ***\n';
+      o+='  The formula gives Sigma, a COVARIANCE. The quoted figures are\n';
+      o+='  variances, and the green curve is the right one.\n\n';
+      o+='  But the STARTING table used the same heading to mean a standard\n';
+      o+='  deviation: the 4 in (4, 0.707) went into the exponent as 2*4^2.\n';
+      o+='  One convention going in, the other coming out. Flip the slider.\n';
+    } else {
+      o+='  *** READ AS A STANDARD DEVIATION: the pink curve is what you get ***\n';
+      o+='  You would square 6.32 and use a variance of '+used.toFixed(1)+' instead of '
+        +M.va[0][0].toFixed(2)+'\n';
+      o+='  -- '+(used/M.va[0][0]).toFixed(1)+' times too big. The component is now far too wide,\n';
+      o+='  every density is wrong, every responsibility after it is wrong,\n';
+      o+='  and the method was never at fault.\n\n';
+      o+='  Peak height drops from '+Math.max.apply(null,truth).toFixed(4)+' to '
+        +Math.max.apply(null,shown).toFixed(4)+'.\n\n';
+      o+='  Whenever a table hands you a spread, establish WHICH ONE it is\n';
+      o+='  before you use it. Squaring the wrong quantity is one of the\n';
+      o+='  commonest ways a correct method gives a wrong answer.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-blowup'); if(!host)return;
+  const c=cv('blowup',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getF=makeSlider(host,{id:'bu-f',label:'variance floor  (0 = none, else 10^-n)',
+    min:0,max:6,step:1,value:0},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const fe=getF(), floor = fe===0 ? 0 : Math.pow(10,-fe);
+    // run the lecture's example with this floor
+    let mu=MU0.map(m=>m.slice()), va=VAR0.map(v=>v.slice()), pi=PI0.slice();
+    const lls=[], vars=[]; let died=0;
+    for(let t=0;t<12;t++){
+      const E=eStep(DOCS,mu,va,pi);
+      if(!isFinite(E.ll)){died=t+1; lls.push(Infinity); vars.push(va[1].slice()); break;}
+      lls.push(E.ll); vars.push(va[1].slice());
+      const M=mStep(DOCS,E.R);
+      mu=M.mu; pi=M.pi;
+      va=M.va.map(v=>v.map(q=>floor>0?Math.max(q,floor):q));
+      if(!died && Math.min(va[1][0],va[1][1])<=0){/* next E-step will diverge */}
+    }
+    const fin=lls.filter(v=>isFinite(v));
+    const lo=Math.min.apply(null,fin)-1, hi=Math.max.apply(null,fin)+1;
+    const x0=w*0.10,x1=w*0.95,yb=h*0.76,yt=h*0.14;
+    const X=i=>x0+(x1-x0)*i/Math.max(1,lls.length-1);
+    const Y=v=>yb-(yb-yt)*(v-lo)/(hi-lo+1e-9);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.moveTo(x0,yb);ctx.lineTo(x0,yt);ctx.stroke();
+    const zy=Y(0);
+    if(zy>yt&&zy<yb){ctx.strokeStyle=DIM;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(x0,zy);ctx.lineTo(x1,zy);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=DIM;ctx.font='10px ui-sans-serif,system-ui';ctx.textAlign='left';
+      ctx.fillText('zero',x0+4,zy-4);}
+    ctx.strokeStyle = died?PINK:BLU; ctx.lineWidth=2.6; ctx.beginPath();
+    let started=false;
+    for(let i=0;i<lls.length;i++){
+      if(!isFinite(lls[i]))break;
+      const xx=X(i),yy=Y(lls[i]);
+      if(!started){ctx.moveTo(xx,yy);started=true;} else ctx.lineTo(xx,yy);}
+    ctx.stroke(); ctx.lineWidth=1;
+    for(let i=0;i<lls.length;i++){
+      if(!isFinite(lls[i])){
+        ctx.fillStyle=PINK; ctx.font='bold 15px ui-sans-serif,system-ui';
+        ctx.textAlign='center'; ctx.fillText('-> +infinity',X(i),Y(fin[fin.length-1])-24);
+        break;}
+      ctx.fillStyle = died?PINK:BLU;
+      ctx.beginPath(); ctx.arc(X(i),Y(lls[i]),5,0,7); ctx.fill();}
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='center';
+    ctx.fillText('iteration',w*0.52,h*0.92);
+    ctx.save();ctx.translate(w*0.028,h*0.45);ctx.rotate(-Math.PI/2);
+    ctx.fillText('log-likelihood',0,0);ctx.restore();
+    let o='';
+    o+='the lecture\'s own three documents, floor = '
+      +(floor===0?'none':('1e-'+fe))+'\n\n';
+    o+='  '+rpad('iter',7)+pad('log-likelihood',18)+pad('cluster-2 variance',28)+'\n';
+    o+='  '+'-'.repeat(53)+'\n';
+    for(let i=0;i<Math.min(lls.length,8);i++)
+      o+='  '+rpad(i+1,7)+pad(isFinite(lls[i])?lls[i].toFixed(4):'+infinity',18)
+        +pad('('+vars[i][0].toExponential(2)+', '+vars[i][1].toExponential(2)+')',28)+'\n';
+    o+='\n';
+    if(died){
+      o+='  *** IT BLEW UP AT ITERATION '+died+' ***\n\n';
+      o+='  Cluster 2 owns essentially one document -- Doc2, at 0.994. So the\n';
+      o+='  M-step parks its mean on Doc2 and sets its variance to the spread\n';
+      o+='  of a single point, which is zero. A Gaussian\'s peak height is\n';
+      o+='  1/(sigma*sqrt(2pi)), which grows without bound as sigma -> 0.\n\n';
+      o+='  "Repeat until convergence" never happens. The likelihood of a\n';
+      o+='  Gaussian mixture is UNBOUNDED: you can always drive it to\n';
+      o+='  infinity by parking a component on one point and shrinking it.\n';
+      o+='  That is not a bug in EM. It is a defect in the objective.\n\n';
+      const first = lls.findIndex(v=>isFinite(v)&&v>0);
+      if(first>=0)
+        o+='  Your warning came at iteration '+(first+1)+', where the log-likelihood\n'
+          +'  turned POSITIVE ('+lls[first].toFixed(3)+'). These are DENSITIES, not\n'
+          +'  probabilities, so a value above 1 is legal -- but on three points\n'
+          +'  in two iterations it means a component is collapsing.\n';
+      o+='\n  Raise the floor and watch it survive.\n';
+    } else {
+      const last=fin[fin.length-1];
+      o+='  *** FINITE -- the floor held ***\n\n';
+      o+='  No variance was allowed below 1e-'+fe+', so no component could\n';
+      o+='  collapse onto a point, and the log-likelihood settled at '
+        +last.toFixed(3)+'.\n\n';
+      o+='  But notice what the floor is doing. Lower it and that number\n';
+      o+='  climbs; raise it and it falls. None of that movement is learning\n';
+      o+='  anything about the data -- it is just how tall you let a spike\n';
+      o+='  get. The floor is a guardrail, not a hyperparameter to tune.\n\n';
+      o+='  scikit-learn calls it reg_covar and defaults it to 1e-6.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-stripes'); if(!host)return;
+  const c=cv('stripes',{w:820,h:320}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getI=makeSlider(host,{id:'st-i',label:'where the two starting centres sit:  0 = side by side,  10 = one above the other',
+    min:0,max:10,step:1,value:0},()=>{if(api)api.redraw();});
+  const getH=makeSlider(host,{id:'st-h',label:'how tall the stripes are (x100)',
+    min:10,max:200,step:10,value:35},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const q=getI()/10, ht=getH()/100;
+    const r=mulberry(7), P=[], T=[];
+    for(let i=0;i<150;i++){P.push([6*gauss(r),ht*gauss(r)]);T.push(0);}
+    for(let i=0;i<150;i++){P.push([6*gauss(r),3+ht*gauss(r)]);T.push(1);}
+    // slide the start from a left/right pair to a top/bottom pair
+    const st=[[-4*(1-q), 1.5-1.0*q],[4*(1-q), 1.5+1.0*q]];
+    const V0=[[20,2],[20,2]];
+    const fit =emRun(P,st,V0,[0.5,0.5],5000,1e-3,1e-6);
+    const tight=emRun(P,st,V0,[0.5,0.5],5000,1e-9,1e-6);
+    const best =emRun(P,[[0,0],[0,3]],[[36,0.12],[36,0.12]],[0.5,0.5],5000,1e-12,1e-6);
+    const lab=hardLabels(fit.R), acc=accuracy(lab,T);
+    const tacc=accuracy(hardLabels(tight.R),T), bacc=accuracy(hardLabels(best.R),T);
+    const x0=w*0.06,x1=w*0.97,yb=h*0.76,yt=h*0.16;
+    const X=v=>x0+(x1-x0)*(v+20)/40;
+    const Y=v=>(yb+yt)/2-(yb-yt)*(v-1.5)/6;
+    ctx.strokeStyle=LINE; ctx.beginPath(); ctx.moveTo(x0,yb);ctx.lineTo(x1,yb);ctx.stroke();
+    for(let i=0;i<P.length;i++){
+      ctx.fillStyle=CCOL[lab[i]];
+      ctx.beginPath(); ctx.arc(X(P[i][0]),Y(P[i][1]),2.6,0,7); ctx.fill();}
+    for(let k=0;k<2;k++){
+      ctx.strokeStyle=DIM; ctx.lineWidth=1.6; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.arc(X(st[k][0]),Y(st[k][1]),7,0,7); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle=CCOL[k]; ctx.lineWidth=3;
+      const cx=X(fit.mu[k][0]), cy=Y(fit.mu[k][1]);
+      ctx.beginPath(); ctx.moveTo(cx-8,cy-8);ctx.lineTo(cx+8,cy+8);
+      ctx.moveTo(cx+8,cy-8);ctx.lineTo(cx-8,cy+8); ctx.stroke(); ctx.lineWidth=1;}
+    ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui'; ctx.textAlign='left';
+    ctx.fillText('accuracy '+acc.toFixed(3)+'   log-likelihood '+fit.ll.toFixed(1)
+                 +'   stopped after '+fit.steps+' steps',x0,h*0.08);
+    ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui'; ctx.textAlign='center';
+    ctx.fillText('dashed rings = where the two centres STARTED',w*0.52,h*0.94);
+    let o='';
+    o+='300 points in two horizontal stripes, each '+ht.toFixed(2)
+      +' tall and about 6 wide\n\n';
+    o+='  starting centres     ('+st[0][0].toFixed(2)+', '+st[0][1].toFixed(2)+')  and  ('
+      +st[1][0].toFixed(2)+', '+st[1][1].toFixed(2)+')\n';
+    o+='  EM stopped after     '+fit.steps+' iterations\n';
+    o+='  log-likelihood       '+fit.ll.toFixed(4)+'\n';
+    o+='  accuracy             '+acc.toFixed(3)+'\n\n';
+    o+='  best reachable here  '+best.ll.toFixed(4)+'   (accuracy '+bacc.toFixed(3)+')\n';
+    o+='  short by             '+(best.ll-fit.ll).toFixed(4)+'\n\n';
+    o+='  the SAME start at a 1e-9 tolerance instead of 1e-3:\n';
+    o+='    log-likelihood '+tight.ll.toFixed(4)+'   accuracy '+tacc.toFixed(3)
+      +'   after '+tight.steps+' steps\n\n';
+    if(ht>=1.2){
+      o+='  *** THE STRIPES HAVE MERGED ***\n';
+      o+='  At this height the two bands overlap heavily in y, so there is\n';
+      o+='  no longer a clean split for anything to find. Nothing is broken:\n';
+      o+='  the structure genuinely is not there. Drag the height back down.\n';
+    } else if(acc>0.99){
+      o+='  *** FOUND IT ***\n';
+      o+='  Each component has its own variance in x and in y, so it can be\n';
+      o+='  long and flat. That is what k-means could never do: its boundary\n';
+      o+='  is the perpendicular bisector of two centres -- a straight line,\n';
+      o+='  and a straight line cuts these stripes down the middle instead\n';
+      o+='  of apart.\n\n';
+      o+='  Now drag the start back toward 0 and watch it fall apart.\n';
+    } else {
+      o+='  *** CHANCE-LEVEL, AND FULLY CONVERGED ***\n';
+      o+='  The two centres started side by side, so the first E-step split\n';
+      o+='  the data left from right -- and from there every step only\n';
+      o+='  sharpens that split. It is a genuine local maximum: no E-step\n';
+      o+='  and no M-step can improve it.\n\n';
+      o+='  Look at the 1e-9 line above. Tightening the tolerance by six\n';
+      o+='  orders of magnitude buys '+(tight.ll-fit.ll).toFixed(3)+' nats and '
+        +(tight.steps-fit.steps)+' more iterations,\n';
+      o+='  and the accuracy does not recover. This is not EM stopping too\n';
+      o+='  early. It is EM finishing, in the wrong place.\n\n';
+      o+='  EM inherits k-means\' local-optimum problem exactly, because\n';
+      o+='  k-means is EM with hard responsibilities. The cure is the same:\n';
+      o+='  restart from several different places and keep the best\n';
+      o+='  log-likelihood.\n';
+    }
+    o+='\n  (The companion shows the OTHER failure, which this picture cannot:\n';
+    o+='  with full covariance matrices, scikit-learn at its default\n';
+    o+='  tolerance stops on a plateau and reports converged_ = True with a\n';
+    o+='  chance-level answer. Two different ways to get the same bad\n';
+    o+='  result -- one stuck, one stopped early. Step 8 of the lab runs it.)\n';
+    out.textContent=o;
+  });
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

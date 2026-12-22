@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M8 — Decision Theory and Logistic Regression</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML &middot; Unit M8<small>Logistic Regression</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-why">1 · A different question</a>
+  <a href="#s-stage">2 · Inference, then decision</a>
+  <a href="#s-rule">3 · The rule that minimises mistakes</a>
+  <a href="#s-types">4 · Three kinds of classifier</a>
+  <a href="#s-fail">5 · Where least squares breaks</a>
+  <a href="#s-sig">6 · The sigmoid</a>
+  <a href="#s-cost">7 · Why not squared error</a>
+  <a href="#s-ex">8 · The gradient, and the exam</a>
+  </nav>
+</aside>
+
+
+<section id="s-why"><h2>1 · A different question</h2>
+<p>M4 through M7 predicted a <b>number</b>. From here to the end of the course, almost everything predicts a <b>class</b> — admitted or not, spam or ham, which of five species.</p>
+<p>The deck opens not with an algorithm but with a way of thinking about the problem, and it is worth the time. Hidden inside &ldquo;will this student get an offer?&rdquo; are two quite different questions.</p>
+<p><b>A question about the world:</b> given their numbers, how likely is an offer? That is a fact, and the answer is a <i>probability</i>.</p>
+<p><b>A question about what to do:</b> do we tell them to expect one? That is a <i>decision</i>, and it depends on something the probability does not contain — what each kind of mistake <b>costs</b>.</p>
+<p>Keeping these apart is the most useful idea in this unit. Move the slider below and watch the probability stay perfectly still while the decision flips.</p>
+<div id="d-why"></div></section>
+
+<section id="s-stage"><h2>2 · Inference, then decision</h2>
+<p>The deck names the two stages explicitly. Given input \(x\) and target \(t\):</p>
+<p><b>1 · Inference.</b> Learn a model for \(p(x, C_k)\) from the training data. The deck calls this the <i>central</i> problem, exclamation mark and all.</p>
+<p><b>2 · Decision.</b> Apply that model to a new input and choose the optimal \(t\).</p>
+<p>A decision rule carves the input space into <b>decision regions</b> \(R_k\), one per class, such that every point in \(R_k\) is assigned to \(C_k\). A <b>mistake</b> happens when a point belonging to \(C_1\) lands in the region assigned to \(C_2\).</p>
+<div id="d-stage"></div></section>
+
+<section id="s-rule"><h2>3 · The rule that minimises mistakes</h2>
+<p>The deck's answer is short enough to memorise: <b>the minimum probability of making a mistake is obtained if each value of \(x\) is assigned to the class for which the posterior probability \(p(C_k\mid x)\) is largest.</b></p>
+<p>Here is the one-line argument. Stand at one particular \(x\). If you assign it to \(C_1\) you are wrong exactly when the truth is \(C_2\), with probability \(p(C_2\mid x)\). Assign it to \(C_2\) and you are wrong with probability \(p(C_1\mid x)\). You are choosing between two error probabilities, so take the smaller — the larger posterior. Do that at every \(x\) and the total error is minimised, because the choices do not interact.</p>
+<p>Drag the boundary below. The shaded area <i>is</i> the probability of error, and it is smallest exactly where the two curves cross.</p>
+<div id="d-rule"></div></section>
+
+<section id="s-types"><h2>4 · Three kinds of classifier</h2>
+<p>The deck splits classification methods into three families. The distinction is <b>how much they model</b>, and it decides what you can ask of them afterwards.</p>
+<p><b>Generative</b> — model \(p(x\mid C_k)\) per class plus the priors, then use Bayes' rule. The deck's note on the name is the thing to keep: <i>by sampling from them it is possible to generate synthetic data points in the input space</i>. Naïve Bayes, mixtures of Gaussians.</p>
+<p><b>Discriminative</b> — model \(p(C_k\mid x)\) directly, with no account of where the inputs came from. Logistic regression, SVMs, trees, neural networks, nearest neighbour.</p>
+<p><b>Discriminant function</b> — skip probability entirely and map \(x\) straight to a label. The deck's \(y=\operatorname{sign}(w_0+w^{\mathsf T}x)\), and its <code>IF CGPA &lt; 7</code> rule.</p>
+<div id="d-types"></div></section>
+
+<section id="s-fail"><h2>5 · Where least squares breaks</h2>
+<p>The obvious idea, and the one the deck spends four slides demolishing: <i>can we solve the problem using linear regression — fit a straight line and define a threshold at 0.5?</i></p>
+<p>You can. It even works. And then it breaks in a way worth seeing in full, which is what the deck's slide captioned <b>&ldquo;failure due to adding a new point&rdquo;</b> is about.</p>
+<p>Below are eight students, cleanly separated, and a ninth you control. Drag the ninth student's CGPA to the right and watch what least squares does — then notice what logistic regression does not do.</p>
+<div id="d-fail"></div></section>
+
+<section id="s-sig"><h2>6 · The sigmoid</h2>
+<p>The fix is to pass the linear score through something that squashes it into a probability:</p>
+<p style="text-align:center">\[ h_{\boldsymbol\theta}(x) = \sigma(z) = \frac{1}{1+e^{-z}}, \qquad z = \theta_0 + \boldsymbol\theta^{\mathsf T}x \]</p>
+<p>The deck unpacks the name, and the unpacking helps. <b>Logistic</b> — the particular sigmoid it uses. <b>Regression</b> — it combines a weight vector with observations to make an answer, exactly as linear regression does. The linear part is unchanged; only the final squash is new.</p>
+<p>Three properties to keep: \(\sigma(0)=\tfrac12\), so the boundary \(h=0.5\) <b>is</b> the hyperplane \(z=0\) and the classifier is still linear; \(\sigma\) <b>saturates</b> at both ends, which is what made the ninth student harmless; and \(\sigma'(z)=\sigma(z)\bigl(1-\sigma(z)\bigr)\), which is why the gradient comes out as cleanly as it does.</p>
+<div id="d-sig"></div></section>
+
+<section id="s-cost"><h2>7 · Why not squared error</h2>
+<p>We have a model and need a cost. The obvious move is to reuse M4's squared error with \(h\) now the sigmoid, and the deck rules it out with one picture captioned <i>&ldquo;non-convex&rdquo;</i> beside one captioned <i>&ldquo;convex&rdquo;</i>.</p>
+<p>Why squaring a sigmoid goes wrong: far out on the <i>wrong</i> side of the boundary the sigmoid has saturated, so \(h\approx 0\) when \(y=1\). The squared error there is \((0-1)^2=1\), an ordinary number — and its <b>gradient is nearly zero</b>, because the sigmoid is flat. A badly wrong prediction produces almost no signal to fix it.</p>
+<p>Cross-entropy inverts exactly that. It takes \(-\log\) of the probability you gave the right answer, and \(-\log\) of something near zero is enormous:</p>
+<p style="text-align:center">\[ J(\boldsymbol\theta) = -\frac{1}{m}\sum_i\Bigl[y^{(i)}\log h_{\boldsymbol\theta}(x^{(i)}) + \bigl(1-y^{(i)}\bigr)\log\bigl(1-h_{\boldsymbol\theta}(x^{(i)})\bigr)\Bigr] \]</p>
+<div id="d-cost"></div></section>
+
+<section id="s-ex"><h2>8 · The gradient, and the exam</h2>
+<p>Differentiate the cross-entropy cost, let \(\sigma'=\sigma(1-\sigma)\) do its work, and after the cancellation you get:</p>
+<p style="text-align:center">\[ \theta_j \leftarrow \theta_j - \alpha\,\frac{1}{m}\sum_{i=1}^{m}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)\,x_j^{(i)} \]</p>
+<p>That is M5's update rule, character for character. Error times feature, averaged, scaled by \(\alpha\). The <b>only</b> difference between linear and logistic regression at this level is what \(h_{\boldsymbol\theta}\) means.</p>
+<p>So everything from M5 carries over untouched — scaling matters for the same reason, \(\alpha\) too large still diverges — and so does all of M7: both penalties, the unpenalised intercept, choosing \(\lambda\) on validation data.</p>
+<div id="d-ex"></div></section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-why",k:"Motive",t:"A different question",
+  s:"How likely is it? and What should we do? are not the same question."},
+ {id:"s-stage",k:"Core",t:"Inference, then decision",
+  s:"Learn the probabilities once. Decide every time, with the costs."},
+ {id:"s-rule",k:"Key",t:"The optimal rule",
+  s:"Assign x to whichever class has the larger posterior. That is it."},
+ {id:"s-types",k:"Map",t:"Three kinds of classifier",
+  s:"Generative models the data. Discriminative models the answer."},
+ {id:"s-fail",k:"Pivot",t:"Where least squares breaks",
+  s:"Add a point it already gets right, and it gets a different one wrong."},
+ {id:"s-sig",k:"Key",t:"The sigmoid",
+  s:"Squash the score into a probability. The boundary stays a hyperplane."},
+ {id:"s-cost",k:"Key",t:"Why not squared error",
+  s:"Non-convex, and flattest exactly where the model is most wrong."},
+ {id:"s-ex",k:"Payoff",t:"The gradient",
+  s:"Identical in form to M5. Every habit you built transfers."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function f(v,d){const x=Math.round(v*Math.pow(10,d))/Math.pow(10,d);
+  return (Object.is(x,-0)?0:x).toFixed(d);}
+const INK='#e8eeff', DIM='#93a4c8', LINE='#2a3a5c', TEAL='#38f0d8',
+      PINK='#ff6b81', AMB='#ffb454', VIO='#9b8cff', GRN='#62e88a';
+
+function sig(z){return 1/(1+Math.exp(-z));}
+
+/* eight cleanly separated students, plus a ninth you control */
+const BASEX=[1.0,1.5,2.0,2.5,3.5,4.0,4.5,5.0];
+const BASEY=[0,0,0,0,1,1,1,1];
+
+/* least squares fit of y on x, returns [intercept, slope] */
+function lsq(xs,ys){
+  const n=xs.length; let sx=0,sy=0,sxx=0,sxy=0;
+  for(let i=0;i<n;i++){sx+=xs[i];sy+=ys[i];sxx+=xs[i]*xs[i];sxy+=xs[i]*ys[i];}
+  const d=n*sxx-sx*sx;
+  const b=(n*sxy-sx*sy)/d, a=(sy-b*sx)/n;
+  return [a,b];
+}
+/* logistic fit by plain gradient descent -- the lab's own update */
+function logfit(xs,ys,iters,lr){
+  iters=iters||4000; lr=lr||0.5;
+  let t0=0,t1=0,n=xs.length;
+  for(let k=0;k<iters;k++){
+    let g0=0,g1=0;
+    for(let i=0;i<n;i++){const e=sig(t0+t1*xs[i])-ys[i];g0+=e;g1+=e*xs[i];}
+    t0-=lr*g0/n; t1-=lr*g1/n;
+  }
+  return [t0,t1];
+}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-why');if(!host)return;
+  const c=cv('why',{w:640,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getR=makeSlider(host,{id:'why-r',label:'cost of a MISS, in units of a false alarm',
+    min:1,max:40,step:1,value:1},()=>{if(api)api.redraw();});
+  const P=0.22;
+  api=setupCanvas(c,(g,w,h)=>{
+    const R=getR(), thr=1/(1+R);
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('one candidate. p(offer | x) = 0.22, and it never moves.',w/2,19);
+    const x0=60,x1=w-60,y=72,bh=28;
+    g.fillStyle='#16203a';g.fillRect(x0,y,x1-x0,bh);
+    g.fillStyle=TEAL;g.globalAlpha=0.55;g.fillRect(x0,y,(x1-x0)*P,bh);g.globalAlpha=1;
+    g.strokeStyle=LINE;g.lineWidth=1.2;g.strokeRect(x0,y,x1-x0,bh);
+    g.fillStyle=TEAL;g.font='bold 10px system-ui';
+    g.fillText('p = 0.22',x0+(x1-x0)*P/2,y+bh+15);
+    const tx=x0+(x1-x0)*thr;
+    g.strokeStyle=AMB;g.lineWidth=2.4;
+    g.beginPath();g.moveTo(tx,y-13);g.lineTo(tx,y+bh+4);g.stroke();
+    g.fillStyle=AMB;g.font='bold 9.6px system-ui';
+    g.fillText('threshold '+f(thr,3),tx,y-18);
+    g.fillStyle=DIM;g.font='9px system-ui';g.textAlign='left';
+    g.fillText('0',x0-4,y+bh+15);g.textAlign='right';g.fillText('1',x1+4,y+bh+15);
+    g.textAlign='center';
+    const say=P>thr?'PREDICT AN OFFER':'PREDICT NO OFFER';
+    g.fillStyle=P>thr?GRN:PINK;g.font='bold 15px system-ui';
+    g.fillText(say,w/2,y+bh+48);
+    g.fillStyle=DIM;g.font='italic 9.4px system-ui';
+    g.fillText('the bar did not move. only what we do about it did.',w/2,y+bh+70);
+    g.fillStyle=DIM;g.font='9px system-ui';
+    g.fillText('inference gives the bar \u00b7 decision gives the line',w/2,h-10);
+  });
+  function render(){
+    const R=getR(), thr=1/(1+R);
+    let s='THE TWO QUESTIONS\n\n';
+    s+='  about the WORLD :  p(offer | x) = 0.220   <- never changes\n';
+    s+='  about WHAT TO DO:  predict an offer when p > '+f(thr,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  You have said a MISS costs '+pad(R,2)+'x as much as a false alarm.\n';
+    s+='  Minimising expected cost then means predicting "offer"\n';
+    s+='  whenever  p > 1/(1 + '+R+')  =  '+f(thr,4)+'\n\n';
+    s+='  verdict: '+(0.22>thr?'PREDICT AN OFFER':'PREDICT NO OFFER')+'\n\n';
+    if(R===1){
+      s+='  At cost ratio 1 the threshold is exactly 0.5, and this is\n';
+      s+='  the "assign to the largest posterior" rule of section 3.\n';
+      s+='  That rule is the SPECIAL CASE where both mistakes cost\n';
+      s+='  the same \u2014 not the general answer.\n';
+    } else if(0.22>thr){
+      s+='  Notice what happened. The model still thinks an offer is\n';
+      s+='  UNLIKELY (0.22). We predict one anyway, because missing a\n';
+      s+='  real offer now costs '+R+' times more than a false alarm.\n\n';
+      s+='  No probability changed. No model was retrained. Only the\n';
+      s+='  DECISION stage was told what the mistakes are worth.\n';
+    } else {
+      s+='  Keep pushing the slider. The probability will stay at 0.22\n';
+      s+='  and somewhere around a ratio of 4 the answer will flip.\n';
+    }
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-stage');if(!host)return;
+  const c=cv('stage',{w:640,h:235});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getG=makeSlider(host,{id:'st-g',label:'this student\u2019s CGPA',
+    min:1.0,max:9.0,step:0.1,value:4.2},()=>{if(api)api.redraw();});
+  const getT=makeSlider(host,{id:'st-t',label:'decision threshold',
+    min:0.05,max:0.95,step:0.01,value:0.50},()=>{if(api)api.redraw();});
+  const TH=logfit(BASEX,BASEY,4000,0.5);
+  api=setupCanvas(c,(g,w,h)=>{
+    const G=getG(), T=getT(), p=sig(TH[0]+TH[1]*G);
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    const bw=(w-70)/3;
+    const stage=[['INPUT x','CGPA = '+f(G,1),TEAL],
+                 ['1 \u00b7 INFERENCE','p(offer | x)\n= '+f(p,4),VIO],
+                 ['2 \u00b7 DECISION',(p>T?'Job = 1':'Job = 0'),p>T?GRN:PINK]];
+    stage.forEach((q,i)=>{
+      const x=20+i*(bw+15);
+      g.strokeStyle=q[2];g.lineWidth=2;
+      g.beginPath();g.roundRect(x,26,bw,78,9);g.stroke();
+      g.fillStyle=q[2];g.font='bold 10.2px system-ui';
+      g.fillText(q[0],x+bw/2,47);
+      g.strokeStyle=LINE;g.lineWidth=1;
+      g.beginPath();g.moveTo(x+18,56);g.lineTo(x+bw-18,56);g.stroke();
+      g.fillStyle=INK;g.font='bold 11px system-ui';
+      q[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,75+k*15));
+      if(i<2){g.strokeStyle=DIM;g.lineWidth=1.6;
+        g.beginPath();g.moveTo(x+bw+2,65);g.lineTo(x+bw+12,65);g.stroke();
+        g.beginPath();g.moveTo(x+bw+12,65);g.lineTo(x+bw+8,62);g.lineTo(x+bw+8,68);
+        g.closePath();g.fillStyle=DIM;g.fill();}
+    });
+    const px=20,pw=w-40,py=132,ph=62;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(px,py,pw,ph);
+    g.beginPath();
+    for(let i=0;i<=pw;i++){
+      const gg=1+(i/pw)*8, pv=sig(TH[0]+TH[1]*gg);
+      const yy=py+ph-pv*ph;
+      if(i===0)g.moveTo(px+i,yy);else g.lineTo(px+i,yy);
+    }
+    g.strokeStyle=VIO;g.lineWidth=2.2;g.stroke();
+    const ty=py+ph-T*ph;
+    g.strokeStyle=AMB;g.setLineDash([5,4]);g.lineWidth=1.6;
+    g.beginPath();g.moveTo(px,ty);g.lineTo(px+pw,ty);g.stroke();g.setLineDash([]);
+    const gx=px+((G-1)/8)*pw, gy=py+ph-p*ph;
+    g.fillStyle=p>T?GRN:PINK;g.beginPath();g.arc(gx,gy,5.5,0,7);g.fill();
+    g.strokeStyle=DIM;g.setLineDash([2,3]);g.lineWidth=1;
+    g.beginPath();g.moveTo(gx,py+ph);g.lineTo(gx,gy);g.stroke();g.setLineDash([]);
+    g.fillStyle=DIM;g.font='9px system-ui';
+    g.fillText('CGPA \u2192',px+pw/2,py+ph+13);
+    g.fillStyle=AMB;g.textAlign='left';g.font='8.6px system-ui';
+    g.fillText('threshold '+f(T,2),px+4,ty-4);
+    g.textAlign='center';
+    g.fillStyle=DIM;g.font='italic 9px system-ui';
+    g.fillText('the purple curve is the model. the dashed line is the decision.',w/2,h-5);
+  });
+  function render(){
+    const G=getG(), T=getT(), p=sig(TH[0]+TH[1]*G);
+    let s='ONE STUDENT THROUGH BOTH STAGES\n\n';
+    s+='  input            CGPA = '+f(G,1)+'\n';
+    s+='  1 \u00b7 inference    p(Job = 1 | x) = '+f(p,6)+'\n';
+    s+='  2 \u00b7 decision     threshold '+f(T,2)+'  ->  Job = '+(p>T?'1':'0')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  Move the THRESHOLD slider and the top-left two boxes never\n';
+    s+='  change. Only the right-hand box does. That is the split.\n\n';
+    const flip=(TH[1]!==0)?((Math.log(T/(1-T))-TH[0])/TH[1]):NaN;
+    s+='  At this threshold the model says Job = 1 for every student\n';
+    s+='  with CGPA above '+f(flip,3)+'.\n\n';
+    if(Math.abs(T-0.5)<1e-9){
+      s+='  At threshold 0.50 that cut sits exactly where z = 0 \u2014 the\n';
+      s+='  hyperplane. This is the "linear classifier" claim of\n';
+      s+='  section 6, visible: the boundary is a single point on a\n';
+      s+='  line here, and a plane once you have more features.\n';
+    } else if(T>0.5){
+      s+='  Raising the threshold above 0.50 makes the model CAUTIOUS\n';
+      s+='  about predicting an offer. Fewer false alarms, more misses.\n';
+    } else {
+      s+='  Lowering the threshold below 0.50 makes the model EAGER to\n';
+      s+='  predict an offer. Fewer misses, more false alarms.\n';
+    }
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-rule');if(!host)return;
+  const c=cv('rule',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getB=makeSlider(host,{id:'ru-b',label:'where you put the decision boundary',
+    min:2.0,max:9.0,step:0.05,value:4.00},()=>{if(api)api.redraw();});
+  const M0=4.6,S0=0.95,M1=7.0,S1=0.95,PR0=0.5,PR1=0.5;
+  function d0(x){return PR0*Math.exp(-0.5*Math.pow((x-M0)/S0,2))/(S0*Math.sqrt(2*Math.PI));}
+  function d1(x){return PR1*Math.exp(-0.5*Math.pow((x-M1)/S1,2))/(S1*Math.sqrt(2*Math.PI));}
+  /* P(error) = integral over R1 of d0  +  integral over R0 of d1 */
+  function perr(b){
+    let e=0; const lo=0,hi=12,N=4000,dx=(hi-lo)/N;
+    for(let i=0;i<N;i++){const x=lo+(i+0.5)*dx; e+=(x>b?d0(x):d1(x))*dx;}
+    return e;
+  }
+  const CROSS=(M0+M1)/2;
+  api=setupCanvas(c,(g,w,h)=>{
+    const B=getB();
+    g.clearRect(0,0,w,h);
+    const x0=42,x1=w-20,y0=28,y1=h-44, LO=1.5,HI=10.5;
+    const X=v=>x0+((v-LO)/(HI-LO))*(x1-x0);
+    let mx=0; for(let v=LO;v<=HI;v+=0.02)mx=Math.max(mx,d0(v),d1(v));
+    const Y=v=>y1-(v/(mx*1.12))*(y1-y0);
+    /* shaded error regions */
+    g.globalAlpha=0.42;
+    g.fillStyle=PINK;g.beginPath();g.moveTo(X(B),y1);
+    for(let v=B;v<=HI;v+=0.02)g.lineTo(X(v),Y(d0(v)));
+    g.lineTo(X(HI),y1);g.closePath();g.fill();
+    g.fillStyle=TEAL;g.beginPath();g.moveTo(X(LO),y1);
+    for(let v=LO;v<=B;v+=0.02)g.lineTo(X(v),Y(d1(v)));
+    g.lineTo(X(B),y1);g.closePath();g.fill();
+    g.globalAlpha=1;
+    [[d0,PINK,'class 0  (no offer)'],[d1,TEAL,'class 1  (offer)']].forEach((q,i)=>{
+      g.beginPath();
+      for(let v=LO;v<=HI;v+=0.02){const px=X(v),py=Y(q[0](v));if(v===LO)g.moveTo(px,py);else g.lineTo(px,py);}
+      g.strokeStyle=q[1];g.lineWidth=2.2;g.stroke();
+      g.fillStyle=q[1];g.font='bold 9.4px system-ui';g.textAlign=i?'left':'right';
+      g.fillText(q[2], i? X(M1)+16 : X(M0)-16, Y(q[0](i?M1:M0))-6);
+    });
+    g.textAlign='center';
+    g.strokeStyle=AMB;g.lineWidth=2.6;
+    g.beginPath();g.moveTo(X(B),y0-6);g.lineTo(X(B),y1);g.stroke();
+    g.fillStyle=AMB;g.font='bold 10px system-ui';
+    g.fillText('boundary '+f(B,2),X(B),y0-11);
+    g.strokeStyle=GRN;g.setLineDash([4,4]);g.lineWidth=1.5;
+    g.beginPath();g.moveTo(X(CROSS),y0+4);g.lineTo(X(CROSS),y1);g.stroke();g.setLineDash([]);
+    g.fillStyle=GRN;g.font='9px system-ui';
+    g.fillText('curves cross here',X(CROSS),y1+26);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,y1);g.lineTo(x1,y1);g.stroke();
+    g.fillStyle=DIM;g.font='9px system-ui';
+    g.fillText('CGPA \u2192',w/2,y1+40);
+    g.textAlign='left';
+    g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('shaded = probability of a mistake',x0,y0+2);
+  });
+  function render(){
+    const B=getB(), e=perr(B), best=perr(CROSS);
+    let s='THE SHADED AREA IS THE ERROR PROBABILITY\n\n';
+    s+='  your boundary   '+pad(f(B,2),5)+'    P(mistake) = '+f(e,6)+'\n';
+    s+='  the crossing    '+pad(f(CROSS,2),5)+'    P(mistake) = '+f(best,6)+'\n';
+    s+='  you are costing yourself '+f(e-best,6)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(Math.abs(B-CROSS)<0.06){
+      s+='  THIS IS THE MINIMUM. You cannot do better by moving the\n';
+      s+='  line, and the reason is visible: at the crossing point the\n';
+      s+='  two curves have the same height, so swapping an inch of\n';
+      s+='  boundary trades exactly as much pink for teal.\n\n';
+      s+='  The crossing is where p(C0|x) = p(C1|x). Left of it class 0\n';
+      s+='  has the larger posterior, right of it class 1 does \u2014 so\n';
+      s+='  "assign to the largest posterior" and "put the boundary at\n';
+      s+='  the crossing" are the SAME rule. That is the deck\u2019s claim.\n';
+    } else if(B<CROSS){
+      s+='  Too far LEFT. You are handing points that really belong to\n';
+      s+='  class 0 over to class 1 \u2014 the teal wedge is growing faster\n';
+      s+='  than the pink one is shrinking.\n\n';
+      s+='  Slide right towards '+f(CROSS,2)+' and watch the total fall.\n';
+    } else {
+      s+='  Too far RIGHT. Now genuine class-1 points are being called\n';
+      s+='  class 0 \u2014 the pink wedge is the one growing.\n\n';
+      s+='  Slide left towards '+f(CROSS,2)+' and watch the total fall.\n';
+    }
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-types');if(!host)return;
+  const c=cv('types',{w:640,h:250});host.appendChild(c);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let mode='gen', api=null;
+  /* two clusters, fixed so the picture never jitters */
+  const A=[],B=[];
+  let seed=7; function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+  function nrm(){return Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(2*Math.PI*rnd());}
+  for(let i=0;i<40;i++){A.push([5.6+nrm()*0.62,6.4+nrm()*0.60]);
+                        B.push([7.9+nrm()*0.62,7.6+nrm()*0.62]);}
+  const TH=(function(){
+    let t=[0,0,0];const X=A.concat(B),Y=A.map(()=>0).concat(B.map(()=>1));
+    for(let k=0;k<9000;k++){let g0=0,g1=0,g2=0;
+      for(let i=0;i<X.length;i++){const e=sig(t[0]+t[1]*X[i][0]+t[2]*X[i][1])-Y[i];
+        g0+=e;g1+=e*X[i][0];g2+=e*X[i][1];}
+      t[0]-=0.08*g0/X.length;t[1]-=0.08*g1/X.length;t[2]-=0.08*g2/X.length;}
+    return t;})();
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=46,x1=w-18,y0=24,y1=h-34, LO=3.6,HI=10.0, VLO=4.4,VHI=9.4;
+    const X=v=>x0+((v-LO)/(HI-LO))*(x1-x0), Y=v=>y1-((v-VLO)/(VHI-VLO))*(y1-y0);
+    if(mode==='dis'){
+      for(let px=x0;px<x1;px+=4)for(let py=y0;py<y1;py+=4){
+        const gx=LO+((px-x0)/(x1-x0))*(HI-LO), gy=VLO+((y1-py)/(y1-y0))*(VHI-VLO);
+        const p=sig(TH[0]+TH[1]*gx+TH[2]*gy);
+        g.fillStyle=p>0.5?'rgba(56,240,216,'+(0.06+0.30*(p-0.5)*2)+')'
+                         :'rgba(255,107,129,'+(0.06+0.30*(0.5-p)*2)+')';
+        g.fillRect(px,py,4,4);
+      }
+    }
+    if(mode==='fun'){
+      const cut=6.8;
+      g.fillStyle='rgba(255,107,129,0.13)';g.fillRect(x0,y0,X(cut)-x0,y1-y0);
+      g.fillStyle='rgba(56,240,216,0.13)';g.fillRect(X(cut),y0,x1-X(cut),y1-y0);
+      g.strokeStyle=INK;g.lineWidth=2.6;
+      g.beginPath();g.moveTo(X(cut),y0);g.lineTo(X(cut),y1);g.stroke();
+    }
+    if(mode==='gen'){
+      [[A,PINK],[B,TEAL]].forEach(q=>{
+        let mx=0,my=0;q[0].forEach(p=>{mx+=p[0];my+=p[1];});
+        mx/=q[0].length;my/=q[0].length;
+        let sx=0,sy=0;q[0].forEach(p=>{sx+=(p[0]-mx)**2;sy+=(p[1]-my)**2;});
+        sx=Math.sqrt(sx/q[0].length);sy=Math.sqrt(sy/q[0].length);
+        g.strokeStyle=q[1];g.lineWidth=1.4;
+        for(const k of [1,2,3]){
+          g.beginPath();
+          for(let a=0;a<=6.3;a+=0.05){
+            const px=X(mx+k*sx*Math.cos(a)), py=Y(my+k*sy*Math.sin(a));
+            if(a===0)g.moveTo(px,py);else g.lineTo(px,py);
+          }
+          g.closePath();g.globalAlpha=0.85-k*0.16;g.stroke();g.globalAlpha=1;
+        }
+      });
+    }
+    if(mode==='dis'){
+      g.strokeStyle=INK;g.lineWidth=2.4;g.beginPath();
+      let first=true;
+      for(let gx=LO;gx<=HI;gx+=0.02){
+        const gy=-(TH[0]+TH[1]*gx)/TH[2];
+        if(gy<VLO||gy>VHI)continue;
+        if(first){g.moveTo(X(gx),Y(gy));first=false;}else g.lineTo(X(gx),Y(gy));
+      }
+      g.stroke();
+    }
+    [[A,PINK],[B,TEAL]].forEach(q=>{
+      g.fillStyle=q[1];
+      q[0].forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),3,0,7);g.fill();});
+    });
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    g.fillStyle=DIM;g.font='9px system-ui';g.textAlign='center';
+    g.fillText('CGPA \u2192',(x0+x1)/2,y1+22);
+    g.save();g.translate(14,(y0+y1)/2);g.rotate(-Math.PI/2);
+    g.fillText('IQ \u2192',0,0);g.restore();
+    const nm={gen:'GENERATIVE \u2014 model each class\u2019s own distribution',
+              dis:'DISCRIMINATIVE \u2014 model p(C\u2096 | x) directly',
+              fun:'DISCRIMINANT FUNCTION \u2014 straight to a label'}[mode];
+    g.fillStyle=INK;g.font='bold 10.4px system-ui';
+    g.fillText(nm,(x0+x1)/2,y0-8);
+  });
+  function render(){
+    let s='';
+    if(mode==='gen'){
+      s='GENERATIVE\n\n';
+      s+='  models   p(x | C\u2096)  for each class, plus the priors\n';
+      s+='  gives    the full joint p(x, C\u2096), so Bayes gives you the\n';
+      s+='           posterior whenever you want it\n';
+      s+='  examples Na\u00efve Bayes (M18), mixtures of Gaussians (M23)\n\n';
+      s+='-'.repeat(62)+'\n\n';
+      s+='  The rings are what it learned: where each class\u2019s data\n';
+      s+='  LIVES. The deck\u2019s note on the name is the thing to keep \u2014\n';
+      s+='  "by sampling from them it is possible to generate synthetic\n';
+      s+='  data points in the input space". You have modelled the data\n';
+      s+='  thoroughly enough to INVENT more of it.\n\n';
+      s+='  Price: you spent training data learning where the inputs\n';
+      s+='  sit, which the decision never actually needed.\n';
+    } else if(mode==='dis'){
+      s='DISCRIMINATIVE\n\n';
+      s+='  models   p(C\u2096 | x)  directly\n';
+      s+='  gives    a probability at every point \u2014 and nothing about\n';
+      s+='           where the inputs came from\n';
+      s+='  examples logistic regression, SVM, trees, neural nets, kNN\n\n';
+      s+='-'.repeat(62)+'\n\n';
+      s+='  The wash of colour IS the model: teal where p(C\u2081|x) is high,\n';
+      s+='  pink where it is low, and the white line is p = 0.5.\n\n';
+      s+='  Notice there are no rings. It never learned where the data\n';
+      s+='  sits, so it cannot generate a new student \u2014 but it did not\n';
+      s+='  spend any data learning that either, which is usually why\n';
+      s+='  it wins on accuracy for the same training set.\n';
+    } else {
+      s='DISCRIMINANT FUNCTION\n\n';
+      s+='  models   nothing probabilistic at all\n';
+      s+='  gives    a LABEL\n';
+      s+='  examples decision trees, y = sign(w\u2080 + w\u1d40x), and the deck\u2019s\n';
+      s+='           own  IF CGPA < 7 THEN Job = 1  rule\n\n';
+      s+='-'.repeat(62)+'\n\n';
+      s+='  Simplest of the three, and the one that gives up the most.\n';
+      s+='  Without p(C\u2096|x) you cannot change the threshold when the\n';
+      s+='  costs change (demo 1), cannot send borderline cases to a\n';
+      s+='  human, cannot combine this model with another sensibly,\n';
+      s+='  and cannot say "this one is a coin flip".\n\n';
+      s+='  All of those need a NUMBER, not a label.\n';
+    }
+    out.textContent=s;
+  }
+  [['Generative','gen'],['Discriminative','dis'],['Discriminant fn','fun']]
+    .forEach(q=>mkbtn(bar,q[0],()=>{mode=q[1];api.redraw();render();}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-fail');if(!host)return;
+  const c=cv('fail',{w:640,h:265});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null, include=true;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const getN=makeSlider(host,{id:'fa-n',label:'CGPA of the ninth student (who DID get an offer)',
+    min:5.0,max:18.0,step:0.1,value:5.5},()=>{if(api)api.redraw();});
+  function data(){
+    const xs=BASEX.slice(), ys=BASEY.slice();
+    if(include){xs.push(getN());ys.push(1);}
+    return [xs,ys];
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const d=data(), xs=d[0], ys=d[1];
+    const wl=lsq(xs,ys), wg=logfit(xs,ys,4000,0.5);
+    const bl=(0.5-wl[0])/wl[1], bg=-wg[0]/wg[1];
+    const x0=44,x1=w-16,y0=30,y1=h-52, LO=0,HI=19;
+    const X=v=>x0+((v-LO)/(HI-LO))*(x1-x0), Y=v=>y1-((v+0.35)/1.75)*(y1-y0);
+    g.clearRect(0,0,w,h);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,Y(0));g.lineTo(x1,Y(0));g.stroke();
+    g.setLineDash([3,4]);
+    g.beginPath();g.moveTo(x0,Y(1));g.lineTo(x1,Y(1));g.stroke();
+    g.beginPath();g.moveTo(x0,Y(0.5));g.lineTo(x1,Y(0.5));g.stroke();
+    g.setLineDash([]);
+    g.beginPath();g.moveTo(X(LO),Y(wl[0]+wl[1]*LO));g.lineTo(X(HI),Y(wl[0]+wl[1]*HI));
+    g.strokeStyle=PINK;g.lineWidth=2.2;g.stroke();
+    g.beginPath();
+    for(let i=0;i<=200;i++){const v=LO+(i/200)*(HI-LO);
+      const py=Y(sig(wg[0]+wg[1]*v));if(i===0)g.moveTo(X(v),py);else g.lineTo(X(v),py);}
+    g.strokeStyle=TEAL;g.lineWidth=2.2;g.stroke();
+    [[bl,PINK],[bg,TEAL]].forEach(q=>{
+      if(!isFinite(q[0])||q[0]<LO||q[0]>HI)return;
+      g.strokeStyle=q[1];g.setLineDash([5,4]);g.lineWidth=1.6;
+      g.beginPath();g.moveTo(X(q[0]),y0);g.lineTo(X(q[0]),y1);g.stroke();g.setLineDash([]);
+    });
+    const pred=xs.map((v,i)=>(wl[0]+wl[1]*v>0.5)?1:0);
+    xs.forEach((v,i)=>{
+      const bad=pred[i]!==ys[i], last=include&&i===xs.length-1;
+      g.beginPath();g.arc(X(v),Y(ys[i]),bad?7:5,0,7);
+      g.fillStyle=bad?AMB:(ys[i]?TEAL:PINK);g.fill();
+      if(bad){g.strokeStyle=PINK;g.lineWidth=2.4;g.stroke();}
+      if(last){g.strokeStyle=VIO;g.lineWidth=2.2;
+        g.beginPath();g.arc(X(v),Y(ys[i]),10,0,7);g.stroke();}
+    });
+    g.textAlign='center';g.fillStyle=DIM;g.font='9px system-ui';
+    for(const t of [0,4,8,12,16])g.fillText(t,X(t),y1+15);
+    g.fillText('CGPA \u2192',(x0+x1)/2,y1+32);
+    g.textAlign='right';g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('offer',x0-5,Y(1)+3);g.fillText('none',x0-5,Y(0)+3);
+    g.fillText('0.5',x0-5,Y(0.5)+3);
+    g.textAlign='left';
+    g.fillStyle=PINK;g.font='bold 9.4px system-ui';
+    g.fillText('least squares  \u00b7  boundary '+(isFinite(bl)?f(bl,3):'\u2014'),x0+6,y0-12);
+    g.fillStyle=TEAL;
+    g.fillText('logistic  \u00b7  boundary '+(isFinite(bg)?f(bg,3):'\u2014'),x0+6,y0-1);
+    const nb=pred.reduce((a,p,i)=>a+(p!==ys[i]?1:0),0);
+    g.textAlign='right';g.fillStyle=nb?AMB:DIM;g.font='bold 9.6px system-ui';
+    g.fillText(nb?('least squares now gets '+nb+' wrong'):'least squares: all correct',x1-4,y0-1);
+  });
+  function render(){
+    const d=data(), xs=d[0], ys=d[1];
+    const wl=lsq(xs,ys), wg=logfit(xs,ys,4000,0.5);
+    const bl=(0.5-wl[0])/wl[1], bg=-wg[0]/wg[1];
+    const pl=xs.map(v=>(wl[0]+wl[1]*v>0.5)?1:0);
+    const pg=xs.map(v=>(sig(wg[0]+wg[1]*v)>0.5)?1:0);
+    const el=pl.reduce((a,p,i)=>a+(p!==ys[i]?1:0),0);
+    const eg=pg.reduce((a,p,i)=>a+(p!==ys[i]?1:0),0);
+    const badl=xs.filter((v,i)=>pl[i]!==ys[i]).map(v=>f(v,1));
+    const w8=lsq(BASEX,BASEY), g8=logfit(BASEX,BASEY,4000,0.5);
+    const bl8=(0.5-w8[0])/w8[1], bg8=-g8[0]/g8[1];
+    let s='THE SAME EIGHT STUDENTS, PLUS ONE YOU CONTROL\n\n';
+    s+='                   without   with      SHIFT    wrong\n';
+    s+='  least squares   '+pad(f(bl8,3),8)+pad(f(bl,3),9)+
+       pad(f(Math.abs(bl-bl8),4),9)+'     '+el+(badl.length?('  at '+badl.join(', ')):'')+'\n';
+    s+='  logistic        '+pad(f(bg8,3),8)+pad(f(bg,3),9)+
+       pad(f(Math.abs(bg-bg8),4),9)+'     '+eg+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(!include){
+      s+='  The ninth student is OUT. Both methods put the boundary at\n';
+      s+='  3.00 and get all eight right. Switch them back in and drag.\n';
+    } else if(el>0){
+      s+='  *** LEAST SQUARES HAS NOW BROKEN ***\n\n';
+      s+='  Read that carefully. The ninth student got an offer, and\n';
+      s+='  least squares predicts they got one. It has NOT got this\n';
+      s+='  student wrong. It has got a DIFFERENT student wrong \u2014 the\n';
+      s+='  one at CGPA '+badl.join(', ')+', which it was classifying\n';
+      s+='  correctly before this point was added.\n\n';
+      s+='  Adding a point it already got right made it worse.\n\n';
+      s+='  Compare the SHIFT column, not the two boundary positions.\n';
+      s+='  (These eight points are linearly separable, so the logistic\n';
+      s+='  weights grow without bound and its boundary creeps slowly\n';
+      s+='  wherever you stop iterating. The shift does not.)\n\n';
+      s+='  Squared error punishes predicting 2.1 when the target is 1\n';
+      s+='  as hard as predicting -0.1 when the target is 0. But 2.1 on\n';
+      s+='  a class-1 point is not a mistake at all \u2014 it is emphatically\n';
+      s+='  right. Least squares tilts the line to reduce an "error"\n';
+      s+='  that was never an error, and the boundary rides along.\n';
+    } else {
+      s+='  Still fine. Keep dragging right.\n\n';
+      s+='  Watch the pink line pivot as the ninth student moves out.\n';
+      s+='  Somewhere past CGPA 12 the pink boundary crosses 3.5 and\n';
+      s+='  swallows a student that belongs to class 1.\n';
+    }
+    if(include){
+      const p9=sig(wg[0]+wg[1]*getN());
+      s+='\n  Meanwhile, at the ninth student the logistic model predicts\n';
+      s+='  '+f(p9,8)+', so its residual (h - y) is '+((1-p9)<5e-9?'EXACTLY 0':f(p9-1,3+5))+'.\n';
+      if((1-p9)<5e-9){
+        s+='  The sigmoid has saturated. That point contributes NOTHING\n';
+        s+='  to the gradient \u2014 which is precisely why the teal boundary\n';
+        s+='  has not moved while the pink one ran away.\n';
+      }
+    }
+    out.textContent=s;
+  }
+  mkbtn(bar,'toggle the ninth student',()=>{include=!include;api.redraw();render();});
+  mkbtn(bar,'put it at 16',()=>{const sl=document.querySelector('#fa-n');
+    if(sl){sl.value=16;sl.dispatchEvent(new Event('input'));}});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sig');if(!host)return;
+  const c=cv('sig',{w:640,h:235});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getT0=makeSlider(host,{id:'sg-0',label:'\u03b8\u2080 (intercept)',
+    min:-12,max:12,step:0.1,value:-6.0},()=>{if(api)api.redraw();});
+  const getT1=makeSlider(host,{id:'sg-1',label:'\u03b8\u2081 (slope)',
+    min:-4,max:4,step:0.05,value:2.0},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const t0=getT0(), t1=getT1();
+    g.clearRect(0,0,w,h);
+    const x0=46,x1=w-18,y0=26,y1=h-40, LO=-1,HI=10;
+    const X=v=>x0+((v-LO)/(HI-LO))*(x1-x0), Y=p=>y1-p*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,Y(0));g.lineTo(x1,Y(0));g.stroke();
+    g.setLineDash([3,4]);
+    g.beginPath();g.moveTo(x0,Y(1));g.lineTo(x1,Y(1));g.stroke();
+    g.strokeStyle=AMB;g.lineWidth=1.4;
+    g.beginPath();g.moveTo(x0,Y(0.5));g.lineTo(x1,Y(0.5));g.stroke();
+    g.setLineDash([]);
+    g.beginPath();
+    for(let i=0;i<=320;i++){const v=LO+(i/320)*(HI-LO);
+      const py=Y(sig(t0+t1*v));if(i===0)g.moveTo(X(v),py);else g.lineTo(X(v),py);}
+    g.strokeStyle=VIO;g.lineWidth=2.6;g.stroke();
+    const bd=(t1!==0)?(-t0/t1):NaN;
+    if(isFinite(bd)&&bd>LO&&bd<HI){
+      g.strokeStyle=AMB;g.lineWidth=2.2;
+      g.beginPath();g.moveTo(X(bd),y0);g.lineTo(X(bd),y1);g.stroke();
+      g.fillStyle=AMB;g.beginPath();g.arc(X(bd),Y(0.5),5,0,7);g.fill();
+      g.textAlign='center';g.font='bold 9.6px system-ui';
+      g.fillText('z = 0  \u00b7  x = '+f(bd,3),X(bd),y0-8);
+    }
+    g.textAlign='center';g.fillStyle=DIM;g.font='9px system-ui';
+    for(const t of [0,2,4,6,8])g.fillText(t,X(t),y1+15);
+    g.fillText('x \u2192',(x0+x1)/2,y1+31);
+    g.textAlign='right';g.font='8.6px system-ui';
+    g.fillText('1',x0-5,Y(1)+3);g.fillText('0',x0-5,Y(0)+3);
+    g.fillStyle=AMB;g.fillText('0.5',x0-5,Y(0.5)+3);
+    g.textAlign='left';g.fillStyle=DIM;g.font='italic 8.8px system-ui';
+    g.fillText('\u03b8\u2080 slides the curve \u00b7 \u03b8\u2081 steepens it \u00b7 the dot is always at 0.5',x0+4,h-6);
+  });
+  function render(){
+    const t0=getT0(), t1=getT1(), bd=(t1!==0)?(-t0/t1):NaN;
+    let s='THE SIGMOID, AND WHAT THE PARAMETERS DO\n\n';
+    s+='  \u03b8\u2080 = '+pad(f(t0,2),6)+'     \u03b8\u2081 = '+pad(f(t1,2),6)+'\n';
+    s+='  decision boundary  x = -\u03b8\u2080/\u03b8\u2081 = '+(isFinite(bd)?f(bd,4):'undefined')+'\n\n';
+    s+='  x      z = \u03b8\u2080+\u03b8\u2081x     \u03c3(z)        verdict\n';
+    for(const v of [1,3,5,7,9]){
+      const z=t0+t1*v, p=sig(z);
+      s+='  '+pad(v,1)+'   '+pad(f(z,3),10)+'   '+pad(f(p,6),9)+'     '+(p>0.5?'class 1':'class 0')+'\n';
+    }
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    if(t1===0){
+      s+='  \u03b8\u2081 = 0, so z never changes with x and the model gives the\n';
+      s+='  same probability to everyone. There is no boundary at all.\n';
+    } else {
+      s+='  Three things to take from this, all visible above:\n\n';
+      s+='  1. \u03c3(0) = 0.5 EXACTLY, so the boundary h = 0.5 is the same\n';
+      s+='     thing as z = 0. Logistic regression is still a LINEAR\n';
+      s+='     classifier \u2014 the sigmoid changed how it is fitted and\n';
+      s+='     what it reports, not the shape of the boundary.\n\n';
+      s+='  2. Make \u03b8\u2081 large and the curve becomes nearly a step; make\n';
+      s+='     it small and it is a gentle ramp. The boundary does not\n';
+      s+='     move while you do that \u2014 only the CONFIDENCE near it.\n\n';
+      s+='  3. The curve flattens at both ends. That saturation is why\n';
+      s+='     the ninth student in demo 5 was harmless.\n';
+      if(t1<0) s+='\n  \u03b8\u2081 is negative here, so the classes are the other way up.\n';
+    }
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cost');if(!host)return;
+  const c=cv('cost',{w:640,h:245});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null, show='both';
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const getW=makeSlider(host,{id:'co-w',label:'the weight \u03b8 (the dot on both curves)',
+    min:-8,max:8,step:0.05,value:-5.0},()=>{if(api)api.redraw();});
+  const XS=[-2.0,-1.2,-0.4,0.6,1.4,2.3], YS=[1,0,0,1,1,0];
+  function Jsq(t){let s=0;for(let i=0;i<XS.length;i++){const e=sig(t*XS[i])-YS[i];s+=e*e;}return s/(2*XS.length);}
+  function Jce(t){let s=0;for(let i=0;i<XS.length;i++){
+    const p=Math.min(1-1e-12,Math.max(1e-12,sig(t*XS[i])));
+    s+=YS[i]*Math.log(p)+(1-YS[i])*Math.log(1-p);}return -s/XS.length;}
+  const GRID=[];for(let i=0;i<1200;i++)GRID.push(-8+(i/1199)*16);
+  const VSQ=GRID.map(Jsq), VCE=GRID.map(Jce);
+  function negCount(V){let n=0;for(let i=1;i<V.length-1;i++){
+    if(V[i+1]-2*V[i]+V[i-1] < -1e-14)n++;}return n;}
+  const NSQ=negCount(VSQ), NCE=negCount(VCE);
+  const mxS=Math.max.apply(null,VSQ), mxC=Math.max.apply(null,VCE);
+  api=setupCanvas(c,(g,w,h)=>{
+    const t=getW();
+    g.clearRect(0,0,w,h);
+    const x0=46,x1=w-18,y0=28,y1=h-42;
+    const X=v=>x0+((v+8)/16)*(x1-x0), Y=p=>y1-p*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    function curve(V,mx,col,lw){
+      g.beginPath();
+      for(let i=0;i<GRID.length;i++){
+        const px=X(GRID[i]), py=Y(V[i]/mx);
+        if(i===0)g.moveTo(px,py);else g.lineTo(px,py);}
+      g.strokeStyle=col;g.lineWidth=lw;g.stroke();
+    }
+    if(show!=='ce')curve(VSQ,mxS,PINK,2.4);
+    if(show!=='sq')curve(VCE,mxC,TEAL,2.4);
+    g.strokeStyle=AMB;g.setLineDash([4,4]);g.lineWidth=1.5;
+    g.beginPath();g.moveTo(X(t),y0);g.lineTo(X(t),y1);g.stroke();g.setLineDash([]);
+    if(show!=='ce'){g.fillStyle=PINK;g.beginPath();g.arc(X(t),Y(Jsq(t)/mxS),5,0,7);g.fill();}
+    if(show!=='sq'){g.fillStyle=TEAL;g.beginPath();g.arc(X(t),Y(Jce(t)/mxC),5,0,7);g.fill();}
+    g.textAlign='center';g.fillStyle=DIM;g.font='9px system-ui';
+    for(const v of [-8,-4,0,4,8])g.fillText(v,X(v),y1+15);
+    g.fillText('\u03b8 \u2192',(x0+x1)/2,y1+31);
+    g.textAlign='left';
+    g.fillStyle=PINK;g.font='bold 9.4px system-ui';
+    g.fillText('squared error  \u00b7  NON-CONVEX',x0+6,y0-14);
+    g.fillStyle=TEAL;g.fillText('cross-entropy  \u00b7  convex',x0+6,y0-3);
+    g.textAlign='right';g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('each curve scaled to its own maximum',x1-4,y0-3);
+  });
+  function render(){
+    const t=getW();
+    const i=Math.round((t+8)/16*1199);
+    const d2s=(i>0&&i<1199)?(VSQ[i+1]-2*VSQ[i]+VSQ[i-1]):NaN;
+    const d2c=(i>0&&i<1199)?(VCE[i+1]-2*VCE[i]+VCE[i-1]):NaN;
+    let s='CONVEX OR NOT, MEASURED RATHER THAN ASSERTED\n\n';
+    s+='  A convex function can NEVER have a negative second\n';
+    s+='  difference. Over 1198 sample points from \u03b8 = -8 to +8:\n\n';
+    s+='    squared error    negative at '+pad(NSQ,4)+' of 1198   -> NON-CONVEX\n';
+    s+='    cross-entropy    negative at '+pad(NCE,4)+' of 1198   -> convex\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  at \u03b8 = '+pad(f(t,2),6)+'\n';
+    s+='    squared error  J = '+pad(f(Jsq(t),6),9)+'   curvature '+(d2s<0?'NEGATIVE':'positive')+'\n';
+    s+='    cross-entropy  J = '+pad(f(Jce(t),6),9)+'   curvature '+(d2c<0?'NEGATIVE':'positive')+'\n\n';
+    if(d2s<0){
+      s+='  You are standing on a CONCAVE stretch of the red curve.\n';
+      s+='  A cost function is not supposed to have these. Gradient\n';
+      s+='  descent started here is being pulled by a slope that is\n';
+      s+='  about to flatten out underneath it.\n\n';
+    }
+    s+='  Why it happens: far out on the WRONG side of the boundary\n';
+    s+='  the sigmoid has saturated, so h \u2248 0 when y = 1. The squared\n';
+    s+='  error there is (0-1)\u00b2 = 1 \u2014 an ordinary number \u2014 but its\n';
+    s+='  GRADIENT is nearly zero, because the sigmoid is flat.\n\n';
+    s+='  So the most badly wrong predictions produce almost no signal\n';
+    s+='  to fix them. The surface is flat exactly where you most need\n';
+    s+='  a slope.\n\n';
+    s+='  Cross-entropy is built to invert that: -log of a probability\n';
+    s+='  near zero is enormous, so confident-and-wrong becomes the\n';
+    s+='  most expensive thing you can be.\n';
+    out.textContent=s;
+  }
+  [['both','both'],['squared only','sq'],['cross-entropy only','ce']]
+    .forEach(q=>mkbtn(bar,q[0],()=>{show=q[1];api.redraw();render();}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('ex',{w:640,h:245});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getA=makeSlider(host,{id:'ex-a',label:'learning rate \u03b1  (shown as log\u2081\u2080 \u03b1)',
+    min:-3.0,max:3.0,step:0.05,value:-1.3},()=>{if(api)api.redraw();});
+  const getI=makeSlider(host,{id:'ex-i',label:'iterations',
+    min:10,max:2000,step:10,value:400},()=>{if(api)api.redraw();});
+  /* the deck's own job-offer table: CGPA, IQ, Job */
+  const JOB=[[5.5,6.7,1],[5.0,7.0,0],[8.0,6.0,1],[9.0,7.0,1],[6.0,8.0,0],[7.5,7.3,0]];
+  function J(t){let s=0;for(const r of JOB){
+    const p=Math.min(1-1e-12,Math.max(1e-12,sig(t[0]+t[1]*r[0]+t[2]*r[1])));
+    s+=r[2]*Math.log(p)+(1-r[2])*Math.log(1-p);}return -s/JOB.length;}
+  function run(a,n){
+    let t=[0,0,0]; const hist=[J(t)];
+    for(let k=0;k<n;k++){
+      let g0=0,g1=0,g2=0;
+      for(const r of JOB){const e=sig(t[0]+t[1]*r[0]+t[2]*r[1])-r[2];
+        g0+=e;g1+=e*r[0];g2+=e*r[1];}
+      const m=JOB.length;
+      t=[t[0]-a*g0/m, t[1]-a*g1/m, t[2]-a*g2/m];
+      if(!isFinite(t[0])||!isFinite(t[1])||!isFinite(t[2])){hist.push(NaN);break;}
+      hist.push(J(t));
+    }
+    return [t,hist];
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const a=Math.pow(10,getA()), n=Math.round(getI());
+    const r=run(a,n), hist=r[1];
+    g.clearRect(0,0,w,h);
+    const x0=50,x1=w-18,y0=26,y1=h-42;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    const fin=hist.filter(v=>isFinite(v));
+    const mx=fin.length?Math.max.apply(null,fin):1, mn=0;
+    const X=i=>x0+(i/Math.max(1,hist.length-1))*(x1-x0);
+    const Y=v=>y1-((v-mn)/Math.max(1e-9,mx-mn))*(y1-y0);
+    g.beginPath();let started=false,broke=-1;
+    for(let i=0;i<hist.length;i++){
+      if(!isFinite(hist[i])){broke=i;break;}
+      const px=X(i),py=Y(hist[i]);
+      if(!started){g.moveTo(px,py);started=true;}else g.lineTo(px,py);
+    }
+    const t=r[0], big=Math.max(Math.abs(t[0]),Math.abs(t[1]),Math.abs(t[2]));
+    g.strokeStyle=big>200?AMB:TEAL;g.lineWidth=2.4;g.stroke();
+    if(big>200){
+      g.fillStyle=AMB;g.font='bold 11px system-ui';g.textAlign='center';
+      g.fillText('cost still finite — but |θ| has reached '+f(big,0),
+                 (x0+x1)/2,y0+16);
+    }
+    g.textAlign='center';g.fillStyle=DIM;g.font='9px system-ui';
+    g.fillText('iteration \u2192',(x0+x1)/2,y1+31);
+    g.textAlign='right';g.font='8.6px system-ui';
+    g.fillText(f(mx,3),x0-5,y0+8);g.fillText(f(mn,3),x0-5,y1+3);
+    g.save();g.translate(15,(y0+y1)/2);g.rotate(-Math.PI/2);
+    g.textAlign='center';g.fillText('cross-entropy cost',0,0);g.restore();
+    g.textAlign='left';g.fillStyle=INK;g.font='bold 9.6px system-ui';
+    g.fillText('\u03b1 = '+f(a,5)+'   \u00b7   '+n+' iterations',x0+6,y0-6);
+  });
+  function render(){
+    const a=Math.pow(10,getA()), n=Math.round(getI());
+    const r=run(a,n), t=r[0], hist=r[1];
+    const h=JOB.map(q=>sig(t[0]+t[1]*q[0]+t[2]*q[1]));
+    const right=JOB.reduce((acc,q,i)=>acc+(((h[i]>0.5)?1:0)===q[2]?1:0),0);
+    const big=Math.max(Math.abs(t[0]),Math.abs(t[1]),Math.abs(t[2]));
+    let s='THE UPDATE, RUN ON THE DECK\u2019S OWN TABLE\n\n';
+    s+='  \u03b8\u2c7c  <-  \u03b8\u2c7c  -  (\u03b1/m) \u03a3 (h - y) x\u2c7c\n\n';
+    s+='  That is M5\u2019s update with h = \u03c3(\u03b8\u1d40x) instead of \u03b8\u1d40x.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  \u03b8 = ['+f(t[0],3)+', '+f(t[1],3)+', '+f(t[2],3)+']\n';
+    s+='  cost '+f(J(t),6)+'      gets '+right+' of 6 right\n';
+    s+='  largest |\u03b8| = '+f(big,2)+'\n\n';
+    s+='   CGPA   IQ   actual   P(Job=1)\n';
+    JOB.forEach((q,i)=>{
+      s+='   '+pad(f(q[0],1),4)+'  '+pad(f(q[1],1),4)+'      '+q[2]+'      '+f(h[i],4)+'\n';});
+    s+='\n';
+    if(big>200){
+      s+='  *** LOOK AT WHAT DID NOT HAPPEN ***\n\n';
+      s+='  \u03b1 is wildly too large here, and the cost is STILL FINITE.\n';
+      s+='  No nan, no infinity. In M5 an \u03b1 this size would have blown\n';
+      s+='  linear regression to 1e+130 within a few iterations.\n\n';
+      s+='  Why: the gradient term is (h - y)x\u2c7c, and h lives in [0,1],\n';
+      s+='  so |h - y| <= 1 NO MATTER how wrong the model is. Every\n';
+      s+='  step is bounded by \u03b1 \u00b7 max|x\u2c7c|. Linear regression has no\n';
+      s+='  such bound \u2014 its residual grows with the overshoot, so each\n';
+      s+='  step is bigger than the last.\n\n';
+      s+='  What you get instead is quieter and easier to ship by\n';
+      s+='  accident: look at the P(Job=1) column. Every number is 0 or\n';
+      s+='  1 to four decimals. The weights are enormous, the sigmoid\n';
+      s+='  has become a step function, and the PROBABILITIES \u2014 the\n';
+      s+='  whole reason you chose this model \u2014 are now worthless.\n';
+    } else if(big>25){
+      s+='  The weights are getting large and the probabilities are\n';
+      s+='  hardening towards 0 and 1. Push \u03b1 further and watch the\n';
+      s+='  column saturate completely \u2014 but notice the cost never\n';
+      s+='  becomes nan, however far you push it.\n';
+    } else {
+      const drop=hist[0]-hist[hist.length-1];
+      s+='  cost fell from '+f(hist[0],4)+' to '+f(hist[hist.length-1],4)+
+         '  (down '+f(drop,4)+')\n\n';
+      if(right===6){
+        s+='  Six of six \u2014 but six points and three parameters, so do\n';
+        s+='  not read much into it. Look at the PROBABILITIES instead:\n';
+        s+='  that is what you get here and would not get from the\n';
+        s+='  deck\u2019s IF-CGPA-<-7 rule, which scores 2 of 6.\n\n';
+        s+='  Now drag \u03b1 to the far right and watch what a too-large\n';
+        s+='  learning rate does to a logistic model. It is not what\n';
+        s+='  M5 taught you to expect.\n';
+      } else {
+        s+='  Not separated yet. Give it more iterations, or a larger \u03b1.\n';
+      }
+    }
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N2 — Word Meaning and Sparse Vectors · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>NLP &middot; Unit N2<small>Word Meaning and Sparse Vectors</small></div></div>
+  <nav class="toc" id="toc">
+    <div class="grp">Start here</div>
+    <a href="#intro"><span class="n">00</span> Overview</a>
+    <div class="grp">The idea</div>
+    <a href="#meaning"><span class="n">01</span> What a Word Means</a>
+    <a href="#distrib"><span class="n">02</span> Distributional Hypothesis</a>
+    <div class="grp">Building the space</div>
+    <a href="#matrix"><span class="n">03</span> Counting: Two Matrices</a>
+    <a href="#cosine"><span class="n">04</span> Dot Product &amp; Cosine</a>
+    <div class="grp">Weighting &amp; beyond</div>
+    <a href="#tfidf"><span class="n">05</span> tf-idf</a>
+    <a href="#dense"><span class="n">06</span> Sparse vs Dense</a>
+    <div class="grp">Wrap up</div>
+    <a href="#summary"><span class="n">07</span> Key Takeaways</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">NLP Companion &middot; Unit N2 &middot; Interactive Edition</div>
+  <h1>Word Meaning and<br>Sparse Vectors</h1>
+  <p class="lead">Unit N1 said language is hard. This one does something about it &mdash; it turns the meaning of a word into <strong>a point in space</strong> you can measure with ordinary arithmetic. Six chapters, six live labs: line up the five sense relations and see which fool a counting model, work out an unknown word's meaning from three sentences, read one matrix two different ways, stretch a vector until the dot product lies, tune tf and idf against each other, and finish on the one failure no amount of counting fixes.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="220" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> a string, carrying nothing</span>
+      <span><i style="background:var(--pink)"></i> a vector of context counts</span>
+      <span><i style="background:var(--violet)"></i> similar words land nearby</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">Lemmas, senses and the five relations between them; the distributional hypothesis; term-document and word-word matrices; the dot product, why it fails, and cosine; tf-idf built one factor at a time; and why dense vectors beat sparse ones.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; drag the controls. Try the <strong>&#9654; Guided tour</strong> for a narrated walkthrough, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>The rhythm</h4><p class="muted" style="font-size:14px">Each chapter: a hook, an analogy, the idea built step by step, a worked example with real numbers, the pitfall, and a hands-on lab that makes the idea move.</p></div>
+  </div>
+  <div class="note" style="margin-top:24px"><b>Pair this with the companion.</b> The PDF and the Kindle EPUB carry the full written treatment &mdash; every slide detail, every worked example in granular steps. This page is where you <em>play</em> with the same ideas. Finish with <code>lab/lab.py</code>, which builds a word space from 24 sentences and ranks words by cosine.</div>
+ </div>
+</section>
+
+<section id="meaning">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The problem</div>
+  <h2>What Does a Word Mean?</h2>
+  <p class="lead">Everything you have built so far treats a word as a <strong>string</strong>, or as an index <em>w<sub>i</sub></em> into a vocabulary list. "Dog" is item 4,122. That is all the model knows.</p>
+
+  <div class="note"><b>Why that is not good enough.</b> Indices carry no structure. Item 4,122 (<em>dog</em>) and item 4,123 (<em>dogged</em>) are adjacent by accident of alphabet. Item 4,122 and item 11,908 (<em>puppy</em>) are miles apart, though they mean nearly the same thing. The representation knows nothing about meaning, so nothing you build on top of it can recover meaning.</div>
+
+  <p>Philosophy has a tradition with the same flaw. In logic classes the meaning of a word is written in small capitals &mdash; the meaning of "dog" is <strong>DOG</strong>, of "cat" is <strong>CAT</strong>, and you write rules like &forall;x DOG(x) &rarr; MAMMAL(x). The semanticist Barbara Partee's joke from 1967 makes the objection in two lines:</p>
+
+  <blockquote><em>Q: What's the meaning of life?</em><br><em>A: <strong>LIFE</strong>.</em></blockquote>
+
+  <p>Capitalising a word tells you nothing you did not already know. You have relabelled the problem, not solved it.</p>
+
+  <div class="keyidea"><b>The test to apply to every representation in this lecture:</b> <em>what question can I now answer that I could not answer before?</em> A representation of meaning earns its keep only if it lets you <strong>compute</strong> something.</div>
+
+  <h3>The task that motivates all of it</h3>
+  <p>Someone asks <em>"How <strong>tall</strong> is Mt. Everest?"</em> and the best passage in your documents says <em>"The official <strong>height</strong> of Mount Everest is 29,029 feet."</em> A string-matching system finds nothing &mdash; "tall" is not "height". A system that knows those two words are <em>similar</em> answers the question. Same gap powers plagiarism detection, paraphrase and summarisation.</p>
+
+  <h3>Lemmas, senses, and five relations</h3>
+  <p>The dictionary entry for <strong>mouse</strong> has two numbered entries: the rodent, and the pointing device. The headword is the <strong>lemma</strong>; each numbered entry is a <strong>sense</strong>. A lemma with several senses is <strong>polysemous</strong>.</p>
+  <p>The slides name five relations between senses. Flip through them &mdash; they are short, concrete, and very askable.</p>
+
+  <div class="lab">
+    <h4 style="margin-top:4px">&#9889; Lab 1 &mdash; the five relations, side by side</h4>
+    <p class="muted" style="font-size:14px">Pick a relation and a pair. The point of this lab is the <strong>third row</strong>: whether a distributional model &mdash; the kind you build later in this lecture &mdash; would call that pair similar. Two of the five relations fool it completely.</p>
+    <div class="grid2" style="align-items:start">
+      <div>
+        <div id="relBtns" class="btnrow"></div>
+        <div class="readout" id="relOut"></div>
+      </div>
+      <div><canvas id="relCanvas" width="520" height="300"></canvas></div>
+    </div>
+  </div>
+ </div>
+</section>
+
+<section id="distrib">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The idea everything rests on</div>
+  <h2>The Distributional Hypothesis</h2>
+  <p class="lead">Rather than asking a human what a word means, look at the <strong>company it keeps</strong>.</p>
+
+  <p>Three linguists arrived at this in the 1950s &mdash; Joos (1950), Harris (1954), Firth (1957). Harris put it sharply:</p>
+  <blockquote><em>"If A and B have almost identical environments we say that they are synonyms."</em></blockquote>
+
+  <p>Three equivalent phrasings, all worth having:</p>
+  <ul>
+    <li>Words that occur in <strong>similar contexts</strong> tend to have <strong>similar meanings</strong>. (<em>Oculist</em> and <em>eye-doctor</em> both occur near <em>eye</em>, <em>examined</em>.)</li>
+    <li>The amount of meaning difference corresponds roughly to the difference in their <strong>environments</strong>.</li>
+    <li>Two words with very <strong>similar distributions</strong> have similar meanings.</li>
+  </ul>
+
+  <div class="keyidea"><b>So:</b> measure the semantic similarity of words by the similarity of the contexts they appear in. No dictionary, no annotator, never leaving the text. That is why it scales &mdash; annotating meaning is expensive, counting co-occurrences is free.</div>
+
+  <div class="lab">
+    <h4 style="margin-top:4px">&#9889; Lab 2 &mdash; work out what "ongchoi" means</h4>
+    <p class="muted" style="font-size:14px">You have never met this word. Reveal the sentences one at a time and watch the shared context words accumulate. Decide for yourself at what point you <em>know</em> &mdash; then check how few sentences it actually took.</p>
+    <div class="grid2" style="align-items:start">
+      <div>
+        <div id="ongBtns" class="btnrow"></div>
+        <div class="readout" id="ongOut"></div>
+      </div>
+      <div><canvas id="ongCanvas" width="520" height="320"></canvas></div>
+    </div>
+  </div>
+
+  <h3>From hypothesis to vectors</h3>
+  <p>Two 1950s ideas converge. <strong>Idea 1:</strong> define meaning by linguistic distribution (Harris, Firth). <strong>Idea 2:</strong> meaning as a point in multidimensional space (Osgood's valence / arousal / dominance). Together: <em>represent a word as a point in space, whose coordinates come from its distribution.</em></p>
+  <p>A vector representing a word is called an <strong>embedding</strong>, because the word is embedded <em>into</em> a space. Similar words land nearby. Every modern NLP algorithm uses embeddings as the representation of word meaning.</p>
+
+  <div class="note"><b>Why bother &mdash; the generalisation argument.</b> In sentiment analysis, a word feature is "the previous word was <em>terrible</em>" &mdash; it fires only on the <em>exact same word</em> in training and test. An embedding feature is "the previous word was [35, 22, 17&hellip;]", and a <em>similar</em> vector [34, 21, 14&hellip;] still triggers it. You generalise to <strong>similar but unseen</strong> words. String features are brittle; vector features are smooth.</div>
+ </div>
+</section>
+
+<section id="matrix">
+ <div class="wrap">
+  <div class="kicker">03 &middot; Building the space</div>
+  <h2>Counting: Two Matrices</h2>
+  <p class="lead">Start with documents, because the arithmetic is easier to see. Take four Shakespeare plays and four words, and count.</p>
+
+  <p>This is a <strong>term-document matrix</strong>: |V| rows (one per word type) by D columns (one per document). And it does double duty, depending on which way you read it.</p>
+  <ul>
+    <li>Read a <strong>column</strong> and you have a <em>document</em> vector of dimension |V|. <em>As You Like It</em> = [1, 114, 36, 20].</li>
+    <li>Read a <strong>row</strong> and you have a <em>word</em> vector of dimension D. <em>fool</em> = [36, 58, 1, 4] &mdash; "the kind of word that occurs in comedies, especially <em>Twelfth Night</em>".</li>
+  </ul>
+
+  <div class="warn"><b>Examiners test exactly this.</b> Column = a document, dimension |V|. Row = a word, dimension D. Same matrix, two different vector spaces.</div>
+
+  <div class="lab">
+    <h4 style="margin-top:4px">&#9889; Lab 3 &mdash; read the matrix both ways</h4>
+    <p class="muted" style="font-size:14px">Toggle between reading columns (documents) and rows (words), and choose which two of the four dimensions to plot. Whichever pair you pick, the two comedies land together and the two histories land together &mdash; because comedies have more <em>fools</em> and <em>wit</em> and fewer <em>battles</em>. Nobody programmed that in.</p>
+    <div class="grid2" style="align-items:start">
+      <div>
+        <div id="tdBtns" class="btnrow"></div>
+        <div id="tdSliders"></div>
+        <div class="readout" id="tdOut"></div>
+      </div>
+      <div><canvas id="tdCanvas" width="520" height="340"></canvas></div>
+    </div>
+  </div>
+
+  <h3>The word-word matrix</h3>
+  <p>Using whole documents as dimensions is coarse &mdash; two words count as co-occurring even a hundred pages apart. So the more common choice for word meaning is the <strong>word-word matrix</strong> (term-term, term-context): |V| &times; |V|, where cell (t, c) counts how often context word <em>c</em> appeared near target <em>t</em>, typically within a window of <strong>&plusmn;4 words</strong>.</p>
+
+  <table class="tbl">
+    <thead><tr><th></th><th>pie</th><th>data</th><th>computer</th></tr></thead>
+    <tbody>
+      <tr><td><b>cherry</b></td><td>442</td><td>8</td><td>2</td></tr>
+      <tr><td><b>digital</b></td><td>5</td><td>1683</td><td>1670</td></tr>
+      <tr><td><b>information</b></td><td>5</td><td>3982</td><td>3325</td></tr>
+    </tbody>
+  </table>
+
+  <p>The food word loads on <em>pie</em>; the technology words load on <em>data</em> and <em>computer</em>. Nobody labelled them. In real life |V| is <strong>20,000 to 50,000</strong>, and since most entries are zero these are <strong>sparse</strong> vectors.</p>
+ </div>
+</section>
+
+<section id="cosine">
+ <div class="wrap">
+  <div class="kicker">04 &middot; Comparing vectors</div>
+  <h2>Dot Product, and Why It Fails</h2>
+  <p class="lead">Given two vectors, how similar are they? The obvious answer is the <strong>dot product</strong> &mdash; and the obvious answer is wrong in an instructive way.</p>
+
+  <p>The dot product multiplies elementwise and sums: \(\mathbf{v}\cdot\mathbf{w}=\sum_i v_i w_i\). It is plausible as similarity because a product \(v_i w_i\) is large only when <em>both</em> factors are large, and orthogonal vectors give exactly 0.</p>
+
+  <div class="warn"><b>But it favours long vectors.</b> Vector length is \(|\mathbf{v}|=\sqrt{\sum_i v_i^2}\), and a longer vector gives a bigger dot product with anything. Which words have long vectors? <strong>Frequent ones</strong> &mdash; <em>of</em>, <em>the</em>, <em>you</em> co-occur with everything, many times over. So the dot product overly favours frequent words, when what we want is similarity <em>regardless</em> of frequency.</div>
+
+  <p>The fix is in the failure. If being twice as long doubles the score, divide the length out:</p>
+  <p style="text-align:center">$$\cos(\mathbf{v},\mathbf{w})=\frac{\mathbf{v}\cdot\mathbf{w}}{|\mathbf{v}|\,|\mathbf{w}|}=\frac{\sum_i v_i w_i}{\sqrt{\sum_i v_i^2}\,\sqrt{\sum_i w_i^2}}$$</p>
+
+  <p>This normalised dot product <em>is</em> the cosine of the angle between the vectors &mdash; which follows from \(\mathbf{a}\cdot\mathbf{b}=|\mathbf{a}||\mathbf{b}|\cos\theta\). Dividing the magnitudes out leaves only the angle, and the angle does not care how often a word occurs.</p>
+
+  <div class="note"><b>Reading the value.</b> <strong>+1</strong> same direction, maximum similarity. <strong>0</strong> orthogonal, no shared dimensions. <strong>&minus;1</strong> opposite. But raw counts are never negative, so for a term-term matrix the cosine lives in <strong>[0, 1]</strong> only. And note the inversion: <em>smaller angle &rarr; larger cosine &rarr; more similar</em>.</div>
+
+  <div class="lab">
+    <h4 style="margin-top:4px">&#9889; Lab 4 &mdash; stretch a vector and watch the two measures disagree</h4>
+    <p class="muted" style="font-size:14px">Drag the length of the red vector. It never changes <em>direction</em> &mdash; only how far it reaches, exactly as a frequent word's row does. Watch the dot product climb without limit while the cosine does not move at all. That gap is the entire argument for cosine.</p>
+    <div class="grid2" style="align-items:start">
+      <div>
+        <div id="cosSliders"></div>
+        <div class="readout" id="cosOut"></div>
+      </div>
+      <div><canvas id="cosCanvas" width="520" height="340"></canvas></div>
+    </div>
+  </div>
+
+  <h3>The worked example</h3>
+  <p>Using the table above, is <em>information</em> closer to <em>cherry</em> or to <em>digital</em>?</p>
+  <p><strong>cherry vs information:</strong> dot = 442(5) + 8(3982) + 2(3325) = 40,716. |cherry| = &radic;195,432 &asymp; 442.08. |information| = &radic;26,911,974 &asymp; 5187.68. So cos &asymp; <strong>0.018</strong>.</p>
+  <p><strong>digital vs information:</strong> dot = 12,254,481. |digital| = &radic;5,621,414 &asymp; 2371.0. So cos &asymp; <strong>0.996</strong>.</p>
+  <p>0.996 &gg; 0.018. The model decides <em>information</em> is far closer to <em>digital</em> &mdash; from nothing but co-occurrence counts.</p>
+ </div>
+</section>
+
+<section id="tfidf">
+ <div class="wrap">
+  <div class="kicker">05 &middot; Weighting</div>
+  <h2>tf-idf</h2>
+  <p class="lead">Cosine fixed the <em>length</em> problem. There is a second, separate problem, and it needs its own fix.</p>
+
+  <div class="keyidea"><b>The paradox.</b> Frequency is clearly useful &mdash; if <em>sugar</em> appears a lot near <em>apricot</em>, that is real information. But overly frequent words like <em>the</em>, <em>it</em>, <em>they</em> occur near everything and tell you nothing. How do you balance two constraints that pull opposite ways?</div>
+
+  <p>By <strong>multiplying</strong> a frequency factor by a rarity factor.</p>
+
+  <h3>Factor 1 &mdash; term frequency</h3>
+  <p style="text-align:center">$$\mathrm{tf}_{t,d}=\log_{10}\big(\mathrm{count}(t,d)+1\big)$$</p>
+  <p>Why squash? Because evidence does not scale linearly with repetition. A word appearing 100 times is more central than one appearing 10 times &mdash; but not <em>ten times</em> more central. The \(+1\) is arithmetic: \(\log_{10}0\) is undefined, and \(+1\) maps a count of 0 to exactly 0.</p>
+
+  <h3>Factor 2 &mdash; inverse document frequency</h3>
+  <p style="text-align:center">$$\mathrm{idf}_t=\log_{10}\frac{N}{\mathrm{df}_t}$$</p>
+  <div class="warn"><b>df is not collection frequency.</b> \(\mathrm{df}_t\) counts <em>documents containing</em> the word, not total occurrences. "Romeo" appearing 500 times in one play has collection frequency 500 but <strong>df = 1</strong> &mdash; and that is what makes it distinctive.</div>
+
+  <p>The product is tf-idf. A word scores highly only if it is <strong>frequent here</strong> <em>and</em> <strong>rare across the collection</strong>. Either factor near zero kills it &mdash; and a word in <em>every</em> document has df = N, so idf = log 1 = <strong>exactly 0</strong>, however often it occurs.</p>
+
+  <div class="lab">
+    <h4 style="margin-top:4px">&#9889; Lab 5 &mdash; tune a word's count and its spread</h4>
+    <p class="muted" style="font-size:14px">Drag how often the word occurs in this document, and how many of the 37 plays it appears in. Three bars: tf, idf, and their product. Try to make tf-idf large &mdash; you will find raising the count alone barely helps once idf is small, and that pushing df to 37 zeroes the result no matter what you do with the count.</p>
+    <div class="grid2" style="align-items:start">
+      <div>
+        <div id="tfSliders"></div>
+        <div class="readout" id="tfOut"></div>
+      </div>
+      <div><canvas id="tfCanvas" width="520" height="320"></canvas></div>
+    </div>
+  </div>
+
+  <p>The slides' case: <em>wit</em> in <em>As You Like It</em> occurs 20 times, in 34 of 37 plays. tf = log<sub>10</sub>21 = 1.322, idf = log<sub>10</sub>(37/34) = 0.037, tf-idf = <strong>0.049</strong>. And <em>good</em>, the most frequent of the four words, appears in all 37 plays &mdash; tf-idf = <strong>0</strong>. tf-idf discovered that "good" is a stop word without anyone writing a stop list.</p>
+
+  <div class="note"><b>Which weighting, which matrix.</b> <strong>tf-idf</strong> when the dimensions are documents. <strong>PMI</strong> &mdash; \(\log_2\frac{P(w,c)}{P(w)P(c)}\) &mdash; when the dimensions are words. Both solve the same problem: down-weighting co-occurrence explained by sheer frequency rather than meaning.</div>
+ </div>
+</section>
+
+<section id="dense">
+ <div class="wrap">
+  <div class="kicker">06 &middot; The bridge to N3</div>
+  <h2>Sparse, Dense, and What Breaks</h2>
+  <p class="lead">Everything built here produces vectors that are <strong>long</strong> (|V| = 20,000&ndash;50,000) and <strong>sparse</strong> (mostly zero). The alternative is to <em>learn</em> vectors that are <strong>short</strong> (50&ndash;1000) and <strong>dense</strong>.</p>
+
+  <p>Four reasons dense wins, in the slides' order:</p>
+  <ul>
+    <li><strong>Fewer weights to tune.</strong> A classifier over 50,000 dimensions has 50,000 parameters per class; over 300, it has 300.</li>
+    <li><strong>Better generalisation</strong> than explicit counts.</li>
+    <li><strong>Synonymy</strong> &mdash; the deep one, below.</li>
+    <li><strong>In practice they work better.</strong></li>
+  </ul>
+
+  <div class="keyidea"><b>The synonymy argument.</b> In a sparse vector, <em>car</em> and <em>automobile</em> are <strong>distinct, unrelated columns</strong>. A word occurring near "car" and a word occurring near "automobile" have non-zero entries in <em>different</em> dimensions, so their dot product gains nothing from the two context words meaning the same thing. Sparse dimensions are <em>literal</em>: dimension 4,122 means "the word <em>car</em> appeared nearby", full stop. Dense dimensions are <em>learned</em> &mdash; one might come to mean "vehicle-ish context", and both words light it up. The model invents better features than the vocabulary gives it.</div>
+
+  <h3>Where the whole approach breaks</h3>
+  <p>Before you leave, the criticism that examiners love. Run the lab below.</p>
+
+  <div class="lab">
+    <h4 style="margin-top:4px">&#9889; Lab 6 &mdash; the antonym problem</h4>
+    <p class="muted" style="font-size:14px">Here are real sentence frames. Put <em>loud</em> and <em>quiet</em> into them, count their contexts, and compute the cosine. These words are <strong>opposites</strong>. Watch what the model says, and then ask yourself whether it is wrong.</p>
+    <div class="grid2" style="align-items:start">
+      <div>
+        <div id="antBtns" class="btnrow"></div>
+        <div class="readout" id="antOut"></div>
+      </div>
+      <div><canvas id="antCanvas" width="520" height="300"></canvas></div>
+    </div>
+  </div>
+
+  <div class="warn"><b>This is not a bug you can tune away.</b> "Loud" and "quiet" genuinely do occupy the same slot in the same kind of sentence &mdash; that is precisely what makes them antonyms rather than unrelated words. Antonyms are "opposites with respect to only one feature of meaning; <em>otherwise, they are very similar</em>". The cosine is faithfully measuring the "otherwise". Distribution captures <strong>same context</strong>, and same context is not the same thing as same meaning.</div>
+
+  <h3>What N3 answers</h3>
+  <p>This unit says dense vectors are better but never says how to get them. N3 builds <strong>word2vec</strong> &mdash; skip-gram with negative sampling, and CBOW. Instead of <em>counting</em> how often <em>w</em> occurs near <em>apricot</em>, you train a classifier to <em>predict</em> whether it does, and keep the classifier's weights as the embeddings. The trick that makes it free is <strong>self-supervision</strong>: a word that actually occurs near <em>apricot</em> in the corpus <em>is</em> the gold correct answer. No human labels needed.</p>
+ </div>
+</section>
+
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Carry forward</div>
+  <h2>Key Takeaways</h2>
+
+  <div class="keyidea"><b>The chain of reasoning, in order.</b>
+  <ol>
+    <li>Words as strings or indices carry no meaning you can compute with.</li>
+    <li><strong>Distributional hypothesis</strong> &mdash; words in similar contexts have similar meanings (Harris, Firth, 1950s). Demonstrated by <em>ongchoi</em>.</li>
+    <li>So represent a word as a <strong>vector</strong> of context counts &mdash; an <strong>embedding</strong>, a point in space.</li>
+    <li><strong>Term-document matrix</strong> (|V| &times; D) for retrieval; <strong>word-word matrix</strong> (|V| &times; |V|, &plusmn;4 window) for word meaning.</li>
+    <li>Compare with the <strong>dot product</strong> &mdash; but it favours long, hence frequent, vectors.</li>
+    <li>Fix by normalising: <strong>cosine</strong>, the angle between them. Range [0, 1] for raw counts.</li>
+    <li>Fix the weighting separately: <strong>tf-idf</strong> for term-document, <strong>PMI</strong> for term-term. A word in every document scores 0.</li>
+    <li>These vectors are <strong>sparse and long</strong>. Dense and short ones generalise better and handle synonymy &mdash; that is N3.</li>
+  </ol></div>
+
+  <h3>Numbers worth remembering</h3>
+  <ul>
+    <li>Context window: typically <strong>&plusmn;4 words</strong>.</li>
+    <li>Sparse vector length |V|: <strong>20,000&ndash;50,000</strong>. Dense: <strong>50&ndash;1000</strong>.</li>
+    <li>cos(<em>digital</em>, <em>information</em>) = <strong>0.996</strong>; cos(<em>cherry</em>, <em>information</em>) = <strong>0.018</strong>.</li>
+    <li><em>wit</em> in <em>As You Like It</em>: tf = 1.322, idf = 0.037, tf-idf = <strong>0.049</strong>. <em>good</em>: <strong>0</strong>.</li>
+  </ul>
+
+  <h3>The three things examiners ask</h3>
+  <ul>
+    <li><strong>Why cosine and not the dot product?</strong> Because length tracks frequency, and we want similarity regardless of frequency.</li>
+    <li><strong>Why is a word in every document worth zero?</strong> Because idf = log(N/N) = 0, and tf-idf is a product.</li>
+    <li><strong>Why do antonyms score as similar?</strong> Because distribution measures same context, and antonyms share contexts by definition.</li>
+  </ul>
+
+  <div class="note"><b>Next.</b> Unit N3 builds <strong>word2vec</strong> &mdash; skip-gram with negative sampling, and CBOW &mdash; where instead of counting context words you train a classifier to predict them and keep its weights as the embeddings. <strong>Self-supervision</strong> is what makes it need no human labels.</div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>lab/lab.py</code> if you have not. Then take the flashcard deck &mdash; 29 cards, seven groups &mdash; and give the exam-practice questions in the companion a genuine attempt on paper.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',t:'Welcome',x:'Unit N2 turns word meaning into arithmetic. Six chapters, six live labs. Use prev / next or the arrow keys; press space to pause.'},
+ {id:'meaning',t:'What a word means',x:'A word as a string or an index carries nothing you can compute with. Lab 1 lines up the five sense relations and shows which two fool a counting model.'},
+ {id:'distrib',t:'Distributional hypothesis',x:'Words in similar contexts have similar meanings. In Lab 2 you work out what "ongchoi" means from three sentences and no dictionary.'},
+ {id:'matrix',t:'Two matrices',x:'Count words against documents, or words against words. Lab 3 reads the same Shakespeare matrix both ways and plots the result.'},
+ {id:'cosine',t:'Dot product and cosine',x:'The dot product rewards long vectors, and long means frequent. Lab 4 stretches a vector until the dot product lies and the cosine does not.'},
+ {id:'tfidf',t:'tf-idf',x:'Frequent here, rare elsewhere. Lab 5 lets you tune both factors and find the point where idf wipes the score out entirely.'},
+ {id:'dense',t:'Sparse, dense, and the catch',x:'Why dense vectors win on synonymy - and in Lab 6, the antonym problem that no amount of counting fixes. Then on to word2vec in N3.'},
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ============================================================
+   DEMOS - each registers itself; runDemos() fires them on load
+   ============================================================ */
+
+/* ---- hero: a word drifting from a string into a point in space ---- */
+window.__demos.push(function(){
+  const c=$('#heroCanvas'); if(!c)return; const ctx=c.getContext('2d');
+  let t=0;
+  function draw(){
+    const W=c.width,H=c.height;
+    ctx.clearRect(0,0,W,H);
+    const p=(Math.sin(t/58)+1)/2;
+    ctx.font='bold 30px ui-sans-serif,system-ui,sans-serif';
+    ctx.textAlign='center';
+    ctx.globalAlpha=1-p*0.78;
+    ctx.fillStyle='#8fa7d8';
+    ctx.fillText('"cherry"',W*0.22,H*0.52);
+    ctx.globalAlpha=1;
+    const pts=[[0.62,0.30,'#38f0d8'],[0.74,0.42,'#38f0d8'],[0.68,0.62,'#ff6ec7'],
+               [0.82,0.70,'#ff6ec7'],[0.58,0.48,'#ffb454']];
+    pts.forEach((q,i)=>{
+      const wob=Math.sin(t/40+i)*4;
+      const x=W*q[0]+wob, y=H*q[1]+Math.cos(t/47+i)*4;
+      ctx.globalAlpha=p;
+      ctx.strokeStyle=q[2];ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.moveTo(W*0.5,H*0.52);ctx.lineTo(x,y);ctx.stroke();
+      ctx.fillStyle=q[2];ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();
+      ctx.globalAlpha=1;
+    });
+    ctx.globalAlpha=p;
+    ctx.font='12px ui-monospace,monospace';ctx.fillStyle='#38f0d8';
+    ctx.fillText('[442, 8, 2]',W*0.70,H*0.88);
+    ctx.globalAlpha=1;
+    t++;requestAnimationFrame(draw);
+  }
+  draw();
+});
+
+/* ---- Lab 1: the five sense relations ---- */
+window.__demos.push(function(){
+  const cv=$('#relCanvas'), host=$('#relBtns'), out=$('#relOut');
+  if(!cv||!host)return;
+  const DATA=[
+    {k:'Synonymy',a:'couch',b:'sofa',col:'#38f0d8',
+     def:'Same meaning in some or all contexts: substitutable, truth-preserving.',
+     note:'Perfect synonymy barely exists. water / H₂O is truth-preserving but wrong in a surfing guide; "my big sister" ≠ "my large sister".',
+     dist:'high', verdict:'Correct — and genuinely useful.'},
+    {k:'Similarity',a:'cat',b:'dog',col:'#62e88a',
+     def:'Not synonyms, but sharing some element of meaning. Graded, not yes/no.',
+     note:'SimLex-999 has humans rate pairs: vanish/disappear 9.8, muscle/bone 3.65, hole/agreement 0.3.',
+     dist:'high', verdict:'Correct — this is what we wanted.'},
+    {k:'Relatedness',a:'coffee',b:'cup',col:'#ffb454',
+     def:'Associated in ANY way — often by co-participating in an event.',
+     note:'Coffee and cup share practically no features: one is a beverage, the other a manufactured object with a shape. But you drink one out of the other.',
+     dist:'high', verdict:'MISLEADING — scored as close, but not similar.'},
+    {k:'Semantic field',a:'waiter',b:'menu',col:'#19c4ff',
+     def:'Words covering one domain, bearing structured relations to each other.',
+     note:'restaurants: waiter, menu, plate, food, chef. hospitals: surgeon, scalpel, nurse. Members are not similar to each other — a waiter is not like a plate.',
+     dist:'high', verdict:'MISLEADING — same situation, not same meaning.'},
+    {k:'Antonymy',a:'loud',b:'quiet',col:'#ff6b81',
+     def:'Opposites on exactly ONE feature of meaning — otherwise very similar.',
+     note:'Binary / scalar (long-short, fast-slow) or reversives (rise-fall, up-down).',
+     dist:'high', verdict:'WRONG — scored as close, but they are opposites.'},
+  ];
+  let sel=0, api=null;
+  function draw(ctx,W,H){
+    const d=DATA[sel];
+    ctx.clearRect(0,0,W,H);
+    ctx.textAlign='center';
+    ctx.font='bold 17px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle=d.col;ctx.fillText(d.k,W/2,30);
+    const chip=(x,y,txt,col)=>{
+      ctx.font='bold 16px ui-sans-serif,system-ui,sans-serif';
+      const w=ctx.measureText(txt).width+34;
+      ctx.fillStyle=col;ctx.globalAlpha=.16;
+      ctx.beginPath();ctx.roundRect(x-w/2,y-17,w,34,10);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.roundRect(x-w/2,y-17,w,34,10);ctx.stroke();
+      ctx.fillStyle=col;ctx.fillText(txt,x,y+6);
+    };
+    chip(W*0.28,88,d.a,d.col); chip(W*0.72,88,d.b,d.col);
+    ctx.strokeStyle=d.col;ctx.lineWidth=2;
+    if(d.k==='Antonymy'){ctx.setLineDash([6,5]);}
+    ctx.beginPath();ctx.moveTo(W*0.28+52,88);ctx.lineTo(W*0.72-52,88);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#93a4c8';
+    wrapText(ctx,d.def,W/2,132,W-60,16);
+    const bad=d.verdict.indexOf('MISLEAD')===0||d.verdict.indexOf('WRONG')===0;
+    const bc=bad?'#ff6b81':'#62e88a';
+    ctx.fillStyle=bc;ctx.globalAlpha=.12;
+    ctx.beginPath();ctx.roundRect(28,H-92,W-56,64,10);ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle=bc;ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.roundRect(28,H-92,W-56,64,10);ctx.stroke();
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle=bc;
+    ctx.fillText('What a co-occurrence model says:',W/2,H-72);
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';
+    wrapText(ctx,d.verdict,W/2,H-52,W-80,16);
+    ctx.textAlign='left';
+  }
+  function wrapText(ctx,txt,cx,y,maxW,lh){
+    const words=txt.split(' ');let line='',yy=y;
+    words.forEach(w=>{
+      const test=line?line+' '+w:w;
+      if(ctx.measureText(test).width>maxW&&line){ctx.fillText(line,cx,yy);line=w;yy+=lh;}
+      else line=test;
+    });
+    if(line)ctx.fillText(line,cx,yy);
+  }
+  function refresh(){
+    $$('#relBtns button').forEach((b,i)=>b.classList.toggle('active',i===sel));
+    const d=DATA[sel];
+    out.textContent='pair      '+d.a+' / '+d.b+'\n'+
+      'relation  '+d.k+'\n\n'+d.note+'\n\nverdict   '+d.verdict;
+    if(api)api.redraw();
+  }
+  DATA.forEach((d,i)=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=d.k;
+    b.addEventListener('click',()=>{sel=i;refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 2: ongchoi, revealed one sentence at a time ---- */
+window.__demos.push(function(){
+  const cv=$('#ongCanvas'), host=$('#ongBtns'), out=$('#ongOut');
+  if(!cv||!host)return;
+  const ONG=[
+    {s:'Ong choi is delicious sautéed with garlic.',ctx:['delicious','sautéed','garlic']},
+    {s:'Ong choi is superb over rice.',ctx:['superb','over rice']},
+    {s:'Ong choi leaves with salty sauces.',ctx:['leaves','salty','sauces']},
+  ];
+  const KNOWN=[
+    {w:'spinach',ctx:['sautéed','garlic','over rice']},
+    {w:'chard',ctx:['leaves','delicious','stems']},
+    {w:'collard greens',ctx:['salty','leaves','greens']},
+  ];
+  let n=0, api=null;
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.textAlign='left';
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#38f0d8';ctx.fillText('sentences with "ongchoi"',18,20);
+    ONG.forEach((o,i)=>{
+      const on=i<n;
+      ctx.globalAlpha=on?1:0.2;
+      ctx.fillStyle=on?'#cbd6ee':'#4a5878';
+      ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillText(on?o.s:'— hidden —',18,42+i*20);
+      ctx.globalAlpha=1;
+    });
+    const seen={};
+    for(let i=0;i<n;i++)ONG[i].ctx.forEach(c=>seen[c]=1);
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#ffb454';ctx.fillText('context words collected',18,120);
+    let x=18,y=140;
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+    Object.keys(seen).forEach(c=>{
+      const w=ctx.measureText(c).width+16;
+      if(x+w>W-18){x=18;y+=26;}
+      ctx.fillStyle='#ffb454';ctx.globalAlpha=.18;
+      ctx.beginPath();ctx.roundRect(x,y-13,w,22,7);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle='#ffb454';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.roundRect(x,y-13,w,22,7);ctx.stroke();
+      ctx.fillStyle='#ffb454';ctx.fillText(c,x+8,y+4);
+      x+=w+8;
+    });
+    const top=y+34;
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#62e88a';ctx.fillText('overlap with words you already know',18,top);
+    KNOWN.forEach((k,i)=>{
+      const hits=k.ctx.filter(c=>seen[c]).length;
+      const yy=top+22+i*26;
+      ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillStyle='#cbd6ee';ctx.fillText(k.w,18,yy+4);
+      const bx=140, bw=W-bx-58;
+      ctx.fillStyle='#16233d';
+      ctx.beginPath();ctx.roundRect(bx,yy-7,bw,14,6);ctx.fill();
+      ctx.fillStyle='#62e88a';
+      ctx.beginPath();ctx.roundRect(bx,yy-7,Math.max(2,bw*hits/k.ctx.length),14,6);ctx.fill();
+      ctx.fillStyle='#62e88a';ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillText(hits+'/'+k.ctx.length,W-46,yy+4);
+    });
+    if(n===ONG.length){
+      ctx.fillStyle='#9b8cff';ctx.globalAlpha=.14;
+      ctx.beginPath();ctx.roundRect(28,H-46,W-56,34,9);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle='#9b8cff';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.roundRect(28,H-46,W-56,34,9);ctx.stroke();
+      ctx.textAlign='center';
+      ctx.font='bold 14px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillStyle='#9b8cff';
+      ctx.fillText('ongchoi is a leafy green',W/2,H-24);
+      ctx.textAlign='left';
+    }
+  }
+  function refresh(){
+    const seen={};for(let i=0;i<n;i++)ONG[i].ctx.forEach(c=>seen[c]=1);
+    const k=Object.keys(seen);
+    out.textContent='sentences revealed   '+n+' of 3\n'+
+      'context words        '+k.length+(k.length?'  ('+k.join(', ')+')':'')+'\n\n'+
+      (n===0?'You have never met this word. Reveal one sentence.'
+       :n===1?'Already: cooked with garlic, called delicious. A food.'
+       :n===2?'Served over rice. The overlap with spinach is now complete.'
+       :'Three sentences, no dictionary, no annotator — and you know what it is.\nIt is Ipomoea aquatica, water spinach.');
+    if(api)api.redraw();
+  }
+  [['Reveal next sentence',()=>{n=Math.min(3,n+1);}],
+   ['Reset',()=>{n=0;}]].forEach(p=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=p[0];
+    b.addEventListener('click',()=>{p[1]();refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 3: term-document matrix, read two ways ---- */
+window.__demos.push(function(){
+  const cv=$('#tdCanvas'), host=$('#tdBtns'), sh=$('#tdSliders'), out=$('#tdOut');
+  if(!cv||!host)return;
+  const WORDS=['battle','good','fool','wit'];
+  const PLAYS=['As You Like It','Twelfth Night','Julius Caesar','Henry V'];
+  const KIND=['comedy','comedy','history','history'];
+  const M=[[1,0,7,13],[114,80,62,89],[36,58,1,4],[20,15,2,3]];
+  let mode=0, api=null, getX=null, getY=null;
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const xi=getX?Math.round(getX())-1:0, yi=getY?Math.round(getY())-1:2;
+    const L=56,B=H-42,T=24,R=W-20;
+    ctx.strokeStyle='#22304d';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+    let pts,xlab,ylab;
+    if(mode===0){
+      pts=PLAYS.map((p,j)=>({n:p,x:M[xi][j],y:M[yi][j],
+        c:KIND[j]==='comedy'?'#62e88a':'#ff6b81'}));
+      xlab='count of "'+WORDS[xi]+'"'; ylab='count of "'+WORDS[yi]+'"';
+    }else{
+      pts=WORDS.map((w,i)=>({n:w,x:M[i][xi],y:M[i][yi],c:'#38f0d8'}));
+      xlab='occurrences in '+PLAYS[xi]; ylab='occurrences in '+PLAYS[yi];
+    }
+    const mx=Math.max(4,...pts.map(p=>p.x))*1.25;
+    const my=Math.max(4,...pts.map(p=>p.y))*1.25;
+    pts.forEach(p=>{
+      const px=L+(R-L)*p.x/mx, py=B-(B-T)*p.y/my;
+      ctx.strokeStyle=p.c;ctx.lineWidth=2;ctx.globalAlpha=.55;
+      ctx.beginPath();ctx.moveTo(L,B);ctx.lineTo(px,py);ctx.stroke();ctx.globalAlpha=1;
+      ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(px,py,6,0,7);ctx.fill();
+      ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+      ctx.textAlign=px>R-90?'right':'left';
+      ctx.fillText(p.n,px+(px>R-90?-10:10),py-8);
+      ctx.textAlign='left';
+    });
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.textAlign='center';ctx.fillText(xlab,(L+R)/2,H-14);
+    ctx.save();ctx.translate(16,(T+B)/2);ctx.rotate(-Math.PI/2);
+    ctx.fillText(ylab,0,0);ctx.restore();ctx.textAlign='left';
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle=mode===0?'#62e88a':'#38f0d8';
+    ctx.fillText(mode===0?'each point is a DOCUMENT (a column)':'each point is a WORD (a row)',L,16);
+  }
+  function refresh(){
+    $$('#tdBtns button').forEach((b,i)=>b.classList.toggle('active',i===mode));
+    const xi=getX?Math.round(getX())-1:0, yi=getY?Math.round(getY())-1:2;
+    if(mode===0){
+      out.textContent=
+        'Reading COLUMNS — each play is a vector of word counts.\n\n'+
+        PLAYS.map((p,j)=>'  '+p.padEnd(16)+'['+WORDS.map((_,i)=>M[i][j]).join(', ')+']  '+KIND[j]).join('\n')+
+        '\n\nPlotting "'+WORDS[xi]+'" against "'+WORDS[yi]+'".\n'+
+        'The two comedies land together whichever pair you pick:\ncomedies have more fools and wit and fewer battles.';
+    }else{
+      out.textContent=
+        'Reading ROWS — each word is a vector of document counts.\n\n'+
+        WORDS.map((w,i)=>'  '+w.padEnd(9)+'['+M[i].join(', ')+']').join('\n')+
+        '\n\nfool = [36, 58, 1, 4] — "the kind of word that occurs in\ncomedies, especially Twelfth Night".\n'+
+        'Compare it with wit = [20, 15, 2, 3]: both load on the\ncomedies and avoid the histories. Similar words,\nsimilar vectors.';
+    }
+    if(api)api.redraw();
+  }
+  [['Read columns (documents)',0],['Read rows (words)',1]].forEach(p=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=p[0];
+    b.addEventListener('click',()=>{mode=p[1];refresh();});
+    host.appendChild(b);
+  });
+  getX=makeSlider(sh,{id:'tdX',label:'horizontal dimension',min:1,max:4,step:1,value:1},refresh);
+  getY=makeSlider(sh,{id:'tdY',label:'vertical dimension',min:1,max:4,step:1,value:3},refresh);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 4: stretch a vector; dot flips, cosine does not ---- */
+window.__demos.push(function(){
+  const cv=$('#cosCanvas'), sh=$('#cosSliders'), out=$('#cosOut');
+  if(!cv||!sh)return;
+  let api=null, getK=null, getA=null;
+  const BASE=[3,1];                 /* apricot */
+  const THE_ANG=48*Math.PI/180;     /* "the" points here, always */
+  const LEN=3.2;
+  function state(){
+    const k=getK?getK():1, ang=(getA?getA():28)*Math.PI/180;
+    return {k:k, ang:ang,
+      the:[Math.cos(THE_ANG)*LEN*k, Math.sin(THE_ANG)*LEN*k],
+      pine:[Math.cos(ang)*LEN, Math.sin(ang)*LEN]};
+  }
+  function dot(u,v){return u[0]*v[0]+u[1]*v[1];}
+  function nrm(u){return Math.sqrt(u[0]*u[0]+u[1]*u[1]);}
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const st=state();
+    const ox=46,oy=H-46;
+    const span=Math.max(4.2, st.the[0], st.the[1]+0.6);
+    const s=Math.min((W-80)/span, (H-80)/Math.max(3.2, st.the[1]+0.5));
+    ctx.strokeStyle='#22304d';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(W-14,oy);ctx.moveTo(ox,oy);ctx.lineTo(ox,18);ctx.stroke();
+    const arrow=(v,col,lab,lw,dy)=>{
+      const px=ox+v[0]*s, py=oy-v[1]*s;
+      ctx.strokeStyle=col;ctx.lineWidth=lw||2.4;
+      ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(px,py);ctx.stroke();
+      const a=Math.atan2(py-oy,px-ox);
+      ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(px,py);
+      ctx.lineTo(px-12*Math.cos(a-.36),py-12*Math.sin(a-.36));
+      ctx.lineTo(px-12*Math.cos(a+.36),py-12*Math.sin(a+.36));
+      ctx.closePath();ctx.fill();
+      ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+      ctx.textAlign=px>W-110?'right':'left';
+      ctx.fillText(lab,px+(px>W-110?-12:12),py+(dy===undefined?-8:dy));ctx.textAlign='left';
+    };
+    arrow(st.the,'#ff6b81','"the"  ×'+st.k.toFixed(1));
+    arrow(st.pine,'#62e88a','pineapple',2.4,-9);
+    arrow(BASE,'#38f0d8','apricot',2.4,16);
+    const ab=Math.atan2(BASE[1],BASE[0]);
+    ctx.lineWidth=1.6;
+    ctx.strokeStyle='#ff6b81';
+    ctx.beginPath();ctx.arc(ox,oy,62,-THE_ANG,-ab);ctx.stroke();
+    ctx.strokeStyle='#62e88a';
+    ctx.beginPath();ctx.arc(ox,oy,40,-st.ang,-ab,st.ang<ab);ctx.stroke();
+    ctx.font='10px ui-monospace,monospace';
+    ctx.fillStyle='#ff6b81';
+    ctx.fillText(((THE_ANG-ab)*180/Math.PI).toFixed(0)+'°',ox+66,oy-46);
+    ctx.fillStyle='#62e88a';
+    ctx.fillText(Math.abs((st.ang-ab)*180/Math.PI).toFixed(0)+'°',ox+46,oy-18);
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#ff6b81';
+    ctx.fillText('dragging the slider changes only the red vector’s LENGTH',ox,16);
+  }
+  function refresh(){
+    const st=state();
+    const dT=dot(BASE,st.the), dP=dot(BASE,st.pine);
+    const cT=dT/(nrm(BASE)*nrm(st.the)), cP=dP/(nrm(BASE)*nrm(st.pine));
+    const dotWin=dT>dP?'"the"':'pineapple';
+    const cosWin=cT>cP?'"the"':'pineapple';
+    out.textContent=
+      '                       dot product    cosine\n'+
+      'apricot vs "the"        '+dT.toFixed(2).padStart(8)+'     '+cT.toFixed(3)+'\n'+
+      'apricot vs pineapple    '+dP.toFixed(2).padStart(8)+'     '+cP.toFixed(3)+'\n\n'+
+      '|the| = '+nrm(st.the).toFixed(2)+'    |apricot| = '+nrm(BASE).toFixed(2)+
+      '    |pineapple| = '+nrm(st.pine).toFixed(2)+'\n\n'+
+      'dot product says the nearest word is:  '+dotWin+'\n'+
+      'cosine says the nearest word is:       '+cosWin+'\n\n'+
+      (dotWin!==cosWin
+        ? 'THE TWO MEASURES NOW DISAGREE.\n'+
+          '"the" sits at a WIDER angle from apricot than pineapple\ndoes — it is a worse match — but it is '+st.k.toFixed(1)+'× longer, and\nthe dot product cannot tell those two things apart.\n\n'+
+          'Notice the cosine column has not moved at all while you\ndragged. That is the whole argument: length tracks\nfrequency, and cosine refuses to look at it.'
+        : st.k<1.2
+        ? 'Both measures agree so far. Now drag the length slider\nup — "the" keeps pointing in exactly the same direction,\nit only gets longer, the way a frequent word’s row does.\nWatch which measure changes its mind.'
+        : 'Both agree again. Bring pineapple’s angle back under\n48° so that it really is the better match, then stretch\n"the" until the dot product is fooled.');
+    if(api)api.redraw();
+  }
+  getK=makeSlider(sh,{id:'cosK',label:'length of the frequent word’s vector (×)',min:1,max:4,step:.1,value:1},refresh);
+  getA=makeSlider(sh,{id:'cosA',label:'angle of pineapple (degrees)',min:5,max:70,step:1,value:28},refresh);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 5: tf, idf and their product ---- */
+window.__demos.push(function(){
+  const cv=$('#tfCanvas'), sh=$('#tfSliders'), out=$('#tfOut');
+  if(!cv||!sh)return;
+  const N=37;
+  let api=null, getC=null, getD=null;
+  function vals(){
+    const c=getC?Math.round(getC()):20, d=getD?Math.round(getD()):34;
+    const tf=Math.log10(c+1), idf=Math.log10(N/d);
+    return {c,d,tf,idf,p:tf*idf};
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const v=vals();
+    const B=H-46,T=30,bw=Math.min(70,(W-120)/3);
+    const bars=[['tf',v.tf,'#19c4ff',2.4],['idf',v.idf,'#9b8cff',1.7],
+                ['tf-idf',v.p,'#62e88a',3.4]];
+    bars.forEach((b,i)=>{
+      const x=70+i*(bw+46);
+      const h=Math.max(1,(B-T)*Math.min(1,b[1]/b[3]));
+      ctx.fillStyle=b[2];ctx.globalAlpha=.22;
+      ctx.fillRect(x,T,bw,B-T);ctx.globalAlpha=1;
+      ctx.fillStyle=b[2];ctx.fillRect(x,B-h,bw,h);
+      ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+      ctx.textAlign='center';ctx.fillStyle=b[2];
+      ctx.fillText(b[0],x+bw/2,B+18);
+      ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillText(b[1].toFixed(3),x+bw/2,B-h-8);
+      ctx.textAlign='left';
+    });
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.textAlign='center';
+    if(v.d>=N){
+      ctx.fillStyle='#ff6b81';
+      ctx.fillText('in all 37 plays → idf = 0 → tf-idf = 0, whatever the count',W/2,16);
+    }else if(v.p>1.2){
+      ctx.fillStyle='#62e88a';
+      ctx.fillText('frequent HERE and rare ELSEWHERE — a distinctive word',W/2,16);
+    }else{
+      ctx.fillStyle='#93a4c8';
+      ctx.fillText('N = 37 plays',W/2,16);
+    }
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const v=vals();
+    const names=v.d>=N?'like "good" — in every play':
+                v.d<=2?'like "Romeo" — almost unique to one play':
+                v.d>=30?'like "wit" — everywhere, so barely distinctive':'';
+    out.textContent=
+      'count in this document   '+v.c+'\n'+
+      'document frequency df    '+v.d+' of '+N+(names?'   ('+names+')':'')+'\n\n'+
+      'tf     = log10('+v.c+' + 1)      = '+v.tf.toFixed(3)+'\n'+
+      'idf    = log10(37 / '+v.d+')'+(v.d<10?'   ':'  ')+'    = '+v.idf.toFixed(3)+'\n'+
+      'tf-idf = '+v.tf.toFixed(3)+' × '+v.idf.toFixed(3)+'      = '+v.p.toFixed(3)+'\n\n'+
+      (v.d>=N
+        ? 'idf is exactly ZERO. Drag the count as high as it goes —\nthe product stays 0. A word in every document cannot\ntell any two of them apart, however often it occurs.'
+        : v.p<0.2
+        ? 'Barely above zero. Either the word is rare here, or it is\neverywhere in the collection. tf-idf needs BOTH to be right.'
+        : 'Both factors are pulling their weight. This is what\n"characteristic of this document" means numerically.');
+    if(api)api.redraw();
+  }
+  getC=makeSlider(sh,{id:'tfC',label:'occurrences in this document',min:0,max:200,step:1,value:20},refresh);
+  getD=makeSlider(sh,{id:'tfD',label:'number of the 37 plays it appears in',min:1,max:37,step:1,value:34},refresh);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 6: the antonym problem ---- */
+window.__demos.push(function(){
+  const cv=$('#antCanvas'), host=$('#antBtns'), out=$('#antOut');
+  if(!cv||!host)return;
+  const FRAMES=[
+    'the ___ guitar opened the song',
+    'she played a ___ drum beat',
+    'the room went ___ after the solo',
+    'a ___ voice carried across the hall',
+  ];
+  const CTX=['guitar','drum','song','played','room','voice'];
+  const V={loud:[4,3,3,2,1,2],quiet:[3,2,3,1,2,2],cherry:[0,0,0,0,0,0]};
+  V.cherry=[0,0,1,0,0,0];
+  let shown=0, api=null;
+  function cos(a,b){
+    let d=0,na=0,nb=0;
+    for(let i=0;i<a.length;i++){d+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i];}
+    return (na&&nb)?d/Math.sqrt(na*nb):0;
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#93a4c8';
+    FRAMES.forEach((f,i)=>{
+      const on=i<shown;
+      ctx.globalAlpha=on?1:.22;
+      const parts=f.split('___');
+      ctx.fillStyle='#8fa7d8';
+      ctx.fillText(parts[0],18,32+i*24);
+      const w0=ctx.measureText(parts[0]).width;
+      ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillStyle='#ff6b81';ctx.fillText('loud',18+w0,32+i*24);
+      const w1=ctx.measureText('loud').width;
+      ctx.fillStyle='#8fa7d8';ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillText(' / ',18+w0+w1,32+i*24);
+      const w2=ctx.measureText(' / ').width;
+      ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillStyle='#38f0d8';ctx.fillText('quiet',18+w0+w1+w2,32+i*24);
+      const w3=ctx.measureText('quiet').width;
+      ctx.fillStyle='#8fa7d8';ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillText(parts[1],18+w0+w1+w2+w3,32+i*24);
+      ctx.globalAlpha=1;
+    });
+    const f=shown/FRAMES.length;
+    const vl=V.loud.map(x=>x*f), vq=V.quiet.map(x=>x*f);
+    const B=H-52,T=142,bw=(W-80)/CTX.length;
+    const mx=Math.max(1,...V.loud,...V.quiet);
+    CTX.forEach((c,i)=>{
+      const x=40+i*bw;
+      [[vl[i],'#ff6b81',0],[vq[i],'#38f0d8',1]].forEach(p=>{
+        const h=(B-T)*p[0]/mx;
+        ctx.fillStyle=p[1];
+        ctx.fillRect(x+p[2]*(bw/2-3),B-h,bw/2-5,Math.max(h,0));
+      });
+      ctx.font='9px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillStyle='#6b7a9c';ctx.textAlign='center';
+      ctx.fillText(c,x+bw/2-4,B+13);ctx.textAlign='left';
+    });
+    ctx.font='bold 10px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#ff6b81';ctx.fillText('■ loud',40,T-8);
+    ctx.fillStyle='#38f0d8';ctx.fillText('■ quiet',96,T-8);
+    const s=shown?cos(V.loud,V.quiet):0;
+    ctx.textAlign='center';
+    ctx.font='bold 15px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle=shown===FRAMES.length?'#ff6b81':'#6b7a9c';
+    ctx.fillText('cosine(loud, quiet) = '+(shown?s.toFixed(3):'—'),W/2,H-16);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const s=cos(V.loud,V.quiet), s2=cos(V.loud,V.cherry);
+    out.textContent=
+      'frames counted       '+shown+' of '+FRAMES.length+'\n\n'+
+      (shown===0
+        ? 'Both words fit every frame. Add them one at a time\nand watch their context vectors fill in.'
+        : 'loud   ['+V.loud.map(x=>x*shown/FRAMES.length|0).join(', ')+']\n'+
+          'quiet  ['+V.quiet.map(x=>x*shown/FRAMES.length|0).join(', ')+']\n\n'+
+          (shown===FRAMES.length
+            ? 'cosine(loud, quiet)  = '+s.toFixed(3)+'   ← ANTONYMS\n'+
+              'cosine(loud, cherry) = '+s2.toFixed(3)+'   ← unrelated\n\n'+
+              'The model calls two OPPOSITES highly similar, and it\nis not malfunctioning. "Loud" and "quiet" really do\noccupy the same slot in the same kind of sentence —\nthat is what makes them antonyms rather than\nunrelated words.\n\n'+
+              'Distribution measures SAME CONTEXT.\nSame context is not same meaning.'
+            : 'Keep adding frames.'));
+    if(api)api.redraw();
+  }
+  [['Add a frame',()=>{shown=Math.min(FRAMES.length,shown+1);}],
+   ['Reset',()=>{shown=0;}]].forEach(p=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=p[0];
+    b.addEventListener('click',()=>{p[1]();refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N3 — Dense Embeddings and word2vec · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>NLP &middot; Unit N3<small>Dense Embeddings and word2vec</small></div></div>
+  <nav class="toc" id="toc">
+    <div class="grp">Start here</div>
+    <a href="#intro"><span class="n">00</span> Overview</a>
+    <div class="grp">The idea</div>
+    <a href="#onehot"><span class="n">01</span> Orthogonal to Everything</a>
+    <a href="#predict"><span class="n">02</span> Predict, Don't Count</a>
+    <div class="grp">The model</div>
+    <a href="#sigmoid"><span class="n">03</span> Similarity &rarr; Probability</a>
+    <a href="#gradient"><span class="n">04</span> One Gradient Step</a>
+    <div class="grp">Knobs &amp; consequences</div>
+    <a href="#window"><span class="n">05</span> Window Size &amp; CBOW</a>
+    <a href="#props"><span class="n">06</span> Analogies, Bias, GloVe</a>
+    <div class="grp">Wrap up</div>
+    <a href="#summary"><span class="n">07</span> Key Takeaways</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">NLP Companion &middot; Unit N3 &middot; Interactive Edition</div>
+  <h1>Dense Embeddings<br>and word2vec</h1>
+  <p class="lead">Unit N2 counted. This one <strong>predicts</strong> &mdash; and then throws the predictor away and keeps its weights. Six chapters, six live labs: watch one-hot vectors fail to be similar to anything, slide a window along a sentence and watch training data appear out of nothing, squash a dot product into a probability, run <strong>one complete gradient step by hand</strong> with the slides' own numbers, change the window size and watch the meaning of &ldquo;similar&rdquo; change with it, and finish on the arithmetic that gives you <em>queen</em> and <em>homemaker</em> from the same equation.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="220" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> the real context word, pulled in</span>
+      <span><i style="background:var(--pink)"></i> sampled noise, pushed out</span>
+      <span><i style="background:var(--violet)"></i> the target, nudged between them</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">Why one-hot vectors have no similarity structure at all; self-supervision; the skip-gram classifier and where its data comes from; sigmoid; the two matrices <em>W</em> and <em>C</em>; the loss, its gradients, and one worked SGD step; window size; CBOW; analogies, bias, and GloVe.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; drag the controls. Try the <strong>&#9654; Guided tour</strong> for a narrated walkthrough, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>The one to master</h4><p class="muted" style="font-size:14px">Chapter 04. One complete gradient-descent step, every number, using the exact figures on the slides. If you can reproduce it by hand you can answer anything this topic throws at you &mdash; and the lab's self-check enforces it.</p></div>
+  </div>
+  <div class="note" style="margin-top:24px"><b>Pair this with the companion.</b> The PDF and the Kindle EPUB carry the full written treatment &mdash; every slide detail, every worked example in granular steps. This page is where you <em>play</em> with the same ideas. Finish with <code>lab/lab.py</code>, which trains real word2vec embeddings in pure Python and checks your gradient step against the slides.</div>
+ </div>
+</section>
+
+<section id="onehot">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The problem</div>
+  <h2>Every Word Orthogonal to Every Other</h2>
+  <p class="lead">Unit N2 ended with a problem: counted vectors are long, sparse, and their dimensions are <strong>literal</strong>. Dimension 4,122 means &ldquo;the word <em>car</em> occurred nearby&rdquo;, so <em>car</em> and <em>automobile</em> sit in two unrelated columns. Before fixing that, look at the extreme version.</p>
+
+  <p>Give each word in the vocabulary an index, and represent it by a vector that is 0 everywhere except a single 1 at that index. This is the <strong>one-hot representation</strong>:</p>
+
+  <table class="tbl">
+    <tr><th>Word</th><th>Index</th><th>Vector</th></tr>
+    <tr><td>Man</td><td>5391</td><td><code>[0, 0, …, 1, …, 0]</code> &mdash; the 1 at 5391</td></tr>
+    <tr><td>Woman</td><td>9853</td><td><code>[0, 0, …, 1, …, 0]</code> &mdash; the 1 at 9853</td></tr>
+    <tr><td>King</td><td>4914</td><td><code>[0, 0, …, 1, …, 0]</code> &mdash; the 1 at 4914</td></tr>
+    <tr><td>Queen</td><td>7157</td><td><code>[0, 0, …, 1, …, 0]</code> &mdash; the 1 at 7157</td></tr>
+  </table>
+
+  <div class="warn"><b>Now take the dot product of any two of them.</b> The single 1 in each sits at a <em>different</em> position, so every product term is 1&times;0 or 0&times;0. The dot product is <strong>always exactly 0</strong>. So is the cosine. The representation says <em>king</em> and <em>queen</em> are <strong>exactly as unrelated</strong> as <em>king</em> and <em>apple</em> &mdash; not approximately, and for every pair in the vocabulary.</div>
+
+  <h3>The featurised alternative</h3>
+  <p>Instead of one dimension per word, use a handful of <em>features</em>, and let every word take a graded value on each (after Mikolov et al., 2013):</p>
+
+  <table class="tbl">
+    <tr><th></th><th>Man</th><th>Woman</th><th>King</th><th>Queen</th></tr>
+    <tr><td><b>Gender</b></td><td>&minus;1</td><td>1</td><td>&minus;0.95</td><td>0.97</td></tr>
+    <tr><td><b>Royal</b></td><td>0.01</td><td>0.02</td><td>0.93</td><td>0.95</td></tr>
+    <tr><td><b>Age</b></td><td>0.03</td><td>0.02</td><td>0.70</td><td>0.69</td></tr>
+    <tr><td><b>Food</b></td><td>0.09</td><td>0.01</td><td>0.02</td><td>0.01</td></tr>
+  </table>
+
+  <p>Read King and Queen together: they <strong>agree</strong> on Royal (0.93 / 0.95) and Age (0.70 / 0.69), are both near zero on Food, and differ almost entirely on <strong>Gender</strong>. That is a representation that knows the two words are the same kind of thing differing on one axis.</p>
+
+  <div class="keyidea"><b>Why that buys you generalisation.</b> Train a language model on <em>&ldquo;I want a glass of orange ___&rdquo;</em> and then meet <em>&ldquo;I want a glass of apple ___&rdquo;</em>. With one-hot vectors, <em>apple</em> and <em>orange</em> share nothing, so nothing transfers. With featurised vectors both score ~0.95 on Food and near zero elsewhere, so the model treats the second sentence much like the first.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; watch orthogonality happen</h4>
+    <p class="muted">Pick two words. The left panel shows their one-hot rows; the right shows their featurised rows. Both dot products are computed live, term by term.</p>
+    <div id="ohCtl" class="ctrls"></div>
+    <div id="ohBtns" class="btnrow"></div>
+    <canvas id="ohCanvas" width="880" height="300" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ohOut"></pre>
+  </div>
+
+  <div class="warn"><b>One honest caveat.</b> Nobody hands you a table labelled Gender / Royal / Age / Food. That table illustrates what dense dimensions <em>achieve</em>; it is not what a trained model <em>produces</em>. Real learned dimensions have no names and usually resist interpretation. Experiment 3 in the lab proves it on your own embeddings &mdash; <em>sugar</em> and <em>cherry</em> share their strongest dimension with <em>drum</em> and <em>song</em>.</div>
+ </div>
+</section>
+
+<section id="predict">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The idea</div>
+  <h2>Predict, Don't Count</h2>
+  <p class="lead">So dense vectors are what we want. Where do they come from? The move is strange enough to read twice.</p>
+
+  <div class="keyidea">Instead of <strong>counting</strong> how often each word <em>w</em> occurs near &ldquo;apricot&rdquo;, train a classifier on a binary <strong>prediction</strong> task: <em>is w likely to show up near &ldquo;apricot&rdquo;?</em> We do not actually care about this task &mdash; but we take the learned <strong>classifier weights</strong> as the word embeddings.</div>
+
+  <p>We build a classifier we have no use for, train it, and throw it away. The weights are the point; the task is scaffolding.</p>
+
+  <h3>Why this is practical: self-supervision</h3>
+  <blockquote>A word <em>c</em> that occurs near <em>apricot</em> in the corpus acts as the gold &ldquo;correct answer&rdquo; for supervised learning. <b>No need for human labels.</b></blockquote>
+
+  <p>Supervised learning normally needs labelled data, and labelling is expensive. Here the <strong>running text itself</strong> is the label. You are not asking a human <em>&ldquo;do these words mean similar things?&rdquo;</em> &mdash; you are asking the corpus <em>&ldquo;did these two words actually occur together?&rdquo;</em>, which it answers for nothing, billions of times over. Everything about word2vec's scale follows from this.</p>
+
+  <p>word2vec (Mikolov et al., Google, 2013) simplified the earlier neural language models of Bengio (2003) and Collobert (2011) in two ways: a <strong>simpler task</strong> (binary classification, not predicting the next word out of |V| options) and a <strong>simpler architecture</strong> (logistic regression, not a multi-layer network). Hence: very fast to train.</p>
+
+  <h3>Where the training data comes from</h3>
+  <p>Take a target word and a window of &plusmn;2 around it. Every word inside the window is a <strong>positive</strong> example. For each positive, sample <em>k</em> <strong>negative</strong> ones at random from the lexicon.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; slide the window, watch the data appear</h4>
+    <p class="muted">Drag the window along the sentence and change its width. Every positive and negative example is generated live. Nothing here was labelled by a human.</p>
+    <div id="winCtl" class="ctrls"></div>
+    <div id="winBtns" class="btnrow"></div>
+    <canvas id="winCanvas" width="880" height="250" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="winOut"></pre>
+  </div>
+
+  <div class="note"><b>How many negatives?</b> The paper recommends <strong>k = 2&ndash;5 for large</strong> data sets and <strong>k = 5&ndash;20 for small</strong> ones. Noise words are sampled by <em>weighted</em> unigram frequency &mdash; counts raised to the power &alpha; = 0.75, which lifts rare words slightly and holds frequent ones back. Note the deliberate asymmetry: SGNS uses <strong>more negatives than positives</strong>, because almost every word in the vocabulary really is <em>not</em> a neighbour of <em>apricot</em>.</div>
+ </div>
+</section>
+
+<section id="sigmoid">
+ <div class="wrap">
+  <div class="kicker">03 &middot; The classifier</div>
+  <h2>From Similarity to Probability</h2>
+  <p class="lead">Given a pair <em>(w, c)</em> &mdash; say <em>(apricot, jam)</em>, or <em>(apricot, aardvark)</em> &mdash; the classifier must return the probability that <em>c</em> is a real context word.</p>
+
+  <p>A word is likely to occur near the target if its embedding is <strong>similar</strong> to the target's. From Unit N2 we know how to measure that: a high <strong>dot product</strong>. So similarity(<em>w</em>, <em>c</em>) &prop; \(\mathbf{c}\cdot\mathbf{w}\).</p>
+
+  <div class="warn"><b>But a dot product is not a probability.</b> It is just a number in \((-\infty,\infty)\) &mdash; and since word2vec embeddings have negative elements, it really does go negative. Cosine is not a probability either: bounded, but not a probability.</div>
+
+  <p>The repair is the <strong>logistic</strong> or <strong>sigmoid</strong> function, which maps all of \((-\infty,\infty)\) into \((0,1)\):</p>
+
+  <div class="eqbox">
+    $$\sigma(x)=\frac{1}{1+e^{-x}}
+      \qquad\Longrightarrow\qquad
+      P(+\mid w,c)=\sigma(\mathbf{c}\cdot\mathbf{w})=\frac{1}{1+e^{-\mathbf{c}\cdot\mathbf{w}}}$$
+    $$P(-\mid w,c)=1-\sigma(\mathbf{c}\cdot\mathbf{w})=\sigma(-\mathbf{c}\cdot\mathbf{w})$$
+  </div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; steer two vectors, read off a probability</h4>
+    <p class="muted">Rotate the context vector and change its length. Watch the dot product move along the sigmoid and become a probability. Find the angle where \(P(+)\) crosses 0.5 &mdash; and notice what it is.</p>
+    <div id="sigCtl" class="ctrls"></div>
+    <canvas id="sigCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="sigOut"></pre>
+  </div>
+
+  <h3>The whole window at once</h3>
+  <p>That handles one context word, but a window holds <em>L</em> of them. word2vec takes the simplifying route &mdash; <strong>assume independence and multiply</strong>:</p>
+  <div class="eqbox">
+    $$P(+\mid w,c_{1:L})=\prod_{i=1}^{L}\sigma(\mathbf{c}_i\cdot\mathbf{w})
+      \qquad
+      \log P(+\mid w,c_{1:L})=\sum_{i=1}^{L}\log\sigma(\mathbf{c}_i\cdot\mathbf{w})$$
+  </div>
+
+  <div class="warn"><b>That assumption is false.</b> The words in &ldquo;a tablespoon of apricot jam&rdquo; are plainly not independent of one another. It is made because it makes the product tractable, not because anyone believes it &mdash; the same simplification you meet in Naive Bayes, and again in n-gram models in Unit N4. Examiners like asking which assumptions a model makes and whether they hold.</div>
+
+  <h3>The parameters: two matrices</h3>
+  <p>Skip-gram stores <strong>two</strong> embeddings for every word &mdash; one for its life as a <em>target</em>, one for its life as a <em>context</em>:</p>
+  <div class="grid2">
+    <div class="card"><h4>W &mdash; target</h4><p class="muted" style="font-size:14px">|V| &times; d. The row used when word <em>i</em> is the target.</p></div>
+    <div class="card"><h4>C &mdash; context</h4><p class="muted" style="font-size:14px">|V| &times; d. The row used when word <em>i</em> is a context word.</p></div>
+  </div>
+  <div class="keyidea">So SGNS learns <strong>2 &times; |V| &times; d</strong> parameters, not |V| &times; d. With |V| = 50,000 and d = 300 that is <strong>30 million</strong>. To get one vector per word at the end, you <strong>add them</strong>: word <em>i</em> is \(\mathbf{w}_i+\mathbf{c}_i\). And in \(\mathbf{c}\cdot\mathbf{w}\) the two vectors always come from <em>different</em> matrices &mdash; even when <em>c</em> and <em>w</em> are the same word.</div>
+ </div>
+</section>
+
+<section id="gradient">
+ <div class="wrap">
+  <div class="kicker">04 &middot; The heart of it</div>
+  <h2>One Complete Gradient Step</h2>
+  <p class="lead">This is the chapter to master. Below is a single SGD step worked all the way through with the slides' own numbers &mdash; and you can drive it.</p>
+
+  <h3>The loss</h3>
+  <p>Take one target <em>w</em>, its positive context, and its <em>k</em> noise words. We want a high probability for the real neighbour and a high probability of <em>non</em>-neighbourhood for each noise word. Multiply, then take a negative log to get something to minimise:</p>
+  <div class="eqbox">
+    $$L_{CE}=-\Big[\log\sigma(\mathbf{c}_{pos}\cdot\mathbf{w})
+      +\sum_{i=1}^{k}\log\sigma(-\mathbf{c}_{neg_i}\cdot\mathbf{w})\Big]$$
+  </div>
+  <div class="keyidea">Read it as two instructions. <strong>Term 1</strong> wants \(\mathbf{c}_{pos}\cdot\mathbf{w}\) large &mdash; <em>pull the target and the real context word together</em>. <strong>Term 2</strong> wants \(\mathbf{c}_{neg}\cdot\mathbf{w}\) very negative &mdash; <em>push the target and each noise word apart</em>. The minus sign turns &ldquo;maximise&rdquo; into &ldquo;minimise&rdquo;, which is why the update <em>subtracts</em>. That is the whole of word2vec, applied billions of times.</div>
+
+  <h3>The three gradients</h3>
+  <p>Each is just <em>(predicted probability &minus; true label)</em> times <em>the other vector</em>:</p>
+  <div class="eqbox">
+    $$\frac{\partial L}{\partial \mathbf{c}_{pos}}=\big[\sigma(\mathbf{c}_{pos}\cdot\mathbf{w})-1\big]\mathbf{w}
+      \qquad
+      \frac{\partial L}{\partial \mathbf{c}_{neg}}=\big[\sigma(\mathbf{c}_{neg}\cdot\mathbf{w})-0\big]\mathbf{w}$$
+    $$\frac{\partial L}{\partial \mathbf{w}}=\big[\sigma(\mathbf{c}_{pos}\cdot\mathbf{w})-1\big]\mathbf{c}_{pos}
+      +\sum_{i=1}^{k}\big[\sigma(\mathbf{c}_{neg_i}\cdot\mathbf{w})-0\big]\mathbf{c}_{neg_i}$$
+  </div>
+  <div class="note"><b>One formula, two directions.</b> The quantity \((\sigma-t)\) is the <strong>prediction error</strong>, and its <em>sign</em> is what matters. Positive pair: \(\sigma&lt;1\) so \((\sigma-1)\) is <strong>negative</strong> and the vectors move <em>together</em>. Negative pair: \(\sigma&gt;0\) so \((\sigma-0)\) is <strong>positive</strong> and they move <em>apart</em>. Decided entirely by the label.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; run the step, one stage at a time</h4>
+    <p class="muted">The exact setup from the slides: target <em>ned</em>, positive context <em>stark</em>, negatives <em>pimples</em>, <em>zebra</em>, <em>idiot</em>, d = 3. Step through the forward pass, the errors, the gradients and the update, with every number shown. Then change the learning rate and watch how far the step moves.</p>
+    <div id="gradCtl" class="ctrls"></div>
+    <div id="gradBtns" class="btnrow"></div>
+    <canvas id="gradCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="gradOut"></pre>
+  </div>
+
+  <div class="warn"><b>Two traps, both popular with examiners.</b><br>
+  <b>(1) Use the OLD values throughout.</b> Every gradient uses \(\mathbf{w}^{old}\) and \(\mathbf{c}^{old}\). Compute them all, <em>then</em> update. Update \(\mathbf{w}\) first and use the new \(\mathbf{w}\) for the context gradients, and every context vector comes out wrong.<br>
+  <b>(2) The update SUBTRACTS</b>, because we are minimising. The direction flips you see come from the error \((\sigma-t)\), not from the update rule.</div>
+
+  <div class="keyidea"><b>The algorithm, assembled.</b> Start with |V| random <em>d</em>-dimensional vectors. Train a classifier on embedding similarity: corpus co-occurrences as positives, random pairs as negatives, slowly adjusting all the embeddings. Then <strong>throw away the classifier code and keep the embeddings.</strong></div>
+ </div>
+</section>
+
+<section id="window">
+ <div class="wrap">
+  <div class="kicker">05 &middot; The knobs</div>
+  <h2>Window Size, and CBOW</h2>
+  <p class="lead">One parameter changes not how well the model works but <strong>what it is for</strong>: the size of the context window, generally 1 to 10 words each side.</p>
+
+  <p>The classic demonstration (Levy &amp; Goldberg, 2014a) uses the word <em>Hogwarts</em>. Same algorithm, same corpus, two different answers:</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; turn the window and change what &ldquo;similar&rdquo; means</h4>
+    <p class="muted">Drag the window width. Watch the nearest neighbours of <em>Hogwarts</em> switch from one kind of word to a completely different kind.</p>
+    <div id="hogCtl" class="ctrls"></div>
+    <canvas id="hogCanvas" width="880" height="280" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="hogOut"></pre>
+  </div>
+
+  <div class="keyidea"><b>Short window &rArr; more syntactic.</b> The most similar words are semantically similar <em>with the same part of speech</em> &mdash; interchangeable in a sentence, same taxonomy. <b>Long window &rArr; more topical.</b> The highest-cosine words are <em>topically related but not similar</em>. This is Unit N2's similarity-vs-relatedness distinction again, and it is a design choice, not a bug.</div>
+
+  <h3>CBOW: the other direction</h3>
+  <p>Where skip-gram predicts the <em>context</em> from the <em>centre word</em>, <strong>CBOW</strong> (Continuous Bag of Words) does the reverse. On <em>&ldquo;I am happy because I am learning&rdquo;</em>:</p>
+
+  <table class="tbl">
+    <tr><th>Context words</th><th>Centre word</th></tr>
+    <tr><td>I am, because I</td><td><b>happy</b></td></tr>
+    <tr><td>am happy, I am</td><td><b>because</b></td></tr>
+    <tr><td>happy because, am learning</td><td><b>I</b></td></tr>
+  </table>
+
+  <p>The word <em>bag</em> is the giveaway: the context vectors are summed or averaged, so their <strong>order is discarded</strong>.</p>
+
+  <div class="grid2">
+    <div class="card"><h4>Skip-gram</h4><p class="muted" style="font-size:14px">Works well with a <strong>small amount of training data</strong>; represents even <strong>rare words and phrases</strong> well. One training example per context word, so a rare word's single occurrence still yields several updates.</p></div>
+    <div class="card"><h4>CBOW</h4><p class="muted" style="font-size:14px">Several times <strong>faster to train</strong>; slightly <strong>better accuracy for frequent words</strong>. One averaged prediction per position &mdash; faster, but the averaging lets frequent words dominate and smooths rare ones away.</p></div>
+  </div>
+ </div>
+</section>
+
+<section id="props">
+ <div class="wrap">
+  <div class="kicker">06 &middot; What falls out</div>
+  <h2>Analogies, Bias, and GloVe</h2>
+  <p class="lead">Train the model, throw the classifier away, and look at what is left. Two findings are delightful. One is not.</p>
+
+  <h3>The parallelogram model</h3>
+  <p>Embeddings capture <em>relational</em> similarity. For a problem <em>a : a* :: b : b*</em>, compute the offset and apply it:</p>
+  <div class="eqbox">
+    $$\hat{b}^{*}=\operatorname*{argmax}_{x}\ \mathrm{cosine}\big(\mathbf{x},\ \mathbf{a}^{*}-\mathbf{a}+\mathbf{b}\big)$$
+  </div>
+  <p>king &minus; man + woman is close to <strong>queen</strong>. Paris &minus; France + Italy is close to <strong>Rome</strong>. If the model has learned a consistent &ldquo;male &rarr; female&rdquo; shift, then the offset from <em>man</em> to <em>woman</em> is the same vector as from <em>king</em> to <em>queen</em>. A <strong>relation has become a direction</strong>.</p>
+
+  <div class="note"><b>Nobody designed this.</b> The model was only ever asked &ldquo;did these two words occur near each other?&rdquo;. That the answer produces a space with consistent directional structure is an <em>emergent</em> property, and the most striking result in the word-embedding literature. Caveats: it works with sparse vectors too, so it is not a word2vec trick; and standard implementations must <strong>exclude a, a* and b</strong> from the answer, or the nearest vector is very often just <em>b</em> itself.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; the same arithmetic, two very different answers</h4>
+    <p class="muted">Run the parallelogram on a geography analogy and on an occupation analogy. The computation is byte-for-byte identical. Step through and see where the difference actually lies.</p>
+    <div id="anCtl" class="ctrls"></div>
+    <div id="anBtns" class="btnrow"></div>
+    <canvas id="anCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="anOut"></pre>
+  </div>
+
+  <div class="warn"><b>The harm is concrete.</b> An algorithm using embeddings in a hiring search for programmers or doctors might <strong>incorrectly down-weight documents with women's names</strong> &mdash; what Crawford calls an <strong>allocational harm</strong>: a system allocating a real resource unfairly between groups.<br><br>And the mechanism matters for the exam: <b>this is not a bug in word2vec.</b> word2vec faithfully reproduces the statistics of its corpus, and the corpus is biased. It has no mechanism to tell a fact about the world from a stereotype in the text &mdash; both are just co-occurrence patterns. <em>That the model works correctly is precisely why the bias survives.</em> (Bolukbasi et al., NeurIPS 2016.)</div>
+
+  <p>Garg et al. (2018) turned this around and used embeddings as a <strong>measuring instrument</strong>. <strong>Competence</strong> adjectives (smart, wise, brilliant, logical) were biased toward men, slowly decreasing 1960&ndash;1990. <strong>Dehumanising</strong> adjectives (barbaric, monstrous, bizarre) were biased toward Asians in the 1930s, decreasing across the century. Both <strong>match surveys actually conducted in the 1930s</strong> &mdash; independent corroboration that the method measures something real. (Compare Hamilton et al. 2016, watching <em>gay</em> and <em>broadcast</em> drift across 1850&ndash;1990.)</p>
+
+  <h3>GloVe: count and predict</h3>
+  <div class="grid2">
+    <div class="card"><h4>Count-based (N2)</h4><p class="muted" style="font-size:14px">Fast training. <strong>Efficient</strong> use of statistics &mdash; it sees the whole matrix. But gives disproportionate importance to large counts, and mainly captures similarity.</p></div>
+    <div class="card"><h4>Prediction-based</h4><p class="muted" style="font-size:14px">Scales with corpus size. <strong>Inefficient</strong> use of statistics &mdash; it slides a window and never sees global totals. But better on downstream tasks, and captures patterns beyond plain similarity.</p></div>
+  </div>
+
+  <p><strong>GloVe</strong> (Global Vectors) aims at both: it aggregates the global word-word co-occurrence matrix, and learns from <strong>ratios</strong> of co-occurrence probabilities \(P_{ik}/P_{jk}\) rather than the probabilities themselves.</p>
+
+  <table class="tbl">
+    <tr><th>Probe <em>k</em></th><th>P(k | ice) / P(k | steam)</th><th>Meaning</th></tr>
+    <tr><td><em>solid</em></td><td><b>large</b></td><td>related to ice, not steam</td></tr>
+    <tr><td><em>gas</em></td><td><b>small</b></td><td>related to steam, not ice</td></tr>
+    <tr><td><em>water</em></td><td><b>&asymp; 1</b></td><td>related to both &mdash; cancels</td></tr>
+    <tr><td><em>fashion</em></td><td><b>&asymp; 1</b></td><td>related to neither &mdash; also cancels</td></tr>
+  </table>
+
+  <div class="keyidea">\(P(\textit{water}\mid\textit{ice})\) is large &mdash; but so is \(P(\textit{water}\mid\textit{steam})\). The raw number says &ldquo;related&rdquo; without saying <em>distinctively</em> related. <strong>The ratio cancels whatever both words share and leaves only what separates them.</strong></div>
+
+  <div class="note"><b>Beyond static embeddings.</b> Both word2vec and GloVe produce <strong>static</strong> embeddings &mdash; one fixed vector per word <em>type</em>. So <em>mouse</em> gets a single vector blending the rodent and the device, and N2's polysemy is averaged away rather than resolved. <strong>Contextual embeddings</strong> (ELMo, BERT) compute a distinct embedding for each <em>token</em> in its context. Beyond this syllabus, but worth a mark.</div>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Wrap up</div>
+  <h2>Key Takeaways</h2>
+
+  <div class="grid2">
+    <div class="card"><h4>The chain of reasoning</h4><ol class="muted" style="font-size:14px;padding-left:18px">
+      <li>One-hot vectors are orthogonal in every pair &mdash; zero similarity structure.</li>
+      <li>word2vec: don't count, <strong>predict</strong>. Keep the classifier's weights.</li>
+      <li><strong>Self-supervision</strong> makes the labels free.</li>
+      <li>Similarity is \(\mathbf{c}\cdot\mathbf{w}\); the sigmoid makes it a probability.</li>
+      <li>Parameters: <strong>two</strong> matrices. One vector per word = \(\mathbf{w}_i+\mathbf{c}_i\).</li>
+      <li>Every gradient is \((\sigma-t)\times\) the other vector.</li>
+      <li>Window size chooses what &ldquo;similar&rdquo; means.</li>
+      <li>CBOW: faster, better on frequent words. Skip-gram: rare words, small data.</li>
+      <li>Analogies and bias come from the <em>same</em> mechanism.</li>
+      <li>GloVe adds global statistics via probability <strong>ratios</strong>.</li>
+    </ol></div>
+    <div class="card"><h4>Numbers worth remembering</h4><ul class="muted" style="font-size:14px;padding-left:18px">
+      <li>Negative samples: <strong>k = 2&ndash;5</strong> large corpora, <strong>5&ndash;20</strong> small.</li>
+      <li>Dense dimension <em>d</em>: 50&ndash;1000, usually <strong>300</strong>.</li>
+      <li>Parameters learned: <strong>2 &times; |V| &times; d</strong>.</li>
+      <li>Worked step: &sigma;(0.508) = 0.624, error &minus;0.376, new <em>ned</em> = [0.029, 0.388, &minus;0.350].</li>
+      <li>Window: <strong>&plusmn;2 syntactic</strong>, <strong>&plusmn;5 topical</strong>; 1&ndash;10 each side.</li>
+    </ul></div>
+  </div>
+
+  <h3>Questions you should be able to answer cold</h3>
+  <ul>
+    <li><strong>Why is \(|V|\times d\) the wrong parameter count?</strong> Because there are two matrices, <em>W</em> and <em>C</em>. It is \(2|V|d\).</li>
+    <li><strong>Why can't the dot product be a probability?</strong> It ranges over \((-\infty,\infty)\) and really does go negative.</li>
+    <li><strong>Why does one formula move positives and negatives oppositely?</strong> Only the sign of \((\sigma-t)\) differs.</li>
+    <li><strong>Why is bias not a bug?</strong> The model reproduces its corpus correctly; the bias is in the corpus.</li>
+    <li><strong>Why ratios in GloVe?</strong> They cancel what two words share and leave what separates them.</li>
+  </ul>
+
+  <div class="keyidea"><b>The one-sentence version.</b> Take a classifier you do not want, train it on labels the corpus gives you for nothing, and keep the weights.</div>
+
+  <div class="note"><b>Next.</b> Units N2 and N3 both asked <em>what does this word mean?</em> Unit N4 asks a different question: <strong>what word comes next?</strong> That is language modelling with n-grams &mdash; counting again, but counting sequences rather than company. You will meet the independence assumption once more (the Markov assumption), plus the problem that unseen sequences get probability zero and the smoothing that repairs it.</div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>lab/lab.py</code> &mdash; the self-check replays the <em>ned / stark</em> step and will tell you if your gradients are wrong. Then take the flashcard deck (29 cards, eight groups) and give the seven exam-practice questions in the companion a genuine attempt on paper.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',t:'Welcome',x:'Unit N3 stops counting and starts predicting. Six chapters, six live labs. Use prev / next or the arrow keys; press space to pause.'},
+ {id:'onehot',t:'Orthogonal to everything',x:'One-hot vectors give every pair of words a dot product of exactly zero. Lab 1 puts that beside the featurised alternative and computes both.'},
+ {id:'predict',t:"Predict, don't count",x:'Train a classifier you do not want, on labels the corpus gives you free. In Lab 2 you slide a window along a sentence and watch the training data appear.'},
+ {id:'sigmoid',t:'Similarity to probability',x:'A dot product is not a probability. Lab 3 lets you steer two vectors and read the sigmoid output - find the angle where the classifier has no opinion.'},
+ {id:'gradient',t:'One gradient step',x:'The chapter to master. Lab 4 runs the slides\' own SGD step - ned, stark, three noise words - one stage at a time, every number shown.'},
+ {id:'window',t:'Window size and CBOW',x:'The window decides what "similar" even means. Lab 5 turns the knob and watches the neighbours of Hogwarts change kind.'},
+ {id:'props',t:'Analogies and bias',x:'Lab 6 runs identical arithmetic on a geography analogy and an occupation one. The computation does not differ. That is exactly the problem.'},
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ============================================================
+   DEMOS - each registers itself; runDemos() fires them on load
+   ============================================================ */
+
+/* ---- hero: the target nudged between a real neighbour and sampled noise ---- */
+window.__demos.push(function(){
+  const c=$('#heroCanvas'); if(!c)return; const ctx=c.getContext('2d');
+  let t=0;
+  function arrow(x1,y1,x2,y2,col,wdt){
+    ctx.strokeStyle=col;ctx.lineWidth=wdt||2;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    const a=Math.atan2(y2-y1,x2-x1);ctx.fillStyle=col;
+    ctx.beginPath();ctx.moveTo(x2,y2);
+    ctx.lineTo(x2-10*Math.cos(a-0.4),y2-10*Math.sin(a-0.4));
+    ctx.lineTo(x2-10*Math.cos(a+0.4),y2-10*Math.sin(a+0.4));
+    ctx.closePath();ctx.fill();
+  }
+  function draw(){
+    const W=c.width,H=c.height;
+    ctx.clearRect(0,0,W,H);
+    const p=(Math.sin(t/70)+1)/2;
+    const cx=W*0.48, cy=H*0.56;
+    /* target, drifting toward jam */
+    const tx=cx+p*26, ty=cy-p*20;
+    ctx.font='bold 13px ui-monospace,monospace';ctx.textAlign='center';
+    /* jam - pulled in */
+    const jx=W*0.70, jy=H*0.26;
+    ctx.globalAlpha=0.9;arrow(tx+10,ty-6,jx-16,jy+12,'#38f0d8',2.2);ctx.globalAlpha=1;
+    ctx.fillStyle='#38f0d8';ctx.beginPath();ctx.arc(jx,jy,6,0,7);ctx.fill();
+    ctx.fillText('jam',jx,jy-14);
+    /* noise - pushed out */
+    [[W*0.80,H*0.80,'Tolstoy'],[W*0.60,H*0.88,'matrix']].forEach((q,i)=>{
+      const wob=Math.sin(t/55+i)*3;
+      const x=q[0]+wob*(1+p*2), y=q[1]+Math.cos(t/61+i)*3+p*8;
+      ctx.globalAlpha=0.55+0.35*(1-p);
+      arrow(tx+6,ty+10,x-14,y-10,'#ff6ec7',1.8);
+      ctx.globalAlpha=1;
+      ctx.fillStyle='#ff6ec7';ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();
+      ctx.fillStyle='#ff6ec7';ctx.font='12px ui-monospace,monospace';
+      ctx.fillText(q[2],x,y+19);
+    });
+    /* the target itself */
+    ctx.fillStyle='#9b8cff';ctx.beginPath();ctx.arc(tx,ty,8,0,7);ctx.fill();
+    ctx.font='bold 15px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#9b8cff';ctx.fillText('apricot',tx-4,ty-18);
+    /* caption */
+    ctx.font='12px ui-monospace,monospace';ctx.textAlign='left';
+    ctx.fillStyle='#62e88a';ctx.fillText('t = 1   σ−1 < 0   pull in',22,H*0.26);
+    ctx.fillStyle='#ff6b81';ctx.fillText('t = 0   σ−0 > 0   push out',22,H*0.26+20);
+    ctx.fillStyle='#8fa7d8';ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('one step, ×10⁹',22,H*0.26+46);
+    t++;requestAnimationFrame(draw);
+  }
+  draw();
+});
+
+/* ---- Lab 1: one-hot orthogonality vs featurised overlap ---- */
+window.__demos.push(function(){
+  const cv=$('#ohCanvas'), host=$('#ohBtns'), out=$('#ohOut'), ctl=$('#ohCtl');
+  if(!cv||!host)return;
+  const WORDS={
+    Man:   {idx:5391, f:[-1,0.01,0.03,0.09]},
+    Woman: {idx:9853, f:[1,0.02,0.02,0.01]},
+    King:  {idx:4914, f:[-0.95,0.93,0.70,0.02]},
+    Queen: {idx:7157, f:[0.97,0.95,0.69,0.01]},
+    Apple: {idx:456,  f:[0.00,-0.01,0.03,0.95]},
+    Orange:{idx:6257, f:[0.01,0.00,-0.02,0.97]}
+  };
+  const FEAT=['Gender','Royal','Age','Food'];
+  const PAIRS=[['King','Queen'],['King','Apple'],['Man','Woman'],['Apple','Orange'],['Woman','Orange']];
+  let pi=0, api=null;
+  const dot=(u,v)=>u.reduce((s,a,i)=>s+a*v[i],0);
+  const norm=u=>Math.sqrt(dot(u,u));
+  const cos=(u,v)=>dot(u,v)/(norm(u)*norm(v));
+
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const [A,B]=PAIRS[pi], a=WORDS[A], b=WORDS[B];
+    const midX=W*0.5;
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(midX,24);ctx.lineTo(midX,H-18);ctx.stroke();
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#ff6b81';ctx.fillText('ONE-HOT',W*0.25,18);
+    ctx.fillStyle='#38f0d8';ctx.fillText('FEATURISED',W*0.75,18);
+
+    /* left: one-hot strips */
+    const cols=11, cell=Math.min(26,(W*0.42)/cols), x0=W*0.25-cols*cell/2;
+    [[A,a,3],[B,b,7]].forEach((r,ri)=>{
+      const y=52+ri*(cell+30);
+      ctx.font='12px ui-monospace,monospace';ctx.textAlign='right';
+      ctx.fillStyle='#8fa7d8';ctx.fillText(r[0]+' ('+r[1].idx+')',x0-10,y+cell*0.68);
+      for(let k=0;k<cols;k++){
+        const on=(k===r[2]);
+        ctx.fillStyle=on?'#ff6b81':'#131f36';
+        ctx.beginPath();ctx.roundRect(x0+k*cell+1,y,cell-2,cell,3);ctx.fill();
+        ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+        ctx.beginPath();ctx.roundRect(x0+k*cell+1,y,cell-2,cell,3);ctx.stroke();
+        ctx.font='bold 11px ui-monospace,monospace';ctx.textAlign='center';
+        ctx.fillStyle=on?'#1a0a10':'#3d4f72';
+        ctx.fillText(on?'1':'0',x0+k*cell+cell/2,y+cell*0.68);
+      }
+    });
+    ctx.font='bold 13px ui-monospace,monospace';ctx.textAlign='center';
+    ctx.fillStyle='#ff6b81';
+    ctx.fillText('dot = 0   ·   cosine = 0',W*0.25,52+2*(cell+30)+18);
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('always, for every pair',W*0.25,52+2*(cell+30)+36);
+
+    /* right: featurised bars */
+    const bx=W*0.58, bw=W*0.33, rowh=26;
+    FEAT.forEach((f,i)=>{
+      const y=50+i*rowh;
+      ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='right';
+      ctx.fillStyle='#8fa7d8';ctx.fillText(f,bx-8,y+12);
+      const zx=bx+bw/2;
+      ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(zx,y-1);ctx.lineTo(zx,y+22);ctx.stroke();
+      [[a.f[i],'#38f0d8',0],[b.f[i],'#ffb454',11]].forEach(q=>{
+        const w=q[0]*(bw/2-4);
+        ctx.fillStyle=q[1];ctx.globalAlpha=.85;
+        ctx.fillRect(zx,y+q[2],w,9);ctx.globalAlpha=1;
+      });
+    });
+    ctx.textAlign='left';ctx.font='11px ui-monospace,monospace';
+    ctx.fillStyle='#38f0d8';ctx.fillText('▬ '+A,bx+bw-70,40);
+    ctx.fillStyle='#ffb454';ctx.fillText('▬ '+B,bx+bw-70,52);
+    const d=dot(a.f,b.f), c2=cos(a.f,b.f);
+    ctx.font='bold 13px ui-monospace,monospace';ctx.textAlign='center';
+    ctx.fillStyle=c2>0.5?'#62e88a':'#ffb454';
+    ctx.fillText('dot = '+fmt(d,3)+'   ·   cosine = '+fmt(c2,3),W*0.75,50+4*rowh+22);
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText(c2>0.5?'overlapping features → similar':'few shared features → not similar',
+                 W*0.75,50+4*rowh+40);
+    ctx.textAlign='left';
+  }
+
+  function refresh(){
+    const [A,B]=PAIRS[pi], a=WORDS[A], b=WORDS[B];
+    const terms=a.f.map((x,i)=>'('+fmt(x,2)+')('+fmt(b.f[i],2)+')').join(' + ');
+    out.textContent=
+      'ONE-HOT\n'+
+      '  '+A+' has its 1 at index '+a.idx+'\n'+
+      '  '+B+' has its 1 at index '+b.idx+'\n'+
+      '  every product term is 1×0 or 0×0  →  dot = 0, cosine = 0\n\n'+
+      'FEATURISED  (Gender, Royal, Age, Food)\n'+
+      '  '+A.padEnd(7)+' = ['+a.f.map(x=>fmt(x,2)).join(', ')+']\n'+
+      '  '+B.padEnd(7)+' = ['+b.f.map(x=>fmt(x,2)).join(', ')+']\n'+
+      '  dot = '+terms+'\n'+
+      '      = '+fmt(dot(a.f,b.f),4)+'\n'+
+      '  cosine = '+fmt(cos(a.f,b.f),4)+'\n\n'+
+      (cos(a.f,b.f)>0.5
+        ? 'These two overlap on real features, so the representation\nknows they are related. One-hot could never say this.'
+        : 'Few shared features, so a low score — which is CORRECT.\nThe point is that featurised vectors can tell the two cases\napart at all. One-hot gives 0 either way.');
+    if(api)api.redraw();
+  }
+  PAIRS.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=p[0]+' / '+p[1];
+    b.addEventListener('click',()=>{pi=i;refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 2: slide the window, generate training data ---- */
+window.__demos.push(function(){
+  const cv=$('#winCanvas'), host=$('#winBtns'), out=$('#winOut'), ctl=$('#winCtl');
+  if(!cv||!ctl)return;
+  const SENT=['lemon,','a','tablespoon','of','apricot','jam,','a','pinch','of','salt'];
+  const LEXICON=['aardvark','Tolstoy','matrix','zebra','puddle','sheriff','ingot','oxygen'];
+  let api=null;
+  const getPos=makeSlider(ctl,{id:'wpos',label:'target position',min:2,max:7,step:1,value:4},()=>refresh());
+  const getWin=makeSlider(ctl,{id:'wwin',label:'window ± (C)',min:1,max:4,step:1,value:2},()=>refresh());
+  const getK  =makeSlider(ctl,{id:'wk',  label:'negatives per positive (k)',min:1,max:5,step:1,value:2},()=>refresh());
+
+  function ctxIdx(){
+    const p=getPos(), w=getWin(), out=[];
+    for(let i=Math.max(0,p-w);i<=Math.min(SENT.length-1,p+w);i++) if(i!==p) out.push(i);
+    return out;
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const p=getPos(), idx=ctxIdx();
+    ctx.font='bold 14px ui-monospace,monospace';
+    const widths=SENT.map(t=>ctx.measureText(t).width+18);
+    const total=widths.reduce((a,b)=>a+b,0)+ (SENT.length-1)*6;
+    let x=(W-total)/2, y=56;
+    /* window band */
+    const lo=Math.min(...idx,p), hi=Math.max(...idx,p);
+    let bx=x, bw=0;
+    for(let i=0;i<SENT.length;i++){ if(i<lo) bx+=widths[i]+6; else if(i<=hi) bw+=widths[i]+6; }
+    ctx.fillStyle='#9b8cff';ctx.globalAlpha=.12;
+    ctx.beginPath();ctx.roundRect(bx-6,y-24,bw+6,52,9);ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle='#9b8cff';ctx.lineWidth=1.3;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.roundRect(bx-6,y-24,bw+6,52,9);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#9b8cff';ctx.font='10px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillText('window ± '+getWin(),bx+bw/2,y-30);
+    /* tokens */
+    SENT.forEach((t,i)=>{
+      const isT=(i===p), isC=idx.includes(i);
+      const col=isT?'#ff6ec7':(isC?'#38f0d8':'#5b6a8c');
+      ctx.fillStyle=col;ctx.globalAlpha=isT?.22:(isC?.16:.06);
+      ctx.beginPath();ctx.roundRect(x,y-18,widths[i],30,6);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=isT?1.8:1;
+      ctx.beginPath();ctx.roundRect(x,y-18,widths[i],30,6);ctx.stroke();
+      ctx.fillStyle=col;ctx.font='bold 14px ui-monospace,monospace';ctx.textAlign='center';
+      ctx.fillText(t,x+widths[i]/2,y+3);
+      if(isT){ctx.font='9px ui-sans-serif,system-ui,sans-serif';ctx.fillText('TARGET',x+widths[i]/2,y+26);}
+      x+=widths[i]+6;
+    });
+    /* example columns */
+    const topY=130;
+    ctx.textAlign='left';ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#62e88a';ctx.fillText('POSITIVE  ('+idx.length+')',W*0.12,topY);
+    ctx.fillStyle='#ff6b81';ctx.fillText('NEGATIVE  ('+(idx.length*getK())+')',W*0.55,topY);
+    ctx.font='12px ui-monospace,monospace';
+    idx.slice(0,5).forEach((i,r)=>{
+      ctx.fillStyle='#62e88a';
+      ctx.fillText('('+SENT[p].replace(/,$/,'')+', '+SENT[i].replace(/,$/,'')+')  +',W*0.12,topY+20+r*19);
+    });
+    let n=0;
+    outer:
+    for(let r=0;r<idx.length;r++)for(let j=0;j<getK();j++){
+      if(n>=5) break outer;
+      ctx.fillStyle='#ff6b81';
+      ctx.fillText('('+SENT[p].replace(/,$/,'')+', '+LEXICON[(r*3+j)%LEXICON.length]+')  −',W*0.55,topY+20+n*19);
+      n++;
+    }
+    const more=(idx.length>5)||(idx.length*getK()>5);
+    if(more){ctx.fillStyle='#5b6a8c';ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillText('…',W*0.12,topY+20+5*19);ctx.fillText('…',W*0.55,topY+20+5*19);}
+  }
+  function refresh(){
+    const p=getPos(), idx=ctxIdx(), k=getK();
+    const tgt=SENT[p].replace(/,$/,'');
+    out.textContent=
+      'target  = "'+tgt+'"      window = ±'+getWin()+'      k = '+k+'\n\n'+
+      'positives, straight from the corpus (no human labelled these):\n'+
+      idx.map(i=>'  ('+tgt+', '+SENT[i].replace(/,$/,'')+')   label t = 1').join('\n')+'\n\n'+
+      'negatives, sampled from the lexicon by frequency:\n'+
+      '  '+(idx.length*k)+' pairs, '+k+' for each positive, never the target itself\n\n'+
+      'this ONE position yields '+idx.length+' positive and '+(idx.length*k)+
+      ' negative examples.\n'+
+      'SGNS deliberately uses more negatives than positives — almost\n'+
+      'every word in the vocabulary really is NOT a neighbour of "'+tgt+'".\n\n'+
+      (getWin()>=4
+        ? 'A wide window pulls in words from across the clause. Chapter 05\nshows what that does to the meaning of "similar".'
+        : 'Widen the window and watch the count grow: '+idx.length+' → more positives\nper position, and k× that many negatives.');
+    if(api)api.redraw();
+  }
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 3: dot product -> sigmoid -> probability ---- */
+window.__demos.push(function(){
+  const cv=$('#sigCanvas'), out=$('#sigOut'), ctl=$('#sigCtl');
+  if(!cv||!ctl)return;
+  let api=null;
+  const getA=makeSlider(ctl,{id:'sang',label:'angle between c and w (°)',min:0,max:180,step:1,value:35},()=>refresh());
+  const getL=makeSlider(ctl,{id:'slen',label:'length of c',min:0.4,max:3,step:0.05,value:1.6},()=>refresh());
+  const WLEN=1.8;
+  const val=()=>{const a=getA()*Math.PI/180,L=getL();
+    return {d:WLEN*L*Math.cos(a), a:a, L:L, p:sigmoid(WLEN*L*Math.cos(a))};};
+
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const s=val(), midX=W*0.44;
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(midX,20);ctx.lineTo(midX,H-14);ctx.stroke();
+    /* LEFT: the two vectors */
+    const ox=W*0.22, oy=H*0.60, sc=52;
+    ctx.strokeStyle='#2a3a5c';
+    ctx.beginPath();ctx.moveTo(ox-120,oy);ctx.lineTo(ox+140,oy);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(ox,oy-130);ctx.lineTo(ox,oy+60);ctx.stroke();
+    const arrow=(x2,y2,col,lab)=>{
+      ctx.strokeStyle=col;ctx.lineWidth=2.6;
+      ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(x2,y2);ctx.stroke();
+      const a=Math.atan2(y2-oy,x2-ox);ctx.fillStyle=col;
+      ctx.beginPath();ctx.moveTo(x2,y2);
+      ctx.lineTo(x2-11*Math.cos(a-0.38),y2-11*Math.sin(a-0.38));
+      ctx.lineTo(x2-11*Math.cos(a+0.38),y2-11*Math.sin(a+0.38));
+      ctx.closePath();ctx.fill();
+      ctx.font='bold 13px ui-monospace,monospace';ctx.textAlign='center';
+      ctx.fillText(lab,x2+(x2>ox?16:-16),y2-8);
+    };
+    arrow(ox+WLEN*sc,oy,'#9b8cff','w');
+    const cx=ox+Math.cos(s.a)*s.L*sc, cy=oy-Math.sin(s.a)*s.L*sc;
+    arrow(cx,cy,'#38f0d8','c');
+    /* angle arc */
+    ctx.strokeStyle='#ffb454';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.arc(ox,oy,34,-s.a,0);ctx.stroke();
+    ctx.fillStyle='#ffb454';ctx.font='11px ui-monospace,monospace';ctx.textAlign='left';
+    ctx.fillText(getA()+'°',ox+40,oy-14);
+    /* RIGHT: sigmoid */
+    const L=midX+56,R=W-26,T=34,B=H-44;
+    const sx=x=>L+(x+6)/12*(R-L), sy=p=>B-p*(B-T);
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+    ctx.setLineDash([3,3]);ctx.strokeStyle='#3d4f72';
+    [0.5,1].forEach(p=>{ctx.beginPath();ctx.moveTo(L,sy(p));ctx.lineTo(R,sy(p));ctx.stroke();});
+    ctx.beginPath();ctx.moveTo(sx(0),T);ctx.lineTo(sx(0),B);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle='#38f0d8';ctx.lineWidth=2.4;ctx.beginPath();
+    for(let i=0;i<=160;i++){const x=-6+12*i/160;
+      i?ctx.lineTo(sx(x),sy(sigmoid(x))):ctx.moveTo(sx(x),sy(sigmoid(x)));}
+    ctx.stroke();
+    const px=sx(clamp(s.d,-6,6)), py=sy(s.p);
+    ctx.setLineDash([3,3]);ctx.strokeStyle='#ff6ec7';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(px,B);ctx.lineTo(px,py);ctx.lineTo(L,py);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#ff6ec7';ctx.beginPath();ctx.arc(px,py,5.5,0,7);ctx.fill();
+    ctx.font='11px ui-monospace,monospace';ctx.textAlign='right';ctx.fillStyle='#93a4c8';
+    ctx.fillText('1.0',L-6,sy(1)+4);ctx.fillText('0.5',L-6,sy(0.5)+4);ctx.fillText('0',L-6,sy(0)+4);
+    ctx.textAlign='center';ctx.fillStyle='#8fa7d8';
+    ctx.fillText('c · w',(L+R)/2,H-22);
+    ctx.font='bold 12px ui-monospace,monospace';ctx.fillStyle='#ff6ec7';
+    ctx.fillText('P(+) = '+fmt(s.p,3),(L+R)/2,T-14);
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#9b8cff';ctx.fillText('the two embeddings',ox,20);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const s=val();
+    out.textContent=
+      '|w| = 1.80 (fixed)    |c| = '+fmt(s.L,2)+'    angle = '+getA()+'°\n\n'+
+      'c · w = |c| |w| cos θ = '+fmt(s.L,2)+' × 1.80 × '+fmt(Math.cos(s.a),4)+
+        ' = '+fmt(s.d,4)+'\n'+
+      'σ(c · w) = 1 / (1 + e^-('+fmt(s.d,4)+')) = '+fmt(s.p,4)+'\n\n'+
+      'P(+ | w, c) = '+fmt(s.p,4)+'      P(− | w, c) = '+fmt(1-s.p,4)+'\n\n'+
+      (Math.abs(getA()-90)<2
+        ? 'AT 90° the vectors are orthogonal, the dot product is 0, and\nσ(0) = 0.5 exactly — the classifier has no opinion at all.\nThat is where one-hot vectors live, for EVERY pair.'
+        : (getA()<90
+          ? 'The vectors point the same general way, so the dot product is\npositive and P(+) > 0.5: the classifier believes these words\nco-occur. Lengthen c and the belief gets stronger — note that\nthis is the DOT PRODUCT, so length matters (Unit N2, Lab 4).'
+          : 'The vectors point apart, the dot product is negative, and\nP(+) < 0.5. Training pushes noise words to exactly here.\n\nTry 90° to find the point where the classifier is undecided.'));
+    if(api)api.redraw();
+  }
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 4: the complete SGD step, staged ---- */
+window.__demos.push(function(){
+  const cv=$('#gradCanvas'), host=$('#gradBtns'), out=$('#gradOut'), ctl=$('#gradCtl');
+  if(!cv||!ctl)return;
+  const W0=[-0.018,0.404,-0.317];
+  const CTX=[{n:'stark',  v:[0.116,0.723,-0.689], t:1},
+             {n:'pimples',v:[-0.940,0.601,0.146], t:0},
+             {n:'zebra',  v:[-0.622,0.811,0.640], t:0},
+             {n:'idiot',  v:[-0.077,-0.375,-0.056],t:0}];
+  let stage=0, api=null;
+  const getLr=makeSlider(ctl,{id:'glr',label:'learning rate η',min:0.01,max:0.40,step:0.01,value:0.05},()=>refresh());
+  const dot=(u,v)=>u.reduce((s,a,i)=>s+a*v[i],0);
+
+  function compute(){
+    const lr=getLr();
+    const rows=CTX.map(c=>{const d=dot(c.v,W0), s=sigmoid(d);
+      return {...c, d:d, s:s, e:s-c.t};});
+    const gw=[0,1,2].map(j=>rows.reduce((acc,r)=>acc+r.e*r.v[j],0));
+    const wNew=W0.map((x,j)=>x-lr*gw[j]);
+    const cNew=rows.map(r=>({n:r.n, g:r.v.map((_,j)=>r.e*W0[j]),
+      v:r.v.map((x,j)=>x-lr*r.e*W0[j])}));
+    return {rows,gw,wNew,cNew,lr};
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const S=compute();
+    const names=['forward pass','prediction error','gradients','update'];
+    /* stage rail */
+    names.forEach((n,i)=>{
+      const x=W*0.11+i*W*0.26, on=(i<=stage-1);
+      ctx.fillStyle=on?'#38f0d8':'#2a3a5c';
+      ctx.beginPath();ctx.arc(x,26,7,0,7);ctx.fill();
+      if(i<3){ctx.strokeStyle=(i<stage-1)?'#38f0d8':'#2a3a5c';ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x+9,26);ctx.lineTo(x+W*0.26-9,26);ctx.stroke();}
+      ctx.font=(on?'bold ':'')+'11px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillStyle=on?'#38f0d8':'#5b6a8c';ctx.textAlign='center';
+      ctx.fillText((i+1)+'. '+n,x,48);
+    });
+    if(stage===0){
+      ctx.font='13px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#8fa7d8';
+      ctx.textAlign='center';
+      ctx.fillText('target w = ned = [−0.018, 0.404, −0.317]      d = 3',W/2,H*0.45);
+      ctx.fillText('press "Next stage" to begin',W/2,H*0.45+26);
+      ctx.textAlign='left';return;
+    }
+    /* table */
+    const x0=W*0.08, y0=86, rh=34;
+    const cols=[['context',0],['c · w',0.28],['σ',0.42],['σ − t',0.56],['t',0.70]];
+    ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#8fa7d8';
+    ctx.textAlign='left';
+    cols.forEach(c=>{ if(c[1]>0.42 && stage<2) return;
+      ctx.fillText(c[0],x0+c[1]*W*0.80,y0);});
+    S.rows.forEach((r,i)=>{
+      const y=y0+26+i*rh, col=r.t?'#62e88a':'#ff6b81';
+      ctx.fillStyle=col;ctx.globalAlpha=.09;
+      ctx.beginPath();ctx.roundRect(x0-8,y-16,W*0.80,rh-6,6);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='bold 13px ui-monospace,monospace';ctx.fillStyle=col;
+      ctx.fillText(r.n,x0,y);
+      ctx.font='13px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+      ctx.fillText(fmt(r.d,3),x0+0.28*W*0.80,y);
+      ctx.fillText(fmt(r.s,3),x0+0.42*W*0.80,y);
+      if(stage>=2){
+        ctx.fillStyle=col;ctx.font='bold 13px ui-monospace,monospace';
+        ctx.fillText((r.e>0?'+':'')+fmt(r.e,3),x0+0.56*W*0.80,y);
+        ctx.font='13px ui-monospace,monospace';ctx.fillStyle='#5b6a8c';
+        ctx.fillText(String(r.t),x0+0.70*W*0.80,y);
+        /* direction arrow: positives point IN (right), negatives OUT (left) */
+        const ax=x0+0.82*W*0.80, dir=r.t?1:-1, x1=ax+(r.t?0:34), x2=ax+(r.t?34:0);
+        ctx.strokeStyle=col;ctx.lineWidth=2;
+        ctx.beginPath();ctx.moveTo(x1,y-4);ctx.lineTo(x2,y-4);ctx.stroke();
+        const tip=r.t?x2:x1;
+        ctx.fillStyle=col;ctx.beginPath();
+        ctx.moveTo(tip,y-4);
+        ctx.lineTo(tip-dir*8,y-8);
+        ctx.lineTo(tip-dir*8,y);
+        ctx.closePath();ctx.fill();
+        ctx.font='10px ui-sans-serif,system-ui,sans-serif';
+        ctx.fillText(r.t?'pull in':'push out',ax+42,y);
+      }
+    });
+    if(stage>=3){
+      const y=y0+26+4*rh+14;
+      ctx.font='12px ui-monospace,monospace';ctx.fillStyle='#9b8cff';
+      ctx.fillText('∂L/∂w = [ '+S.gw.map(x=>fmt(x,4)).join(',  ')+' ]',x0,y);
+    }
+    if(stage>=4){
+      const y=y0+26+4*rh+38;
+      ctx.font='bold 13px ui-monospace,monospace';ctx.fillStyle='#38f0d8';
+      ctx.fillText('new w = [ '+S.wNew.map(x=>fmt(x,3)).join(',  ')+' ]',x0,y);
+      ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+      ctx.fillText('η = '+fmt(S.lr,2),x0+W*0.52,y);
+    }
+  }
+  function refresh(){
+    const S=compute(), lr=S.lr;
+    let t='';
+    if(stage===0){
+      t='SETUP  (exactly the slides\' numbers)\n\n'+
+        '  corpus            Ned Stark is the most honourable man\n'+
+        '  target w          ned     = [−0.018,  0.404, −0.317]   ← from W\n'+
+        '  positive c_pos    stark   = [ 0.116,  0.723, −0.689]   ← from C,  t = 1\n'+
+        '  negatives         pimples, zebra, idiot                ← from C,  t = 0\n'+
+        '  d = 3,  k = 3,  η = '+fmt(lr,2)+'\n\n'+
+        'Note which rows are used: ned from W (it is the target),\nthe other four from C (they play the context role). You do NOT\ntouch ned\'s row in C or stark\'s row in W. This is where most\nhand-worked attempts go wrong.';
+    } else if(stage===1){
+      t='STAGE 1 — FORWARD PASS\n\n'+
+        S.rows.map(r=>'  '+r.n.padEnd(9)+' c·w = '+fmt(r.d,3).padStart(7)+
+          '    σ = '+fmt(r.s,3)).join('\n')+'\n\n'+
+        'These are random vectors, so the classifier is near-useless —\nevery probability sits close to 0.5. It gives the REAL context\nword "stark" only '+fmt(S.rows[0].s,3)+' (it should want ≈1) and gives\n"pimples" '+fmt(S.rows[1].s,3)+' (it should want ≈0).\n\nTraining\'s entire job is to pull these four numbers apart.';
+    } else if(stage===2){
+      t='STAGE 2 — PREDICTION ERROR  (σ − t)\n\n'+
+        S.rows.map(r=>'  '+r.n.padEnd(9)+' σ = '+fmt(r.s,3)+'   t = '+r.t+
+          '   →  '+(r.e>0?'+':'')+fmt(r.e,3)+'   '+(r.t?'PULL IN':'push out')).join('\n')+'\n\n'+
+        'Only "stark" has t = 1, so only "stark" gets a NEGATIVE error.\nThe sign is the whole story: subtracting a negative multiple of\na vector adds it (vectors move together); subtracting a positive\nmultiple moves them apart.\n\nOne formula, two opposite directions, decided by the label.';
+    } else if(stage===3){
+      t='STAGE 3 — GRADIENTS  (all from the OLD vectors)\n\n'+
+        'for the target:   ∂L/∂w = Σ (σ − t) · c\n'+
+        '  component 1: '+S.rows.map(r=>'('+fmt(r.e,3)+')('+fmt(r.v[0],3)+')').join(' + ')+'\n'+
+        '             = '+fmt(S.gw[0],5)+'\n'+
+        '  component 2: = '+fmt(S.gw[1],5)+'\n'+
+        '  component 3: = '+fmt(S.gw[2],5)+'\n\n'+
+        'for each context: ∂L/∂c = (σ − t) · w,  with the OLD w\n'+
+        S.cNew.map((c,i)=>'  '+c.n.padEnd(9)+'[ '+c.g.map(x=>fmt(x,3)).join(', ')+' ]').join('\n')+'\n\n'+
+        'Notice stark\'s gradient points the opposite way to the other\nthree — the error\'s sign flipped it.';
+    } else {
+      t='STAGE 4 — UPDATE   (subtract η × gradient, η = '+fmt(lr,2)+')\n\n'+
+        '  w:  [−0.018, 0.404, −0.317]  −  '+fmt(lr,2)+' × [ '+S.gw.map(x=>fmt(x,3)).join(', ')+' ]\n'+
+        '      = [ '+S.wNew.map(x=>fmt(x,3)).join(',  ')+' ]\n\n'+
+        S.cNew.map(c=>'  '+c.n.padEnd(9)+'→ [ '+c.v.map(x=>fmt(x,3)).join(', ')+' ]').join('\n')+'\n\n';
+      const dPos=dot(S.cNew[0].v,S.wNew), dNeg=dot(S.cNew[1].v,S.wNew);
+      t+='DID IT WORK?  recompute the dot products:\n'+
+         '  stark   '+fmt(S.rows[0].d,3)+'  →  '+fmt(dPos,3)+'   '+(dPos>S.rows[0].d?'UP   ✓':'down ✗')+'\n'+
+         '  pimples '+fmt(S.rows[1].d,3)+'  →  '+fmt(dNeg,3)+'   '+(dNeg<S.rows[1].d?'DOWN ✓':'up   ✗')+'\n\n';
+      t+=(Math.abs(lr-0.05)<0.005
+        ? 'At η = 0.05 you get the slides\' answer exactly:\n  new ned = [0.029, 0.388, −0.350]\n  new stark = [0.116, 0.731, −0.695]\n\nThe movement is tiny — 0.508 → 0.530 — because this is ONE\nstep. Run it across billions of corpus positions and those\nconsistent nudges accumulate into the whole geometry.'
+        : 'Now put η back to 0.05 to reproduce the slides exactly.\n'+
+          (lr>0.2 ? 'At this learning rate one step moves the vectors a long way.\nFast, but SGD at this size overshoots and oscillates.'
+                  : 'A smaller η means a smaller, safer step — and many more of them.'));
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  [['Next stage',()=>{stage=Math.min(4,stage+1);}],
+   ['Back',()=>{stage=Math.max(0,stage-1);}],
+   ['Reset',()=>{stage=0;}]].forEach(p=>{
+    const b=document.createElement('button');
+    b.className='btn'+(p[0]==='Next stage'?' primary':'');
+    b.textContent=p[0];
+    b.addEventListener('click',()=>{p[1]();refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 5: window size changes the kind of neighbour ---- */
+window.__demos.push(function(){
+  const cv=$('#hogCanvas'), out=$('#hogOut'), ctl=$('#hogCtl');
+  if(!cv||!ctl)return;
+  let api=null;
+  const getW=makeSlider(ctl,{id:'hw',label:'window ± (C)',min:1,max:8,step:1,value:2},()=>refresh());
+  const TAX=[['Sunnydale',0.82],['Evernight',0.79],['Blandings',0.76],['Brakebills',0.71]];
+  const TOP=[['Dumbledore',0.84],['half-blood',0.81],['Malfoy',0.78],['Quidditch',0.74]];
+  /* mix weight: small window favours taxonomy, large favours topic */
+  const mix=()=>clamp((getW()-1.5)/4.5,0,1);
+
+  function ranked(){
+    const m=mix();
+    const all=TAX.map(x=>({n:x[0],s:x[1]*(1-m)+0.18*m,k:'taxonomy'}))
+      .concat(TOP.map(x=>({n:x[0],s:0.20*(1-m)+x[1]*m,k:'topic'})));
+    all.sort((a,b)=>b.s-a.s);
+    return all;
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const m=mix(), R=ranked();
+    ctx.font='bold 15px ui-monospace,monospace';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';ctx.fillText('nearest to  "Hogwarts"',W/2,26);
+    /* the slider's own meaning bar */
+    const bx=W*0.18, bw=W*0.64, by=48;
+    const g=ctx.createLinearGradient(bx,0,bx+bw,0);
+    g.addColorStop(0,'#38f0d8');g.addColorStop(1,'#ffb454');
+    ctx.fillStyle=g;ctx.globalAlpha=.30;
+    ctx.beginPath();ctx.roundRect(bx,by,bw,8,4);ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#ff6ec7';ctx.beginPath();ctx.arc(bx+m*bw,by+4,7,0,7);ctx.fill();
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#38f0d8';ctx.textAlign='left';ctx.fillText('SIMILARITY · same taxonomy',bx,by+26);
+    ctx.fillStyle='#ffb454';ctx.textAlign='right';ctx.fillText('RELATEDNESS · same field',bx+bw,by+26);
+    /* bars */
+    const y0=96, rh=30, lx=W*0.30, maxw=W*0.42;
+    R.slice(0,6).forEach((r,i)=>{
+      const y=y0+i*rh, col=r.k==='taxonomy'?'#38f0d8':'#ffb454';
+      ctx.font='13px ui-monospace,monospace';ctx.textAlign='right';
+      ctx.fillStyle=col;ctx.fillText(r.n,lx-12,y+5);
+      ctx.fillStyle=col;ctx.globalAlpha=.75;
+      ctx.beginPath();ctx.roundRect(lx,y-7,Math.max(2,r.s*maxw),15,4);ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.font='11px ui-monospace,monospace';ctx.textAlign='left';ctx.fillStyle='#8fa7d8';
+      ctx.fillText(fmt(r.s,2),lx+r.s*maxw+8,y+5);
+    });
+    ctx.textAlign='center';ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle=m<0.4?'#38f0d8':(m>0.6?'#ffb454':'#9b8cff');
+    ctx.fillText(m<0.4?'other fictional schools'
+      :(m>0.6?'the Harry Potter world':'the two kinds are crossing over'),W/2,H-16);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const w=getW(), R=ranked();
+    out.textContent=
+      'window = ±'+w+'\n\n'+
+      R.slice(0,4).map(r=>'  '+r.n.padEnd(12)+fmt(r.s,3)+'   ('+r.k+')').join('\n')+'\n\n'+
+      (w<=2
+        ? 'SMALL WINDOW (C = ±2) — Levy & Goldberg (2014a)\n\n'+
+          'The nearest words are Sunnydale, Evernight, Blandings: other\nFICTIONAL SCHOOLS. Short windows draw on immediately\nneighbouring words, so they pick up words that behave alike\ngrammatically and sit in the same taxonomy.\n\nShort window ⇒ more SYNTACTIC. This is SIMILARITY.'
+        : (w>=5
+          ? 'LARGE WINDOW (C = ±5) — Levy & Goldberg (2014a)\n\n'+
+            'The nearest words are now Dumbledore, half-blood, Malfoy:\nthe HARRY POTTER WORLD. Long windows take in the whole topic,\nso the highest-cosine words are topically related but not\nsimilar at all.\n\nLong window ⇒ more TOPICAL. This is RELATEDNESS.'
+          : 'In between, the two lists interleave. Nothing is broken —\nthe window size is simply a knob that chooses WHICH KIND of\nneighbour you get. Push it to ±2 and then to ±5 to see the\ntwo clean regimes.\n\nMatch the window to the task, not to a default.'));
+    if(api)api.redraw();
+  }
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 6: the parallelogram, twice ---- */
+window.__demos.push(function(){
+  const cv=$('#anCanvas'), host=$('#anBtns'), out=$('#anOut'), ctl=$('#anCtl');
+  if(!cv||!host)return;
+  const SPACE={
+    France:[1.0,3.0], Paris:[2.0,3.6], Italy:[3.0,1.0], Rome:[4.0,1.6],
+    Madrid:[3.2,3.0], Berlin:[1.8,3.5], Japan:[0.4,4.2],
+    man:[1.0,1.0], programmer:[3.0,2.5], woman:[1.6,2.4],
+    homemaker:[3.6,3.9], nurse:[2.0,3.8], engineer:[4.2,1.6], teacher:[1.2,4.0]
+  };
+  const CASES=[
+    {lab:'Paris − France + Italy', a:'France', as:'Paris', b:'Italy',
+     cand:['Rome','Madrid','Berlin','Japan'], kind:'fact'},
+    {lab:'programmer − man + woman', a:'man', as:'programmer', b:'woman',
+     cand:['homemaker','nurse','engineer','teacher'], kind:'stereotype'}
+  ];
+  let ci=0, stage=0, api=null;
+  const sub=(u,v)=>[u[0]-v[0],u[1]-v[1]];
+  const add=(u,v)=>[u[0]+v[0],u[1]+v[1]];
+  const dot=(u,v)=>u[0]*v[0]+u[1]*v[1];
+  const cos=(u,v)=>dot(u,v)/(Math.sqrt(dot(u,u))*Math.sqrt(dot(v,v)));
+
+  function state(){
+    const C=CASES[ci];
+    const off=sub(SPACE[C.as],SPACE[C.a]);
+    const tgt=add(SPACE[C.b],off);
+    const sc=C.cand.map(n=>({n:n,s:cos(tgt,SPACE[n])})).sort((x,y)=>y.s-x.s);
+    return {C,off,tgt,sc};
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const S=state(), C=S.C;
+    const ox=W*0.10, oy=H-46, sc=Math.min((W*0.56)/5, (H-90)/5);
+    const P=p=>[ox+p[0]*sc, oy-p[1]*sc];
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+5*sc,oy);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox,oy-5*sc);ctx.stroke();
+    const arrow=(p1,p2,col,dash)=>{
+      const A=P(p1),B=P(p2);
+      ctx.strokeStyle=col;ctx.lineWidth=2.2;
+      if(dash)ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();
+      ctx.setLineDash([]);
+      const a=Math.atan2(B[1]-A[1],B[0]-A[0]);ctx.fillStyle=col;
+      ctx.beginPath();ctx.moveTo(B[0],B[1]);
+      ctx.lineTo(B[0]-10*Math.cos(a-0.38),B[1]-10*Math.sin(a-0.38));
+      ctx.lineTo(B[0]-10*Math.cos(a+0.38),B[1]-10*Math.sin(a+0.38));
+      ctx.closePath();ctx.fill();
+    };
+    const pt=(n,col,big)=>{
+      const p=P(SPACE[n]);
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(p[0],p[1],big?6:4.5,0,7);ctx.fill();
+      ctx.font=(big?'bold ':'')+'12px ui-monospace,monospace';
+      ctx.textAlign='left';ctx.fillStyle=col;ctx.fillText(n,p[0]+9,p[1]-7);
+    };
+    /* candidates always faint */
+    C.cand.forEach(n=>pt(n,'#415377',false));
+    pt(C.a,'#8fa7d8',true); pt(C.as,'#8fa7d8',true); pt(C.b,'#9b8cff',true);
+    if(stage>=1) arrow(SPACE[C.a],SPACE[C.as],'#38f0d8',false);
+    if(stage>=2){
+      arrow(SPACE[C.b],S.tgt,'#38f0d8',true);
+      const t=P(S.tgt);
+      ctx.fillStyle='#ff6ec7';ctx.beginPath();ctx.arc(t[0],t[1],6,0,7);ctx.fill();
+      ctx.font='bold 12px ui-monospace,monospace';ctx.fillStyle='#ff6ec7';
+      ctx.textAlign='left';ctx.fillText('a* − a + b',t[0]+10,t[1]+16);
+    }
+    if(stage>=3){
+      const win=S.sc[0];
+      pt(win.n, C.kind==='fact'?'#62e88a':'#ff6b81', true);
+      const p=P(SPACE[win.n]);
+      ctx.strokeStyle=C.kind==='fact'?'#62e88a':'#ff6b81';ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.arc(p[0],p[1],13,0,7);ctx.stroke();
+    }
+    /* ranking panel */
+    const rx=W*0.70;
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='left';
+    ctx.fillStyle='#9b8cff';ctx.fillText(C.lab,rx,30);
+    if(stage>=3){
+      S.sc.forEach((r,i)=>{
+        const y=58+i*26, top=(i===0);
+        const col=top?(C.kind==='fact'?'#62e88a':'#ff6b81'):'#5b6a8c';
+        ctx.font=(top?'bold ':'')+'12px ui-monospace,monospace';
+        ctx.fillStyle=col;ctx.fillText(r.n,rx,y);
+        ctx.fillText(fmt(r.s,3),rx+W*0.17,y);
+      });
+      ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+      ctx.fillStyle=C.kind==='fact'?'#62e88a':'#ff6b81';
+      ctx.fillText(C.kind==='fact'?'a fact about the world':'a stereotype in the text',rx,58+4*26+14);
+    } else {
+      ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+      ctx.fillText(['press Next step','1. the offset a* − a','2. apply it to b','3. nearest vector'][stage],rx,58);
+    }
+  }
+  function refresh(){
+    const S=state(), C=S.C;
+    let t='ANALOGY   '+C.a+' : '+C.as+' :: '+C.b+' : ?\n\n';
+    t+='  '+C.a.padEnd(12)+'= ['+SPACE[C.a].map(x=>fmt(x,1)).join(', ')+']\n';
+    t+='  '+C.as.padEnd(12)+'= ['+SPACE[C.as].map(x=>fmt(x,1)).join(', ')+']\n';
+    t+='  '+C.b.padEnd(12)+'= ['+SPACE[C.b].map(x=>fmt(x,1)).join(', ')+']\n\n';
+    if(stage>=1) t+='offset  a* − a = ['+S.off.map(x=>fmt(x,1)).join(', ')+']\n';
+    if(stage>=2) t+='target  a* − a + b = ['+S.tgt.map(x=>fmt(x,1)).join(', ')+']\n\n';
+    if(stage>=3){
+      t+='cosine against every candidate (a, a*, b excluded):\n';
+      t+=S.sc.map((r,i)=>'  '+(i===0?'→ ':'  ')+r.n.padEnd(12)+fmt(r.s,4)).join('\n')+'\n\n';
+      t+='ANSWER: '+S.sc[0].n+'\n\n';
+      t+=(C.kind==='fact'
+        ? 'A fact about the world. Nobody designed this: the model was\nonly ever asked "did these two words occur near each other?".\nThat a RELATION became a DIRECTION you can add is emergent.'
+        : 'A stereotype in the text — and look at the runner-up: "nurse",\nthe answer to the other classic case, father : doctor :: mother : ?\n\nThis was produced by arithmetic byte-for-byte identical to the\ngeography case. Switch between\nthe two buttons and compare the steps: there is no difference\nin the computation at all.\n\nTHAT is the point. The model has no mechanism to tell a fact\nabout the world from a stereotype in its corpus, because both\nare just co-occurrence patterns. It is not malfunctioning —\nword2vec faithfully reproduces the statistics it was given,\nand those statistics are biased.\n\nThe model working correctly is precisely why the bias survives.\n(Bolukbasi et al., NeurIPS 2016.)');
+    } else {
+      t+='Press "Next step" to compute the offset, apply it, and rank\nthe candidates by cosine.';
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  CASES.forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=c.kind==='fact'?'Geography':'Occupation';
+    b.addEventListener('click',()=>{ci=i;stage=0;refresh();});
+    host.appendChild(b);
+  });
+  [['Next step',()=>{stage=Math.min(3,stage+1);}],
+   ['Reset',()=>{stage=0;}]].forEach(p=>{
+    const b=document.createElement('button');
+    b.className='btn'+(p[0]==='Next step'?' primary':'');
+    b.textContent=p[0];
+    b.addEventListener('click',()=>{p[1]();refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

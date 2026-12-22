@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N6 — Neural Language Models and LLMs · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>NLP &middot; Unit N6<small>Neural Networks &amp; XOR</small></div></div>
+  <nav class="toc" id="toc">
+    <div class="grp">Start here</div>
+    <a href="#intro"><span class="n">00</span> Overview</a>
+    <div class="grp">The model</div>
+    <a href="#task"><span class="n">01</span> The Task</a>
+    <a href="#input"><span class="n">02</span> The Input Layer</a>
+    <div class="grp">The argument</div>
+    <a href="#why"><span class="n">03</span> Why It Beats N-grams</a>
+    <a href="#training"><span class="n">04</span> Training the Model</a>
+    <div class="grp">Scaling up</div>
+    <a href="#llm"><span class="n">05</span> Large Language Models</a>
+    <a href="#transfer"><span class="n">06</span> Transfer Learning</a>
+    <div class="grp">Wrap up</div>
+    <a href="#summary"><span class="n">07</span> Key Takeaways</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">NLP Companion &middot; Unit N6 &middot; Interactive Edition</div>
+  <h1>Neural Language<br>Models and LLMs</h1>
+  <p class="lead">Unit N5 built the machinery. This unit points it at language &mdash; and in doing so answers the question Unit N4 left hanging: <strong>why do neural language models beat n-grams?</strong> The answer is not "more context". It is something better, and you can watch it happen in Lab 4.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="230" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> words as one-hot vectors</span>
+      <span><i style="background:var(--amber)"></i> embeddings &mdash; the only new idea</span>
+      <span><i style="background:var(--green)"></i> a distribution over the whole vocabulary</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">The sliding window; one-hot vectors and the embedding lookup; the full architecture and its four equations; parameter counting against n-gram tables; <em>why</em> embeddings generalise; freezing vs learning E; the honest trade-off against n-grams; LLMs, prompting and in-context learning; transfer learning and fine-tuning.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; drag the controls. Try the <strong>&#9654; Guided tour</strong> for a narrated walkthrough, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">Chapter 03. There is one sentence in this unit that answers half the possible exam questions, and one trap that catches people who half-remember it. Lab 3 lets you run the cat/dog experiment yourself and see both.</p></div>
+  </div>
+  <div class="note" style="margin-top:24px"><b>Almost nothing new is built here.</b> The neural language model is Unit N5's two-layer network with Unit N3's embeddings bolted onto its input. The entire new idea is <em>how the words get in</em>. What <em>is</em> new is the argument for why that one change buys generalisation &mdash; and that argument is the most examinable thing in the unit.</div>
+ </div>
+</section>
+
+<section id="task">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The job</div>
+  <h2>The Task, and the Problem of Length</h2>
+  <p class="lead">Language modelling is unchanged from Unit N4: calculate the probability of the next word given some history. Predict \(w_t\) given \(w_{t-1}, w_{t-2}, w_{t-3}, \ldots\), and output a probability distribution over possible next words.</p>
+
+  <div class="note"><b>The slides are blunt about where this is going.</b> <em>Neural network LMs far outperform n-gram language models.</em> State-of-the-art neural LMs use more powerful technology &mdash; <strong>Transformers</strong> &mdash; but <strong>simple feedforward LMs can do almost as well</strong>, and they are what you must be able to draw and explain.</div>
+
+  <p>There is an immediate obstacle. A network has a <strong>fixed-size input layer</strong>, and sentences do not have a fixed length. You cannot feed a 40-word sentence and a 3-word sentence into the same matrix.</p>
+
+  <div class="keyidea">The solution is the same one n-grams used, for the same reason: a <strong>sliding window</strong> of fixed length. Look at the previous \(N\) words and nothing else. Slide one word right, and that is your next training example.<br><br><strong>Notice what this means.</strong> The neural LM makes the <em>same Markov assumption</em> as the n-gram model. It does not escape the fixed window. It escapes something else entirely &mdash; and Chapter 03 is about what.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; slide the window, make the data</h4>
+    <p class="muted">Drag the window size and step through a sentence. Every stop is one training example, with its label free. Watch how one short corpus becomes hundreds of examples that nobody had to annotate.</p>
+    <div id="winCtl" class="ctrls"></div>
+    <div id="winBtns" class="btnrow"></div>
+    <canvas id="winCanvas" width="880" height="290" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="winOut"></pre>
+  </div>
+
+  <div class="note"><b>The labels are free.</b> The correct next word is simply the next word in the text, so any corpus is a labelled dataset. This is <strong>self-supervision</strong> &mdash; the same trick Unit N3 used for word2vec. The loss reduces to \(L = -\log \hat{y}_{w_t}\): the negative log probability assigned to the word that actually came next. Every other term in the sum is multiplied by zero.</div>
+ </div>
+</section>
+
+<section id="input">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The only new idea</div>
+  <h2>The Input Layer</h2>
+  <p class="lead">Here is the whole architecture. Read it against Unit N5's two-layer network and notice how little has changed.</p>
+
+  <div class="eqbox">
+    $$\mathbf{e} = [E\mathbf{x}_{t-3};\, E\mathbf{x}_{t-2};\, E\mathbf{x}_{t-1}]$$
+    $$\mathbf{h} = \sigma(\mathbf{W}\mathbf{e} + \mathbf{b}) \qquad \mathbf{z} = \mathbf{U}\mathbf{h} \qquad \hat{\mathbf{y}} = \mathrm{softmax}(\mathbf{z})$$
+  </div>
+
+  <div class="keyidea"><strong>Only the first line is new.</strong> Lines two, three and four are Unit N5's network, unchanged. Each of the \(N\) previous words becomes a <strong>one-hot vector</strong> of length \(|V|\), is turned into a dense vector by the shared matrix \(E\), and the \(N\) results are concatenated into \(\mathbf{e}\). The softmax at the end runs over the <strong>entire vocabulary</strong>, so \(\hat{y}_{42}\) is the probability that the next word is \(V_{42}\).</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; the one-hot multiply is a lie</h4>
+    <p class="muted">Pick a word and run the honest matrix multiply, term by term. Watch every term that touches a zero disappear, and see what is left. Then count what that multiplication would cost at realistic vocabulary sizes.</p>
+    <div id="lkBtns" class="btnrow"></div>
+    <canvas id="lkCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="lkOut"></pre>
+  </div>
+
+  <div class="warn"><b>Do not confuse the two matrices.</b> \(E\) is \(d \times |V|\) and maps a <em>word</em> to a vector at the <strong>input</strong>. \(U\) is \(|V| \times d_h\) and maps the hidden state to a <em>score for every word</em> at the <strong>output</strong>. Mirrored shapes, opposite jobs.<br><br>Compare Unit N3, where word2vec also kept two matrices, \(W\) and \(C\), for exactly the same reason: a word playing two different roles needs two different representations.</div>
+
+  <h3>Counting the cost</h3>
+  <table class="tbl">
+    <tr><th>Object</th><th>Shape</th><th>Parameters</th></tr>
+    <tr><td>\(E\)</td><td>300 &times; 10,000</td><td>3,000,000</td></tr>
+    <tr><td>\(\mathbf{e}\) (concatenated)</td><td>3 &times; 300 = 900</td><td>&mdash;</td></tr>
+    <tr><td>\(\mathbf{W}\)</td><td>200 &times; 900</td><td>180,000</td></tr>
+    <tr><td>\(\mathbf{b}\)</td><td>200</td><td>200</td></tr>
+    <tr><td>\(\mathbf{U}\)</td><td>10,000 &times; 200</td><td>2,000,000</td></tr>
+    <tr><td><b>total</b></td><td></td><td><b>5,180,200</b></td></tr>
+  </table>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; neural model against count table</h4>
+    <p class="muted">Set the vocabulary size and the window, and compare what each approach has to store. The interesting part is not the gap at any one setting &mdash; it is what happens to each curve when you widen the window.</p>
+    <div id="szCtl" class="ctrls"></div>
+    <canvas id="szCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="szOut"></pre>
+  </div>
+
+  <div class="note"><b>Compare like with like.</b> A <em>trigram</em> table sees only two words — one fewer than this model — and already needs \(|V|^3 = 10^{12}\) cells, about <strong>193,000&times;</strong> the neural model. The true equivalent of an \(N{=}3\) neural model is a <strong>4-gram</strong> table at \(|V|^4 = 10^{16}\) cells, about <strong>1.9 billion&times;</strong>. Quote 193,000 if the question names a trigram table; quote \(10^{16}\) if it asks for the equivalent of this model. Lab 3 shows both as you drag \(N\).</div>
+
+  <div class="keyidea">This is the <em>first</em> of the two reasons neural LMs win: they can <strong>handle much longer histories</strong>. Going from a trigram to a 6-gram multiplies a count table by \(10^{12}\); it adds three columns-worth of width to \(\mathbf{W}\) in a neural model. <strong>The parameter count grows linearly with the window, not exponentially.</strong></div>
+ </div>
+</section>
+
+<section id="why">
+ <div class="wrap">
+  <div class="kicker">03 &middot; Where the marks are</div>
+  <h2>Why Neural LMs Beat N-grams</h2>
+  <p class="lead">Now the second reason, and the one worth memorising. The slides make it with a single example, and so will you in the exam.</p>
+
+  <div class="note"><b>Training data contains:</b> <em>I have to make sure that the cat gets fed.</em><br><b>Training data never contains:</b> <em>dog gets fed.</em><br><b>Test data asks:</b> <em>I forgot to make sure that the dog gets <code>____</code></em></div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; run the experiment yourself</h4>
+    <p class="muted">A real trained model, in your browser, on a corpus where <em>cat</em> and <em>dog</em> share almost every context but <em>gets</em> follows only <em>cat</em>. Ask both models what comes after "dog gets". One of them has no row in its table at all.</p>
+    <div id="cdBtns" class="btnrow"></div>
+    <canvas id="cdCanvas" width="880" height="370" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="cdOut"></pre>
+  </div>
+
+  <div class="keyidea"><b>The examinable sentence.</b> <em>Neural language models represent words in the prior context by their embeddings, rather than just by their word identity as used in n-gram language models. Using embeddings allows neural language models to generalise better to unseen data.</em><br><br><strong>The mechanism underneath it:</strong> an n-gram model's parameters are indexed by <em>exact strings</em>, so evidence cannot cross from one string to another. A neural model's parameters are indexed by <em>positions in a vector space</em>, and everything near a point shares in what is learned there.</div>
+
+  <div class="warn"><b>The trap.</b> Neural LMs do <strong>not</strong> beat n-grams by using a longer context &mdash; the feedforward model in these slides uses a three-word window, exactly like a 4-gram, and makes the same Markov assumption.<br><br>The win is <strong>generalisation across similar words within that window</strong>. Saying "neural LMs are better because they see more context" describes Transformers, not this model, and misses the point the slide is making.</div>
+
+  <div class="note"><b>A bonus that falls out for free.</b> Remember Unit N4's catastrophe &mdash; one zero probability and the whole test set scores zero, with perplexity undefined. A softmax output is \(\exp(z_i)/\sum_j \exp(z_j)\), and \(\exp\) of any real number is <em>strictly positive</em>. So every word gets non-zero probability on every prediction, always.<br><br><strong>No smoothing is required.</strong> The n-gram model needed add-1, backoff and interpolation to patch holes in a count table. The neural model never has a hole to patch.</div>
+ </div>
+</section>
+
+<section id="training">
+ <div class="wrap">
+  <div class="kicker">04 &middot; Choices</div>
+  <h2>Training the Model</h2>
+  <p class="lead">Training is ordinary supervised learning with free labels. The one real decision is what to do with the embedding matrix.</p>
+
+  <div class="grid2">
+    <div class="card"><h4>Freeze E</h4><p class="muted" style="font-size:14px">Use word2vec or another pretraining algorithm to compute the initial \(E\), then <strong>hold it constant</strong> and modify only \(\mathbf{W}\), \(\mathbf{U}\), \(\mathbf{b}\). <strong>2.18M</strong> parameters trained. Keeps general-purpose vectors. Use when data is scarce.</p></div>
+    <div class="card"><h4>Learn E</h4><p class="muted" style="font-size:14px">Update \(E\) along with everything else. <strong>5.18M</strong> parameters trained. Useful when <em>the task places strong constraints on what makes a good representation for words</em> &mdash; sentiment classification, translation, parsing.</p></div>
+  </div>
+
+  <div class="note"><b>A concrete case for learning E.</b> A sentiment model may need <em>terrible</em> and <em>wonderful</em> far apart. A general-purpose embedding puts them close together, because they keep similar company &mdash; both are intensity adjectives about films, both follow "absolutely", both precede nouns like "performance". Distributionally they are near-twins; for sentiment they are opposites. Only task training can pull them apart.</div>
+
+  <h3>The honest comparison</h3>
+  <table class="tbl">
+    <tr><th>Neural LMs win on</th><th>N-gram LMs win on</th></tr>
+    <tr><td>much longer histories</td><td>speed</td></tr>
+    <tr><td>generalising over similar words</td><td>energy cost to train</td></tr>
+    <tr><td>word-prediction accuracy</td><td>interpretability</td></tr>
+    <tr><td></td><td>simplicity</td></tr>
+  </table>
+
+  <div class="keyidea">Do not leave the comparison one-sided. The slides are explicit: neural LMs are <strong>much more complex, slower, need more energy to train, and are less interpretable</strong> &mdash; <em>so for many (especially smaller) tasks an n-gram language model is still the right tool.</em><br><br>That last clause is the mark. A question asking you to compare the two wants the honest trade-off, not an advertisement.</div>
+ </div>
+</section>
+
+<section id="llm">
+ <div class="wrap">
+  <div class="kicker">05 &middot; Scaling up</div>
+  <h2>From Here to Large Language Models</h2>
+  <p class="lead">Everything above scales. A <strong>large language model</strong> is the same objective &mdash; predict the next token &mdash; with a Transformer in place of the feedforward network, a far larger window, and orders of magnitude more parameters and data.</p>
+
+  <table class="tbl">
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td><b>prompt</b></td><td>the text you give the model</td></tr>
+    <tr><td><b>completion</b></td><td>what it generates in response</td></tr>
+    <tr><td><b>context window</b></td><td>the space available for the prompt</td></tr>
+    <tr><td><b>prompt engineering</b></td><td>improving the <em>prompt</em> rather than the <em>model</em></td></tr>
+    <tr><td><b>in-context learning</b></td><td>giving examples <em>inside</em> the prompt and having the model follow the pattern</td></tr>
+  </table>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; zero, one and few shot</h4>
+    <p class="muted">Build a prompt by adding examples, and watch what changes &mdash; and, more importantly, what doesn't. The counter at the bottom is the point of the panel.</p>
+    <div id="shBtns" class="btnrow"></div>
+    <canvas id="shCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="shOut"></pre>
+  </div>
+
+  <div class="warn"><b>"Learning" in "in-context learning" is a misnomer, and examiners like it.</b> <strong>No weights are updated.</strong> Nothing is learned in the sense that training learns. The model is conditioning on a longer prompt &mdash; the examples steer its next-token prediction and are then discarded. Ask it again in a fresh session and it has no memory of them.<br><br>Contrast with <strong>fine-tuning</strong>, where weights genuinely do change and the result persists.</div>
+ </div>
+</section>
+
+<section id="transfer">
+ <div class="wrap">
+  <div class="kicker">06 &middot; Reusing what exists</div>
+  <h2>Transfer Learning</h2>
+  <p class="lead">The slides close on a real-world problem. <strong>Deep learning methods are data-hungry</strong> &mdash; the figure given is <strong>more than 50,000 data items</strong> needed for training &mdash; the distributions of source and target data must be the same, and labelled data in the target domain may be limited.</p>
+
+  <div class="note"><b>Knowledge gained while learning to recognise cars</b> can be applied when trying to recognise trucks. The early layers learned edges, textures and shapes, and trucks have those too. You do not start from nothing; you start from a model that already understands the general shape of the problem.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; freeze, unfreeze, and when each is right</h4>
+    <p class="muted">Choose how much of a pre-trained network to unfreeze, and how much target data you have. The panel shows what happens to a model in each case &mdash; including the case everyone gets wrong.</p>
+    <div id="tfCtl" class="ctrls"></div>
+    <canvas id="tfCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="tfOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>Transfer learning</strong> involves <em>freezing the pre-trained model's weights and only training the new layers</em>.<br><br><strong>Fine-tuning takes it a step further by allowing the pre-trained layers to be updated.</strong> It is beneficial when the new dataset is <em>large enough</em> and <em>similar</em> to the original. Both conditions matter: too little data and you destroy what was learned without replacing it.</div>
+
+  <h3>Transductive vs inductive</h3>
+  <table class="tbl">
+    <tr><th></th><th>Transductive</th><th>Inductive</th></tr>
+    <tr><td><b>Labelled target data</b></td><td><b>none</b></td><td><b>available</b></td></tr>
+    <tr><td>Typical case</td><td>domain adaptation</td><td>multi-task learning</td></tr>
+    <tr><td>Goal</td><td>carry a task to a new domain</td><td>improve via other tasks</td></tr>
+    <tr><td>Also</td><td>focus of most NLP research</td><td>pre-training, e.g. embeddings</td></tr>
+  </table>
+
+  <div class="warn"><b>The distinction is decided by one question:</b> <em>do you have labelled data in the target domain?</em> No &rarr; transductive. Yes &rarr; inductive. Everything else follows. Memorise the question rather than the lists.</div>
+
+  <p class="muted" style="font-size:14px"><b>Applications given in the slides:</b> image classification, named entity recognition, sentiment analysis, cross-lingual learning, gaming, image recognition, speech recognition. Note the spread &mdash; this is not an NLP technique.</p>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Wrap up</div>
+  <h2>Key Takeaways</h2>
+
+  <div class="grid2">
+    <div class="card"><h4>The chain of reasoning</h4><ol class="muted" style="font-size:14px;padding-left:18px">
+      <li>Same task as N4: predict the next word, output a distribution.</li>
+      <li>Fixed input layer &rArr; <strong>sliding window</strong> &rArr; same Markov assumption.</li>
+      <li>Words enter one-hot, hit \(E\), become embeddings. The lookup <em>is</em> a column selection.</li>
+      <li>Concatenate \(N\) embeddings into \(\mathbf{e}\); from there it is N5's network.</li>
+      <li>Softmax over the <em>whole vocabulary</em>; \(\hat{y}_{42} = P(w_t = V_{42})\).</li>
+      <li>Labels are free — the next word is the label. Self-supervision.</li>
+      <li>Parameters grow <strong>linearly</strong> with the window; count tables grow by \(|V|\) each step.</li>
+      <li><strong>The win is generalisation across similar words</strong>, not longer context.</li>
+      <li>\(E\) frozen (cheap, general) or learned (specialised to the task).</li>
+      <li>N-grams are still right for small tasks: faster, cheaper, interpretable.</li>
+    </ol></div>
+    <div class="card"><h4>Numbers worth remembering</h4><ul class="muted" style="font-size:14px;padding-left:18px">
+      <li>\(|V|{=}10{,}000\), \(d{=}300\), \(N{=}3\), \(d_h{=}200\) &rarr; <strong>5,180,200</strong> parameters.</li>
+      <li>With \(E\) frozen: <strong>2,180,200</strong>.</li>
+      <li>Trigram table (2 words): \(10^{12}\) cells &mdash; <strong>193,000&times;</strong> larger.</li>
+      <li>4-gram table (like for like): \(10^{16}\) cells &mdash; <strong>1.9&times;10<sup>9</sup></strong>.</li>
+      <li>\(E\) is \(d \times |V|\); \(U\) is \(|V| \times d_h\).</li>
+      <li>Transfer learning needs <strong>&gt;50,000</strong> data items to train from scratch.</li>
+      <li>Lab 4: P(fed | the dog gets) = <strong>0.997</strong>, from a corpus where "dog gets" never occurs.</li>
+    </ul></div>
+  </div>
+
+  <h3>Questions you should be able to answer cold</h3>
+  <ul>
+    <li><strong>Why does a neural LM need a sliding window?</strong> Fixed-size input layer, arbitrary-length sequences. It shares the Markov assumption with n-grams.</li>
+    <li><strong>Why is the one-hot multiplication never performed?</strong> It selects a column; it is a table lookup written as a product to keep the equations uniform.</li>
+    <li><strong>Why can a neural LM predict "fed" after "dog gets"?</strong> Because <em>dog</em> and <em>cat</em> have nearby embeddings, so the input vector barely moves.</li>
+    <li><strong>Why is "in-context learning" misleading?</strong> No weights are updated; it is conditioning on a longer prompt.</li>
+    <li><strong>Transductive or inductive?</strong> Do you have labelled target-domain data? No / yes.</li>
+  </ul>
+
+  <div class="keyidea"><b>The one-sentence version.</b> The model stopped treating words as atoms: N4 indexed its parameters by exact strings, so every string was an island; N6 indexes by position in a vector space, so similar words share what they learn.</div>
+
+  <div class="note"><b>Next.</b> Unit N7 changes the question again. Language modelling asks <em>what word comes next</em>; part-of-speech tagging asks <em>what is this word doing here</em> &mdash; and crucially, the answer for one word depends on the answers for its neighbours. That is a <strong>sequence labelling</strong> problem, and it needs machinery neither N4 nor N6 has: the Hidden Markov Model and the Viterbi algorithm.</div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>lab/lab.py</code>. It builds a complete neural LM in pure Python &mdash; embedding lookup, softmax over the vocabulary, backpropagation through all of it &mdash; and Experiment 4 reproduces the cat/dog result from scratch, printing the measured cosine so you can see exactly why it worked. Then take the flashcard deck (24 cards, seven groups) and attempt the ten exam questions in the companion on paper.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',t:'Welcome',x:'Unit N6 points N5 machinery at language. Seven chapters, six live labs. Use prev / next or the arrow keys; press space to pause.'},
+ {id:'task',t:'The task',x:'Same job as N4: predict the next word. A fixed input layer forces a sliding window - so the same Markov assumption comes along with it.'},
+ {id:'input',t:'The input layer',x:'Lab 2 multiplies E by a one-hot vector term by term, and shows you that it does nothing but copy a column.'},
+ {id:'why',t:'Why it wins',x:'Lab 4 is the one that matters. A real model, trained in your browser, answers a question the count table has no row for.'},
+ {id:'training',t:'Training',x:'Freeze E or learn it? The answer depends on whether your task has its own ideas about what makes two words similar.'},
+ {id:'llm',t:'Large language models',x:'Lab 5 builds zero, one and few-shot prompts. Watch the counter at the bottom: it never moves.'},
+ {id:'transfer',t:'Transfer learning',x:'Lab 6 lets you unfreeze layers and set how much data you have. One combination is the mistake everyone makes.'},
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ============================================================
+   DEMOS - each registers itself; runDemos() fires them on load
+   ============================================================ */
+
+/* ===== hero ===== */
+(function(){
+  const c=$('#heroCanvas'); if(!c) return;
+  const words=['the','cat','gets'];
+  setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const cy2=cs.getPropertyValue('--cyan2').trim()||'#38f0d8';
+    const am=cs.getPropertyValue('--amber').trim()||'#ffb454';
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const vi=cs.getPropertyValue('--violet').trim()||'#9b8cff';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    ctx.textAlign='center';
+    words.forEach((w,i)=>{
+      const y=58+i*58;
+      ctx.font='13px ui-monospace,monospace';ctx.fillStyle=mu;
+      ctx.fillText(w,54,y+4);
+      for(let j=0;j<5;j++){
+        const on=(j===i+1);
+        ctx.strokeStyle=cy2;ctx.lineWidth=1;
+        ctx.beginPath();ctx.rect(92,y-24+j*10,16,8);
+        if(on){ctx.fillStyle=cy2;ctx.fill();}
+        ctx.stroke();
+      }
+      ctx.strokeStyle=am;ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.roundRect(132,y-16,30,32,5);ctx.stroke();
+      ctx.fillStyle=am;ctx.globalAlpha=.15;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=am;ctx.font='bold 15px ui-monospace,monospace';
+      ctx.fillText('E',147,y+6);
+      ctx.strokeStyle=am;ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.moveTo(163,y);ctx.lineTo(188,y);ctx.stroke();
+      for(let j=0;j<4;j++){
+        ctx.strokeStyle=am;ctx.lineWidth=0.9;
+        ctx.beginPath();ctx.rect(190,y-18+j*9,14,7);ctx.stroke();
+        ctx.fillStyle=am;ctx.globalAlpha=.3+j*0.12;ctx.fill();ctx.globalAlpha=1;
+      }
+      ctx.strokeStyle=am;ctx.lineWidth=0.8;ctx.globalAlpha=.6;
+      ctx.beginPath();ctx.moveTo(206,y);ctx.lineTo(244,115);ctx.stroke();ctx.globalAlpha=1;
+    });
+    ctx.font='11px system-ui,sans-serif';ctx.fillStyle=cy2;
+    ctx.fillText('one-hot',100,26);
+    ctx.fillStyle=am;ctx.fillText('lookup',147,26);
+    ctx.fillStyle=am;ctx.fillText('embeddings',197,26);
+    // e
+    ctx.strokeStyle=am;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(246,30,26,170,6);ctx.stroke();
+    ctx.fillStyle=am;ctx.globalAlpha=.13;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle=am;ctx.font='bold 18px ui-monospace,monospace';
+    ctx.fillText('e',259,120);
+    // W
+    ctx.strokeStyle=vi;ctx.lineWidth=1.6;
+    for(let i=0;i<4;i++){
+      ctx.globalAlpha=.4;
+      ctx.beginPath();ctx.moveTo(274,60+i*30);ctx.lineTo(320,115);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle=vi;ctx.font='bold 13px ui-monospace,monospace';
+    ctx.fillText('W',297,96);
+    // h
+    ctx.strokeStyle=vi;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(322,62,26,106,6);ctx.stroke();
+    ctx.fillStyle=vi;ctx.globalAlpha=.13;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle=vi;ctx.font='bold 18px ui-monospace,monospace';
+    ctx.fillText('h',335,120);
+    ctx.font='10px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('hidden',335,184);
+    // U
+    ctx.strokeStyle=gr;ctx.lineWidth=1.4;ctx.globalAlpha=.4;
+    for(let i=0;i<5;i++){
+      ctx.beginPath();ctx.moveTo(350,115);ctx.lineTo(396,32+i*42);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    ctx.fillStyle=gr;ctx.font='bold 13px ui-monospace,monospace';
+    ctx.fillText('U',373,100);
+    // distribution
+    const vals=[.03,.05,.02,.04,.86,.03,.06,.02,.05,.04,.03,.07,.02,.04,.03];
+    ctx.font='9px ui-monospace,monospace';
+    vals.forEach((v,j)=>{
+      const yy=22+j*12.6;
+      ctx.fillStyle=v>0.5?pk:gr;ctx.globalAlpha=v>0.5?.95:.45;
+      ctx.beginPath();ctx.roundRect(402,yy,v*300,9,3);ctx.fill();ctx.globalAlpha=1;
+    });
+    ctx.textAlign='left';
+    ctx.fillStyle=pk;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('fed  0.86',712,86);
+    ctx.textAlign='center';
+    ctx.font='11px system-ui,sans-serif';ctx.fillStyle=gr;
+    ctx.fillText('softmax over the whole vocabulary',560,14);
+    ctx.font='bold 11px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('the only new idea is the first column — everything after h is Unit N5',450,222);
+    ctx.textAlign='left';
+  });
+})();
+
+/* ===== Lab 1 : sliding window ===== */
+window.__demos.push(function(){
+  const SENT='i have to make sure that the cat gets fed today'.split(' ');
+  let pos=3;
+  const getN=makeSlider($('#winCtl'),{id:'winN',label:'window size N',min:1,max:5,step:1,value:3},()=>{
+    pos=Math.max(getN(),Math.min(pos,SENT.length-1)); draw(); report();
+  });
+  const bw=$('#winBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('◀ back',()=>{pos=Math.max(getN(),pos-1);draw();report();});
+  mk('step ▶',()=>{pos=Math.min(SENT.length-1,pos+1);draw();report();});
+  mk('all examples',()=>{
+    const N=getN();const L=[];
+    for(let t=N;t<SENT.length;t++)
+      L.push(`  [${SENT.slice(t-N,t).join(' ')}]  ->  ${SENT[t]}`);
+    $('#winOut').textContent=
+      `EVERY TRAINING EXAMPLE FROM ONE SENTENCE   (N = ${N})\n`+
+      `${'-'.repeat(56)}\n`+L.join('\n')+
+      `\n\n  ${L.length} examples from ${SENT.length} words, and NOT ONE was annotated.\n`+
+      `  The label is just the next word. Point the window at a billion\n`+
+      `  words and you have a billion labelled examples, free.\n\n`+
+      `  This is SELF-SUPERVISION - exactly what word2vec did in N3.`;
+  });
+  const {redraw:draw}=setupCanvas($('#winCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const N=getN(), cs=getComputedStyle(document.body);
+    const vi=cs.getPropertyValue('--violet').trim()||'#9b8cff';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    ctx.font='bold 15px ui-monospace,monospace';
+    const wd=SENT.map(w=>ctx.measureText(w).width+20);
+    const tot=wd.reduce((a,b)=>a+b,0)+(SENT.length-1)*6;
+    let x=(W-tot)/2; const xs=[];
+    SENT.forEach((w,i)=>{
+      const inw=(i>=pos-N&&i<pos), tgt=(i===pos);
+      const col=tgt?pk:(inw?vi:dim);
+      ctx.fillStyle=col;ctx.globalAlpha=(inw||tgt)?.16:.05;
+      ctx.beginPath();ctx.roundRect(x,96,wd[i],40,7);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=tgt?2.4:(inw?1.8:0.9);
+      ctx.beginPath();ctx.roundRect(x,96,wd[i],40,7);ctx.stroke();
+      ctx.fillStyle=col;ctx.textAlign='center';
+      ctx.font='bold 15px ui-monospace,monospace';
+      ctx.fillText(w,x+wd[i]/2,122);
+      xs.push(x+wd[i]/2); x+=wd[i]+6;
+    });
+    // window bracket
+    const lo=xs[pos-N]-wd[pos-N]/2-6, hi=xs[pos-1]+wd[pos-1]/2+6;
+    ctx.strokeStyle=vi;ctx.lineWidth=2;ctx.setLineDash([6,4]);
+    ctx.beginPath();ctx.roundRect(lo,88,hi-lo,56,9);ctx.stroke();ctx.setLineDash([]);
+    ctx.textAlign='center';
+    ctx.font='bold 13px system-ui,sans-serif';ctx.fillStyle=vi;
+    ctx.fillText(`the window — N = ${N}`,(lo+hi)/2,78);
+    ctx.fillStyle=pk;ctx.fillText('predict this',xs[pos],78);
+    // input / label arrows
+    ctx.strokeStyle=vi;ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo((lo+hi)/2,148);ctx.lineTo((lo+hi)/2,176);ctx.stroke();
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=vi;
+    ctx.fillText('INPUT',(lo+hi)/2,192);
+    ctx.strokeStyle=pk;
+    ctx.beginPath();ctx.moveTo(xs[pos],148);ctx.lineTo(xs[pos],176);ctx.stroke();
+    ctx.fillStyle=pk;ctx.fillText('LABEL — free',xs[pos],192);
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('a fixed input layer cannot take a sentence of any length — so look at N words and no more',W/2,36);
+    ctx.font='bold 12px system-ui,sans-serif';
+    ctx.fillText(`example ${pos-N+1} of ${SENT.length-N}   —   slide right for the next one`,W/2,232);
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=dim;
+    ctx.fillText('the same Markov assumption an n-gram makes',W/2,262);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const N=getN();
+    $('#winOut').textContent=
+      `  input  : [ ${SENT.slice(pos-N,pos).join('  ')} ]\n`+
+      `  label  : ${SENT[pos]}\n\n`+
+      `  example ${pos-N+1} of ${SENT.length-N} available at N = ${N}.\n`+
+      `  Nobody wrote that label down. It was already in the text.`;
+  }
+  report();
+});
+
+/* ===== Lab 2 : one-hot lookup ===== */
+window.__demos.push(function(){
+  const E=[[0.1,0.9,0.4,0.7],[0.8,0.2,0.3,0.1],[0.5,0.5,0.9,0.6],[0.2,0.7,0.1,0.8]];
+  const NM=['cat','dog','car','fed'];
+  let sel=1, step=0;
+  const bw=$('#lkBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  NM.forEach((n,i)=>mk(n,()=>{sel=i;step=0;draw();report();}));
+  mk('multiply it out',()=>{step=Math.min(4,step+1);draw();report();});
+  mk('what it costs',()=>{
+    $('#lkOut').textContent=
+`THE COST OF ACTUALLY DOING THE MULTIPLICATION
+${'-'.repeat(56)}
+  realistic sizes:  |V| = 10,000    d = 300
+
+  E x  needs  d x |V|  =  300 x 10,000  =  3,000,000 multiply-adds
+  of which                 300 x  9,999 =  2,999,700 are  (something) x 0
+
+  that is 99.99% waste, per word, per training example.
+
+  So no implementation performs it. E is stored as a table and the
+  word's index is used to fetch a row. The matrix product is written
+  in the equations only because it keeps the notation uniform with
+  W and U, which ARE genuine matrix products.
+
+  EXAM PHRASING: "selecting the embedding for a word is equivalent
+  to multiplying E by a one-hot vector, which in practice is
+  implemented as a table lookup."`;
+  });
+  const {redraw:draw}=setupCanvas($('#lkCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const am=cs.getPropertyValue('--amber').trim()||'#ffb454';
+    const cy2=cs.getPropertyValue('--cyan2').trim()||'#38f0d8';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    const CW=58,CH=34,x0=96,y0=92;
+    ctx.textAlign='center';
+    ctx.font='bold 13px system-ui,sans-serif';ctx.fillStyle=am;
+    ctx.fillText('E   (d = 4 rows, |V| = 4 words)',x0+CW*2,52);
+    NM.forEach((n,c)=>{
+      ctx.font='12px ui-monospace,monospace';
+      ctx.fillStyle=(c===sel)?pk:dim;
+      ctx.fillText(n,x0+c*CW+CW/2,80);
+    });
+    for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+      const hot=(c===sel), lit=hot&&(step>r);
+      ctx.strokeStyle=hot?pk:'#415377';ctx.lineWidth=hot?1.8:0.9;
+      ctx.beginPath();ctx.rect(x0+c*CW,y0+r*CH,CW-3,CH-3);ctx.stroke();
+      if(hot){ctx.fillStyle=pk;ctx.globalAlpha=lit?.26:.1;ctx.fill();ctx.globalAlpha=1;}
+      ctx.font='12px ui-monospace,monospace';
+      ctx.fillStyle=hot?pk:dim;
+      ctx.fillText(E[r][c].toFixed(1),x0+c*CW+CW/2-1.5,y0+r*CH+22);
+    }
+    ctx.font='20px ui-monospace,monospace';ctx.fillStyle=mu;
+    ctx.fillText('×',x0+4*CW+22,y0+2*CH);
+    // one-hot
+    const ox=x0+4*CW+46;
+    ctx.font='12px ui-monospace,monospace';ctx.fillStyle=cy2;
+    ctx.fillText('x',ox+22,80);
+    for(let j=0;j<4;j++){
+      const on=(j===sel);
+      ctx.strokeStyle=on?pk:'#415377';ctx.lineWidth=on?1.8:0.9;
+      ctx.beginPath();ctx.rect(ox,y0+j*CH,44,CH-3);ctx.stroke();
+      if(on){ctx.fillStyle=pk;ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;}
+      ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillStyle=on?pk:dim;
+      ctx.fillText(on?'1':'0',ox+22,y0+j*CH+22);
+    }
+    ctx.font='20px ui-monospace,monospace';ctx.fillStyle=mu;
+    ctx.fillText('=',ox+70,y0+2*CH);
+    // result
+    const rx=ox+96;
+    for(let r=0;r<4;r++){
+      const lit=(step>r);
+      ctx.strokeStyle=lit?pk:'#415377';ctx.lineWidth=lit?1.8:0.9;
+      ctx.beginPath();ctx.rect(rx,y0+r*CH,CW-3,CH-3);ctx.stroke();
+      if(lit){ctx.fillStyle=pk;ctx.globalAlpha=.2;ctx.fill();ctx.globalAlpha=1;}
+      ctx.font='12px ui-monospace,monospace';
+      ctx.fillStyle=lit?pk:dim;
+      ctx.fillText(lit?E[r][sel].toFixed(1):'?',rx+CW/2-1.5,y0+r*CH+22);
+    }
+    ctx.font='bold 12px system-ui,sans-serif';ctx.fillStyle=pk;
+    ctx.fillText(`${NM[sel]}'s vector`,rx+CW/2,80);
+    // the arithmetic of the current row
+    if(step>0&&step<=4){
+      const r=step-1;
+      const terms=E[r].map((v,c)=>`(${v.toFixed(1)})(${c===sel?1:0})`).join(' + ');
+      ctx.font='13px ui-monospace,monospace';ctx.fillStyle=am;
+      ctx.fillText(`row ${r+1}:  ${terms}  =  ${E[r][sel].toFixed(1)}`,W/2,y0+4*CH+36);
+      ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+      ctx.fillText('every term but one was multiplied by zero',W/2,y0+4*CH+58);
+    } else if(step>=4){
+      ctx.font='bold 13px system-ui,sans-serif';ctx.fillStyle=pk;
+      ctx.fillText('the result IS column '+(sel+1)+' of E — the multiply did nothing but copy it',W/2,y0+4*CH+36);
+    }
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('pick a word, then press "multiply it out" to work down the rows',W/2,28);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const col=E.map(r=>r[sel].toFixed(1));
+    $('#lkOut').textContent=
+      `  word          : ${NM[sel]}  (index ${sel})\n`+
+      `  one-hot x     : [${E[0].map((_,c)=>c===sel?1:0).join(', ')}]\n`+
+      `  E x           : [${col.join(', ')}]\n`+
+      `  column ${sel} of E  : [${col.join(', ')}]\n\n`+
+      (step>=4
+        ? `  IDENTICAL. The multiplication selected a column and nothing else.\n`
+         +`  Press "what it costs" to see why nobody performs it.`
+         : `  Press "multiply it out" to work down the rows one at a time.`);
+  }
+  report();
+});
+
+/* ===== Lab 3 : parameters vs count table ===== */
+window.__demos.push(function(){
+  const getV=makeSlider($('#szCtl'),{id:'szV',label:'vocabulary |V|',min:1000,max:50000,step:1000,value:10000},()=>{draw();report();});
+  const getN=makeSlider($('#szCtl'),{id:'szN',label:'window N',min:1,max:6,step:1,value:3},()=>{draw();report();});
+  const getD=makeSlider($('#szCtl'),{id:'szD',label:'embedding dim d',min:50,max:500,step:50,value:300},()=>{draw();report();});
+  const DH=200;
+  const neural=()=>getD()*getV()+DH*getN()*getD()+DH+getV()*DH;
+  const table =()=>Math.pow(getV(),getN()+1);
+  const {redraw:draw}=setupCanvas($('#szCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const rd=cs.getPropertyValue('--red').trim()||'#ff6b81';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const am=cs.getPropertyValue('--amber').trim()||'#ffb454';
+    ctx.textAlign='center';
+    ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('numbers that must be stored   (log₁₀ scale)',W/2,34);
+    const L=[['neural LM',Math.log10(neural()),gr],
+             [`${getN()+1}-gram table`,Math.log10(table()),rd]];
+    const x0=182,mx=W-130,maxv=26;
+    L.forEach(([nm,v,c],i)=>{
+      const y=86+i*74;
+      ctx.textAlign='right';ctx.font='bold 14px ui-monospace,monospace';
+      ctx.fillStyle=c;ctx.fillText(nm,x0-14,y+6);
+      const w2=Math.max(4,(v/maxv)*(mx-x0));
+      ctx.fillStyle=c;ctx.globalAlpha=.8;
+      ctx.beginPath();ctx.roundRect(x0,y-16,w2,30,5);ctx.fill();ctx.globalAlpha=1;
+      ctx.textAlign='left';ctx.font='bold 13px ui-monospace,monospace';
+      const val=i?table():neural();
+      const txt=val>1e15?('10^'+v.toFixed(1)):Math.round(val).toLocaleString();
+      ctx.fillText(txt,x0+w2+10,y+6);
+    });
+    ctx.textAlign='center';
+    const ratio=table()/neural();
+    ctx.font='bold 16px ui-monospace,monospace';ctx.fillStyle=am;
+    ctx.fillText(`the table is  ${ratio>1e9?('10^'+Math.log10(ratio).toFixed(1)):Math.round(ratio).toLocaleString()} ×  larger`,W/2,222);
+    // scaling comparison
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('widen the window by one word:',W/2,258);
+    ctx.font='bold 13px ui-monospace,monospace';ctx.fillStyle=gr;
+    ctx.fillText(`neural  +${(DH*getD()).toLocaleString()} parameters  (one more block of W)`,W/2,282);
+    ctx.fillStyle=rd;
+    ctx.fillText(`table   × ${getV().toLocaleString()}  (an entire new dimension)`,W/2,306);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const V=getV(),N=getN(),d=getD(),n=neural(),t=table();
+    $('#szOut').textContent=
+`  |V| = ${V.toLocaleString()}   N = ${N}   d = ${d}   d_h = ${DH}
+
+  E  ${d} x ${V.toLocaleString()}        = ${(d*V).toLocaleString().padStart(14)}
+  W  ${DH} x ${(N*d).toLocaleString()}        = ${(DH*N*d).toLocaleString().padStart(14)}
+  b  ${DH}                = ${DH.toString().padStart(14)}
+  U  ${V.toLocaleString()} x ${DH}        = ${(V*DH).toLocaleString().padStart(14)}
+  ${'total'.padEnd(22)}  ${n.toLocaleString().padStart(14)}
+
+  a ${N+1}-gram count table : |V|^${N+1} = ${t>1e15?('10^'+Math.log10(t).toFixed(1)):t.toLocaleString()} cells
+
+  ratio : ${(t/n)>1e9?('10^'+Math.log10(t/n).toFixed(1)):Math.round(t/n).toLocaleString()} : 1
+
+  WATCH THE SLIDERS, NOT THE NUMBERS. Drag N and see what each
+  one does. The neural model gains d_h x d = ${(DH*d).toLocaleString()} parameters per
+  extra word of context -- a fixed amount, added once. The count
+  table multiplies by |V| -- it gains a whole new dimension.
+
+  LINEAR vs EXPONENTIAL. That is the first reason neural LMs win:
+  they "can handle much longer histories". Chapter 03 has the
+  second, and better, reason.`;
+  }
+  report();
+});
+
+/* ===== Lab 4 : cat / dog ===== */
+window.__demos.push(function(){
+  // corpus: cat & dog share contexts; "gets" follows ONLY cat
+  const RAW=["the cat is hungry","the dog is hungry","my cat is hungry","my dog is hungry",
+    "i feed the cat every morning","i feed the dog every morning",
+    "the cat sleeps every morning","the dog sleeps every morning",
+    "my cat sleeps in the garden","my dog sleeps in the garden",
+    "i like my cat","i like my dog",
+    "the cat runs in the garden","the dog runs in the garden",
+    "please watch the cat","please watch the dog",
+    "the cat is my friend","the dog is my friend",
+    "i have to make sure that the cat gets fed",
+    "please make sure that the cat gets fed",
+    "i have to make sure that the cat gets fed",
+    "the cat gets fed every morning"];
+  const N=3,D=14,DH=24;
+  let words=[],w2i={},ex=[],E,Wm,bb,U,trained=false,epochs=0;
+  function build(){
+    const s=new Set(['<s>']); RAW.forEach(l=>l.split(' ').forEach(w=>s.add(w)));
+    words=[...s].sort(); w2i={}; words.forEach((w,i)=>w2i[w]=i);
+    ex=[];
+    RAW.forEach(l=>{const t=Array(N).fill('<s>').concat(l.split(' '));
+      for(let i=N;i<t.length;i++) ex.push([t.slice(i-N,i).map(x=>w2i[x]),w2i[t[i]]]);});
+    let sd=12345; const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};
+    const f=n=>Array.from({length:n},()=>rnd()*0.6-0.3);
+    E=Array.from({length:D},()=>f(words.length));
+    Wm=Array.from({length:DH},()=>f(N*D)); bb=Array(DH).fill(0);
+    U=Array.from({length:words.length},()=>f(DH));
+    trained=false; epochs=0;
+  }
+  const look=(M,i)=>M.map(r=>r[i]);
+  function fwd(ctx){
+    const e=[]; ctx.forEach(i=>e.push(...look(E,i)));
+    const h=Wm.map((row,j)=>{let z=bb[j];for(let k=0;k<e.length;k++)z+=row[k]*e[k];return 1/(1+Math.exp(-z));});
+    const z=U.map(row=>row.reduce((a,v,j)=>a+v*h[j],0));
+    const m=Math.max(...z), ee=z.map(v=>Math.exp(v-m)), s=ee.reduce((a,b)=>a+b,0);
+    return {e,h,y:ee.map(v=>v/s)};
+  }
+  function step(ctx,tgt,lr){
+    const {e,h,y}=fwd(ctx);
+    const dz=y.slice(); dz[tgt]-=1;
+    const dh=Array(DH).fill(0);
+    for(let v=0;v<U.length;v++){ if(!dz[v])continue;
+      for(let j=0;j<DH;j++) dh[j]+=U[v][j]*dz[v]; }
+    const dzh=dh.map((g,j)=>g*h[j]*(1-h[j]));
+    const de=Array(e.length).fill(0);
+    for(let j=0;j<DH;j++)for(let k=0;k<e.length;k++) de[k]+=Wm[j][k]*dzh[j];
+    for(let v=0;v<U.length;v++){ if(!dz[v])continue;
+      for(let j=0;j<DH;j++) U[v][j]-=lr*dz[v]*h[j]; }
+    for(let j=0;j<DH;j++){
+      for(let k=0;k<e.length;k++) Wm[j][k]-=lr*dzh[j]*e[k];
+      bb[j]-=lr*dzh[j]; }
+    ctx.forEach((wi,n)=>{ for(let r=0;r<D;r++) E[r][wi]-=lr*de[n*D+r]; });
+    return -Math.log(Math.max(y[tgt],1e-12));
+  }
+  function train(n){
+    let sd=777; const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};
+    for(let ep=0;ep<n;ep++){
+      const o=ex.slice();
+      for(let i=o.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[o[i],o[j]]=[o[j],o[i]];}
+      o.forEach(([c,t])=>step(c,t,0.2));
+    }
+    epochs+=n; trained=true;
+  }
+  function cos(a,b){const da=Math.hypot(...a),db=Math.hypot(...b);
+    return a.reduce((s,v,i)=>s+v*b[i],0)/(da*db+1e-12);}
+  function counts(c1){
+    const m={};
+    RAW.forEach(l=>{const t=Array(N).fill('<s>').concat(l.split(' '));
+      for(let i=N;i<t.length;i++){const k=t[i-2]+' '+t[i-1];(m[k]=m[k]||{});m[k][t[i]]=(m[k][t[i]]||0)+1;}});
+    return m[c1]||{};
+  }
+  function topk(y,k){return y.map((p,i)=>[words[i],p]).sort((a,b)=>b[1]-a[1]).slice(0,k);}
+
+  build();
+  const bw=$('#cdBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('check the corpus',()=>{
+    const cg=RAW.filter(l=>l.includes('cat gets')).length;
+    const dg=RAW.filter(l=>l.includes('dog gets')).length;
+    const sh=['the ___ is hungry','my ___ is hungry','i feed the ___ every morning',
+              'the ___ sleeps every morning','my ___ sleeps in the garden',
+              'i like my ___','the ___ runs in the garden','please watch the ___',
+              'the ___ is my friend'];
+    $('#cdOut').textContent=
+`THE CORPUS — verify the setup before you trust the result
+${'-'.repeat(60)}
+  sentences containing "cat gets" : ${cg}
+  sentences containing "dog gets" : ${dg}   <-- NONE
+
+  Contexts that cat and dog BOTH appear in:
+${sh.map(s=>'    '+s).join('\n')}
+
+  Two deliberate choices, and the experiment depends on both:
+
+  1. cat and dog share almost every context. That is what will
+     push their embeddings together -- N3's distributional
+     hypothesis, doing the work.
+
+  2. "gets" follows ONLY cat. So "dog gets" is a trigram the
+     model has genuinely never seen. Nothing is being leaked.
+
+  Now press "train" and ask both models the same question.`;
+  });
+  mk('train (320 epochs)',()=>{
+    const b=event.target; b.textContent='training...'; b.disabled=true;
+    setTimeout(()=>{ train(320); b.textContent='trained ✓'; draw(); report(); },30);
+  });
+  mk('ask both models',()=>{report();});
+  mk('reset',()=>{build();draw();$('#cdOut').textContent='Untrained. Press "check the corpus", then "train".';});
+
+  const {redraw:draw}=setupCanvas($('#cdCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const rd=cs.getPropertyValue('--red').trim()||'#ff6b81';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    ctx.textAlign='center';
+    ctx.font='bold 15px ui-monospace,monospace';ctx.fillStyle=mu;
+    ctx.fillText('"I forgot to make sure that the dog gets ____"',W/2,34);
+    // left: count model
+    ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle=rd;
+    ctx.fillText('COUNT-BASED TRIGRAM',W*0.26,72);
+    const row=counts('dog gets'), catrow=counts('cat gets');
+    ctx.font='12px ui-monospace,monospace';ctx.fillStyle=dim;
+    ctx.fillText('C(cat gets) = '+Object.values(catrow).reduce((a,b)=>a+b,0),W*0.26,100);
+    ctx.fillText('C(dog gets) = '+Object.values(row).reduce((a,b)=>a+b,0),W*0.26,120);
+    ctx.strokeStyle=rd;ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.roundRect(W*0.26-150,140,300,78,8);ctx.stroke();
+    ctx.fillStyle=rd;ctx.globalAlpha=.07;ctx.fill();ctx.globalAlpha=1;
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=rd;
+    ctx.fillText('no row in the table',W*0.26,166);
+    ctx.font='bold 17px ui-monospace,monospace';
+    ctx.fillText('P(fed | dog gets) = 0',W*0.26,196);
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=dim;
+    ctx.fillText('cat and dog are different table keys —',W*0.26,242);
+    ctx.fillText('evidence cannot cross between them',W*0.26,260);
+    // divider
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W*0.5,60);ctx.lineTo(W*0.5,290);ctx.stroke();
+    // right: neural
+    ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle=gr;
+    ctx.fillText('NEURAL LM',W*0.74,72);
+    if(!trained){
+      ctx.font='13px system-ui,sans-serif';ctx.fillStyle=dim;
+      ctx.fillText('press "train" — a real model,',W*0.74,160);
+      ctx.fillText('trained in your browser',W*0.74,180);
+    } else {
+      const {y}=fwd(['the','dog','gets'].map(w=>w2i[w]));
+      const tk=topk(y,4);
+      tk.forEach(([w,p],i)=>{
+        const yy=104+i*34;
+        const c=(w==='fed')?pk:gr;
+        ctx.fillStyle=c;ctx.globalAlpha=(w==='fed')?.95:.45;
+        ctx.beginPath();ctx.roundRect(W*0.60,yy-13,Math.max(3,p*230),24,4);ctx.fill();
+        ctx.globalAlpha=1;
+        ctx.textAlign='right';ctx.font='bold 12px ui-monospace,monospace';
+        ctx.fillStyle=c;ctx.fillText(w,W*0.60-10,yy+4);
+        ctx.textAlign='left';
+        ctx.fillText(p.toFixed(3),W*0.60+Math.max(3,p*230)+8,yy+4);
+        ctx.textAlign='center';
+      });
+      const pf=y[w2i['fed']];
+      ctx.font='bold 15px ui-monospace,monospace';ctx.fillStyle=pk;
+      ctx.fillText(`P(fed | dog gets) = ${pf.toFixed(3)}`,W*0.74,258);
+      const c=cos(look(E,w2i['cat']),look(E,w2i['dog']));
+      ctx.font='12px ui-monospace,monospace';ctx.fillStyle=mu;
+      ctx.fillText(`cos(cat, dog) = ${c>=0?'+':''}${c.toFixed(3)}   after ${epochs} epochs`,W*0.74,282);
+    }
+    ctx.font='bold 13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('neither model has ever seen the words "dog gets fed" together',W/2,322);
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=dim;
+    ctx.fillText('the window is three words wide for both — this is not about seeing more context',W/2,348);
+    ctx.textAlign='left';
+  });
+  function report(){
+    if(!trained){ $('#cdOut').textContent=
+      'Untrained. Press "check the corpus" to verify the setup, then "train".'; return; }
+    const yd=fwd(['the','dog','gets'].map(w=>w2i[w])).y;
+    const yc=fwd(['the','cat','gets'].map(w=>w2i[w])).y;
+    const pf=yd[w2i['fed']];
+    const rank=yd.map((p,i)=>[i,p]).sort((a,b)=>b[1]-a[1]).findIndex(r=>r[0]===w2i['fed'])+1;
+    const vc=look(E,w2i['cat']);
+    const all=words.filter(w=>w!=='cat')
+      .map(w=>[w,cos(vc,look(E,w2i[w]))]).sort((a,b)=>b[1]-a[1]);
+    const nb=all.slice(0,5);
+    const dogRank=all.findIndex(r=>r[0]==='dog')+1;
+    const cdog=cos(vc,look(E,w2i['dog']));
+    const far=all[all.length-1];
+    $('#cdOut').textContent=
+`AFTER ${epochs} EPOCHS
+${'-'.repeat(60)}
+  the cat gets ___  ->  ${topk(yc,3).map(([w,p])=>w+' '+p.toFixed(3)).join(', ')}
+  the dog gets ___  ->  ${topk(yd,3).map(([w,p])=>w+' '+p.toFixed(3)).join(', ')}
+
+  count model : P(fed | dog gets) = 0.000   (no row exists)
+  neural model: P(fed | dog gets) = ${pf.toFixed(4)}   (rank ${rank} of ${words.length})
+
+  WHY. Nearest neighbours of "cat" in the learned embedding space:
+${nb.map(([w,s])=>`    ${w.padEnd(12)} ${s>=0?'+':''}${s.toFixed(3)}${w==='dog'?'   <-- dog':''}`).join('\n')}
+
+  cos(cat, dog) = ${cdog>=0?'+':''}${cdog.toFixed(3)}   -- rank ${dogRank} of ${all.length}
+  furthest word : ${far[0]} ${far[1]>=0?'+':''}${far[1].toFixed(3)}
+
+  Nobody told the model that cats and dogs are alike. It put them
+  near each other because they KEEP THE SAME COMPANY -- both follow
+  "the" and "my", both are hungry, both sleep in the garden. That
+  is N3's distributional hypothesis, still doing the work.
+
+  READ THAT LIST HONESTLY. dog is not always cat's single nearest
+  neighbour, and it does not need to be. In a 22-sentence corpus
+  almost everything co-occurs with almost everything, so words like
+  "fed" and "sleeps" sit close to "cat" too. What matters is that
+  cat and dog ended up on the SAME SIDE of the space, well away
+  from the furthest word above -- that is enough for the swap to
+  leave the prediction intact. Retrain and the neighbour order
+  shuffles; the cat-dog proximity does not.
+
+  And because dog sits near where cat sits, substituting it barely
+  moves the input vector e, so h barely moves, so the output
+  distribution barely moves -- and "fed" survives in it.
+
+  BE HONEST ABOUT THE SIZE TOO. A cosine around +0.4 to +0.5 is a
+  long way from the near-1.0 that real embeddings reach, because
+  this corpus has 22 sentences rather than a billion words. The
+  DIRECTION is what matters, and here it is enough.
+
+  THE EXAMINABLE SENTENCE: neural LMs represent words in the prior
+  context by their EMBEDDINGS rather than by their word IDENTITY,
+  and that is what lets them generalise to unseen data.`;
+  }
+  $('#cdOut').textContent='Untrained. Press "check the corpus" to verify the setup, then "train".';
+});
+
+/* ===== Lab 5 : shots ===== */
+window.__demos.push(function(){
+  let n=0;
+  const EX=[['"The plot dragged."','negative'],
+            ['"It was fine, I guess."','neutral'],
+            ['"Best film all year!"','positive']];
+  const bw=$('#shBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('zero-shot',()=>{n=0;draw();report();});
+  mk('one-shot',()=>{n=1;draw();report();});
+  mk('few-shot',()=>{n=3;draw();report();});
+  mk('+ add an example',()=>{n=Math.min(3,n+1);draw();report();});
+  const {redraw:draw}=setupCanvas($('#shCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const cy2=cs.getPropertyValue('--cyan2').trim()||'#38f0d8';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    const rd=cs.getPropertyValue('--red').trim()||'#ff6b81';
+    const nm=['ZERO','ONE','TWO','FEW'][n];
+    ctx.textAlign='center';
+    ctx.font='bold 15px system-ui,sans-serif';ctx.fillStyle=cy2;
+    ctx.fillText(`${nm}-SHOT  —  the prompt that goes in`,W/2,32);
+    ctx.strokeStyle=cy2;ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.roundRect(W/2-290,50,580,186,8);ctx.stroke();
+    ctx.fillStyle=cy2;ctx.globalAlpha=.05;ctx.fill();ctx.globalAlpha=1;
+    ctx.textAlign='left';ctx.font='13px ui-monospace,monospace';
+    let y=80;
+    ctx.fillStyle=mu;ctx.fillText('Classify the sentiment of the review.',W/2-268,y); y+=30;
+    for(let i=0;i<n;i++){
+      ctx.fillStyle=cy2;
+      ctx.fillText(`${EX[i][0]}  →  ${EX[i][1]}`,W/2-268,y); y+=26;
+    }
+    if(n===0){ ctx.fillStyle=dim;
+      ctx.fillText('(no examples)',W/2-268,y); y+=26; }
+    y+=6;
+    ctx.fillStyle=pk;ctx.font='bold 13px ui-monospace,monospace';
+    ctx.fillText('"I absolutely loved it."  →  ?',W/2-268,y);
+    ctx.textAlign='center';
+    ctx.font='bold 14px ui-monospace,monospace';ctx.fillStyle=rd;
+    ctx.fillText('weights updated:  0',W/2,268);
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('that counter does not move however many examples you add',W/2,292);
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=dim;
+    ctx.fillText('the examples steer the next-token prediction, then are discarded',W/2,316);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const nm=['Zero','One','Two','Few'][n];
+    $('#shOut').textContent=
+`  ${nm}-shot inference.  Examples in the prompt: ${n}
+  Parameters changed: 0
+
+  All three settings are IN-CONTEXT LEARNING, and they differ only
+  in how many worked examples sit in the prompt before the real
+  question. More examples generally help smaller models most;
+  very large models often do well with none.
+
+  WHY THE NAME IS MISLEADING -- and examiners like this. No weights
+  are updated. Nothing is learned in the sense that training
+  learns. The model conditions on a longer prompt, and the examples
+  are discarded afterwards. Open a fresh session and it has no
+  memory of them at all.
+
+  CONTRAST WITH FINE-TUNING, where weights genuinely do change and
+  the result persists. Same word "learning", two different things:
+
+    in-context learning : prompt changes, model unchanged
+    fine-tuning         : model changes, permanently
+
+  Related vocabulary from the slides:
+    prompt            the text you give the model
+    completion        what it generates in response
+    context window    the space available for the prompt
+    prompt engineering  improving the PROMPT, not the MODEL`;
+  }
+  report();
+});
+
+/* ===== Lab 6 : transfer / fine-tune ===== */
+window.__demos.push(function(){
+  const getU=makeSlider($('#tfCtl'),{id:'tfU',label:'layers unfrozen',min:0,max:4,step:1,value:0},()=>{draw();report();});
+  const getN=makeSlider($('#tfCtl'),{id:'tfN',label:'target data (items)',min:500,max:100000,step:500,value:2000},()=>{draw();report();});
+  function verdict(){
+    const u=getU(),n=getN();
+    if(u===0) return ['TRANSFER LEARNING','#38f0d8',
+      'Borrowed layers frozen; only the new head trains. Safe with very little data — you cannot damage what you cannot change.'];
+    if(n<5000&&u>=2) return ['OVERFITTING','#ff6b81',
+      'Too little data for this many free parameters. The borrowed features get overwritten by noise and you lose what pre-training bought, without replacing it.'];
+    if(n>=20000&&u>=2) return ['FINE-TUNING','#62e88a',
+      'Enough data to re-shape the borrowed layers productively. This is the case the slides call "beneficial when the new dataset is large enough and similar".'];
+    return ['PARTIAL FINE-TUNING','#ffb454',
+      'Top layers adapt, early layers keep their general features. A reasonable middle course when data is moderate.'];
+  }
+  const {redraw:draw}=setupCanvas($('#tfCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const cy2=cs.getPropertyValue('--cyan2').trim()||'#38f0d8';
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const u=getU();
+    const [nm,col,,]=verdict();
+    ctx.textAlign='center';
+    ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('a pre-trained network, with a new head bolted on',W/2,32);
+    const LB=['layer 1  (edges, textures)','layer 2  (shapes)','layer 3  (parts)','layer 4  (objects)'];
+    for(let i=0;i<4;i++){
+      const y=56+i*46, frozen=(i<4-u);
+      const c=frozen?cy2:gr;
+      ctx.strokeStyle=c;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.roundRect(W/2-200,y,400,38,6);ctx.stroke();
+      ctx.fillStyle=c;ctx.globalAlpha=frozen?.06:.17;ctx.fill();ctx.globalAlpha=1;
+      ctx.textAlign='left';ctx.font='12px ui-monospace,monospace';ctx.fillStyle=c;
+      ctx.fillText(LB[3-i],W/2-186,y+24);
+      ctx.textAlign='right';ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText(frozen?'FROZEN':'updated',W/2+186,y+24);
+      if(frozen){
+        ctx.strokeStyle=cy2;ctx.lineWidth=1;ctx.globalAlpha=.45;
+        ctx.beginPath();ctx.moveTo(W/2-196,y+32);ctx.lineTo(W/2+196,y+6);ctx.stroke();
+        ctx.globalAlpha=1;
+      }
+      ctx.textAlign='center';
+    }
+    const y2=56+4*46+6;
+    ctx.strokeStyle=pk;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(W/2-200,y2,400,38,6);ctx.stroke();
+    ctx.fillStyle=pk;ctx.globalAlpha=.17;ctx.fill();ctx.globalAlpha=1;
+    ctx.textAlign='left';ctx.font='12px ui-monospace,monospace';ctx.fillStyle=pk;
+    ctx.fillText('NEW head  (your task)',W/2-186,y2+24);
+    ctx.textAlign='right';ctx.font='bold 11px system-ui,sans-serif';
+    ctx.fillText('always trained',W/2+186,y2+24);
+    ctx.textAlign='center';
+    ctx.font='bold 17px system-ui,sans-serif';ctx.fillStyle=col;
+    ctx.fillText(nm,W/2,y2+72);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const u=getU(),n=getN(),[nm,,why]=verdict();
+    $('#tfOut').textContent=
+`  layers unfrozen : ${u} of 4        target data : ${n.toLocaleString()} items
+
+  >>> ${nm}
+
+  ${why}
+
+  THE DEFINITIONS, exactly as the slides give them:
+
+    Transfer learning involves FREEZING the pre-trained model's
+    weights and only training the new layers.
+
+    Fine-tuning takes it a step further by ALLOWING the pre-trained
+    layers to be updated. It is beneficial when the new dataset is
+    LARGE ENOUGH and SIMILAR to the original.
+
+  Both conditions matter. Large but dissimilar and you are training
+  from scratch with extra steps; similar but small and you overwrite
+  good features with noise. ${n<5000?'You are in the small-data case now -- notice what\n  happens to the verdict as you unfreeze more.':''}
+
+  WHY ANY OF THIS: deep learning methods are data-hungry -- the
+  figure in the slides is MORE THAN 50,000 items to train from
+  scratch -- and labelled data in the target domain may be limited.
+
+  Knowledge gained recognising CARS transfers to recognising
+  TRUCKS, because the early layers learned edges and textures and
+  trucks have those too.
+
+  TRANSDUCTIVE or INDUCTIVE? One question decides it: do you have
+  labelled data in the target domain?
+    no  -> transductive  (domain adaptation; most NLP research)
+    yes -> inductive     (multi-task learning; pre-training)`;
+  }
+  report();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

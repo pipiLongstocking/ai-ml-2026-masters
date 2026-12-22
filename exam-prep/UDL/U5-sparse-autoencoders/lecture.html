@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U5 — Sparse Autoencoders · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>UDL &middot; Unit U5<small>Sparse Autoencoders</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">1 · A wide code, mostly off</a>
+  <a href="#s2">2 · What ρ̂ actually is</a>
+  <a href="#s3">3 · The KL penalty</a>
+  <a href="#s4">4 · Its two-sided gradient</a>
+  <a href="#s5">5 · The walkthrough, live</a>
+  <a href="#s6">6 · How long to converge?</a>
+  <a href="#s7">7 · KL against a squared penalty</a>
+  <a href="#s8">8 · KL against L1</a>
+  <a href="#s9">9 · What it does NOT do</a>
+  <a href="#s10">10 · Top-k, for contrast</a>
+</nav>
+</aside>
+
+<main>
+
+<section id="s1" class="reveal">
+<h2>1 &middot; A wide code, mostly off</h2>
+<p>Unit 4 ended on a measurement worth repeating: give an autoencoder a hidden
+layer as wide as its input and it reconstructs <strong>pure noise</strong>
+perfectly, because it has learned the identity.</p>
+<p>The obvious cure is a bottleneck. But a bottleneck is blunt &mdash; it fixes
+the number of usable units at the same value for every input, and that number
+must suit the hardest input you will ever see.</p>
+<div class="box keytake"><b>The sparse alternative</b>
+<p>Keep the code <em>wide</em> &mdash; wider than the input, even &mdash; but
+require that on any given input <strong>most of it is switched off</strong>. A
+wide code behaving like a narrow one, but a <em>different</em> narrow one each
+time.</p></div>
+<div class="demo" id="d-wi"></div>
+</section>
+
+<section id="s2" class="reveal">
+<h2>2 &middot; What ρ̂ actually is</h2>
+<p>One symbol carries this entire topic, and it is the one students most often
+misread:</p>
+<div class="eq">$$\hat{\rho}_j = \frac{1}{m}\sum_{i=1}^{m} h_j(x_i)$$</div>
+<p>The average activation of hidden unit \(j\), over a <strong>batch</strong> of
+\(m\) examples. One number per <em>unit</em>, averaged across <em>samples</em>.</p>
+<div class="demo" id="d-ba"></div>
+<div class="box watchout"><b>Why it must be a batch</b>
+<p>Sparsity is a claim about a unit's behaviour <em>across inputs</em>: active
+for a few, quiet for the rest. With \(m=1\) the &ldquo;average&rdquo; is just
+that one activation, so the penalty would drive every unit toward \(\rho\) on
+every input &mdash; a <strong>constant</strong> code, which is the opposite of a
+sparse one.</p></div>
+</section>
+
+<section id="s3" class="reveal">
+<h2>3 &middot; The KL penalty</h2>
+<p>We need something that is zero when \(\hat{\rho} = \rho\) and grows as it
+departs. The slides use the Kullback&ndash;Leibler divergence between two
+Bernoulli distributions:</p>
+<div class="eq">$$\mathrm{KL}(\rho\,\|\,\hat{\rho}) =
+\rho\ln\frac{\rho}{\hat{\rho}} + (1-\rho)\ln\frac{1-\rho}{1-\hat{\rho}}$$</div>
+<div class="box everyday"><b>Two coins</b>
+<p>Your unit is a coin that comes up &ldquo;active&rdquo; with probability
+\(\hat{\rho}\). You wanted a coin with probability \(\rho\). KL measures how
+easily you could tell the two coins apart. Zero when they are the same coin;
+unbounded when telling them apart is trivial.</p></div>
+<div class="demo" id="d-kl"></div>
+</section>
+
+<section id="s4" class="reveal">
+<h2>4 &middot; Its two-sided gradient</h2>
+<div class="eq">$$\frac{d\mathrm{KL}}{d\hat{\rho}} = -\frac{\rho}{\hat{\rho}}
++ \frac{1-\rho}{1-\hat{\rho}}$$</div>
+<p>Read the two terms as two separate jobs, because that is exactly what they
+are.</p>
+<div class="demo" id="d-gr"></div>
+<div class="box keytake"><b>The property that matters</b>
+<p>The KL penalty is <strong>two-sided</strong>. It does not merely push
+activations toward zero &mdash; it pushes them toward \(\rho\) <em>from either
+direction</em>. Almost everything that distinguishes it from \(L_1\) follows
+from this one fact.</p></div>
+</section>
+
+<section id="s5" class="reveal">
+<h2>5 &middot; The walkthrough, live</h2>
+<p>Two inputs, one hidden unit, three samples, sigmoid activation, zero biases.
+\(X = [[1,0],[0,1],[1,1]]\), \(W = (0.2, -0.1)\), \(\rho = 0.2\),
+\(\beta = 0.5\), \(\eta = 0.1\). Every number your slides give, computed here.</p>
+<div class="demo" id="d-wk"></div>
+<div class="box watchout"><b>The detail worth noticing</b>
+<p>Samples 2 and 3 receive <em>identical</em> deltas, though their activations
+differ. Their activations sum to exactly 1 &mdash; mirror images about 0.5,
+since \(z=-0.1\) and \(z=+0.1\) &mdash; and \(h(1-h)\) is symmetric about 0.5.
+Everything else in \(\delta_i\) is a batch-level constant.</p></div>
+</section>
+
+<section id="s6" class="reveal">
+<h2>6 &middot; How long to converge?</h2>
+<p>One step moved \(\hat{\rho}\) by \(0.0035\). The slides stop there, which
+leaves a fair question open: is that progress or is something wrong?</p>
+<div class="demo" id="d-cv"></div>
+</section>
+
+<section id="s7" class="reveal">
+<h2>7 &middot; KL against a squared penalty</h2>
+<p>Why not simply \((\hat{\rho}-\rho)^2\)? Both are zero at the target. They
+differ where it matters &mdash; at the extremes.</p>
+<div class="demo" id="d-sq"></div>
+<div class="box intuition"><b>Shape, as well as scale</b>
+<p>There is a second reason beyond the gradient magnitudes. A sigmoid activation
+is a <em>probability-like quantity in \((0,1)\)</em>, and KL is the natural
+divergence between two Bernoulli distributions. Measuring the distance between
+&ldquo;fires 52% of the time&rdquo; and &ldquo;should fire 20% of the time&rdquo;
+with a squared difference ignores the geometry of that interval entirely.</p></div>
+</section>
+
+<section id="s8" class="reveal">
+<h2>8 &middot; KL against L1</h2>
+<p>\(L_1\) penalises \(\sum_j |h_j|\) &mdash; the activations directly, per
+sample &mdash; and has no notion of a target level. Same network, same
+\(\beta\), both penalties, measured:</p>
+<div class="demo" id="d-l1"></div>
+</section>
+
+<section id="s9" class="reveal">
+<h2>9 &middot; What it does NOT do</h2>
+<p>Here is a measurement the slides do not make, and it changes how you should
+think about this method. Take the Unit 4 trap &mdash; an overcomplete code on
+pure noise, nothing whatsoever to learn &mdash; and apply the KL penalty as hard
+as you like.</p>
+<div class="demo" id="d-nc"></div>
+<div class="box watchout"><b>Read the second and third columns together</b>
+<p>The mean activation falls to the target exactly as promised. The per-unit
+<em>variation</em> does not move, and the reconstruction of structureless noise
+stays essentially perfect.</p>
+<p>A sigmoid unit sitting at \(0.2\) and swinging between \(0.1\) and \(0.3\)
+carries just as much information as one sitting at \(0.5\) and swinging between
+\(0.4\) and \(0.6\). <strong>The KL penalty constrains where each sigmoid sits.
+It does not close any channel.</strong></p></div>
+</section>
+
+<section id="s10" class="reveal">
+<h2>10 &middot; Top-k, for contrast</h2>
+<p>A \(k\)-sparse autoencoder keeps only the \(k\) largest activations and zeros
+the rest, letting gradients flow through the survivors only. Not a penalty in
+the loss &mdash; a constraint in the architecture.</p>
+<div class="demo" id="d-tk"></div>
+<div class="box keytake"><b>Discouraging against forbidding</b>
+<p>The KL penalty is a soft preference expressed in the loss; top-\(k\) is a
+hard constraint expressed in the architecture. Only the second changes what the
+network <em>can</em> represent &mdash; which is why only the second raises the
+error on data that has no structure to find.</p></div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {t:"Unit 4 ended with an uncomfortable measurement.",
+  d:"A wide autoencoder reconstructs pure noise perfectly, because it learned the identity. The obvious cure is a bottleneck. Sparsity is the less obvious one."},
+ {t:"Keep the code wide. Require most of it to be off.",
+  d:"A wide code behaving like a narrow one — but a DIFFERENT narrow one for each input. That is more expressive than a fixed bottleneck, and it is the whole idea."},
+ {t:"One symbol carries the whole topic, and it is easy to misread.",
+  d:"ρ̂ⱼ is the average activation of unit j across a BATCH. One number per unit, averaged over samples. Not per sample. Get the axis wrong and nothing works."},
+ {t:"The penalty is a distance between two coins.",
+  d:"Your unit fires with probability ρ̂. You wanted ρ. KL measures how distinguishable those two coins are — zero when identical, unbounded when easy to tell apart."},
+ {t:"Read the gradient as two separate jobs.",
+  d:"−ρ/ρ̂ blows up when a unit is too quiet and pushes it UP. (1−ρ)/(1−ρ̂) blows up when it is too loud and pushes it DOWN. Two-sided. Remember that."},
+ {t:"Now work the slides' update, live.",
+  d:"Two inputs, one hidden unit, three samples. Every number the slides give, computed in front of you, with each step exposed."},
+ {t:"One step moved ρ̂ by 0.0035. Is that broken?",
+  d:"No — and seeing why tells you what the sparsity term is for. Run it a thousand times and watch where it lands."},
+ {t:"Why KL and not something simpler?",
+  d:"Compare it against a squared penalty at the extremes, where the difference is a factor of five hundred, and against L1, where the difference is thirteen dead units."},
+ {t:"And now the thing the slides do not say.",
+  d:"Apply the KL penalty as hard as you like to an overcomplete autoencoder on pure noise. Watch the mean activation fall to target. Then watch the reconstruction stay perfect."},
+ {t:"A constraint that actually bites.",
+  d:"Top-k keeps only the k largest activations and zeros the rest. The difference between discouraging activation and forbidding it, measured."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+const PAL_IN='#2C5AA0', PAL_ON='#C8881E', PAL_OFF='#D9DEE8', PAL_OUT='#2E7D52';
+/* ===== shared engine ===== */
+const cv=(n,fb)=>{const h=$('#'+n);if(!h)return null;
+  const c=document.createElement('canvas');c.width=fb&&fb[0]||620;
+  c.height=fb&&fb[1]||260;c.style.cssText='width:100%;max-width:620px;height:auto';
+  h.appendChild(c);return c;};
+const mkbtn=(host,label,fn)=>{const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;};
+const rng=s=>()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return (s>>>0)/4294967296;};
+const gauss=r=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307*v);};
+const pad=(s,n)=>String(s).padStart(n);
+const padR=(s,n)=>String(s).padEnd(n);
+const mm=(A,B)=>{const n=A.length,m=B[0].length,k=B.length,C=[];
+  for(let i=0;i<n;i++){C.push(new Array(m).fill(0));
+    for(let p=0;p<k;p++){const a=A[i][p];if(!a)continue;
+      for(let j=0;j<m;j++)C[i][j]+=a*B[p][j];}}return C;};
+const tr=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const axes=(g,x0,base,w,h,c)=>{g.strokeStyle=c;g.lineWidth=1;g.beginPath();
+  g.moveTo(x0,base-h);g.lineTo(x0,base);g.lineTo(x0+w,base);g.stroke();};
+const sg=z=>1/(1+Math.exp(-z));
+const RHO=0.2;
+const klOf=(rho,r)=>{r=Math.min(1-1e-12,Math.max(1e-12,r));
+  return rho*Math.log(rho/r)+(1-rho)*Math.log((1-rho)/(1-r));};
+const dklOf=(rho,r)=>{r=Math.min(1-1e-12,Math.max(1e-12,r));
+  return -rho/r+(1-rho)/(1-r);};
+
+/* ===== 1. a wide code, mostly off ===== */
+window.__demos.push(function(){
+ const host=$('#d-wi'); if(!host)return;
+ const getK=makeSlider(host,{id:'wiK',label:'code width',
+   min:4,max:20,step:2,value:14},()=>upd());
+ const getR=makeSlider(host,{id:'wiR',label:'target sparsity ρ',
+   min:0.05,max:0.8,step:0.05,value:0.2},()=>upd());
+ const c=cv('d-wi',[620,250]); const out=document.createElement('pre');
+ out.className='readout'; host.appendChild(out);
+ const D=6;
+ let which=0;
+ const bar=document.createElement('div'); bar.className='btnrow';
+ mkbtn(bar,'another input',()=>{which++;upd();});
+ host.insertBefore(bar,out);
+ const api=setupCanvas(c,(g,w,h)=>{
+  const k=getK(), rho=getR();
+  g.clearRect(0,0,w,h);
+  const nOn=Math.max(1,Math.round(k*rho));
+  const r=rng(which*977+k*31+Math.round(rho*100));
+  const on=new Set(); while(on.size<nOn) on.add(Math.floor(r()*k));
+  const colY=(n)=>{const ys=[];const top=38,bot=h-56;
+    for(let i=0;i<n;i++)ys.push(n===1?(top+bot)/2:top+(bot-top)*i/(n-1));return ys;};
+  const A=colY(D), B=colY(k), C=colY(D);
+  g.strokeStyle='rgba(90,100,120,.16)';g.lineWidth=.5;
+  A.forEach(a=>B.forEach(b=>{g.beginPath();g.moveTo(96,a);g.lineTo(304,b);g.stroke();}));
+  B.forEach(b=>C.forEach(cc=>{g.beginPath();g.moveTo(316,b);g.lineTo(524,cc);g.stroke();}));
+  const dot=(x,y,col,rr)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,rr,0,6.283);g.fill();};
+  A.forEach(y=>dot(90,y,PAL_IN,6));
+  B.forEach((y,i)=>dot(310,y,on.has(i)?PAL_ON:PAL_OFF,Math.max(3,Math.min(6,70/k))));
+  C.forEach(y=>dot(530,y,PAL_OUT,6));
+  g.font='13px ui-sans-serif';g.textAlign='center';
+  g.fillStyle=PAL_IN;g.fillText('x  ('+D+')',90,h-26);
+  g.fillStyle=PAL_ON;g.fillText(nOn+' of '+k+' ON',310,24);
+  g.fillStyle=PAL_OUT;g.fillText('x̂  ('+D+')',530,h-26);
+  g.fillStyle='#5B6470';g.font='12px ui-sans-serif';
+  g.fillText('a different input lights a different subset',310,h-26);
+ });
+ function upd(){
+  const k=getK(), rho=getR();
+  const nOn=Math.max(1,Math.round(k*rho));
+  api.redraw();
+  out.textContent=
+   "  input dimension          "+pad(D,4)+"\n"+
+   "  code width               "+pad(k,4)+(k>D?"   <-- OVERCOMPLETE":"")+"\n"+
+   "  target sparsity ρ        "+pad(rho.toFixed(2),5)+"\n"+
+   "  typically active         "+pad(nOn,4)+" of "+k+"\n"+
+   "  effective width per input"+pad(nOn,4)+"\n\n"+
+   (k>D && nOn<D
+    ? "A WIDE CODE BEHAVING LIKE A NARROW ONE.\n\n"+k+" units available, about "+nOn+
+      " used for any one input -- which is\nfewer than the "+D+" inputs. And the "+nOn+
+      " are not the SAME "+nOn+
+      "\nevery time, so the code can still describe many inputs.\n\n"+
+      "That flexibility is exactly what a fixed bottleneck of\nwidth "+nOn+" cannot give you."
+    : (nOn>=D
+      ? "ρ IS TOO HIGH. About "+nOn+" units fire at once, which is no\nfewer than the "+D+
+        " inputs -- so there is no restriction\nhere at all. Lower ρ."
+      : "The code is NARROWER than the input, so the bottleneck is\ndoing the work and sparsity has little left to add.\nWiden it: sparsity is designed for OVERCOMPLETE codes."));
+ }
+ upd();
+});
+
+/* ===== 2. rho-hat is a batch statistic ===== */
+window.__demos.push(function(){
+ const host=$('#d-ba'); if(!host)return;
+ const out=document.createElement('pre'); out.className='readout';
+ const bar=document.createElement('div'); bar.className='btnrow';
+ host.appendChild(bar); host.appendChild(out);
+ const H=[[0.8,0.1,0.1],[0.1,0.9,0.1],[0.1,0.1,0.7],[0.7,0.1,0.2]];
+ const col=j=>H.map(r=>r[j]);
+ const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+ const grid=(markCol,markRow)=>{
+  let s="            h₁      h₂      h₃\n";
+  H.forEach((r,i)=>{
+   s+="    x"+(i+1)+"    ";
+   r.forEach((v,j)=>{
+    const hit=(markCol===j)||(markRow===i);
+    s+=(hit?"["+v.toFixed(1)+"]":" "+v.toFixed(1)+" ")+"   ";});
+   s+=(markRow===i?"   <-- this row":"")+"\n";});
+  return s;};
+ let view=0;
+ const views=[
+  ()=> "  Four samples, three hidden units.\n\n"+grid(0,-1)+
+       "\n  ρ̂₁ = ("+col(0).map(v=>v.toFixed(1)).join(" + ")+") / 4 = "+
+       mean(col(0)).toFixed(4)+"\n\n"+
+       "  DOWN A COLUMN. One number per UNIT, averaged over\n"+
+       "  SAMPLES. That is what ρ̂ⱼ means.",
+  ()=> "  All three, the same way:\n\n"+grid(-1,-1)+
+       "\n    ρ̂₁ = "+mean(col(0)).toFixed(4)+
+       "    ρ̂₂ = "+mean(col(1)).toFixed(4)+
+       "    ρ̂₃ = "+mean(col(2)).toFixed(4)+"\n\n"+
+       "  Unit 2 is quietest; the penalty will push it UP toward\n"+
+       "  ρ = 0.2 just as it pushes unit 1 DOWN.",
+  ()=> "  THE WRONG AXIS, so you recognise it:\n\n"+grid(-1,0)+
+       "\n  across a ROW:  ("+H[0].map(v=>v.toFixed(1)).join(" + ")+") / 3 = "+
+       mean(H[0]).toFixed(4)+"\n\n"+
+       "  That is 'how active was the code on sample 1' -- a\n"+
+       "  per-sample quantity. It is NOT ρ̂. Penalising it would\n"+
+       "  constrain every input to use the same total activation,\n"+
+       "  which says nothing about any individual unit.",
+  ()=> "  AND WHY A BATCH OF ONE FAILS:\n\n"+
+       "    with m = 1, ρ̂ⱼ IS hⱼ(x₁).\n\n"+
+       "  So the penalty would drive EVERY unit to ρ on EVERY\n"+
+       "  input. Every unit sitting at 0.2 all the time is a\n"+
+       "  CONSTANT code -- it carries no information at all.\n\n"+
+       "  Sparsity is a claim about a unit's behaviour ACROSS\n"+
+       "  inputs, so it needs several inputs to be a claim at all."];
+ ['down a column','all three','the wrong axis','why m>1'].forEach((L,i)=>
+   mkbtn(bar,L,()=>{view=i;out.textContent=views[i]();}));
+ out.textContent=views[0]();
+});
+
+/* ===== 3. the KL penalty ===== */
+window.__demos.push(function(){
+ const host=$('#d-kl'); if(!host)return;
+ const getR=makeSlider(host,{id:'klR',label:'target ρ',
+   min:0.05,max:0.5,step:0.05,value:0.2},()=>upd());
+ const getH=makeSlider(host,{id:'klH',label:'measured ρ̂',
+   min:0.01,max:0.99,step:0.01,value:0.52},()=>upd());
+ const c=cv('d-kl',[620,250]); const out=document.createElement('pre');
+ out.className='readout'; host.appendChild(out);
+ const api=setupCanvas(c,(g,w,h)=>{
+  const rho=getR(), rh=getH();
+  g.clearRect(0,0,w,h);
+  const X0=60, Y0=h-44, W=w-110, H0=h-80;
+  axes(g,X0,Y0,W,H0,'#D9DEE8');
+  const sx=r=>X0+r*W, sy=v=>Y0-Math.min(v,3.2)/3.2*H0;
+  g.strokeStyle='#5B6470';g.lineWidth=1.4;g.setLineDash([4,3]);
+  g.beginPath();
+  for(let i=0;i<=300;i++){const r=0.004+i/300*0.992;
+    const X=sx(r),Y=sy((r-rho)*(r-rho));i?g.lineTo(X,Y):g.moveTo(X,Y);}
+  g.stroke(); g.setLineDash([]);
+  g.strokeStyle='#2C5AA0';g.lineWidth=2.2;g.beginPath();
+  for(let i=0;i<=300;i++){const r=0.004+i/300*0.992;
+    const X=sx(r),Y=sy(klOf(rho,r));i?g.lineTo(X,Y):g.moveTo(X,Y);}
+  g.stroke();
+  g.strokeStyle='#B23A48';g.lineWidth=1.2;g.setLineDash([3,3]);
+  g.beginPath();g.moveTo(sx(rho),Y0-H0);g.lineTo(sx(rho),Y0);g.stroke();
+  g.setLineDash([]);
+  const k=klOf(rho,rh);
+  g.fillStyle='#C8881E';g.beginPath();g.arc(sx(rh),sy(k),5.5,0,6.283);g.fill();
+  g.strokeStyle='#C8881E';g.lineWidth=1;g.beginPath();
+  g.moveTo(sx(rh),sy(k));g.lineTo(sx(rh),Y0);g.stroke();
+  g.font='12px ui-sans-serif';g.textAlign='left';
+  g.fillStyle='#B23A48';g.fillText('ρ = '+rho.toFixed(2),sx(rho)+5,Y0-H0+16);
+  g.fillStyle='#2C5AA0';g.fillText('KL',w-46,sy(klOf(rho,0.96)));
+  g.fillStyle='#5B6470';g.fillText('squared',w-74,sy((0.96-rho)*(0.96-rho))+14);
+  g.textAlign='center';
+  g.fillText('ρ̂   (measured average activation)',X0+W/2,h-14);
+ });
+ function upd(){
+  const rho=getR(), rh=getH();
+  api.redraw();
+  const k=klOf(rho,rh), sq=(rh-rho)*(rh-rho);
+  out.textContent=
+   "  target ρ              "+pad(rho.toFixed(2),6)+"\n"+
+   "  measured ρ̂           "+pad(rh.toFixed(2),6)+"\n\n"+
+   "  KL(ρ || ρ̂)          "+pad(k.toFixed(6),10)+"\n"+
+   "  (ρ̂ − ρ)²             "+pad(sq.toFixed(6),10)+"\n"+
+   "  ratio               "+pad((sq>1e-12?(k/sq).toFixed(2)+"x":"--"),10)+"\n\n"+
+   (Math.abs(rh-rho)<0.011
+    ? "AT THE TARGET, KL IS ZERO -- exactly, not approximately.\nThat is the whole point of choosing a divergence rather\nthan an arbitrary penalty."
+    : (rh>0.9||rh<0.03
+      ? "AT THE EXTREMES KL IS "+(k/Math.max(sq,1e-9)).toFixed(1)+
+        "x THE SQUARED PENALTY.\n\nA unit pinned near 0 or 1 carries almost no information,\nand KL says so loudly. The squared penalty is bounded by\n(1−ρ)² = "+
+        ((1-rho)*(1-rho)).toFixed(3)+" no matter how bad things get."
+      : "Away from the target both penalties rise, and near it both\nare small. Drag ρ̂ toward 0 or 1 to see where they part\ncompany."));
+ }
+ upd();
+});
+
+/* ===== 4. the two-sided gradient ===== */
+window.__demos.push(function(){
+ const host=$('#d-gr'); if(!host)return;
+ const getH=makeSlider(host,{id:'grH',label:'measured ρ̂',
+   min:0.02,max:0.98,step:0.02,value:0.52},()=>upd());
+ const c=cv('d-gr',[620,250]); const out=document.createElement('pre');
+ out.className='readout'; host.appendChild(out);
+ const api=setupCanvas(c,(g,w,h)=>{
+  const rh=getH();
+  g.clearRect(0,0,w,h);
+  const X0=66, MID=h/2-8, W=w-110, HH=h/2-34;
+  g.strokeStyle='#D9DEE8';g.lineWidth=1;
+  g.beginPath();g.moveTo(X0,MID-HH);g.lineTo(X0,MID+HH);g.stroke();
+  g.beginPath();g.moveTo(X0,MID);g.lineTo(X0+W,MID);g.stroke();
+  const sx=r=>X0+r*W, sy=v=>MID-Math.max(-14,Math.min(14,v))/14*HH;
+  g.strokeStyle='#2C5AA0';g.lineWidth=2.2;g.beginPath();
+  for(let i=0;i<=400;i++){const r=0.006+i/400*0.988;
+    const X=sx(r),Y=sy(dklOf(RHO,r));i?g.lineTo(X,Y):g.moveTo(X,Y);}
+  g.stroke();
+  g.strokeStyle='#B23A48';g.lineWidth=1.2;g.setLineDash([3,3]);
+  g.beginPath();g.moveTo(sx(RHO),MID-HH);g.lineTo(sx(RHO),MID+HH);g.stroke();
+  g.setLineDash([]);
+  const d=dklOf(RHO,rh);
+  g.fillStyle='#C8881E';g.beginPath();g.arc(sx(rh),sy(d),5.5,0,6.283);g.fill();
+  // the arrow showing which way the activation is pushed
+  const ax=sx(rh), dir=d>0?-1:1;
+  g.strokeStyle=d>0?'#C8881E':'#2E7D52';g.lineWidth=2.4;
+  g.beginPath();g.moveTo(ax,MID+HH-26);g.lineTo(ax+dir*52,MID+HH-26);g.stroke();
+  g.beginPath();g.moveTo(ax+dir*52,MID+HH-26);g.lineTo(ax+dir*40,MID+HH-32);
+  g.lineTo(ax+dir*40,MID+HH-20);g.closePath();
+  g.fillStyle=d>0?'#C8881E':'#2E7D52';g.fill();
+  g.font='12px ui-sans-serif';g.textAlign='center';
+  g.fillText(d>0?'push DOWN':'push UP',ax+dir*26,MID+HH-34);
+  g.textAlign='left';
+  g.fillStyle='#B23A48';g.fillText('ρ = 0.2',sx(RHO)+5,MID-HH+14);
+  g.fillStyle='#2E7D52';g.fillText('−ρ/ρ̂ dominates',X0+6,MID+HH-6);
+  g.textAlign='right';
+  g.fillStyle='#C8881E';g.fillText('(1−ρ)/(1−ρ̂) dominates',X0+W-4,MID-HH+14);
+ });
+ function upd(){
+  const rh=getH(); api.redraw();
+  const t1=-RHO/rh, t2=(1-RHO)/(1-rh), d=t1+t2;
+  out.textContent=
+   "  ρ̂ = "+rh.toFixed(2)+"\n\n"+
+   "    −ρ/ρ̂            "+pad(t1.toFixed(4),12)+"   (wants it HIGHER)\n"+
+   "    (1−ρ)/(1−ρ̂)    "+pad(t2.toFixed(4),12)+"   (wants it LOWER)\n"+
+   "    ------------------------------\n"+
+   "    dKL/dρ̂        "+pad(d.toFixed(4),12)+"\n\n"+
+   (Math.abs(d)<0.05
+    ? "THE TWO TERMS CANCEL. That happens exactly at ρ̂ = ρ, which\nis why the minimum sits there and not somewhere else.\n\nNo push in either direction: the unit is where it should be."
+    : (d>0
+      ? "POSITIVE, so gradient descent LOWERS the activation.\n\nThe unit is firing too often. Notice that the first term\nis still pulling upward ("+t1.toFixed(4)+") -- it has simply been\noutvoted."
+      : "NEGATIVE, so gradient descent RAISES the activation.\n\nThis is the half people forget. A sparsity penalty that\nonly pushed down would let a unit die at zero. KL will\nnot allow that, and section 8 measures the consequence."));
+ }
+ upd();
+});
+
+/* ===== 5. the walkthrough, live ===== */
+window.__demos.push(function(){
+ const host=$('#d-wk'); if(!host)return;
+ const getB=makeSlider(host,{id:'wkB',label:'β',
+   min:0.1,max:2.0,step:0.1,value:0.5},()=>upd());
+ const getE=makeSlider(host,{id:'wkE',label:'η',
+   min:0.05,max:1.0,step:0.05,value:0.1},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const X=[[1,0],[0,1],[1,1]];
+ function step(W,beta,eta){
+  const z=X.map(r=>r[0]*W[0]+r[1]*W[1]);
+  const h=z.map(sg);
+  const rh=(h[0]+h[1]+h[2])/3;
+  const kl=klOf(RHO,rh), dk=dklOf(RHO,rh);
+  const mult=(beta/3)*dk;
+  const dd=h.map(v=>mult*v*(1-v));
+  const g=[dd[0]+dd[2], dd[1]+dd[2]];
+  return {z,h,rh,kl,dk,mult,dd,g,W2:[W[0]-eta*g[0],W[1]-eta*g[1]]};
+ }
+ function upd(){
+  const beta=getB(), eta=getE();
+  const W=[0.2,-0.1];
+  const s=step(W,beta,eta);
+  const s2=step(s.W2,beta,eta);
+  const def = Math.abs(beta-0.5)<1e-9 && Math.abs(eta-0.1)<1e-9;
+  out.textContent=
+   "  X = [[1,0],[0,1],[1,1]]   W = (0.2, −0.1)   ρ = 0.2\n\n"+
+   "  1  FORWARD\n"+
+   "       sample   z        h\n"+
+   s.h.map((v,i)=>"         "+(i+1)+"    "+pad(s.z[i].toFixed(4),8)+
+     "  "+v.toFixed(6)).join("\n")+"\n\n"+
+   "  2  BATCH AVERAGE\n"+
+   "       ρ̂ = "+s.rh.toFixed(6)+"      (target "+RHO+")\n\n"+
+   "  3  THE PENALTY\n"+
+   "       KL        "+pad(s.kl.toFixed(6),10)+"\n"+
+   "       dKL/dρ̂   "+pad(s.dk.toFixed(6),10)+"   positive: push down\n\n"+
+   "  4  PER-SAMPLE DELTAS      multiplier (β/m)·dKL/dρ̂ = "+
+     s.mult.toFixed(6)+"\n"+
+   "       sample   h(1−h)     δ\n"+
+   s.h.map((v,i)=>"         "+(i+1)+"    "+pad((v*(1-v)).toFixed(6),10)+
+     "  "+s.dd[i].toFixed(6)).join("\n")+"\n\n"+
+   "  5  WEIGHT GRADIENTS\n"+
+   "       ∂J/∂w₁ = δ₁+δ₃ = "+s.g[0].toFixed(6)+"\n"+
+   "       ∂J/∂w₂ = δ₂+δ₃ = "+s.g[1].toFixed(6)+"\n\n"+
+   "  6  UPDATE  (η = "+eta.toFixed(2)+")\n"+
+   "       w₁:  0.2 → "+s.W2[0].toFixed(6)+"\n"+
+   "       w₂: −0.1 → "+s.W2[1].toFixed(6)+"\n\n"+
+   "  7  DID IT WORK?\n"+
+   "       ρ̂: "+s.rh.toFixed(6)+" → "+s2.rh.toFixed(6)+
+     "   (fell by "+(s.rh-s2.rh).toFixed(6)+")\n"+
+   "       KL: "+s.kl.toFixed(6)+" → "+s2.kl.toFixed(6)+"\n\n"+
+   (def
+    ? "THESE ARE EXACTLY THE SLIDES' NUMBERS. ρ̂ = 0.516611, KL =\n0.213238, dKL/dρ̂ = 1.267845, multiplier 0.211307, δ =\n(0.052302, 0.052695, 0.052695), ∇W = (0.104997, 0.105390),\nW → (0.189500, −0.110539), ρ̂ → 0.513119.\n\nNotice δ₂ and δ₃ are IDENTICAL. Their activations sum to\nexactly 1 (z = −0.1 and +0.1), and h(1−h) is symmetric\nabout 0.5. Everything else in δ is a batch constant."
+    : "β and η scale the step but change nothing structural: δ₂\nand δ₃ stay equal, both weights still fall, and ρ̂ still\nmoves toward ρ.\n\nPut both back (β = 0.50, η = 0.10) for the slides' figures.");
+ }
+ upd();
+});
+
+/* ===== 6. how long to converge ===== */
+window.__demos.push(function(){
+ const host=$('#d-cv'); if(!host)return;
+ const getN=makeSlider(host,{id:'cvN',label:'steps (log scale)',
+   min:0,max:4,step:1,value:0},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const X=[[1,0],[0,1],[1,1]];
+ const cache={};
+ function run(N){
+  if(cache[N]!==undefined)return cache[N];
+  let W=[0.2,-0.1];
+  for(let t=0;t<N;t++){
+   const h=X.map(r=>sg(r[0]*W[0]+r[1]*W[1]));
+   const rh=(h[0]+h[1]+h[2])/3;
+   const mult=(0.5/3)*dklOf(RHO,rh);
+   const dd=h.map(v=>mult*v*(1-v));
+   W=[W[0]-0.1*(dd[0]+dd[2]), W[1]-0.1*(dd[1]+dd[2])];
+  }
+  const h=X.map(r=>sg(r[0]*W[0]+r[1]*W[1]));
+  cache[N]={W,rh:(h[0]+h[1]+h[2])/3}; return cache[N];
+ }
+ const STEPS=[1,10,100,1000,10000];
+ STEPS.forEach(run);
+ function upd(){
+  const N=STEPS[getN()];
+  let rows="     steps      ρ̂          W\n";
+  STEPS.forEach(s=>{const r=run(s);
+   rows+="   "+pad(s,8)+"   "+r.rh.toFixed(6)+"   ("+
+     (r.W[0]<0?"":"+")+r.W[0].toFixed(6)+", "+
+     (r.W[1]<0?"":"+")+r.W[1].toFixed(6)+")"+
+     (s===N?"   <-- here":"")+"\n";});
+  const cur=run(N);
+  out.textContent=rows+"\n"+
+   "   target ρ = "+RHO+"\n"+
+   "   distance from target at "+N+" steps:  "+Math.abs(cur.rh-RHO).toFixed(6)+"\n\n"+
+   (N<=10
+    ? "SLOW, AND THAT IS BY DESIGN. Three factors shrink this\ngradient: β/m divides it by 6, the sigmoid derivative\nh(1−h) ≤ 0.25 divides it again, and η = 0.1 once more.\n\nOne step moves ρ̂ by about 0.0035."
+    : (N>=1000
+      ? "IT GETS THERE, AND IT STAYS. By 1000 steps ρ̂ = 0.2006, and\nby 10000 it is 0.200000 and no longer moving -- the two\nterms of the gradient have cancelled exactly.\n\nIn a real network this gentle, persistent pressure is ONE\ncontribution added to a much larger reconstruction\ngradient. It is meant to nudge, not to shove."
+      : "Converging. Notice the weights are travelling a long way --\nfrom (0.2, −0.1) toward (−0.97, −1.23) -- because driving\na sigmoid from 0.52 down to 0.20 needs a sizeable negative\npre-activation."));
+ }
+ upd();
+});
+
+/* ===== 7. KL vs squared ===== */
+window.__demos.push(function(){
+ const host=$('#d-sq'); if(!host)return;
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const G=[0.01,0.05,0.2,0.5,0.9,0.99,0.999];
+ let rows="     ρ̂         KL       dKL/dρ̂    d(squared)/dρ̂\n";
+ G.forEach(r=>{
+  rows+="   "+pad(r.toFixed(3),6)+"  "+pad(klOf(RHO,r).toFixed(6),10)+"  "+
+    pad((dklOf(RHO,r)>=0?"+":"")+dklOf(RHO,r).toFixed(2),10)+"  "+
+    pad((2*(r-RHO)>=0?"+":"")+(2*(r-RHO)).toFixed(2),14)+"\n";});
+ const dk=dklOf(RHO,0.999), ds=2*(0.999-RHO);
+ out.textContent=rows+"\n"+
+  "  AT ρ̂ = 0.999 -- a unit on essentially always, and so\n"+
+  "  carrying no information at all:\n\n"+
+  "      KL gradient        "+dk.toFixed(1)+"\n"+
+  "      squared gradient   "+ds.toFixed(2)+"\n"+
+  "      ratio              "+(dk/ds).toFixed(0)+"x\n\n"+
+  "  The squared penalty's gradient is BOUNDED by 2(1−ρ) = "+
+    (2*(1-RHO)).toFixed(1)+",\n"+
+  "  however badly the constraint is violated. KL is unbounded\n"+
+  "  at BOTH ends: a saturated unit gets an enormous corrective\n"+
+  "  push, a unit near target is barely disturbed.\n\n"+
+  "  Look at the ρ̂ = 0.2 row too: both are exactly zero. They\n"+
+  "  agree where it is easy and differ where it matters.";
+});
+
+/* ===== 8. KL vs L1 ===== */
+window.__demos.push(function(){
+ const host=$('#d-l1'); if(!host)return;
+ const getB=makeSlider(host,{id:'l1B',label:'β',
+   min:0.5,max:4.0,step:0.5,value:3.0},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ // a small, honest simulation: 20 units, structured data
+ const r=rng(17), n=200, d=10, K=20;
+ const B=[];
+ for(let q=0;q<3;q++){const row=[];for(let j=0;j<d;j++)row.push(gauss(r));B.push(row);}
+ const X=[];
+ for(let i=0;i<n;i++){const z=[Math.abs(gauss(r)),Math.abs(gauss(r)),Math.abs(gauss(r))];
+  const row=[];for(let j=0;j<d;j++){let s=0;for(let q=0;q<3;q++)s+=z[q]*B[q][j];row.push(s);}
+  X.push(row);}
+ const mu=new Array(d).fill(0); X.forEach(x=>x.forEach((v,j)=>mu[j]+=v/n));
+ const sd=new Array(d).fill(0);
+ X.forEach(x=>x.forEach((v,j)=>sd[j]+=(v-mu[j])**2/n));
+ const Xc=X.map(x=>x.map((v,j)=>(v-mu[j])/Math.sqrt(sd[j])));
+ const cache={};
+ function train(mode,beta){
+  const key=mode+beta.toFixed(1); if(cache[key])return cache[key];
+  const r2=rng(29);
+  let We=Array.from({length:d},()=>Array.from({length:K},()=>gauss(r2)*0.15));
+  let be=new Array(K).fill(0);
+  let Wd=Array.from({length:K},()=>Array.from({length:d},()=>gauss(r2)*0.15));
+  let bd=new Array(d).fill(0);
+  for(let t=0;t<2500;t++){
+   const Z=mm(Xc,We).map(row=>row.map((v,j)=>v+be[j]));
+   const H=Z.map(row=>row.map(sg));
+   const R=mm(H,Wd).map(row=>row.map((v,j)=>v+bd[j]));
+   const E=R.map((row,i)=>row.map((v,j)=>v-Xc[i][j]));
+   const rh=new Array(K).fill(0);
+   H.forEach(row=>row.forEach((v,j)=>rh[j]+=v/n));
+   const dH=mm(E,tr(Wd)).map(row=>row.map(v=>v*2/n));
+   if(beta>0)for(let i=0;i<n;i++)for(let j=0;j<K;j++)
+     dH[i][j]+= (mode==='kl' ? beta*dklOf(RHO,rh[j])/n
+                             : beta*(H[i][j]>0?1:0)/n);
+   const dZ=dH.map((row,i)=>row.map((v,j)=>v*H[i][j]*(1-H[i][j])));
+   const gWe=mm(tr(Xc),dZ), gWd=mm(tr(H),E).map(row=>row.map(v=>v*2/n));
+   const gbe=new Array(K).fill(0); dZ.forEach(row=>row.forEach((v,j)=>gbe[j]+=v));
+   const gbd=new Array(d).fill(0); E.forEach(row=>row.forEach((v,j)=>gbd[j]+=v*2/n));
+   for(let i=0;i<d;i++)for(let j=0;j<K;j++)We[i][j]-=0.08*gWe[i][j];
+   for(let j=0;j<K;j++)be[j]-=0.08*gbe[j];
+   for(let i=0;i<K;i++)for(let j=0;j<d;j++)Wd[i][j]-=0.08*gWd[i][j];
+   for(let j=0;j<d;j++)bd[j]-=0.08*gbd[j];
+  }
+  const Z=mm(Xc,We).map(row=>row.map((v,j)=>v+be[j]));
+  const H=Z.map(row=>row.map(sg));
+  const R=mm(H,Wd).map(row=>row.map((v,j)=>v+bd[j]));
+  let e=0; for(let i=0;i<n;i++)for(let j=0;j<d;j++)e+=(Xc[i][j]-R[i][j])**2;
+  const rh=new Array(K).fill(0);
+  H.forEach(row=>row.forEach((v,j)=>rh[j]+=v/n));
+  const dead=rh.filter(v=>v<0.02).length;
+  const act=rh.reduce((a,b)=>a+b,0)/K;
+  cache[key]={err:e/(n*d), act, dead, min:Math.min(...rh)};
+  return cache[key];
+ }
+ function upd(){
+  const beta=getB();
+  const a=train('kl',beta), b=train('l1',beta), z=train('kl',0);
+  out.textContent=
+   "  200 points from 3 non-negative parts, 10 dims,\n"+
+   "  code width 20 (OVERCOMPLETE).  ρ = 0.2\n"+
+   "  (This panel runs a SMALLER experiment than the companion\u2019s\n"+
+   "  600/16/24 -- same pattern, not the same digits.)\n\n"+
+   "    penalty       recon      mean act   quietest   dead\n"+
+   "    none        "+pad(z.err.toFixed(6),9)+"   "+pad(z.act.toFixed(4),8)+
+     "   "+pad(z.min.toFixed(4),8)+"   "+pad(z.dead,4)+"\n"+
+   "    KL β="+pad(beta.toFixed(1),3)+"   "+pad(a.err.toFixed(6),9)+"   "+
+     pad(a.act.toFixed(4),8)+"   "+pad(a.min.toFixed(4),8)+"   "+pad(a.dead,4)+"\n"+
+   "    L1 β="+pad(beta.toFixed(1),3)+"   "+pad(b.err.toFixed(6),9)+"   "+
+     pad(b.act.toFixed(4),8)+"   "+pad(b.min.toFixed(4),8)+"   "+pad(b.dead,4)+"\n\n"+
+   "  KL lands on ρ = 0.2 to "+Math.abs(a.act-RHO).toExponential(1)+
+     "; L1 overshoots to "+b.act.toFixed(4)+".\n\n"+
+   (b.dead>a.dead
+    ? "AND LOOK AT THE LAST TWO COLUMNS.\n\nL1's quietest unit sits at "+b.min.toFixed(4)+
+      " and "+b.dead+" of 20 are DEAD --\nbelow 0.02, contributing nothing, and never recovering,\nbecause a unit at zero has no gradient left.\n\nKL's quietest sits at "+
+      a.min.toFixed(4)+", with "+a.dead+" dead. The −ρ/ρ̂ term\ndiverges as ρ̂ → 0, so KL punishes a unit for being too\nQUIET as hard as for being too loud. L1 has no such floor:\nit just pushes down, forever."
+    : "At this β the L1 penalty is still mild. Push β higher and\nwatch the 'dead' column -- KL's stays at zero while L1's\nclimbs, because only KL has a lower bound to push back\nagainst.");
+ }
+ upd();
+});
+
+/* ===== 9. what it does NOT do ===== */
+window.__demos.push(function(){
+ const host=$('#d-nc'); if(!host)return;
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const BET=[0.0,0.5,2.0,8.0];
+ const ACT=[0.4962,0.2012,0.2001,0.2000];
+ const SD =[0.1566,0.1503,0.1539,0.1572];
+ const ERR=[0.001769,0.000787,0.000439,0.000458];
+ const getB=makeSlider(host,{id:'ncB',label:'β  (index)',
+   min:0,max:3,step:1,value:2},()=>upd());
+ function upd(){
+  const i=getB();
+  let rows="     β      recon      mean act   per-unit SD\n";
+  BET.forEach((b,j)=>{
+   rows+="   "+pad(b.toFixed(1),5)+"  "+pad(ERR[j].toFixed(6),10)+"  "+
+     pad(ACT[j].toFixed(4),10)+"  "+pad(SD[j].toFixed(4),12)+
+     (j===i?"   <-- here":"")+"\n";});
+  out.textContent=
+   "  300 points of PURE 8-D NOISE, code width 16.\n"+
+   "  Nothing to learn -- exactly the Unit 4 trap.\n"+
+   "  (Measured offline in numpy; the lab reproduces it.)\n\n"+rows+"\n"+
+   "    mean activation   "+ACT[0].toFixed(4)+" → "+ACT[i].toFixed(4)+
+     "    "+(i>0?"FELL to target":"")+"\n"+
+   "    per-unit SD       "+SD[0].toFixed(4)+" → "+SD[i].toFixed(4)+
+     "    "+(i>0?"UNCHANGED":"")+"\n"+
+   "    reconstruction    "+ERR[0].toFixed(6)+" → "+ERR[i].toFixed(6)+
+     "  "+(i>0?"still perfect":"")+"\n\n"+
+   "    freeze every unit at its mean and reconstruct:\n"+
+   "        error = 1.000000   (= the total variance)\n\n"+
+   (i===0
+    ? "β = 0 is the plain overcomplete autoencoder: mean\nactivation 0.4962, and it copies pure noise. Raise β and\nwatch which columns move."
+    : "THE PENALTY DID EXACTLY WHAT IT PROMISED AND NOTHING MORE.\n\nMean activation fell to the target. The per-unit standard\ndeviation did not move. Pure noise is still reconstructed\nessentially perfectly.\n\nA sigmoid unit sitting at 0.2 and swinging between 0.1 and\n0.3 carries as much information as one at 0.5 swinging\nbetween 0.4 and 0.6. THE KL PENALTY CONSTRAINS WHERE EACH\nSIGMOID SITS, NOT HOW MUCH IT VARIES -- so no channel is\nclosed. Freezing the code proves it: the error jumps to\nthe total variance, so every unit was in use.\n\nWhat it DOES buy: few units STRONGLY on per input (11.99\n→ 1.20 of 24 on structured data), a targeted level, and no\ndead units. Preventing the identity is not on that list.");
+ }
+ upd();
+});
+
+/* ===== 10. top-k ===== */
+window.__demos.push(function(){
+ const host=$('#d-tk'); if(!host)return;
+ const K=[1,2,4,6,8,12,16];
+ const E=[0.452121,0.277304,0.079917,0.015311,0.006252,0.003489,0.001769];
+ const getK=makeSlider(host,{id:'tkK',label:'units allowed to fire (index)',
+   min:0,max:6,step:1,value:1},()=>upd());
+ const c=cv('d-tk',[620,250]); const out=document.createElement('pre');
+ out.className='readout'; host.appendChild(out);
+ const api=setupCanvas(c,(g,w,h)=>{
+  const i=getK();
+  g.clearRect(0,0,w,h);
+  const X0=70, Y0=h-48, W=w-120, H0=h-86;
+  axes(g,X0,Y0,W,H0,'#D9DEE8');
+  const lo=-3.6, hi=-0.2;
+  const sx=k=>X0+(k/16)*W, sy=v=>Y0-(Math.log10(v)-lo)/(hi-lo)*H0;
+  g.strokeStyle='#2C5AA0';g.lineWidth=2.2;g.beginPath();
+  K.forEach((k,j)=>{const Xp=sx(k),Yp=sy(E[j]);j?g.lineTo(Xp,Yp):g.moveTo(Xp,Yp);});
+  g.stroke();
+  K.forEach((k,j)=>{g.fillStyle=(j===i)?'#C8881E':'#2C5AA0';
+    g.beginPath();g.arc(sx(k),sy(E[j]),(j===i)?6:3.6,0,6.283);g.fill();});
+  const yk=sy(0.000439);
+  g.strokeStyle='#B23A48';g.lineWidth=1.4;g.setLineDash([5,3]);
+  g.beginPath();g.moveTo(X0,yk);g.lineTo(X0+W,yk);g.stroke();g.setLineDash([]);
+  g.font='12px ui-sans-serif';g.textAlign='left';
+  g.fillStyle='#B23A48';g.fillText('best the KL penalty ever managed',X0+8,yk-7);
+  g.fillStyle='#5B6470';g.textAlign='center';
+  g.fillText('units allowed to fire per sample  (code width 16)',X0+W/2,h-14);
+  g.textAlign='right';
+  g.fillText('error',X0-8,Y0-H0+12);
+ });
+ function upd(){
+  const i=getK(), k=K[i], e=E[i];
+  api.redraw();
+  let rows="     units kept    reconstruction error\n";
+  K.forEach((kk,j)=>{rows+="     "+pad(kk,8)+"     "+pad(E[j].toFixed(6),14)+
+    (j===i?"   <-- here":"")+(kk===8?"   (= input dim)":"")+"\n";});
+  out.textContent=
+   "  300 points of PURE 8-D noise, code width 16.\n"+
+   "  Only the top-k activations per sample may fire at all.\n\n"+rows+"\n"+
+   "    at k = "+k+" the error is "+e.toFixed(6)+"\n"+
+   "    the KL penalty never exceeded 0.001769\n"+
+   "    ratio  "+(e/0.000439).toFixed(0)+"x the KL penalty's best\n\n"+
+   (k<=4
+    ? "THIS IS WHAT A REAL CAPACITY CONSTRAINT LOOKS LIKE.\n\nThe network cannot route eight independent numbers through\n"+k+
+      " open channel"+(k>1?"s":"")+", so the error is large and HONEST.\n\nThat is the difference between discouraging activation and\nFORBIDDING it. The KL penalty is a soft preference in the\nloss; top-k is a hard constraint in the architecture. Only\nthe second changes what the network CAN represent."
+    : (k>=16
+      ? "AT k = 16 NOTHING IS CONSTRAINED -- every unit may fire, so\nthis is just the plain overcomplete autoencoder, back to\ncopying noise at 0.001769.\n\nDrag k down and watch the error climb by a factor of 250."
+      : "Loosening. At k = "+k+" the network has enough open channels to\ncarry most of eight dimensions, so the error is falling\ntoward the unconstrained value. The bite is at k < 4."));
+ }
+ upd();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

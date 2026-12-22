@@ -1,0 +1,961 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{Module 8 CS11}                 % e.g. "6"
+\newcommand{\LectureTitle}{Naive Bayes and Laplace Smoothing}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{The classifier we want, and why we cannot afford it}
+
+In the previous unit we built the \vocab{MAP} classifier. Given a new input
+$X$, it picks the class with the largest posterior:
+%
+\begin{equation}
+\hat{y} \;=\; \arg\max_{y_k} \; P(Y = y_k \mid X_1, \ldots, X_n).
+\label{eq:map}
+\end{equation}
+%
+Bayes' theorem turns that into something we can actually estimate from data:
+%
+\begin{equation}
+P(Y = y_k \mid X_1, \ldots, X_n)
+  \;=\; \frac{P(X_1, \ldots, X_n \mid Y = y_k)\, P(Y = y_k)}
+             {P(X_1, \ldots, X_n)}.
+\label{eq:bayesfull}
+\end{equation}
+%
+The denominator is the same for every class, so for an $\arg\max$ we may drop
+it entirely --- exactly the argument from the last unit. What survives is
+%
+\begin{equation}
+\hat{y} \;=\; \arg\max_{y_k} \; P(X_1, \ldots, X_n \mid Y = y_k)\, P(Y = y_k).
+\label{eq:genclass}
+\end{equation}
+%
+A model built this way has a name: a \vocab{generative model}. The name is
+literal. Because it models $P(X \mid Y)$ --- the full recipe for how a class
+produces its inputs --- you can run it \emph{forwards}: pick a class, then
+sample inputs from that class's distribution, and you have manufactured a
+brand-new synthetic data point. Gaussians, naive Bayes, mixtures of
+multinomials, mixtures of Gaussians and Bayesian networks are all generative
+in this sense. The contrast is with a \vocab{discriminative model} such as
+logistic regression, which learns the boundary between classes directly and
+cannot manufacture anything.
+
+So far so good. The trouble is hiding in one symbol.
+
+\begin{watchout}
+$P(X_1, \ldots, X_n \mid Y = y_k)$ is \emph{one number for every possible
+combination of input values}. Not one number per attribute --- one per
+combination. That is a table whose size multiplies out across all $n$
+attributes, and it is the reason this unit exists.
+\end{watchout}
+
+Count it on a concrete case. Suppose you have $n$ binary attributes, so each
+$X_i$ is $0$ or $1$. The number of distinct input vectors is $2^n$. The
+probabilities over those vectors must sum to one, so you need $2^n - 1$ free
+numbers --- per class. With $n = 10$ that is $1{,}023$ numbers per class. With
+$n = 20$ it is $1{,}048{,}575$ per class.
+
+\housefig{figures/explode.png}{The cost of the honest model, and the cost of
+the naive one. The left panel is the general picture for binary attributes;
+the right panel is the deck's own five-attribute table, where the honest model
+needs 47 free numbers per class and we will have exactly three training rows
+in one class and four in the other.}
+
+\begin{everyday}
+Imagine trying to price a used car by memorising every car that has ever
+existed. Colour, make, year, mileage band, service history, accident history:
+each one multiplies the catalogue. You would need to have personally seen a
+silver 2016 hatchback with 60{,}000 km, two owners and one minor claim before
+you could price one. You never will. What a human actually does is score the
+features \emph{separately} --- silver is fine, 2016 is a bit old, 60{,}000 km
+is reasonable --- and combine the judgements. That is precisely the move we
+are about to make, and it is precisely as approximate as it sounds.
+\end{everyday}
+
+The exam-relevant form of the problem: with $m$ training examples you cannot
+estimate $2^n - 1$ probabilities unless $m$ is comparable to $2^n$. In the
+example we are about to work, $m = 7$. The honest model wants 47 numbers per
+class. Most cells of that table would be estimated from zero observations,
+which is not estimation --- it is invention.
+
+\begin{keytake}
+The MAP classifier is correct and unaffordable. $P(X_1,\ldots,X_n \mid Y)$
+grows multiplicatively in the number of attributes, so the number of
+probabilities to estimate outruns the number of training rows almost
+immediately. Everything in this unit is a response to that single fact.
+\end{keytake}
+
+\section{The naive assumption}
+
+Here is the move. We assume that, \emph{once you know the class}, the
+attributes carry no further information about each other:
+%
+\begin{equation}
+P(X_1, X_2, \ldots, X_n \mid Y) \;=\; \prod_{j=1}^{n} P(X_j \mid Y).
+\label{eq:naive}
+\end{equation}
+%
+This is \vocab{conditional independence}. Read the words in the right order,
+because the order is where students lose marks. It does \emph{not} say the
+attributes are independent. It says they are independent \emph{given the
+class}. In our weather table, Sky and AirTemp are obviously related --- rainy
+days skew cold. The assumption does not deny that. It claims something
+narrower: that among the days that share a label, knowing the Sky tells you
+nothing more about the AirTemp.
+
+\begin{intuition}
+Think of the class label as the \emph{explanation} for everything you observe.
+Two symptoms, fever and cough, go together in the population --- seeing one
+raises your expectation of the other. But the reason they go together is that
+both are caused by the flu. Once I tell you ``this patient has flu,'' the
+assumption says the cough tells you nothing further about the fever: the
+common cause has already been accounted for, so what is left is independent
+noise. Conditional independence is the formal statement of ``the label
+explains the correlation.''
+\end{intuition}
+
+Written for two attributes, the assumption has a compact equivalent form that
+the slides state directly:
+%
+\begin{equation}
+P(X_1 \mid X_2, Y) \;=\; P(X_1 \mid Y).
+\label{eq:cond2}
+\end{equation}
+%
+In words: once $Y$ is on the right-hand side, adding $X_2$ changes nothing.
+Equations~\eqref{eq:naive} and~\eqref{eq:cond2} say the same thing; the first
+is the version you compute with, the second is the version you reason with.
+
+\subsection*{What the assumption buys}
+
+Return to the parameter count. Under equation~\eqref{eq:naive} we no longer
+need a table over combinations. We need, for each attribute separately, the
+distribution of that attribute within each class. If attribute $i$ has $d_i$
+distinct values, that is $d_i - 1$ free numbers, and the total per class is
+%
+\begin{equation}
+\sum_{i=1}^{n} (d_i - 1)
+\qquad\text{instead of}\qquad
+\Big(\prod_{i=1}^{n} d_i\Big) - 1 .
+\label{eq:counts}
+\end{equation}
+%
+A sum instead of a product. That is the whole trade, and it is enormous: for
+20 binary attributes it is 20 numbers per class instead of 1{,}048{,}575.
+
+\begin{worked}{How wrong is the assumption on our own data?}
+It is worth measuring rather than assuming. Take the four rows labelled No in
+the table of the next section, and look at the attributes Sky and Forecast.
+
+\textbf{Step 1 --- the joint.} Among the four No rows, how many are both Sunny
+and Same? Rows 2 and 5. So
+$P(\text{Sunny}, \text{Same} \mid \text{No}) = 2/4 = 0.50$.
+
+\textbf{Step 2 --- the two marginals.} Among the No rows, Sunny appears in rows
+2 and 5, so $P(\text{Sunny} \mid \text{No}) = 2/4 = 0.50$. Same appears in rows
+2 and 5 as well, so $P(\text{Same} \mid \text{No}) = 2/4 = 0.50$.
+
+\textbf{Step 3 --- what independence predicts.} If the assumption held, the
+joint would be the product:
+$0.50 \times 0.50 = 0.25$.
+
+\textbf{Step 4 --- compare.} The truth is $0.50$. The assumption predicts
+$0.25$. It is off by a factor of two, which is as wrong as a probability of
+this size can comfortably be.
+
+\textbf{Why this happens:} among these four days, Sunny and Same occur on
+exactly the same two days, and Rainy and Change on exactly the other two. The
+two attributes are not merely correlated given the class --- on this data they
+are perfectly, deterministically linked. The naive assumption is not
+approximately true here. It is flatly false.
+\end{worked}
+
+And we are going to use it anyway. Section~7 explains why that is defensible
+rather than reckless; for now, hold the discomfort.
+
+\begin{keytake}
+Conditional independence, $P(X_1,\ldots,X_n \mid Y) = \prod_j P(X_j \mid Y)$,
+replaces one enormous table with $n$ small ones --- a sum of parameters
+instead of a product. It is almost always false, and the rest of the unit is
+about why it works anyway.
+\end{keytake}
+
+\section{The naive Bayes classifier}
+
+Substituting the assumption~\eqref{eq:naive} into the classifier
+\eqref{eq:genclass} gives the rule in the form you will use for the rest of
+your life:
+%
+\begin{equation}
+\hat{y} \;=\; \arg\max_{y_k}\; P(Y = y_k) \prod_{i=1}^{n} P(X_i \mid Y = y_k).
+\label{eq:nb}
+\end{equation}
+%
+Two pieces, and it is worth naming them, because the exam will:
+$P(Y = y_k)$ is the \vocab{prior} --- how common the class is before you look
+at the new example --- and $\prod_i P(X_i \mid Y = y_k)$ is the
+\vocab{likelihood} --- how typical this particular input is of that class.
+
+If you want the actual posterior probability rather than just the winner, put
+the denominator back. Summing the numerator over all classes recovers it:
+%
+\begin{equation}
+P(Y = y_k \mid X_1, \ldots, X_n)
+  \;=\; \frac{P(Y = y_k) \prod_i P(X_i \mid Y = y_k)}
+             {\sum_j P(Y = y_j) \prod_i P(X_i \mid Y = y_j)} .
+\label{eq:nbnorm}
+\end{equation}
+%
+For a two-class problem the denominator is just the two numerators added
+together. You need this form whenever you want a calibrated-looking number
+rather than a decision --- though Section~7 will give you a sharp reason to
+distrust the number even when the decision is sound.
+
+\subsection*{Training, in full}
+
+Training a naive Bayes model on discrete attributes is counting. That is not
+an understatement; there is no optimisation, no iteration, no learning rate.
+
+\textbf{For each class $y_k$}, estimate the prior by the fraction of training
+rows carrying that label:
+%
+\begin{equation}
+\hat{P}(Y = y_k) \;=\; \frac{N_k}{N},
+\label{eq:prior}
+\end{equation}
+%
+where $N_k$ is the number of rows labelled $y_k$ and $N$ is the total.
+
+\textbf{For each attribute $X_i$, each value $x_{ij}$ of that attribute, and
+each class $y_k$}, estimate the conditional by the fraction \emph{within that
+class}:
+%
+\begin{equation}
+\hat{P}(X_i = x_{ij} \mid Y = y_k) \;=\; \frac{N_{ijk}}{N_k},
+\label{eq:cond}
+\end{equation}
+%
+where $N_{ijk}$ counts rows that are both labelled $y_k$ and have
+$X_i = x_{ij}$. Note the denominator carefully: it is $N_k$, the size of the
+class, not $N$, the size of the dataset. A very common slip is to divide by
+the whole dataset and wonder why nothing sums to one.
+
+\textbf{To classify a new $x$}, plug the stored numbers into
+equation~\eqref{eq:nb} and take the larger product.
+
+\begin{watchout}
+These are maximum likelihood estimates --- the same estimates we derived from
+scratch in the MLE unit, now applied one attribute at a time. Everything we
+learned there about their weaknesses applies here, and one weakness in
+particular is about to bite hard.
+\end{watchout}
+
+\begin{keytake}
+Naive Bayes: $\hat{y} = \arg\max_{y_k} P(y_k)\prod_i P(X_i \mid y_k)$. Train by
+counting --- priors are class fractions, conditionals are within-class
+fractions. Classify by multiplying and comparing.
+\end{keytake}
+
+\section{The worked example, and the zero that ruins it}
+
+Here is the dataset the slides use. Five attributes describing a day, and a
+label saying whether the subject enjoyed their sport that day.
+
+\housefig{figures/table.png}{The training table and the day we must classify.
+Rows 1, 4 and 7 are Yes; rows 2, 3, 5 and 6 are No.}
+
+\begin{watchout}
+The slides title this example ``Play Tennis,'' but the columns are Sky,
+AirTemp, Humidity, Wind and Forecast, and the label is EnjoySport. This is
+Mitchell's \emph{EnjoySport} table. The genuine PlayTennis table --- which you
+will certainly meet in textbooks and past papers --- has different columns
+(Outlook, Temperature, Humidity, Wind) and fourteen rows. The method is
+identical; only the data differs. Do not be thrown when the two names attach
+to different tables.
+\end{watchout}
+
+\begin{worked}{Classifying the query day, by the book}
+The query is $x = \langle$Rainy, Warm, Normal, Breeze, Same$\rangle$ and we
+want $\arg\max$ over $\{$Yes, No$\}$ of $P(y)\prod_i P(x_i \mid y)$.
+
+\textbf{Step 1 --- the priors.} Three of the seven rows are Yes, four are No:
+\[
+P(\text{Yes}) = \tfrac{3}{7}, \qquad P(\text{No}) = \tfrac{4}{7}.
+\]
+
+\textbf{Step 2 --- the five conditionals for Yes.} The Yes rows are 1, 4 and 7,
+so every denominator is $3$. Going attribute by attribute:
+\begin{itemize}
+  \item Sky: rows 1, 4, 7 are Sunny, Sunny, Sunny. Rainy appears zero times,
+        so $P(\text{Rainy} \mid \text{Yes}) = 0/3 = 0$.
+  \item AirTemp: Warm, Warm, Warm. So
+        $P(\text{Warm} \mid \text{Yes}) = 3/3 = 1$.
+  \item Humidity: Normal, Normal, High. So
+        $P(\text{Normal} \mid \text{Yes}) = 2/3$.
+  \item Wind: Strong, Breeze, Strong. So
+        $P(\text{Breeze} \mid \text{Yes}) = 1/3$.
+  \item Forecast: Same, Same, Change. So
+        $P(\text{Same} \mid \text{Yes}) = 2/3$.
+\end{itemize}
+
+\textbf{Step 3 --- multiply for Yes.}
+\[
+\tfrac{0}{3}\cdot\tfrac{3}{3}\cdot\tfrac{2}{3}\cdot\tfrac{1}{3}
+\cdot\tfrac{2}{3}\cdot\tfrac{3}{7} \;=\; 0 .
+\]
+Exactly zero. Not small --- zero. The first factor annihilates the product and
+the remaining four factors, three of which fit the Yes class rather well,
+contribute nothing whatsoever.
+
+\textbf{Step 4 --- the five conditionals for No.} The No rows are 2, 3, 5 and
+6, so every denominator is $4$:
+\begin{itemize}
+  \item Sky: Sunny, Rainy, Sunny, Rainy $\Rightarrow P(\text{Rainy} \mid
+        \text{No}) = 2/4$.
+  \item AirTemp: Warm, Cold, Hot, Cold $\Rightarrow P(\text{Warm} \mid
+        \text{No}) = 1/4$.
+  \item Humidity: High, High, Normal, High $\Rightarrow P(\text{Normal} \mid
+        \text{No}) = 1/4$.
+  \item Wind: Strong, Strong, Breeze, Strong $\Rightarrow P(\text{Breeze} \mid
+        \text{No}) = 1/4$.
+  \item Forecast: Same, Change, Same, Change $\Rightarrow P(\text{Same} \mid
+        \text{No}) = 2/4$.
+\end{itemize}
+
+\textbf{Step 5 --- multiply for No.}
+\[
+\tfrac{2}{4}\cdot\tfrac{1}{4}\cdot\tfrac{1}{4}\cdot\tfrac{1}{4}
+\cdot\tfrac{2}{4}\cdot\tfrac{4}{7}
+\;=\; \tfrac{1}{448} \;=\; 0.00223214 .
+\]
+
+\textbf{Step 6 --- decide.} $0 < 0.00223214$, so the classifier answers
+\textbf{No}.
+\end{worked}
+
+Now look hard at \emph{why} it answered No, because the reason is not a good
+one. The No score of $0.0022$ is itself unimpressive --- three of its five
+factors are $1/4$, meaning the query looks fairly untypical of the No class
+too. The Yes class lost not because it fitted badly but because of a single
+cell that happened to be empty. Among three Yes days, none was Rainy. From
+that, maximum likelihood concludes that a Rainy day is \emph{impossible} given
+Yes --- probability exactly zero, forever, no matter what the other
+attributes say.
+
+\begin{everyday}
+You interview three people who enjoyed a sports day and all three happened to
+have gone on a sunny day. Would you conclude that nobody, ever, can enjoy
+sport in the rain? Of course not --- you would conclude that you have spoken
+to three people. Maximum likelihood does not make that distinction. ``I have
+not seen it'' and ``it cannot happen'' are the same statement to it, and when
+that statement enters a product, it takes everything else down with it.
+\end{everyday}
+
+\housefig{figures/zero.png}{The same query under two estimators. On the left,
+the zero at $P(\text{Rainy} \mid \text{Yes})$ makes the entire Yes score zero
+regardless of the other four factors. On the right, a single pseudo-count per
+cell removes it --- and the decision reverses.}
+
+\begin{watchout}
+This failure is specific to \emph{products}. A single zero in a sum is a minor
+dent; a single zero in a product is total. Naive Bayes multiplies $n$ factors
+together, so it is maximally exposed: one unseen attribute value out of $n$ is
+enough to veto a class outright. The more attributes you have, the more
+chances for one of them to be empty.
+\end{watchout}
+
+\begin{keytake}
+Unsmoothed naive Bayes gives the query day a Yes score of exactly $0$ and a No
+score of $1/448 \approx 0.00223$, so it answers No. The Yes class was vetoed
+by one empty cell, $P(\text{Rainy} \mid \text{Yes}) = 0/3$, not by a poor
+overall fit.
+\end{keytake}
+
+\section{Laplace smoothing}
+
+The fix is as blunt as the problem. Before counting anything, pretend you have
+already seen one of each possibility. These invented observations are
+\vocab{pseudo-counts}, and adding one to every cell is \vocab{Laplace
+smoothing}.
+
+Formally, where the unsmoothed estimate was $N_{ic}/N_c$:
+%
+\begin{equation}
+\hat{P}(A_i \mid C) \;=\; \frac{N_{ic} + 1}{N_c + d},
+\label{eq:laplace}
+\end{equation}
+%
+with $N_{ic}$ the number of class-$c$ rows having attribute value $A_i$, $N_c$
+the number of class-$c$ rows, and $d$ the number of \emph{distinct values that
+attribute can take}.
+
+That denominator deserves a sentence of its own. We add $1$ to each of the $d$
+cells, so we have added $d$ in total, and the denominator must grow by $d$ to
+keep the estimates summing to one. Check it: $\sum_i (N_{ic} + 1) = N_c + d$,
+so $\sum_i \hat{P}(A_i \mid C) = 1$ exactly. A very common exam error is to
+add $1$ on top and also $1$ on the bottom; then nothing sums to one and every
+subsequent number is wrong.
+
+\begin{watchout}
+$d$ is per-attribute, not global. In our table Sky has $d = 2$ (Sunny, Rainy)
+but AirTemp has $d = 3$ (Warm, Cold, Hot). So the Yes-class denominators are
+$3 + 2 = 5$ for Sky and $3 + 3 = 6$ for AirTemp. Using one $d$ everywhere is
+the single most common mistake in this calculation.
+\end{watchout}
+
+\begin{intuition}
+Smoothing is the estimator admitting the difference between ``I have never
+seen this'' and ``this cannot happen.'' The pseudo-count is a standing refusal
+to say \emph{impossible} on the strength of a small sample. It costs you a
+little accuracy where you have plenty of data --- a cell with 900 out of 1000
+observations barely moves --- and saves you from catastrophe where you have
+almost none. That asymmetry is the entire design.
+\end{intuition}
+
+\subsection*{The general form: the m-estimate}
+
+Laplace is one point in a family. The general version lets you say both
+\emph{how strongly} to smooth and \emph{towards what}:
+%
+\begin{equation}
+\hat{P}(A_i \mid C) \;=\; \frac{N_{ic} + m p}{N_c + m}.
+\label{eq:mest}
+\end{equation}
+%
+Here $p$ is a prior probability for this attribute value, and $m$ is the
+\vocab{equivalent sample size} --- it sets how heavily $p$ is weighted against
+the observed data. The name is exact: the formula behaves as though you had
+seen $m$ extra observations distributed according to $p$. If $m = 10$ and you
+have $N_c = 10$ real rows, the prior and the data get equal say. If
+$N_c = 1000$, the prior is a rounding error.
+
+Laplace is the special case $m = d$ and $p = 1/d$:
+%
+\begin{equation}
+\frac{N_{ic} + d \cdot \frac{1}{d}}{N_c + d}
+\;=\; \frac{N_{ic} + 1}{N_c + d},
+\label{eq:lapfrommest}
+\end{equation}
+%
+which is exactly equation~\eqref{eq:laplace}. So ``Laplace smoothing'' means
+``smooth towards the uniform distribution, with a strength equal to the number
+of categories.'' Saying it that way makes clear what you would change if you
+knew better --- if you had reason to think Rainy days are genuinely rare, you
+would set $p$ accordingly rather than assuming all values equally likely.
+
+The generalisation to an arbitrary strength $\alpha$ per cell, which is what
+software exposes, is
+%
+\begin{equation}
+\hat{\theta_i} \;=\; \frac{x_i + \alpha}{N + \alpha d},
+\qquad i = 1, \ldots, d,
+\label{eq:addalpha}
+\end{equation}
+%
+with $\alpha = 1$ recovering Laplace. In \texttt{scikit-learn} this is the
+\texttt{alpha} argument to \texttt{CategoricalNB} and \texttt{MultinomialNB},
+and its default is $1$.
+
+\begin{keytake}
+Laplace: $\hat{P} = (N_{ic}+1)/(N_c+d)$, with $d$ the number of distinct values
+of \emph{that} attribute. It is the m-estimate $(N_{ic}+mp)/(N_c+m)$ with
+$m = d$ and $p = 1/d$ --- smoothing towards uniform. No estimate can now be
+zero, so no single empty cell can veto a class.
+\end{keytake}
+
+\section{The example redone --- and the answer changes}
+
+Apply equation~\eqref{eq:laplace} to every cell and run the same calculation.
+
+\begin{worked}{The query day, smoothed}
+\textbf{Step 1 --- priors are unchanged.} Smoothing is applied to the
+conditionals here, so $P(\text{Yes}) = 3/7$ and $P(\text{No}) = 4/7$ as before.
+
+\textbf{Step 2 --- the Yes conditionals.} $N_c = 3$ throughout; $d$ varies by
+attribute. Sky, Humidity, Wind and Forecast have $d = 2$, so their denominator
+is $3 + 2 = 5$. AirTemp has $d = 3$, so its denominator is $3 + 3 = 6$:
+\begin{itemize}
+  \item $P(\text{Rainy} \mid \text{Yes}) = \frac{0+1}{3+2} = \frac{1}{5}$
+        \quad --- no longer zero.
+  \item $P(\text{Warm} \mid \text{Yes}) = \frac{3+1}{3+3} = \frac{4}{6}$
+        \quad --- no longer a certainty either.
+  \item $P(\text{Normal} \mid \text{Yes}) = \frac{2+1}{3+2} = \frac{3}{5}$.
+  \item $P(\text{Breeze} \mid \text{Yes}) = \frac{1+1}{3+2} = \frac{2}{5}$.
+  \item $P(\text{Same} \mid \text{Yes}) = \frac{2+1}{3+2} = \frac{3}{5}$.
+\end{itemize}
+
+\textbf{Step 3 --- the Yes score.}
+\[
+\tfrac{1}{5}\cdot\tfrac{4}{6}\cdot\tfrac{3}{5}\cdot\tfrac{2}{5}
+\cdot\tfrac{3}{5}\cdot\tfrac{3}{7}
+\;=\; \tfrac{36}{4375} \;=\; 0.00822857 .
+\]
+
+\textbf{Step 4 --- the No conditionals.} Now $N_c = 4$, so the denominators are
+$4+2 = 6$ and, for AirTemp, $4+3 = 7$:
+\begin{itemize}
+  \item $P(\text{Rainy} \mid \text{No}) = \frac{2+1}{4+2} = \frac{3}{6}$.
+  \item $P(\text{Warm} \mid \text{No}) = \frac{1+1}{4+3} = \frac{2}{7}$.
+  \item $P(\text{Normal} \mid \text{No}) = \frac{1+1}{4+2} = \frac{2}{6}$.
+  \item $P(\text{Breeze} \mid \text{No}) = \frac{1+1}{4+2} = \frac{2}{6}$.
+  \item $P(\text{Same} \mid \text{No}) = \frac{2+1}{4+2} = \frac{3}{6}$.
+\end{itemize}
+
+\textbf{Step 5 --- the No score.}
+\[
+\tfrac{3}{6}\cdot\tfrac{2}{7}\cdot\tfrac{2}{6}\cdot\tfrac{2}{6}
+\cdot\tfrac{3}{6}\cdot\tfrac{4}{7}
+\;=\; \tfrac{2}{441} \;=\; 0.00453515 .
+\]
+
+\textbf{Step 6 --- decide.} $0.00822857 > 0.00453515$, so the smoothed
+classifier answers \textbf{Yes}.
+
+\textbf{Step 7 --- as posteriors.} Normalising by the sum,
+$0.00822857 + 0.00453515 = 0.01276372$:
+\[
+P(\text{Yes} \mid x) = \frac{0.00822857}{0.01276372} = 0.6447,
+\qquad
+P(\text{No} \mid x) = 0.3553 .
+\]
+So it is not a knife-edge call --- about 64\% against 36\%.
+\end{worked}
+
+\begin{watchout}
+\textbf{Smoothing reversed the prediction.} Unsmoothed: No. Smoothed: Yes.
+This is not a rounding difference or a tie-break; it is the same model on the
+same data reaching the opposite conclusion because of how one empty cell was
+handled. If a question asks you to classify with naive Bayes, whether
+smoothing is applied is not a detail you may quietly choose --- it can be the
+entire answer. State your choice explicitly.
+\end{watchout}
+
+The slides print $0.00822$ and $0.00453$; the exact values are
+$36/4375 = 0.00822857$ and $2/441 = 0.00453515$. The printed figures are
+truncations, not errors --- but carry the fractions as long as you can, since
+rounding early in a product of six factors is how small arithmetic slips
+become wrong answers.
+
+\begin{keytake}
+Smoothed, the query scores $36/4375 \approx 0.00823$ for Yes against
+$2/441 \approx 0.00454$ for No --- a posterior of about $0.64$ for Yes. The
+prediction flips from No to Yes purely because the zero is gone.
+\end{keytake}
+
+\section{Choosing $\alpha$, and living with a false assumption}
+
+Two loose ends remain, and both are the kind of thing examiners enjoy.
+
+\subsection*{Is $\alpha = 1$ special?}
+
+Not mathematically --- it is a convention, and a sensible default, but the
+answer genuinely depends on it. Sweep $\alpha$ from $0$ upwards on our query
+and the prediction changes twice.
+
+\housefig{figures/alpha.png}{The two scores as $\alpha$ grows. Below
+$\alpha \approx 0.151$ the Yes score is still crushed by the near-zero cell and
+No wins. Above $\alpha \approx 9.32$ the estimates have been flattened so far
+that the likelihoods cancel and the prior takes over --- and the prior favours
+No. Between them, Yes.}
+
+The right-hand crossing is the more instructive one. As $\alpha \to \infty$,
+every estimate $(N_{ic}+\alpha)/(N_c+\alpha d) \to 1/d$, the same value for
+both classes. The two likelihood products become identical, cancel, and the
+comparison reduces to the priors alone:
+%
+\begin{equation}
+\lim_{\alpha\to\infty} P(\text{Yes})\!\prod_i \hat{P}_\alpha(x_i \mid \text{Yes})
+= \tfrac{3}{7}\cdot\tfrac{1}{48} = 0.00892857,
+\label{eq:limyes}
+\end{equation}
+%
+against $\tfrac{4}{7}\cdot\tfrac{1}{48} = 0.01190476$ for No --- a ratio of
+exactly $3:4$, the prior ratio. Over-smoothing does not merely weaken the
+data; it erases it.
+
+\begin{watchout}
+Too little smoothing leaves the zero in place; too much deletes the evidence
+and hands the decision to whichever class is more common. $\alpha$ is a
+genuine hyperparameter --- choose it by cross-validation on real problems, the
+way we chose $\lambda$ in the regularisation unit, not by assuming the default
+is correct.
+\end{watchout}
+
+\subsection*{Why does a false assumption classify well?}
+
+We measured in Section~2 that conditional independence fails badly on this
+data. So why does naive Bayes remain a genuinely useful classifier, famously
+competitive on text classification where the ``independent words'' assumption
+is absurd?
+
+The answer has two halves, and most textbook treatments give only the
+comfortable one.
+
+\textbf{The comfortable half:} classification needs only the $\arg\max$. Naive
+Bayes can be badly wrong about the probabilities while remaining right about
+which is larger. When attributes are correlated, it counts the same underlying
+evidence repeatedly, so its products become far too extreme --- but they are
+pushed in the direction the evidence already pointed, so the ranking often
+survives untouched.
+
+\textbf{The half that is usually omitted:} ``often'' is not ``always,'' and the
+failure mode is sharp.
+
+\begin{worked}{Breaking the assumption on purpose, twice}
+Take a binary label and two features: one we will duplicate $k$ times, and one
+rival we leave alone. Duplicated features are the most extreme violation of
+conditional independence possible --- each copy adds no information and the
+copies are perfectly correlated given the class. Build the data \emph{once} and
+vary only $k$, so nothing but the duplication changes. Fit Bernoulli naive
+Bayes with $\alpha = 1$ on 3{,}000 rows and test on 3{,}000 more.
+
+\textbf{Case A --- duplicate the stronger feature} (it agrees with the label
+75\% of the time; the rival only 60\%).
+
+Accuracy is $0.7443$ at $k = 1$, and $0.7443$ at $k = 2, 4, 5, 10$ and $30$.
+Not approximately --- identically. Checking prediction by prediction, not one
+of the 3{,}000 test decisions changes, even though the rival feature disagrees
+with the duplicated one on 1{,}275 of them. Meanwhile mean confidence climbs
+from $0.749$ to $1.000$: by $k = 10$ the model is certain of every prediction
+while still wrong about a quarter of them.
+
+\emph{Why the decisions held:} the duplicated feature was already winning every
+disagreement at $k = 1$. Extra copies only widen a gap that had already decided
+the outcome, so the $\arg\max$ cannot move.
+
+\textbf{Case B --- duplicate the weaker feature} (it agrees 60\% of the time;
+the rival now agrees 85\%).
+
+Accuracy is $0.8430$ at $k = 1, 2$ and $4$ --- and then $0.5953$ at $k = 5$ and
+every $k$ above. A collapse of 25 percentage points, from a model that was
+working well to one barely better than a coin.
+
+\emph{Why the decisions broke:} here the single rival was the better feature,
+and the duplicated feature's votes are counted independently. Five mediocre
+votes outnumber one good vote. The model is not weighing evidence; it is
+counting it, and the same evidence entered the count five times.
+\end{worked}
+
+\housefig{figures/robust.png}{The same experiment under one change: which
+feature gets duplicated. Left, the duplicated feature was already dominant and
+not a single decision moves. Right, it is the weaker feature, and between four
+copies and five its votes outvote the good one. Confidence saturates towards
+$1.00$ in both --- the probabilities are destroyed either way.}
+
+So the honest statement is narrower than the folklore. Correlated features
+\emph{always} wreck naive Bayes' probabilities. Whether they wreck its
+\emph{decisions} depends on whether the redundant group was already carrying
+the decision. In text classification --- naive Bayes' famous success --- most
+correlated word groups are the informative ones, which is Case A, and the
+method works. Give it a block of redundant weak features alongside one strong
+one and you get Case B.
+
+\begin{watchout}
+The practical consequence: de-duplicate your features. If five columns are
+near-copies of each other, naive Bayes gives that single underlying fact five
+votes. Drop four of them, or use a model that weights features rather than
+counting them.
+\end{watchout}
+
+\begin{exam}
+If asked ``why is naive Bayes called naive, and why is it used anyway?'' the
+full-mark answer has three parts: (i) the assumption of conditional
+independence given the class is usually false; (ii) it reduces the parameter
+count from a product to a sum, which is what makes learning possible from
+limited data; (iii) classification depends only on which posterior is largest,
+and the ranking is far more robust to the violated assumption than the
+probability values are. If you want full marks on (iii), add the condition:
+the ranking survives when the correlated features were already the dominant
+ones, and fails when a block of redundant weak features outvotes a strong one.
+The duplicated-feature experiment shows both.
+\end{exam}
+
+\begin{everyday}
+A friend who always says a restaurant is ``absolutely the best in the city''
+or ``completely inedible'' is useless as a rating service --- there is no
+information in the magnitude. But if their ordering is reliable, you can still
+use them to pick between two restaurants. That is naive Bayes: trust the
+ranking, ignore the confidence.
+
+The caveat arrives when you ask a committee instead of a friend. If five of
+the six people you ask all heard the same rumour from the same source, the
+committee will outvote the one person who actually ate there --- and it will
+do so with total confidence. That is Case B, and it is why you should look at
+your features for redundancy before trusting the vote.
+\end{everyday}
+
+\begin{keytake}
+$\alpha$ matters: too small leaves the zero, too large hands the decision to
+the prior; on this query the usable band is roughly $0.151 < \alpha < 9.32$.
+And the naive assumption, though false, always damages the probabilities but
+damages the decisions only when a redundant group of features outvotes a
+better one --- which is why a model this crude remains worth using, and why
+you should still de-duplicate your features before using it.
+\end{keytake}
+
+\end{document}

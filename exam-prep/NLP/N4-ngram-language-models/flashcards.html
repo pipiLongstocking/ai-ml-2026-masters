@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N4 Flashcards — N-gram Language Models</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="Language Models" data-tag="01">
+    <div class="fc-front"><div class="fc-q">Define a language model. Give both forms.</div></div>
+    <div class="fc-back"><div class="fc-a">A model that computes either:<br>&bull; the <strong>probability of a sentence</strong>, \(P(W)\); or<br>&bull; the <strong>probability of an upcoming word</strong>, \(P(w_n\mid w_1 w_2 \ldots w_{n-1})\).<br><br>Simply: <em>a language model learns to predict the probability of a sequence of words.</em> The two forms are the same object — the sentence probability is built out of next-word probabilities and nothing else.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Language Models" data-tag="01">
+    <div class="fc-front"><div class="fc-q">Give the three applications with their defining inequality.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Machine translation:</strong> P(high winds tonight) &gt; P(large winds tonight)<br><strong>Spell correction:</strong> P(about fifteen <em>minutes</em> from) &gt; P(about fifteen <em>minuets</em> from)<br><strong>Speech recognition:</strong> P(I saw a van) &gt;&gt; P(eyes awe of an)<br><br>In each, another system produced candidates it cannot choose between. The LM's whole job is to say <strong>which word sequence is more likely to be English</strong> — never meaning, only sequence.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Chain Rule &amp; Markov" data-tag="02">
+    <div class="fc-front"><div class="fc-q">Write the chain rule for a word sequence, and say why it is useless on its own.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\[P(w_1\ldots w_n)=P(w_1)P(w_2|w_1)P(w_3|w_1w_2)\cdots P(w_n|w_1\ldots w_{n-1})\]<br>Useless because of the <strong>last factors</strong>. To estimate \(P(w_n\mid w_1\ldots w_{n-1})\) by counting you must have seen that exact \((n-1)\)-word string, many times. For any real sentence you have seen it <strong>zero</strong> times.<br><strong>Exact, and unestimable.</strong> Everything after is the search for a usable approximation.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="chainrule" width="340" height="150"></canvas><div class="cap">each word on all the history</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Chain Rule &amp; Markov" data-tag="02">
+    <div class="fc-front"><div class="fc-q">State the Markov assumption. Is it true?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\[P(w_n\mid w_1\ldots w_{n-1})\approx P(w_n\mid w_{n-N+1}\ldots w_{n-1})\]<br>Limit the history to a <strong>fixed number of words</strong>.<br><strong>No, it is false</strong>, and known to be. It is a trade: the chain rule is exact but unestimable; the Markov assumption is approximate but estimable. You give up correctness to get numbers you can compute.<br><em>Same bargain as</em> Naive Bayes, and as the independence assumption in N3's skip-gram window.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="markov" width="340" height="150"></canvas><div class="cap">throw the distant history away</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Chain Rule &amp; Markov" data-tag="02">
+    <div class="fc-front"><div class="fc-q">Factorise "I want to eat healthy food" as a bigram model. What is the trap?</div></div>
+    <div class="fc-back"><div class="fc-a">P(I|&lt;s&gt;) P(want|I) P(to|want) P(eat|to) P(healthy|eat) P(food|healthy) <strong>P(&lt;/s&gt;|food)</strong><br><br><strong>The trap:</strong> forgetting the boundary terms, especially the final <strong>P(&lt;/s&gt;|food)</strong>. Without it the model cannot prefer a sentence that <em>ends</em> sensibly, and probabilities over sentences of different lengths no longer sum to 1. It is a standard place to drop marks.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Chain Rule &amp; Markov" data-tag="02">
+    <div class="fc-front"><div class="fc-q">Give the long-distance dependency example and say why no n-gram handles it.</div></div>
+    <div class="fc-back"><div class="fc-a"><em>"The computer(s) which I had just put into the machine room on the fifth floor <strong>is (are)</strong> crashing."</em><br><br>The verb's number is governed by <em>computer(s)</em>, <strong>thirteen words earlier</strong>. A bigram sees one word of history, a trigram two. You would need a 14-gram — \(|V|^{14}\) parameters, essentially all of them unseen.<br>The slides' verdict: <strong>"in general this is an insufficient model of language."</strong> This is also the motivation for neural LMs in N5.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Estimating" data-tag="03">
+    <div class="fc-front"><div class="fc-q">Write the MLE for a bigram. What is the denominator — and what is it NOT?</div></div>
+    <div class="fc-back"><div class="fc-a">\[P(w_i\mid w_{i-1})=\frac{C(w_{i-1},w_i)}{C(w_{i-1})}\]<br>The denominator is the <strong>unigram count of the conditioning (context) word</strong>.<br><strong>It is NOT</strong> the corpus size, the number of sentences, or the number of bigram types. Getting this wrong is the commonest numerical slip in the topic.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Estimating" data-tag="03">
+    <div class="fc-front"><div class="fc-q">What does "maximum likelihood" actually claim? Use the <em>bagel</em> example.</div></div>
+    <div class="fc-back"><div class="fc-a"><em>bagel</em> occurs 400 times in a million words, so the MLE is 400/1,000,000 = <strong>.0004</strong>.<br>This may be a <strong>bad</strong> estimate for another corpus (a baking blog would disagree). But it is the estimate that makes it <strong>most likely</strong> that <em>bagel</em> occurs exactly 400 times in a million words.<br>That is all the name claims: optimal <em>for the data you have</em> — which is precisely why it generalises badly.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Estimating" data-tag="03">
+    <div class="fc-front"><div class="fc-q">Corpus: <code>&lt;s&gt; I am Sam &lt;/s&gt;</code> / <code>&lt;s&gt; Sam I am &lt;/s&gt;</code> / <code>&lt;s&gt; I do not like green eggs and ham &lt;/s&gt;</code>. Give P(I|&lt;s&gt;), P(am|I), P(Sam|am), P(&lt;/s&gt;|Sam) and P(&lt;s&gt; I am Sam &lt;/s&gt;).</div></div>
+    <div class="fc-back"><div class="fc-a">Counts: C(&lt;s&gt;)=3, C(I)=3, C(am)=2, C(Sam)=2.<br><br>P(I|&lt;s&gt;) = 2/3 &nbsp;&nbsp; P(am|I) = 2/3<br>P(Sam|am) = 1/2 &nbsp;&nbsp; P(&lt;/s&gt;|Sam) = 1/2<br><br>\[P=\tfrac{2}{3}\times\tfrac{2}{3}\times\tfrac{1}{2}\times\tfrac{1}{2}=\tfrac{4}{36}=\tfrac{1}{9}\approx 0.111\]</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Estimating" data-tag="03">
+    <div class="fc-front"><div class="fc-q">Why must practical systems work in log space? Two reasons.</div></div>
+    <div class="fc-back"><div class="fc-a">\[\log(p_1p_2p_3p_4)=\log p_1+\log p_2+\log p_3+\log p_4\]<br><strong>1. Avoid underflow.</strong> Thirty factors of ~10⁻³ reach 10⁻⁹⁰; double-precision floats round that to 0, and then every sentence scores the same.<br><strong>2. Adding is faster than multiplying.</strong><br><br>Since log is monotonic, comparisons between sentences are unaffected — you need never convert back.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Zeros" data-tag="04">
+    <div class="fc-front"><div class="fc-q">Training has "denied the allegations / reports / claims / request". Test has "denied the offer". What is P(offer | denied the), and why is that a catastrophe rather than an inconvenience?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\[P(\text{offer}\mid\text{denied the})=\tfrac{0}{4}=0\]<br>A catastrophe because sentence probability is a <strong>product</strong>. One zero factor means:<br>&bull; that test sentence gets probability <strong>0</strong>;<br>&bull; so the <strong>whole test set</strong> gets 0;<br>&bull; so <strong>perplexity is undefined</strong> — you cannot even measure how bad the model is.<br>And it is not rare: most cells of a bigram matrix are zero.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="zeros" width="340" height="150"></canvas><div class="cap">one hole, everything zero</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Zeros" data-tag="04">
+    <div class="fc-front"><div class="fc-q">When do n-gram models work well, and what is "the perils of overfitting" here?</div></div>
+    <div class="fc-back"><div class="fc-a">They work well <strong>only if the test corpus looks like the training corpus</strong>. In real life it often doesn't.<br>So we need models that <strong>generalise</strong>. The sharpest failure of generalisation is the <strong>zero</strong>: something that never occurs in the training set but does occur in the test set.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Smoothing" data-tag="05">
+    <div class="fc-front"><div class="fc-q">Write add-1 smoothing. Why is the denominator \(+V\) and not \(+1\)?</div></div>
+    <div class="fc-back"><div class="fc-a">\[P^{*}(w_i\mid w_{i-1})=\frac{C(w_{i-1},w_i)+1}{C(w_{i-1})+V}\]<br>Because you added 1 to the count of <strong>every one of the \(V\) possible next words</strong>, so the total added to the denominator is \(1\times V = V\).<br>With \(+1\) the conditional probabilities would not sum to 1 over the vocabulary, so it would not be a probability distribution at all.<br><em>\(V\) = number of</em> <strong>unique</strong> <em>words</em> — 1446 for the Berkeley corpus — not the token count.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Smoothing" data-tag="05">
+    <div class="fc-front"><div class="fc-q">Berkeley: C(want)=927, C(want to)=608, V=1446. Give the MLE and the add-1 estimate of P(to|want).</div></div>
+    <div class="fc-back"><div class="fc-a">\[P_{MLE}=\frac{608}{927}=\mathbf{0.66}\]<br>\[P_{Add\text{-}1}=\frac{608+1}{927+1446}=\frac{609}{2373}=\mathbf{0.26}\]<br>A well-attested bigram has lost well over half its probability — and nothing about the evidence changed.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Smoothing" data-tag="05">
+    <div class="fc-front"><div class="fc-q">Write the reconstituted count and compute it for "want to" (C=608, C(want)=927, V=1446).</div></div>
+    <div class="fc-back"><div class="fc-a">\[c^{*}=\big[C(w_{i-1},w_i)+1\big]\cdot\frac{C(w_{i-1})}{C(w_{i-1})+V}\]<br>\[c^{*}=609\times\frac{927}{2373}=609\times 0.3906=\mathbf{237.9}\]<br>So C(want to) effectively fell from <strong>608 to 238</strong>. The discount is \(d=c^{*}/c=\mathbf{0.39}\).<br>The reconstituted count is how you <em>see</em> what smoothing cost you.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Smoothing" data-tag="05">
+    <div class="fc-front"><div class="fc-q">"chinese food" has discount d = 0.10. Why is it hit so much harder than "i want" (d = 0.64)?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">Because <strong>C(chinese) = 158 is small</strong>, so the \(+V = +1446\) in the denominator utterly dominates it. For <em>i</em>, C = 2533, and 1446 is a smaller relative addition.<br><strong>Add-1 damages rare contexts most</strong> — exactly the contexts with least evidence to spare. 82 real observations get treated as 8: a 10× reduction.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="laplace" width="340" height="150"></canvas><div class="cap">the smaller the context, the harsher</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Smoothing" data-tag="05">
+    <div class="fc-front"><div class="fc-q">Is add-1 used for n-grams? Where IS it used? And what is the real case for smoothing?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>No</strong> — the slides call it a <em>blunt instrument</em>. It fails for n-grams because \(V\) is huge relative to the counts, so almost all the mass is handed to unseen events.<br><strong>It IS used</strong> to smooth other NLP models: <strong>text classification</strong>, and domains where the number of zeros isn't so huge.<br><br><strong>The real case:</strong> not that smoothing improves your score — it often worsens it on data the raw model covers. It is that <strong>without it you have no score at all</strong> once the test set steps outside the training data.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Backoff &amp; Interpolation" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Distinguish backoff from interpolation. Which is preferred?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">Both exploit the idea that <em>sometimes it helps to use <strong>less</strong> context</em>.<br><strong>Backoff:</strong> use the trigram if you have good evidence, otherwise the bigram, otherwise the unigram. <em>Pick ONE level.</em><br><strong>Interpolation:</strong> mix unigram, bigram and trigram together, always. <em>Use EVERY level.</em><br><br><strong>Interpolation works better</strong> — even a well-attested trigram gains from the lower-order evidence instead of discarding it.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="interp" width="340" height="150"></canvas><div class="cap">pick one vs mix all</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Backoff &amp; Interpolation" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Write linear interpolation, including the constraint. Why does the constraint matter?</div></div>
+    <div class="fc-back"><div class="fc-a">\[\hat{P}(w_n|w_{n-2}w_{n-1})=\lambda_1 P(w_n|w_{n-2}w_{n-1})+\lambda_2 P(w_n|w_{n-1})+\lambda_3 P(w_n)\]<br>subject to \(\sum_i \lambda_i = 1\).<br><br>The constraint is what keeps \(\hat{P}\) a <strong>probability distribution</strong> — it is not decoration, and an answer without it is incomplete. The \(\lambda\)s may also be made <strong>conditional on context</strong>: trust the trigram more when you have seen that context often.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Backoff &amp; Interpolation" data-tag="06">
+    <div class="fc-front"><div class="fc-q">How are the lambdas set? Name all three data splits and what each is for.</div></div>
+    <div class="fc-back"><div class="fc-a">On a <strong>held-out corpus</strong>.<br><br><strong>Training data</strong> → estimate the n-gram probabilities.<br><strong>Held-out data</strong> → choose the \(\lambda\)s.<br><strong>Test data</strong> → final evaluation, touched once.<br><br>Procedure: <em>fix</em> the n-gram probabilities on the training data, then <em>search</em> for the \(\lambda\)s that maximise the probability of the held-out set.<br><strong>Why a third split?</strong> The \(\lambda\)s are parameters too. Tuning them on the test set would measure your tuning, not your generalisation.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Backoff &amp; Interpolation" data-tag="06">
+    <div class="fc-front"><div class="fc-q">What is "stupid backoff", and why is it called stupid?</div></div>
+    <div class="fc-back"><div class="fc-a">Brants et al. (2007), for web-scale n-grams. <strong>No discounting at all</strong> — just relative frequencies; if the n-gram is missing, multiply by a fixed \(\lambda\) (typically 0.4) and back off to the shorter one.<br><br><strong>Why "stupid":</strong> it returns a <strong>score, not a probability</strong> — the values do not sum to 1. It is used anyway because at web scale you have so much data that careful discounting buys nothing, and the cheap version performs just as well.<br>Paired with <strong>pruning</strong>: store only n-grams above a count threshold; drop singletons of higher orders.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perplexity" data-tag="07">
+    <div class="fc-front"><div class="fc-q">Define perplexity, and give the bigram form.</div></div>
+    <div class="fc-back"><div class="fc-a">The <strong>inverse probability of the test set, normalised by the number of words</strong>:<br>\[PP(W)=P(w_1\ldots w_N)^{-\frac{1}{N}}=\sqrt[N]{\frac{1}{P(w_1\ldots w_N)}}\]<br>For bigrams:<br>\[PP(W)=\sqrt[N]{\prod_{i=1}^{N}\frac{1}{P(w_i\mid w_{i-1})}}\]<br><strong>Inverse</strong> → higher probability gives lower perplexity. <strong>Nth root</strong> → long test sets are not punished for length. So <strong>minimising perplexity = maximising probability</strong>.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perplexity" data-tag="07">
+    <div class="fc-front"><div class="fc-q">A model assigns 1/10 to each of ten equally likely digits. What is the perplexity, and what does the number MEAN?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\[PP=\left(\tfrac{1}{10}^{N}\right)^{-\frac{1}{N}}=\tfrac{1}{10}^{-1}=\mathbf{10}\]<br>The answer is 10 — and there were 10 digits.<br><br><strong>Perplexity is the weighted average branching factor.</strong> PP = 10 means the model is as uncertain as if choosing uniformly among 10 options at every step. A bigram model at PP = 170 on the WSJ is effectively guessing among 170 words at each position.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="ppbranch" width="340" height="150"></canvas><div class="cap">ten equally likely choices</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Perplexity" data-tag="07">
+    <div class="fc-front"><div class="fc-q">Give the WSJ perplexity table, and read the SHAPE of the improvement.</div></div>
+    <div class="fc-back"><div class="fc-a">38M words training, 1.5M test, Wall Street Journal:<br><br><strong>Unigram 962 &nbsp;·&nbsp; Bigram 170 &nbsp;·&nbsp; Trigram 109</strong><br><br>Unigram→bigram cuts perplexity <strong>5.7×</strong>; bigram→trigram only a further <strong>1.6×</strong>.<br>The <em>first</em> word of context is worth far more than the second — diminishing returns that continue for 4- and 5-grams, while the parameter count keeps multiplying.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perplexity" data-tag="07">
+    <div class="fc-front"><div class="fc-q">Name two rules about comparing perplexities that examiners test.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>1.</strong> Only compare perplexities on the <strong>same test set with the same vocabulary</strong>. A model with a smaller vocabulary looks better without being better.<br><strong>2.</strong> Perplexity is <strong>undefined if any test n-gram has probability 0</strong> — you would divide by zero. So you cannot report it at all for an unsmoothed model. <strong>Smoothing is a prerequisite for evaluation</strong>, not an optional refinement.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perplexity" data-tag="07">
+    <div class="fc-front"><div class="fc-q">Extrinsic vs intrinsic evaluation — and what caveat do the slides attach to perplexity?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Extrinsic (in-vivo):</strong> put each model into a real task (spell corrector, speech recogniser, MT), run it, compare accuracy. <strong>The best evaluation</strong> — but <strong>time-consuming, days or weeks</strong>.<br><strong>Intrinsic:</strong> measure a property of the model itself — <strong>perplexity</strong>.<br><br><strong>The caveat, worth quoting:</strong> perplexity is a <em>bad approximation unless the test data looks</em> <strong>just</strong> <em>like the training data</em>, so it is <em>generally only useful in pilot experiments</em> — though it is helpful to think about.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perplexity" data-tag="07">
+    <div class="fc-front"><div class="fc-q">The Shannon game: "I always order pizza with cheese and ___". Why are unigrams terrible at this?</div></div>
+    <div class="fc-back"><div class="fc-a">Because a unigram model <strong>ignores everything to the left</strong>. Asked to complete that sentence it answers with whatever word is commonest in English — <em>the</em> — since as far as it is concerned the context does not exist.<br>It cannot be surprised, and it cannot be right.<br><br>The principle the game establishes: <strong>a better model is one which assigns a higher probability to the word that actually occurs.</strong> That single sentence is the whole justification for perplexity.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Practicalities" data-tag="08">
+    <div class="fc-front"><div class="fc-q">Open vs closed vocabulary. How is &lt;UNK&gt; trained and used?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Closed:</strong> you know all the words in advance; \(V\) is fixed. <strong>Open:</strong> you don't — the test set has <strong>out-of-vocabulary (OOV)</strong> words.<br><br><strong>Training:</strong> fix a lexicon \(L\) of size \(V\); at text normalisation, any training word not in \(L\) becomes <strong>&lt;UNK&gt;</strong>; then train its probabilities <em>like a normal word</em>.<br><strong>Decoding:</strong> use the &lt;UNK&gt; probabilities for any unseen word.<br><br>The trick: by deliberately bucketing rare training words you give the model real examples of "a word I don't know" <em>in context</em>.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Practicalities" data-tag="08">
+    <div class="fc-front"><div class="fc-q">Compute P(&lt;s&gt; I want english food &lt;/s&gt;) from P(I|&lt;s&gt;)=.25, P(want|I)=.33, P(english|want)=.0011, P(food|english)=.5, P(&lt;/s&gt;|food)=.68.</div></div>
+    <div class="fc-back"><div class="fc-a">\[0.25\times 0.33\times 0.0011\times 0.5\times 0.68=\mathbf{0.000031}\]<br>Five words, and already \(3.1\times10^{-5}\). Extend this to thirty words and you reach ~10⁻⁹⁰ — which is exactly why everything is done in <strong>log space</strong>.</div></div>
+  </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  /* chain rule: each word conditioned on all the history */
+  chainrule(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const ws=['its','water','is','so'];
+    ctx.font='bold 11px system-ui,sans-serif';
+    const wd=ws.map(t=>ctx.measureText(t).width+14);
+    const tot=wd.reduce((a,b)=>a+b,0)+18;
+    let x=(W-tot)/2;
+    const xs=[];
+    ws.forEach((t,i)=>{
+      ctx.fillStyle='#38f0d8';ctx.globalAlpha=.14;
+      ctx.beginPath();ctx.roundRect(x,26,wd[i],22,6);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.roundRect(x,26,wd[i],22,6);ctx.stroke();
+      ctx.fillStyle='#38f0d8';ctx.textAlign='center';
+      ctx.fillText(t,x+wd[i]/2,41);
+      xs.push(x+wd[i]/2); x+=wd[i]+6;
+    });
+    ctx.font='bold 10px system-ui,sans-serif';ctx.fillStyle='#93a4c8';ctx.textAlign='center';
+    ctx.fillText('each word conditioned on EVERYTHING before it',W/2,16);
+    /* conditioning bars */
+    ctx.font='9px system-ui,sans-serif';
+    ws.forEach((t,i)=>{
+      const y=62+i*20;
+      ctx.strokeStyle=i===3?'#ff6b81':'#9b8cff';ctx.lineWidth=i===3?2.2:1.4;
+      if(i>0){ctx.beginPath();ctx.moveTo(xs[0]-14,y);ctx.lineTo(xs[i]-10,y);ctx.stroke();}
+      ctx.fillStyle=i===3?'#ff6b81':'#8fa7d8';ctx.textAlign='left';
+      ctx.fillText('P('+t+(i?' | '+ws.slice(0,i).join(' '):'')+')',xs[i]+4,y+3);
+    });
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#ff6b81';ctx.textAlign='center';
+    ctx.fillText('this one you have NEVER seen',W/2,H-7);
+    ctx.textAlign='left';
+  },
+
+  /* markov: truncate the history */
+  markov(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const ws=['its','water','is','so','transparent'];
+    const cols=[['full history',99,'#93a4c8'],['bigram',1,'#38f0d8'],['trigram',2,'#62e88a']];
+    ctx.textAlign='center';
+    cols.forEach((c,ci)=>{
+      const cx=W*(0.19+ci*0.31);
+      ctx.font='bold 10px system-ui,sans-serif';ctx.fillStyle=c[2];
+      ctx.fillText(c[0],cx,16);
+      ws.forEach((t,i)=>{
+        const y=34+i*19, tgt=ws.length-1, used=(i===tgt)||(tgt-i<=c[1]);
+        ctx.font=(used?'bold ':'')+'9px system-ui,sans-serif';
+        ctx.fillStyle=used?(i===tgt?'#ff6ec7':c[2]):'#2f3d5c';
+        ctx.fillText(t,cx,y);
+        if(used&&i!==tgt){
+          ctx.fillStyle=c[2];ctx.globalAlpha=.20;
+          ctx.fillRect(cx-28,y-9,56,13);ctx.globalAlpha=1;
+        }
+      });
+      ctx.font='9px system-ui,sans-serif';ctx.fillStyle=c[2];
+      ctx.fillText('keeps '+(c[1]>50?'all':c[1]),cx,H-18);
+    });
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#ff6ec7';
+    ctx.fillText('pink = the word being predicted',W/2,H-5);
+    ctx.textAlign='left';
+  },
+
+  /* zeros: one hole zeroes the product */
+  zeros(ctx,H0,H){
+    const W=H0;
+    ctx.clearRect(0,0,W,H);
+    ctx.font='bold 10px system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#62e88a';ctx.fillText('TRAINING',W*0.26,16);
+    ctx.fillStyle='#ff6b81';ctx.fillText('TEST',W*0.74,16);
+    ctx.font='9px system-ui,sans-serif';
+    ['allegations','reports','claims','request'].forEach((t,i)=>{
+      ctx.fillStyle='#8fa7d8';ctx.fillText('denied the '+t,W*0.26,34+i*15);
+    });
+    ctx.fillStyle='#ff6b81';ctx.font='bold 9px system-ui,sans-serif';
+    ['offer','loan'].forEach((t,i)=>{
+      ctx.fillText('denied the '+t,W*0.74,34+i*15);
+    });
+    ctx.strokeStyle='#ff6b81';ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.roundRect(W*0.10,H-62,W*0.80,40,7);ctx.stroke();
+    ctx.fillStyle='#ff6b81';ctx.globalAlpha=.10;
+    ctx.beginPath();ctx.roundRect(W*0.10,H-62,W*0.80,40,7);ctx.fill();ctx.globalAlpha=1;
+    ctx.font='bold 12px ui-monospace,monospace';ctx.fillStyle='#ff6b81';
+    ctx.fillText('P(offer | denied the) = 0 / 4 = 0',W/2,H-42);
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('a product with one zero factor is zero — the WHOLE test set',W/2,H-28);
+    ctx.textAlign='left';
+  },
+
+  /* laplace: discount vs context count */
+  laplace(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const rows=[['i want',2533,0.64],['to eat',2417,0.63],
+                ['want to',927,0.39],['chinese food',158,0.10]];
+    ctx.font='bold 10px system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';ctx.fillText('smaller context  →  harsher discount',W/2,15);
+    ctx.textAlign='left';ctx.font='9px system-ui,sans-serif';
+    ctx.fillStyle='#5b6a8c';
+    ctx.fillText('bigram',10,32);ctx.fillText('C(ctx)',W*0.33,32);
+    ctx.fillText('discount  d = c*/c',W*0.50,32);
+    rows.forEach((r,i)=>{
+      const y=50+i*24, col=r[2]<0.45?'#ff6b81':'#62e88a';
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+      ctx.fillText(r[0],10,y+4);
+      ctx.fillText(String(r[1]),W*0.33,y+4);
+      const bw=r[2]*W*0.33;
+      ctx.fillStyle=col;ctx.globalAlpha=.75;
+      ctx.beginPath();ctx.roundRect(W*0.50,y-5,Math.max(2,bw),12,3);ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.font='bold 9px ui-monospace,monospace';ctx.fillStyle=col;
+      ctx.fillText(r[2].toFixed(2),W*0.50+bw+6,y+4);
+    });
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#ff6b81';ctx.textAlign='center';
+    ctx.fillText('82 observations treated as 8 — a 10× reduction',W/2,H-7);
+    ctx.textAlign='left';
+  },
+
+  /* backoff vs interpolation */
+  interp(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const lv=[['trigram','#62e88a'],['bigram','#38f0d8'],['unigram','#ffb454']];
+    ctx.textAlign='center';ctx.font='bold 10px system-ui,sans-serif';
+    ctx.fillStyle='#93a4c8';ctx.fillText('BACKOFF — pick one',W*0.26,15);
+    ctx.fillStyle='#ff6ec7';ctx.fillText('INTERPOLATION — mix all',W*0.74,15);
+    lv.forEach((l,i)=>{
+      const y=40+i*30;
+      [W*0.26,W*0.74].forEach((cx,side)=>{
+        ctx.fillStyle=l[1];ctx.globalAlpha=.16;
+        ctx.beginPath();ctx.roundRect(cx-40,y-10,80,20,6);ctx.fill();ctx.globalAlpha=1;
+        ctx.strokeStyle=l[1];ctx.lineWidth=1.1;
+        ctx.beginPath();ctx.roundRect(cx-40,y-10,80,20,6);ctx.stroke();
+        ctx.fillStyle=l[1];ctx.font='bold 9px system-ui,sans-serif';
+        ctx.fillText(l[0],cx,y+4);
+      });
+      if(i<2){
+        ctx.strokeStyle='#ff6b81';ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.moveTo(W*0.26,y+11);ctx.lineTo(W*0.26,y+18);ctx.stroke();
+        ctx.fillStyle='#ff6b81';ctx.beginPath();
+        ctx.moveTo(W*0.26,y+21);ctx.lineTo(W*0.26-4,y+15);ctx.lineTo(W*0.26+4,y+15);
+        ctx.closePath();ctx.fill();
+      }
+      ctx.strokeStyle=l[1];ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.moveTo(W*0.74+42,y);ctx.lineTo(W*0.93,H*0.47);ctx.stroke();
+      ctx.font='8px ui-monospace,monospace';ctx.fillStyle=l[1];
+      ctx.fillText('λ'+(i+1),W*0.74+52,y-5);
+    });
+    ctx.fillStyle='#ff6ec7';ctx.beginPath();ctx.arc(W*0.945,H*0.47,9,0,7);ctx.fill();
+    ctx.fillStyle='#0b1220';ctx.font='bold 9px ui-monospace,monospace';
+    ctx.fillText('P',W*0.945,H*0.47+3);
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('Σλ = 1, set on HELD-OUT data',W/2,H-6);
+    ctx.textAlign='left';
+  },
+
+  /* perplexity as branching factor */
+  ppbranch(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.font='bold 10px system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';ctx.fillText('perplexity = average branching factor',W/2,15);
+    const ox=W*0.17, oy=H*0.56;
+    ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.arc(ox,oy,11,0,7);ctx.stroke();
+    ctx.fillStyle='#38f0d8';ctx.font='bold 12px system-ui,sans-serif';
+    ctx.fillText('?',ox,oy+4);
+    for(let k=0;k<10;k++){
+      const yy=32+k*10.5;
+      ctx.strokeStyle='#415377';ctx.lineWidth=0.8;
+      ctx.beginPath();ctx.moveTo(ox+13,oy);ctx.lineTo(W*0.56,yy);ctx.stroke();
+      ctx.fillStyle='#8fa7d8';ctx.font='8px ui-monospace,monospace';
+      ctx.fillText(String(k),W*0.59,yy+3);
+    }
+    ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#38f0d8';
+    ctx.fillText('P = 1/10 each',W*0.80,H*0.32);
+    ctx.font='bold 18px ui-monospace,monospace';ctx.fillStyle='#62e88a';
+    ctx.fillText('PP = 10',W*0.80,H*0.56);
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('ten equally likely',W*0.80,H*0.72);
+    ctx.fillText('choices, every step',W*0.80,H*0.72+11);
+    ctx.textAlign='left';
+  },
+};
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

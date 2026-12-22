@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M25 — K-Means Clustering</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+<article class="fc-card" data-group="setup" data-tag="unsupervised">
+<div class="fc-face fc-front"><p>What makes clustering <b>unsupervised</b>, and what does that cost you?</p></div>
+<div class="fc-face fc-back"><p>There is no answer column — no \(y\) beside each \(x\).</p><p>The cost: no loss against truth, no error rate, no way to say a clustering is <i>right</i>. Nobody tells you what the groups are, how many there are, or whether yours are any good. Often there is no single right answer, only more or less useful ones.</p></div>
+</article>
+
+<article class="fc-card" data-group="setup" data-tag="unsupervised">
+<div class="fc-face fc-front"><p>The lecture frames the task in three lines. What are they?</p></div>
+<div class="fc-face fc-back"><p><b>Input:</b> structured data of features — colour, shape, size.</p><p><b>Process:</b> find the similarity or dissimilarity between objects, with the features as the defining dimensions.</p><p><b>Output:</b> groups, or clusters, of objects.</p></div>
+</article>
+
+<article class="fc-card" data-group="J" data-tag="the objective">
+<div class="fc-face fc-front"><p>Write down \(J\) and say what every symbol means.</p></div>
+<div class="fc-face fc-back"><p>\[J = \sum_{n=1}^{N}\sum_{k=1}^{K} r_{nk}\,\|\mathbf{x}_n - \boldsymbol\mu_k\|^2\]</p><p>\(\boldsymbol\mu_k\): the <b>centroid</b> of cluster \(k\). \(r_{nk}\): 1 if point \(n\) belongs to cluster \(k\), else 0.</p><p>In words: for every point, how far it is from its own cluster's centre; add it all up.</p></div>
+</article>
+
+<article class="fc-card" data-group="J" data-tag="the objective">
+<div class="fc-face fc-front"><p>\(J\) has a double sum over \(N\) points and \(K\) clusters. How many terms actually contribute per point?</p></div>
+<div class="fc-face fc-back"><p><b>One.</b> \(r_{nk}\) is 0 for every cluster the point does not belong to, so the inner sum collapses to the distance to its own centroid.</p><p>The \(r_{nk}\) is bookkeeping — a <b>1-of-\(K\)</b> coding that lets "sum over the members of cluster \(k\)" be written as a sum over all points.</p></div>
+</article>
+
+<article class="fc-card" data-group="J" data-tag="the objective">
+<div class="fc-face fc-front"><p>Why can't we just minimise \(J\) over \(\boldsymbol\mu\) and \(r\) together?</p></div>
+<div class="fc-face fc-back"><p>It is <b>NP-hard</b> — there are \(K^N\) assignments and no shortcut through them.</p><p>What rescues us: minimising over <i>either one alone</i>, with the other fixed, is easy and exact. That observation IS the algorithm.</p></div>
+</article>
+
+<article class="fc-card" data-group="steps" data-tag="E-step">
+<div class="fc-face fc-front"><p>State the E-step and justify it in one sentence.</p></div>
+<div class="fc-face fc-back"><p>\[r_{nk} = \begin{cases}1 & k = \arg\min_j \|\mathbf{x}_n - \boldsymbol\mu_j\|^2\\ 0 & \text{otherwise}\end{cases}\]</p><p>Each point contributes its own term to \(J\), involving no other point — so minimise each separately, and each point's best move is to pick its nearest centroid. Not an approximation: <b>exactly</b> optimal, in one pass.</p></div>
+</article>
+
+<article class="fc-card" data-group="steps" data-tag="E-step">
+<div class="fc-face fc-front"><p>What shape are the boundaries k-means draws, and what follows from that?</p></div>
+<div class="fc-face fc-back"><p>Always <b>straight</b> — the perpendicular bisector of the line joining two centroids, because the only test is "which is nearer".</p><p>So k-means can only carve straight-sided regions. Rings, stripes, crescents and nested shells are beyond it however well you initialise it.</p>
+<canvas class="fc-canvas" data-diagram="regions" width="430" height="200"></canvas>
+</div>
+</article>
+
+<article class="fc-card" data-group="steps" data-tag="M-step">
+<div class="fc-face fc-front"><p>Derive the M-step.</p></div>
+<div class="fc-face fc-back"><p>\[\frac{\partial J}{\partial \boldsymbol\mu_k} = -2\sum_n r_{nk}(\mathbf{x}_n - \boldsymbol\mu_k) = 0\]\[\sum_n r_{nk}\mathbf{x}_n = \boldsymbol\mu_k \sum_n r_{nk}\]\[\boldsymbol\mu_k = \frac{\sum_n r_{nk}\mathbf{x}_n}{\sum_n r_{nk}}\]</p><p>The <b>mean</b> of the members: numerator adds them, denominator counts them.</p></div>
+</article>
+
+<article class="fc-card" data-group="steps" data-tag="M-step">
+<div class="fc-face fc-front"><p>Why the mean and not the median?</p></div>
+<div class="fc-face fc-back"><p>Because \(J\) used <b>squared</b> distance, and the mean is the point minimising the sum of squared distances.</p><p>Write \(J\) with absolute distances and this step returns the <b>median</b> — the algorithm becomes \(k\)-medians. The objective picks the representative; you don't choose them independently.</p></div>
+</article>
+
+<article class="fc-card" data-group="steps" data-tag="M-step">
+<div class="fc-face fc-front"><p>Hold the memberships fixed and shift a centroid by \(d\) from the mean. By how much does \(J\) rise?</p></div>
+<div class="fc-face fc-back"><p>Exactly \(n\,d^2\), where \(n\) is the cluster size.</p><p>A parabola with a single minimum, sitting at the mean. Move it any distance in any direction and \(J\) rises — which is the whole content of the M-step.</p></div>
+</article>
+
+<article class="fc-card" data-group="algo" data-tag="the algorithm">
+<div class="fc-face fc-front"><p>Write the k-means loop.</p></div>
+<div class="fc-face fc-back"><p>Initialise \(\boldsymbol\mu_k\) for \(k=1\dots K\).<br><b>repeat</b><br>&nbsp;&nbsp;E-step: assign each point to its nearest centroid<br>&nbsp;&nbsp;M-step: move each centroid to the mean of its members<br><b>until</b> the \(\boldsymbol\mu_k\) stop moving.</p></div>
+</article>
+
+<article class="fc-card" data-group="algo" data-tag="convergence">
+<div class="fc-face fc-front"><p>Prove that k-means always terminates.</p></div>
+<div class="fc-face fc-back"><p><b>1.</b> \(J\) never rises: both steps minimise the <i>same</i> \(J\), each over its own variable with the other fixed.</p><p><b>2.</b> There are at most \(K^N\) assignments, \(J \ge 0\), and \(J\) strictly falls whenever the assignment changes — so none is visited twice.</p><p>Finitely many states, no repeats ⇒ it must stop. No learning rate, no tolerance.</p></div>
+</article>
+
+<article class="fc-card" data-group="algo" data-tag="convergence">
+<div class="fc-face fc-front"><p>k-means always converges. Why is that <i>not</i> the same as finding the best clustering?</p></div>
+<div class="fc-face fc-back"><p>It converges to a <b>local</b> minimum of \(J\) — a configuration no single E-step or M-step can improve.</p><p>Which one you land on depends entirely on where you started. "Always stops" and "always right" are different promises, and k-means only makes the first.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>Candidate 3 is \((60,168)\), the centroids are \((72,185)\) and \((56,170)\). Which cluster, and why no square root?</p></div>
+<div class="fc-face fc-back"><p>\(d^2\) to \(\mu_1 = 12^2 + 17^2 = 433\); to \(\mu_2 = 4^2 + 2^2 = 20\). It goes to \(C_2\).</p><p>No root because \(\sqrt{\cdot}\) is increasing — it cannot change which centroid is nearest, and it costs a function call per comparison.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>After the first E-step, \(C_1=\{1,4,5,6,7,8\}\). Give \(\boldsymbol\mu_1\).</p></div>
+<div class="fc-face fc-back"><p>\[\left(\tfrac{72+68+72+77+70+84}{6},\ \tfrac{185+179+182+188+180+183}{6}\right)\]\[= \left(\tfrac{443}{6},\ \tfrac{1097}{6}\right) = (73.83,\ 182.83)\]</p><p>And \(\boldsymbol\mu_2 = (58, 169)\).</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>How many iterations does the lecture's example take, and why that number?</p></div>
+<div class="fc-face fc-back"><p><b>Two.</b> The first produces the clustering; the second confirms nothing changes.</p><p>You <i>always</i> need that confirming pass — you cannot know you have converged until a sweep moves nothing. Final \(J = 233.67\).</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>The two clusters have six members and two. Is that a problem?</p></div>
+<div class="fc-face fc-back"><p>No. Nothing in \(J\) rewards equal sizes — it minimises total squared distance and takes whatever split achieves that.</p><p>Worth remembering in the other direction too: if you <i>want</i> balanced clusters, k-means is not the algorithm that gives them.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>The slides write candidate 3 as \((60,168)\) but candidate 8 as \((183,84)\). Does the arithmetic survive?</p></div>
+<div class="fc-face fc-back"><p><b>Yes</b> — squared Euclidean distance adds the two coordinates' contributions, and addition doesn't care about order, so long as both points are written the same way round.</p><p>Every number on the slide is correct. But pin down which coordinate is which before you start subtracting.</p></div>
+</article>
+
+<article class="fc-card" data-group="init" data-tag="initialisation">
+<div class="fc-face fc-front"><p>The lecture gives two slides to "Importance of Choosing Initial Centroids". What can its own worked example show about that?</p></div>
+<div class="fc-face fc-back"><p><b>Nothing.</b> All \(\binom{8}{2}=28\) possible pairs of starting points converge to the same answer — and that answer ranks <b>1st of all 127</b> two-way partitions.</p><p>One local optimum, and it's the global one. The example is immune to the very problem those slides warn about.</p></div>
+</article>
+
+<article class="fc-card" data-group="init" data-tag="initialisation">
+<div class="fc-face fc-front"><p>Three blobs of 60, two of them close together, \(K=3\), 400 random starts. What happens?</p></div>
+<div class="fc-face fc-back"><p>Only <b>73.8%</b> find the right answer (\(J=41.4\), three clusters of 60). There are <b>7 distinct local optima</b>, the worst \(2.70\times\) the best.</p><p>Just over a quarter of runs get it wrong.</p>
+<canvas class="fc-canvas" data-diagram="optima" width="430" height="200"></canvas>
+</div>
+</article>
+
+<article class="fc-card" data-group="init" data-tag="initialisation">
+<div class="fc-face fc-front"><p>When k-means fails on those three blobs, <i>how</i> does it fail? (The pattern is not random.)</p></div>
+<div class="fc-face fc-back"><p>It swallows the two <b>near</b> blobs into one cluster of <b>120</b>, then has two centroids spare and spends them <b>splitting the far blob</b> in half (33 and 27).</p><p>\(2.58\times\) worse, and <b>fully converged</b> — no step can improve it. Not broken: a local minimum is exactly what it promised to find.</p></div>
+</article>
+
+<article class="fc-card" data-group="init" data-tag="initialisation">
+<div class="fc-face fc-front"><p>Two standard defences against a bad start. How well does each work on that data?</p></div>
+<div class="fc-face fc-back"><p><b>Multiple restarts, keep the best \(J\):</b> best of ten random starts found the right answer in <b>100 of 100</b> runs. (Why scikit-learn defaults to <code>n_init=10</code>.)</p><p><b>k-means++:</b> pick each new centroid with probability \(\propto\) its squared distance from the nearest already chosen, so they land far apart. <b>99.2%</b> in a <i>single</i> run, against 73.8% for random.</p></div>
+</article>
+
+<article class="fc-card" data-group="init" data-tag="initialisation">
+<div class="fc-face fc-front"><p>Can k-means return fewer clusters than you asked for?</p></div>
+<div class="fc-face fc-back"><p><b>Yes.</b> If a centroid is never the nearest to any point, its cluster empties and the M-step has no points to average — a division by zero.</p><p>It happened in 2 of 400 starts on the three-blob data. Every real implementation needs a rule: keep the old centroid, or re-seed it at the worst-fitting point.</p></div>
+</article>
+
+<article class="fc-card" data-group="K" data-tag="choosing K">
+<div class="fc-face fc-front"><p>Why can SSE never be used to choose \(K\)?</p></div>
+<div class="fc-face fc-back"><p>It falls monotonically and must: any \(K\)-cluster solution becomes a \((K{+}1)\)-cluster one by splitting a cluster, which cannot raise the total.</p><p>At \(K=N\) every point is its own centroid and \(\mathrm{SSE}=0\). So "lowest SSE" always answers \(N\) — which tells you nothing.</p>
+<canvas class="fc-canvas" data-diagram="elbow" width="430" height="200"></canvas>
+</div>
+</article>
+
+<article class="fc-card" data-group="K" data-tag="choosing K">
+<div class="fc-face fc-front"><p>Best achievable SSE on the eight candidates at \(K = 1,2,3,4\). Where is the elbow?</p></div>
+<div class="fc-face fc-back"><p>\(896.75,\ 233.67,\ 79.00,\ 39.67\).</p><p>Drops of \(663\), then \(155\), then \(39\). The curve bends at \(K=2\) — two clusters capture the real structure and more is slicing up noise.</p><p>The elbow is a <b>judgement call</b>, not a calculation; sometimes there is no visible bend at all.</p></div>
+</article>
+
+<article class="fc-card" data-group="K" data-tag="choosing K">
+<div class="fc-face fc-front"><p>"A good clustering with smaller \(K\) can have a lower SSE than a poor clustering with higher \(K\)." Quantify it.</p></div>
+<div class="fc-face fc-back"><p>On the eight candidates: the best \(K=2\) scores \(233.67\), and <b>5586 of the 5796</b> valid \(K=3\) partitions — <b>96%</b> — score worse. The worst \(K=3\) scores \(896.08\), near the SSE of one single cluster.</p><p>SSE falling with \(K\) is about the <i>best</i> clustering at each \(K\), not the one you found.</p></div>
+</article>
+
+<article class="fc-card" data-group="limits" data-tag="limitations">
+<div class="fc-face fc-front"><p>Why must you standardise features before running k-means?</p></div>
+<div class="fc-face fc-back"><p>The distance adds squared differences per feature, so a feature measured in thousands swamps one measured in tenths.</p><p>The lecture's example works unscaled only because weight spans 56–84 and glucose 168–188 — comparable ranges. Measure weight in grams and glucose stops mattering entirely.</p></div>
+</article>
+
+<article class="fc-card" data-group="limits" data-tag="limitations">
+<div class="fc-face fc-front"><p>Name three further assumptions or weaknesses of k-means.</p></div>
+<div class="fc-face fc-back"><p><b>Round, similar-sized clusters</b> — straight boundaries can't follow stripes or rings.</p><p><b>Outlier-sensitive</b> — the mean is dragged by extremes, for the same reason squared loss is.</p><p><b>Every point is assigned, with full confidence</b> — no "none of these", no partial membership. A point halfway between two clusters is simply given to one. Mixture models fix exactly this.</p></div>
+</article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  regions(g,w,h){
+    const cen=[[0.32,0.38],[0.68,0.62]];
+    const step=6;
+    const cols=['#6aa6ff','#ffb454'];
+    for(let x=0;x<w;x+=step)for(let y=0;y<h;y+=step){
+      const u=x/w, v=y/h;
+      let bi=0,bv=1e9;
+      for(let k=0;k<2;k++){
+        const dx=u-cen[k][0], dy=v-cen[k][1];
+        const d=dx*dx+dy*dy; if(d<bv){bv=d;bi=k;}}
+      g.fillStyle=cols[bi]; g.globalAlpha=0.16; g.fillRect(x,y,step,step);
+    }
+    g.globalAlpha=1;
+    // the bisector
+    const mx=(cen[0][0]+cen[1][0])/2*w, my=(cen[0][1]+cen[1][1])/2*h;
+    const dx=(cen[1][0]-cen[0][0])*w, dy=(cen[1][1]-cen[0][1])*h;
+    const L=Math.sqrt(dx*dx+dy*dy);
+    g.strokeStyle='#e8eefc'; g.lineWidth=2;
+    g.beginPath();
+    g.moveTo(mx-dy/L*220, my+dx/L*220);
+    g.lineTo(mx+dy/L*220, my-dx/L*220);
+    g.stroke(); g.lineWidth=1;
+    g.strokeStyle='#93a4c8'; g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(cen[0][0]*w,cen[0][1]*h);
+    g.lineTo(cen[1][0]*w,cen[1][1]*h); g.stroke(); g.setLineDash([]);
+    for(let k=0;k<2;k++){
+      g.strokeStyle=cols[k]; g.lineWidth=3;
+      const cx=cen[k][0]*w, cy=cen[k][1]*h;
+      g.beginPath(); g.moveTo(cx-8,cy-8); g.lineTo(cx+8,cy+8);
+      g.moveTo(cx+8,cy-8); g.lineTo(cx-8,cy+8); g.stroke(); g.lineWidth=1;}
+    g.fillStyle='#93a4c8'; g.font='10px ui-sans-serif,system-ui';
+    g.textAlign='center';
+    g.fillText('the boundary is the perpendicular bisector', w*0.5, h-8);
+  },
+  optima(g,w,h){
+    const rows=[{j:41.4,n:295,c:'#62e88a'},{j:106.7,n:48,c:'#ff6b81'},
+                {j:106.7,n:37,c:'#ff6b81'},{j:107.4,n:10,c:'#ff6b81'},
+                {j:107.4,n:7,c:'#ff6b81'},{j:111.8,n:3,c:'#ff6b81'}];
+    const x0=w*0.26, x1=w*0.93, yt=h*0.20, bh=(h*0.58)/rows.length;
+    const mx=295;
+    for(let k=0;k<rows.length;k++){
+      const y=yt+k*bh;
+      g.fillStyle=rows[k].c; g.globalAlpha=0.9;
+      g.fillRect(x0,y+1.5,Math.max(2,(x1-x0)*rows[k].n/mx),bh-3.5);
+      g.globalAlpha=1;
+      g.fillStyle='#e8eefc'; g.font='10px ui-monospace,monospace';
+      g.textAlign='right'; g.fillText('J '+rows[k].j.toFixed(1), x0-6, y+bh*0.72);
+      g.textAlign='left';
+      g.fillText(rows[k].n, x0+Math.max(2,(x1-x0)*rows[k].n/mx)+5, y+bh*0.72);
+    }
+    g.fillStyle='#62e88a'; g.font='bold 10px ui-sans-serif,system-ui';
+    g.textAlign='left'; g.fillText('the right answer: 73.8%', x0, h*0.14);
+    g.fillStyle='#93a4c8'; g.font='9px ui-sans-serif,system-ui';
+    g.textAlign='center';
+    g.fillText('400 random starts, 7 distinct local optima', w*0.56, h-7);
+  },
+  elbow(g,w,h){
+    const sse=[896.75,233.67,79.0,39.67,17.0,7.0,2.5,0];
+    const x0=w*0.14,x1=w*0.94,yb=h*0.76,yt=h*0.16;
+    const X=k=>x0+(x1-x0)*k/(sse.length-1);
+    const Y=v=>yb-(yb-yt)*v/sse[0];
+    g.strokeStyle='#2a3a5c'; g.beginPath();
+    g.moveTo(x0,yb); g.lineTo(x1,yb); g.moveTo(x0,yb); g.lineTo(x0,yt); g.stroke();
+    g.strokeStyle='#6aa6ff'; g.lineWidth=2.4; g.beginPath();
+    for(let k=0;k<sse.length;k++){const xx=X(k),yy=Y(sse[k]);
+      if(k===0)g.moveTo(xx,yy); else g.lineTo(xx,yy);}
+    g.stroke(); g.lineWidth=1;
+    for(let k=0;k<sse.length;k++){
+      g.fillStyle='#6aa6ff';
+      g.beginPath(); g.arc(X(k),Y(sse[k]),3.4,0,7); g.fill();
+      g.fillStyle='#93a4c8'; g.font='9px ui-sans-serif,system-ui';
+      g.textAlign='center'; g.fillText(k+1,X(k),yb+13);}
+    g.strokeStyle='#62e88a'; g.lineWidth=2;
+    g.beginPath(); g.arc(X(1),Y(sse[1]),9,0,7); g.stroke(); g.lineWidth=1;
+    g.fillStyle='#62e88a'; g.font='bold 10px ui-sans-serif,system-ui';
+    g.textAlign='left'; g.fillText('the elbow', X(1)+13, Y(sse[1])-6);
+    g.fillStyle='#ff6b81'; g.font='9px ui-sans-serif,system-ui';
+    g.textAlign='right'; g.fillText('0 at K = N', x1, Y(0)-8);
+    g.fillStyle='#93a4c8';
+    g.textAlign='center'; g.fillText('K', w*0.54, h-5);
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D5 — Dynamic Programming · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>DRL &middot; Unit D5<small>Dynamic Programming</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#intro" class="active">1 &middot; Why this unit exists</a>
+  <a href="#evaluation">2 &middot; Policy evaluation</a>
+  <a href="#line">3 &middot; The five-cell line</a>
+  <a href="#improvement">4 &middot; Policy improvement</a>
+  <a href="#racecar">5 &middot; The race car</a>
+  <a href="#valueiter">6 &middot; Value iteration</a>
+  <a href="#inplace">7 &middot; In-place or not</a>
+  <a href="#grid">8 &middot; The 3&times;3 grid</a>
+  <a href="#gpi">9 &middot; Async DP and GPI</a>
+  <a href="#limits">10 &middot; Where DP runs out</a>
+</nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">DRL Companion &middot; Unit D5 &middot; Interactive Edition</div>
+  <h1>Dynamic Programming:<br>Turning the Bellman Equations into Algorithms</h1>
+  <p class="lead">Unit D4 ended with two equations and no way to use them. One said \(v_\pi(s)\) equals an average over its successors; the other said \(v_*(s)\) equals a maximum over the same thing. Both true. Neither gives you a number. <strong>This unit turns the equals sign into an arrow.</strong></p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="260" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> the equation &mdash; a fact about a fixed quantity</span>
+      <span><i style="background:var(--green)"></i> the backup &mdash; an assignment you can run</span>
+      <span><i style="background:var(--amber)"></i> the fixed point &mdash; what stops moving</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">Iterative policy evaluation and why \(\Delta\) is the stopping test. Policy improvement, and the theorem that says greedy can never hurt. Policy iteration and value iteration, which differ by one symbol. In-place versus two-array updates. Asynchronous DP and generalized policy iteration — the pattern behind every method still to come.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live, and every number in them is one you can check against the notes by hand. The same experiments are in <code>lab/lab.py</code> as stubs with answers. Try the <strong>&#9654; Guided tour</strong>, or <strong>&#9728; / &#127769;</strong>.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">Computing sweeps by hand (Q4, Q7, Q8, Q9, Q12) is mechanical and worth easy marks — but only if you write the branches out. ``\(\sum_a \pi(a|s)\) becomes \(\max_a\)'' answers a surprising number of written questions. And the in-place / not-in-place distinction is asked directly, as Q9.</p></div>
+  </div>
+  <div class="keyidea"><strong>The whole unit in one line.</strong> \(v_\pi(s) = \sum_a \pi(a|s)\sum_{s',r} p[\,r+\gamma v_\pi(s')\,]\) is a <em>definition</em>: to use it directly you would have to average over every infinite trajectory the policy can produce. \(V(s) \leftarrow \sum_a \pi(a|s)\sum_{s',r} p[\,r+\gamma V(s')\,]\) is an <em>assignment statement</em>: \(V\) is an array, the right side is computed from its current contents, and the result is written back. Run it until nothing moves.</div>
+  <div class="warn"><b>DP is planning, not learning.</b> A DP algorithm never interacts with the environment. It is handed \(p(s',r|s,a)\) in advance and computes with it, like solving equations on paper. No experience, no exploration, no \(\varepsilon\)-greedy. You study it because <em>every</em> method in the rest of the course approximates the DP backup when the model is missing — and you cannot recognise the approximation if you have never seen the exact thing.</div>
+ </div>
+</section>
+
+<section id="evaluation">
+ <div class="wrap">
+  <div class="kicker">01 &middot; Prediction</div>
+  <h2>Policy Evaluation</h2>
+  <p class="lead">One question, and it refuses to answer any other: <strong>if the agent follows this policy, how good is each state?</strong> The policy is given and never changes.</p>
+  <p style="text-align:center">\[ v_{k+1}(s) \;=\; \sum_a \pi(a|s) \sum_{s',r} p(s',r|s,a)\,[\,r + \gamma\, v_k(s')\,] \]</p>
+  <p>Here \(v_k\) is the current approximation and \(v_{k+1}\) the next. One pass applying this to every state is a <strong>sweep</strong>. Nothing in the rule needs \(v_\pi\) — it needs the model and the <em>current estimates</em> — which is why it can start from zeros.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; what one backup actually does</h4>
+    <p class="muted">Take one state apart. Drag the policy and the discount and watch which part of the average moves.</p>
+    <div id="bkCtl" class="ctlrow"></div>
+    <div id="bkBtns" class="btnrow"></div>
+    <canvas id="bkCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="bkOut"></pre>
+  </div>
+
+  <h3>Why \(\Delta\), and why a maximum</h3>
+  <p>You cannot test whether \(V\) equals \(v_\pi\), because \(v_\pi\) is the thing you are computing. What you <em>can</em> measure is how far \(V\) moved during the last sweep. An array that has nearly stopped moving is nearly a fixed point, and a fixed point of this update is \(v_\pi\).</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; why \(\Delta\) is a max and not an average</h4>
+    <p class="muted">One stubborn state, twenty-four settled ones. Watch what each stopping rule decides.</p>
+    <div id="dlCtl" class="ctlrow"></div>
+    <div id="dlBtns" class="btnrow"></div>
+    <canvas id="dlCanvas" width="880" height="300" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="dlOut"></pre>
+  </div>
+
+  <div class="warn"><b>One initial value is not arbitrary.</b> \(V(\text{terminal}) = 0\) is a fact, not a convention: a terminal state produces no further reward by definition. Set it to anything else and the algorithm converges to the wrong fixed point. Every <em>other</em> state may start at zeros, ones or last week's answer.</div>
+ </div>
+</section>
+
+<section id="line">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The smallest real example</div>
+  <h2>The Five-Cell Line</h2>
+  <p class="lead">State 1 is the bad terminal (\(r=-1\) on entry), state 5 the good one (\(+1\)), state 3 the start. Deterministic moves, \(\gamma = 1\), every other reward \(0\). Three policies, four sweeps each — and every number here is checkable by hand.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; sweep the line</h4>
+    <p class="muted">Step one sweep at a time. In sweep 1, watch which states move and which do not.</p>
+    <div id="lnCtl" class="ctlrow"></div>
+    <div id="lnBtns" class="btnrow"></div>
+    <canvas id="lnCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="lnOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>Information travels one state per sweep.</strong> State 3 did not move in sweep 1 because it touches no reward and both its neighbours were still zero. The bad news reached state 2 in sweep 1 and state 3 in sweep 2. The same effect fills the \(3\times3\) grid one ring at a time, and is why a large problem needs many sweeps before distant states know anything at all.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; is sweep 4 the answer?</h4>
+    <p class="muted">The notes stop at sweep 4. Compare that against the exact fixed point, solved as a linear system.</p>
+    <div id="cvBtns" class="btnrow"></div>
+    <canvas id="cvCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="cvOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="improvement">
+ <div class="wrap">
+  <div class="kicker">03 &middot; Control</div>
+  <h2>Policy Improvement</h2>
+  <p class="lead">Evaluation says how good a policy is. It does not say how to do better. Improvement is the step that turns a value function into a new policy — by one-step lookahead and an argmax.</p>
+  <p style="text-align:center">\[ q_\pi(s,a) = \sum_{s',r} p(s',r|s,a)[\,r+\gamma v_\pi(s')\,], \qquad \pi'(s) = \arg\max_a q_\pi(s,a) \]</p>
+  <p>Read \(q_\pi(s,a)\) carefully: it is the value of taking \(a\) <strong>once</strong> and following \(\pi\) ever after. The deep question is why acting greedily for a single step, using the <em>old</em> policy's value function, produces a policy that is better everywhere and for ever.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; the proof, one line at a time</h4>
+    <p class="muted">Five lines. Only one of them does any work — find out which.</p>
+    <div id="piBtns" class="btnrow"></div>
+    <canvas id="piCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="piOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>Greedy always satisfies the hypothesis.</strong> \(\max_a q_\pi(s,a) \ge \sum_a \pi(a|s) q_\pi(s,a) = v_\pi(s)\), because a maximum is never smaller than an average of the same numbers. So the theorem's condition holds automatically, in every state, for free. Greedy improvement <em>cannot</em> make a policy worse — that is a theorem, not a hope.</div>
+
+  <div class="warn"><b>And if improvement changes nothing?</b> Then \(v_\pi(s) = \max_a q_\pi(s,a)\) everywhere, which written out is the Bellman <em>optimality</em> equation — whose only solution is \(v_*\). A policy that cannot be improved by one greedy step is optimal. That is why policy iteration can stop there with no further test.</div>
+ </div>
+</section>
+
+<section id="racecar">
+ <div class="wrap">
+  <div class="kicker">04 &middot; The worked example</div>
+  <h2>The Race Car</h2>
+  <p class="lead">Three states — Cool, Warm, Overheated — and two actions, Slow and Fast. The same action word pays \(+2\) in Cool and costs \(-10\) in Warm. That asymmetry is the whole example.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; evaluate, then improve</h4>
+    <p class="muted">Solve the two Bellman equations for the all-Slow policy, then take one greedy step. Drag \(\gamma\) and watch the decision in Cool change hands.</p>
+    <div id="rcCtl" class="ctlrow"></div>
+    <div id="rcBtns" class="btnrow"></div>
+    <canvas id="rcCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="rcOut"></pre>
+  </div>
+
+  <div class="note"><b>Read the two margins, not just the argmax.</b> In Cool the decision is close — 11 against 10 — and only because both successors are worth the same 10, so the \(\gamma V(s')\) terms cancel and the comparison reduces to \(+2\) against \(+1\). <em>The reward decided.</em> In Warm it is 10 against \(-10\), because Fast enters a terminal state worth 0 and collects \(-10\) and nothing else, ever. <em>The successor decided.</em> One improvement step, both halves of the course's message.</div>
+ </div>
+</section>
+
+<section id="valueiter">
+ <div class="wrap">
+  <div class="kicker">05 &middot; One symbol</div>
+  <h2>Value Iteration</h2>
+  <p class="lead">Policy iteration spends many sweeps evaluating a policy that is about to be replaced. Value iteration improves after <em>every</em> sweep — and the two steps collapse into one update.</p>
+  <p style="text-align:center">\[ v_{k+1}(s) \;=\; \max_a \sum_{s',r} p(s',r|s,a)\,[\,r + \gamma\, v_k(s')\,] \]</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 7 &mdash; average, or maximise</h4>
+    <p class="muted">The same race car under both updates, sweep by sweep. One symbol differs.</p>
+    <div id="viCtl" class="ctlrow"></div>
+    <div id="viBtns" class="btnrow"></div>
+    <canvas id="viCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="viOut"></pre>
+  </div>
+
+  <div class="warn"><b>Value iteration stores no policy while it runs.</b> Look for \(\pi\) in the pseudocode: it appears nowhere until the output line. It computes \(V \approx v_*\), and the policy is recovered afterwards by one final lookahead — which <em>needs the model</em>. A value function on its own is not a controller, and that is exactly why model-free methods learn \(q\) rather than \(v\).</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 8 &mdash; the policy settles long before the values</h4>
+    <p class="muted">Track the greedy action and \(\Delta\) side by side, all the way to convergence.</p>
+    <div id="stBtns" class="btnrow"></div>
+    <canvas id="stCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="stOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="inplace">
+ <div class="wrap">
+  <div class="kicker">06 &middot; Bookkeeping that matters</div>
+  <h2>In-place or Not-in-place</h2>
+  <p class="lead">A single-array algorithm lets later updates in the <em>same sweep</em> read the newly written values. A two-array one computes everything from the previous sweep. Both converge to the same place; every intermediate number differs.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 9 &mdash; 2.35 or 2.9575</h4>
+    <p class="muted">Run the same sweep both ways, and change which state is visited first.</p>
+    <div id="ipBtns" class="btnrow"></div>
+    <canvas id="ipCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ipOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="grid">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Watch it spread</div>
+  <h2>The Three-by-Three Grid</h2>
+  <p class="lead">Good terminal top-right (\(+5\) on entry), bad terminal bottom-left (\(-5\)), every other reward \(0\), walls leave you put. \(\gamma = 0.9\), from zeros.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 10 &mdash; value floods outward</h4>
+    <p class="muted">Step through the sweeps and watch which cells light up, and what happens to the \(-5\).</p>
+    <div id="gdCtl" class="ctlrow"></div>
+    <div id="gdBtns" class="btnrow"></div>
+    <canvas id="gdCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="gdOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>\(\gamma^k\) is not an abstraction here.</strong> The values go \(5\), \(4.5\), \(4.05\) — each is \(0.9\) times the last because each is one move further from the \(+5\). It is literally how much of the goal's value survives a journey of \(k\) steps.</div>
+ </div>
+</section>
+
+<section id="gpi">
+ <div class="wrap">
+  <div class="kicker">08 &middot; The pattern</div>
+  <h2>Asynchronous DP and Generalized Policy Iteration</h2>
+  <p class="lead">Asynchronous DP changes nothing about the backup — only the <strong>scheduling</strong>. It may update one state, a handful, or whichever it judges most useful, using whatever values happen to be current. It still converges provided no relevant state is ignored for ever.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 11 &mdash; the two processes, pulling</h4>
+    <p class="muted">Choose how much evaluation to do before improving, and watch the path to the corner change shape.</p>
+    <div id="gpCtl" class="ctlrow"></div>
+    <div id="gpBtns" class="btnrow"></div>
+    <canvas id="gpCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="gpOut"></pre>
+  </div>
+
+  <div class="note"><b>Every algorithm in this course is an instance.</b> <em>Policy iteration</em> — coarse: evaluate almost completely, then improve once. <em>Value iteration</em> — fine: each backup is a short evaluation with the improvement fused in. <em>Asynchronous DP</em> — flexible: backups on selected states. <em>Monte Carlo and TD control</em> — sampled: evaluation from experience, improvement gradual. When you meet SARSA, ask first: what is doing evaluation, and what is doing improvement?</div>
+ </div>
+</section>
+
+<section id="limits">
+ <div class="wrap">
+  <div class="kicker">09 &middot; Why the course continues</div>
+  <h2>Where DP Runs Out</h2>
+  <p class="lead">DP is exact, well understood and comes with guarantees. It is also almost never directly applicable — and each of its limitations is a later unit of the syllabus in disguise.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 12 &mdash; which obstacle is fatal?</h4>
+    <p class="muted">Six limitations, six answers. Only one of them actually rules DP out.</p>
+    <div id="lmBtns" class="btnrow"></div>
+    <canvas id="lmCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="lmOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>The backup survives all of it.</strong> What changes from here on is only how the expectation inside it is obtained: computed exactly from a model (DP), averaged over complete episodes (Monte Carlo, D7), or sampled one transition at a time (TD, D9). Same shape, three different ways of filling it in.</div>
+
+  <div class="note"><b>And when DP <em>is</em> the right tool:</b> finite MDP, known model, small enough state&ndash;action space. Puzzles, simulators, planning problems, classroom MDPs — and one more that is easy to forget: <strong>checking your own implementations</strong>. When you write a Q-learning agent for a small gridworld, the reference answer comes from DP.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro', k:'the move',
+  t:'D4 gave you equations. D5 turns them into algorithms.',
+  s:'The Bellman equation says a value equals an average over its successors. True, and useless on its own. Put the right-hand side in a loop and the equals sign becomes an arrow.'},
+ {id:'evaluation', k:'prediction',
+  t:'Fixed policy in, value function out.',
+  s:'Policy evaluation answers one question and refuses to answer any other: if the agent follows this policy, how good is each state? The policy never changes while it runs.'},
+ {id:'line', k:'one state per sweep',
+  t:'Information crawls across the problem.',
+  s:'On the five-cell line, only the states next to a terminal move in sweep 1. That is not a quirk of five cells — it is why a large problem needs many sweeps.'},
+ {id:'improvement', k:'control',
+  t:'Deviate once, and you can deviate for ever.',
+  s:'The policy improvement theorem turns "one greedy step is no worse" into "the whole new policy is no worse", by applying the first statement over and over.'},
+ {id:'racecar', k:'the example',
+  t:'Same action word, opposite consequences.',
+  s:'Fast pays +2 in Cool and costs −10 in Warm. One improvement step on this MDP shows both ways an action can be judged.'},
+ {id:'valueiter', k:'one symbol',
+  t:'Replace Σₐ π(a|s) with maxₐ.',
+  s:'Nothing else changes — not the dynamics, not the bracket, not gamma. That single substitution is the difference between computing vπ and computing v*.'},
+ {id:'inplace', k:'bookkeeping',
+  t:'2.35 or 2.9575, and both are right.',
+  s:'Whether a sweep reads the old array or the one it is writing changes every intermediate number. It does not change where you end up.'},
+ {id:'grid', k:'flood fill',
+  t:'5, then 4.5, then 4.05.',
+  s:'Each is 0.9 times the last, because each is one move further from the goal. And the −5 terminal never appears anywhere — max is free to avoid it.'},
+ {id:'gpi', k:'the pattern',
+  t:'Evaluation and improvement, at any granularity.',
+  s:'Policy iteration, value iteration, asynchronous DP and every model-free method in the course are the same two processes at different grain sizes.'}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared ===== */
+function cv(n,f){const v=getComputedStyle(document.body).getPropertyValue(n).trim();return v||f;}
+function axes(ctx,x0,y0,w,h,col){ctx.strokeStyle=col;ctx.lineWidth=0.9;
+  ctx.beginPath();ctx.moveTo(x0,y0-h);ctx.lineTo(x0,y0);ctx.lineTo(x0+w,y0);ctx.stroke();}
+function mkbtn(host,txt,fn){const b=document.createElement('button');b.className='btn';
+  b.textContent=txt;b.onclick=fn;host.appendChild(b);return b;}
+
+/* ---------- the five-cell line ---------- */
+function lineBackup(V,s,pL,g){
+  let t=0;
+  for(const [p,ns] of [[pL,s-1],[1-pL,s+1]]){
+    const r = ns===1?-1:(ns===5?1:0);
+    const nx = (ns===1||ns===5)?0:V[ns];
+    t += p*(r+g*nx);
+  }
+  return t;
+}
+function lineSweep(V,pL,g,inplace){
+  const src = inplace?V:Object.assign({},V);
+  const out = Object.assign({},V);
+  let d=0;
+  for(const s of [2,3,4]){
+    const old=out[s];
+    out[s]=lineBackup(src,s,pL,g);
+    if(inplace) src[s]=out[s];
+    d=Math.max(d,Math.abs(old-out[s]));
+  }
+  return [out,d];
+}
+function lineRun(pL,n,g,inplace){
+  let V={1:0,2:0,3:0,4:0,5:0}; const hist=[Object.assign({},V)]; let d=0;
+  for(let k=0;k<n;k++){ [V,d]=lineSweep(V,pL,g||1,inplace); hist.push(Object.assign({},V)); }
+  return {V:V,hist:hist,delta:d};
+}
+function lineExact(pL,g){
+  g=g||1;
+  // solve 3x3 by elimination
+  const M=[[1,0,0],[0,1,0],[0,0,1]], b=[0,0,0];
+  [2,3,4].forEach((s,i)=>{
+    for(const [p,ns] of [[pL,s-1],[1-pL,s+1]]){
+      if(ns===1) b[i]+=p*(-1);
+      else if(ns===5) b[i]+=p*(1);
+      else M[i][ns-2]-=p*g;
+    }
+  });
+  // gaussian elimination
+  const A=M.map((r,i)=>r.concat([b[i]]));
+  for(let c=0;c<3;c++){
+    let piv=c; for(let r=c+1;r<3;r++) if(Math.abs(A[r][c])>Math.abs(A[piv][c])) piv=r;
+    [A[c],A[piv]]=[A[piv],A[c]];
+    for(let r=0;r<3;r++){
+      if(r===c) continue;
+      const f=A[r][c]/A[c][c];
+      for(let k=c;k<4;k++) A[r][k]-=f*A[c][k];
+    }
+  }
+  return [A[0][3]/A[0][0],A[1][3]/A[1][1],A[2][3]/A[2][2]];
+}
+
+/* ---------- the race car ---------- */
+const RACE={
+  "Cool|Slow":[[1.0,"Cool",1]],
+  "Cool|Fast":[[0.5,"Cool",2],[0.5,"Warm",2]],
+  "Warm|Slow":[[0.5,"Cool",1],[0.5,"Warm",1]],
+  "Warm|Fast":[[1.0,"Over",-10]]
+};
+const RS=["Cool","Warm"], RA=["Slow","Fast"];
+function qv(V,s,a,g){ return RACE[s+"|"+a].reduce((t,[p,sp,r])=>t+p*(r+g*(V[sp]||0)),0); }
+function raceEvalExact(pol,g){
+  // 2x2 solve for a deterministic policy
+  const A=[[1,0,0],[0,1,0]];
+  RS.forEach((s,i)=>{
+    for(const [p,sp,r] of RACE[s+"|"+pol[s]]){
+      A[i][2]+=p*r;
+      const j=RS.indexOf(sp);
+      if(j>=0) A[i][j]-=g*p;
+    }
+  });
+  const det=A[0][0]*A[1][1]-A[0][1]*A[1][0];
+  return {Cool:(A[0][2]*A[1][1]-A[0][1]*A[1][2])/det,
+          Warm:(A[0][0]*A[1][2]-A[1][0]*A[0][2])/det, Over:0};
+}
+function raceGreedy(V,g){
+  const o={};
+  RS.forEach(s=>{ o[s]=qv(V,s,"Slow",g)>=qv(V,s,"Fast",g)?"Slow":"Fast"; });
+  return o;
+}
+function raceVI(g,n,inplace){
+  let V={Cool:0,Warm:0,Over:0}; const hist=[Object.assign({},V)]; const deltas=[];
+  for(let k=0;k<n;k++){
+    const src=inplace?V:Object.assign({},V);
+    const out=Object.assign({},V); let d=0;
+    for(const s of RS){
+      const old=out[s];
+      out[s]=Math.max(qv(src,s,"Slow",g),qv(src,s,"Fast",g));
+      if(inplace) src[s]=out[s];
+      d=Math.max(d,Math.abs(old-out[s]));
+    }
+    V=out; hist.push(Object.assign({},V)); deltas.push(d);
+    if(d<1e-13) break;
+  }
+  return {V:V,hist:hist,deltas:deltas,n:hist.length-1};
+}
+function racePE(pol,g,n){
+  let V={Cool:0,Warm:0,Over:0}; const hist=[Object.assign({},V)];
+  for(let k=0;k<n;k++){
+    const src=Object.assign({},V); const out=Object.assign({},V);
+    for(const s of RS) out[s]=qv(src,s,pol[s],g);
+    V=out; hist.push(Object.assign({},V));
+  }
+  return hist;
+}
+
+/* ---------- the 3x3 grid ---------- */
+const GGOOD=[0,2], GBAD=[2,0];
+const GM={north:[-1,0],south:[1,0],east:[0,1],west:[0,-1]};
+function gstep(r,c,m){
+  const d=GM[m], nr=r+d[0], nc=c+d[1];
+  if(nr<0||nr>2||nc<0||nc>2) return [r,c,0];
+  if(nr===GGOOD[0]&&nc===GGOOD[1]) return [nr,nc,5];
+  if(nr===GBAD[0]&&nc===GBAD[1]) return [nr,nc,-5];
+  return [nr,nc,0];
+}
+function gridVI(g,n){
+  let V=[[0,0,0],[0,0,0],[0,0,0]]; const hist=[V.map(r=>r.slice())]; const deltas=[];
+  for(let k=0;k<n;k++){
+    const nv=[[0,0,0],[0,0,0],[0,0,0]]; let d=0;
+    for(let r=0;r<3;r++) for(let c=0;c<3;c++){
+      if((r===GGOOD[0]&&c===GGOOD[1])||(r===GBAD[0]&&c===GBAD[1])) continue;
+      let best=-1e9;
+      for(const m in GM){ const t=gstep(r,c,m); best=Math.max(best,t[2]+g*V[t[0]][t[1]]); }
+      nv[r][c]=best; d=Math.max(d,Math.abs(best-V[r][c]));
+    }
+    V=nv; hist.push(V.map(r=>r.slice())); deltas.push(d);
+    if(d<1e-12) break;
+  }
+  return {V:V,hist:hist,deltas:deltas,n:hist.length-1};
+}
+
+/* ===== hero : equation to algorithm to fixed point ===== */
+(function(){
+  const c=$('#heroCanvas'); if(!c) return;
+  setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c');
+    ctx.textAlign='center';
+    ctx.fillStyle=mu;ctx.font='12px system-ui,sans-serif';
+    ctx.fillText('the same expression, used three different ways',W/2,24);
+    const P=[[0.18,cy2,'THE EQUATION','vπ(s)  =  Σ …','a fact about a fixed quantity'],
+             [0.50,gr,'THE BACKUP','V(s)  ←  Σ …','an assignment you can run'],
+             [0.82,am,'THE FIXED POINT','V stops moving','and what stops moving is vπ']];
+    P.forEach((p,k)=>{
+      const cx=W*p[0];
+      ctx.strokeStyle=p[1];ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.roundRect(cx-W*0.125,62,W*0.25,86,8);ctx.stroke();
+      ctx.fillStyle=p[1];ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText(p[2],cx,86);
+      ctx.font='14px ui-monospace,monospace';
+      ctx.fillText(p[3],cx,118);
+      ctx.fillStyle=dim;ctx.font='10px system-ui,sans-serif';
+      ctx.fillText(p[4],cx,H-28);
+      if(k<2){
+        ctx.strokeStyle=dim;ctx.lineWidth=1.2;
+        ctx.beginPath();ctx.moveTo(cx+W*0.128,105);ctx.lineTo(cx+W*0.192,105);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(cx+W*0.192,105);ctx.lineTo(cx+W*0.182,100);
+        ctx.lineTo(cx+W*0.182,110);ctx.fill();
+      }
+    });
+    ctx.fillStyle=mu;ctx.font='bold 11.5px system-ui,sans-serif';
+    ctx.fillText('turn the equals sign into an arrow, and run it',W/2,H-8);
+  });
+})();
+
+/* ===== Lab 1 : one backup, taken apart ===== */
+window.__demos.push(function(){
+  const getPi=makeSlider($('#bkCtl'),{id:'bkPi',label:'π(a₁|s)',min:0,max:1,step:0.05,value:0.5},
+    ()=>{draw();report();});
+  const getG=makeSlider($('#bkCtl'),{id:'bkG',label:'γ',min:0,max:1,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  let stage=4;
+  mkbtn($('#bkBtns'),'show one piece at a time',()=>{stage=1;draw();report();});
+  mkbtn($('#bkBtns'),'next piece',()=>{stage=Math.min(4,stage+1);draw();report();});
+  mkbtn($('#bkBtns'),'the whole average',()=>{stage=4;draw();report();});
+  // a1 -> two outcomes, a2 -> two outcomes
+  const BR={a1:[[0.7,'s₁',2,4.0],[0.3,'s₂',0,6.0]],
+            a2:[[0.4,'s₃',5,1.0],[0.6,'s₄',1,3.0]]};
+  function pieces(){
+    const pi=getPi(), g=getG();
+    const w={a1:pi,a2:1-pi};
+    const inner={}; const terms=[];
+    for(const a of ['a1','a2']){
+      inner[a]=BR[a].reduce((t,[p,sp,r,v])=>t+p*(r+g*v),0);
+      BR[a].forEach(([p,sp,r,v])=>terms.push({a:a,p:p,sp:sp,r:r,v:v,
+        w:w[a]*p, c:w[a]*p*(r+g*v)}));
+    }
+    return {pi:pi,g:g,w:w,inner:inner,terms:terms,
+            total:w.a1*inner.a1+w.a2*inner.a2};
+  }
+  const {redraw:draw}=setupCanvas($('#bkCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), vi=cv('--violet','#9b8cff');
+    const am=cv('--amber','#ffb454'), gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const P=pieces();
+    ctx.textAlign='center';
+    // root
+    ctx.strokeStyle=gr;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(W*0.08,H*0.50,15,0,7);ctx.stroke();
+    ctx.fillStyle=gr;ctx.font='12px ui-monospace,monospace';
+    ctx.fillText('s',W*0.08,H*0.50+4);
+    ['a1','a2'].forEach((a,i)=>{
+      const ay=H*(0.28+i*0.44);
+      const on = stage>=1;
+      ctx.globalAlpha=on?1:0.15;
+      ctx.strokeStyle=cy2;ctx.lineWidth=0.8+3.4*P.w[a];
+      ctx.beginPath();ctx.moveTo(W*0.095,H*0.50);ctx.lineTo(W*0.26,ay);ctx.stroke();
+      ctx.fillStyle=cy2;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText('π='+P.w[a].toFixed(2),W*0.175,(H*0.50+ay)/2-7);
+      ctx.strokeStyle=cy2;ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.roundRect(W*0.26,ay-13,38,26,5);ctx.stroke();
+      ctx.fillStyle=cy2;ctx.font='12px ui-monospace,monospace';
+      ctx.fillText(a==='a1'?'a₁':'a₂',W*0.26+19,ay+4);
+      ctx.globalAlpha=1;
+      BR[a].forEach(([p,sp,r,v],j)=>{
+        const oy=ay+(j?26:-26);
+        const on2=stage>=2;
+        ctx.globalAlpha=on2?1:0.15;
+        ctx.strokeStyle=vi;ctx.lineWidth=0.7+3.0*p;
+        ctx.beginPath();ctx.moveTo(W*0.26+38,ay);ctx.lineTo(W*0.44,oy);ctx.stroke();
+        ctx.fillStyle=vi;ctx.font='9px ui-monospace,monospace';
+        ctx.fillText('p='+p.toFixed(1),W*0.355,(ay+oy)/2+(j?10:-4));
+        ctx.globalAlpha=1;
+        ctx.globalAlpha=stage>=3?1:0.15;
+        ctx.textAlign='left';
+        ctx.fillStyle=am;ctx.font='10.5px ui-monospace,monospace';
+        ctx.fillText('r='+r,W*0.455,oy+3.5);
+        ctx.fillStyle=gr;
+        ctx.fillText('V('+sp+')='+v.toFixed(1),W*0.525,oy+3.5);
+        ctx.fillStyle=mu;ctx.font='10.5px ui-monospace,monospace';
+        ctx.fillText('→ '+(r+P.g*v).toFixed(3),W*0.675,oy+3.5);
+        ctx.textAlign='center';
+        ctx.globalAlpha=1;
+      });
+      if(stage>=3){
+        ctx.textAlign='left';
+        ctx.fillStyle=cy2;ctx.font='bold 10.5px ui-monospace,monospace';
+        ctx.fillText('avg = '+P.inner[a].toFixed(3),W*0.80,ay+3.5);
+        ctx.textAlign='center';
+      }
+    });
+    if(stage>=4){
+      ctx.fillStyle=gr;ctx.font='bold 14px ui-monospace,monospace';
+      ctx.fillText('V(s) ← '+P.total.toFixed(4),W*0.50,H*0.50+5);
+      ctx.strokeStyle=gr;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.roundRect(W*0.50-74,H*0.50-16,148,24,5);ctx.stroke();
+    }
+    ctx.fillStyle=dim;ctx.font='10px system-ui,sans-serif';
+    ctx.textAlign='left';
+    ctx.fillText(['','step 1: average over YOUR choices',
+                  'step 2: then over the WORLD’s',
+                  'step 3: each outcome is r + γV(s′)',
+                  'step 4: weight it all together'][stage],W*0.03,H-8);
+  });
+  function report(){
+    const P=pieces();
+    let s=`  ONE BACKUP, TAKEN APART.   γ = ${P.g.toFixed(2)},  π(a₁|s) = ${P.pi.toFixed(2)}\n\n`;
+    s+=`    V(s) ← Σₐ π(a|s) Σ p(s',r|s,a) [ r + γ V(s') ]\n\n`;
+    s+=`     a    s'     p     r    V(s')    r+γV(s')    π·p     contribution\n  ${'-'.repeat(68)}\n`;
+    P.terms.forEach(t=>{
+      s+=`    ${t.a}   ${t.sp}   ${t.p.toFixed(2)}  ${String(t.r).padStart(4)}   `
+       + `${t.v.toFixed(2).padStart(5)}    ${(t.r+P.g*t.v).toFixed(3).padStart(7)}   `
+       + `${t.w.toFixed(3)}      ${t.c.toFixed(4).padStart(8)}\n`;
+    });
+    s+=`\n    inner average for a₁ : ${P.inner.a1.toFixed(4)}\n`;
+    s+=`    inner average for a₂ : ${P.inner.a2.toFixed(4)}\n`;
+    s+=`\n    V(s) ← ${P.w.a1.toFixed(2)}(${P.inner.a1.toFixed(4)}) + ${P.w.a2.toFixed(2)}(${P.inner.a2.toFixed(4)})`
+     + ` = ${P.total.toFixed(6)}\n`;
+    const d=Math.abs(P.inner.a1-P.inner.a2);
+    s+=`
+  TWO SUMS, TWO DIFFERENT KINDS OF UNCERTAINTY.
+
+    the OUTER sum  Σₐ π(a|s)      is what YOU do — you choose it
+    the INNER sum  Σ p(s',r|s,a)  is what the WORLD does — you do not
+
+  Drag π(a₁|s) and only the outer weights move. The inner averages
+  (${P.inner.a1.toFixed(3)} and ${P.inner.a2.toFixed(3)}) do not change at all, because the environment
+  does not care which action you were more likely to pick.
+
+  THAT IS THE WHOLE DIFFERENCE BETWEEN EVALUATION AND CONTROL.
+  Evaluation averages those two inner numbers with π's weights.
+  Value iteration will simply take the LARGER of them — ${Math.max(P.inner.a1,P.inner.a2).toFixed(4)} —
+  and that single substitution is all of chapter 05 below.
+
+  Right now the gap between the two actions is ${d.toFixed(4)}. Set π(a₁|s)
+  to ${P.inner.a1>P.inner.a2?'1.00':'0.00'} and the average becomes the max; that policy is
+  already greedy.`;
+    if(P.g===0) s+=`
+
+  AND AT γ = 0 EVERY V(s') TERM VANISHES. The backup compares the
+  immediate rewards and nothing else — which is exactly a bandit.`;
+    $('#bkOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 2 : why delta is a max ===== */
+window.__demos.push(function(){
+  const getStub=makeSlider($('#dlCtl'),{id:'dlS',label:'the stubborn state’s change',min:0,max:2,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  const getTh=makeSlider($('#dlCtl'),{id:'dlT',label:'θ (threshold)',min:0.01,max:0.5,step:0.01,value:0.1},
+    ()=>{draw();report();});
+  let n=25;
+  mkbtn($('#dlBtns'),'25 states',()=>{n=25;draw();report();});
+  mkbtn($('#dlBtns'),'100 states',()=>{n=100;draw();report();});
+  mkbtn($('#dlBtns'),'1000 states',()=>{n=1000;draw();report();});
+  function stats(){
+    const stub=getStub(), small=0.004;
+    const mx=Math.max(stub,small);
+    const mean=(stub+(n-1)*small)/n;
+    return {stub:stub,small:small,mx:mx,mean:mean,th:getTh()};
+  }
+  const {redraw:draw}=setupCanvas($('#dlCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const rd=cv('--red','#ff6b81'), cy2=cv('--cyan2','#38f0d8');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const am=cv('--amber','#ffb454');
+    const S=stats();
+    const base=H*0.74, gh=H*0.52, x0=W*0.08, gw=W*0.84;
+    const show=Math.min(n,40);
+    const bw2=gw/show*0.72;
+    for(let i=0;i<show;i++){
+      const v = i===0?S.stub:S.small;
+      const x=x0+(i+0.5)*(gw/show);
+      ctx.fillStyle=i===0?rd:cy2;
+      ctx.globalAlpha=i===0?0.95:0.7;
+      ctx.fillRect(x-bw2/2,base-v/2*gh,bw2,Math.max(v/2*gh,1.2));
+      ctx.globalAlpha=1;
+    }
+    axes(ctx,x0,base,gw,gh,dim);
+    ctx.textAlign='left';
+    [[S.mx,rd,'Δ = max'],[S.mean,am,'the mean'],[S.th,mu,'θ']].forEach((L,i)=>{
+      const y=base-L[0]/2*gh;
+      ctx.strokeStyle=L[1];ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+gw,y);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=L[1];ctx.font='10.5px ui-monospace,monospace';
+      ctx.fillText(L[2]+' = '+L[0].toFixed(4),x0+gw+4>W-90?x0+6:x0+gw-110,y-4);
+    });
+    ctx.textAlign='center';
+    const stopMax=S.mx<S.th, stopMean=S.mean<S.th;
+    ctx.fillStyle=stopMax?cv('--green','#62e88a'):rd;
+    ctx.font='bold 11.5px system-ui,sans-serif';
+    ctx.fillText('with Δ = max: '+(stopMax?'STOP':'keep going'),W*0.30,H*0.11);
+    ctx.fillStyle=stopMean?cv('--green','#62e88a'):rd;
+    ctx.fillText('with the mean: '+(stopMean?'STOP':'keep going'),W*0.70,H*0.11);
+    if(stopMean&&!stopMax){
+      ctx.fillStyle=rd;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText('the mean would stop with one state still moving by '
+                   +S.stub.toFixed(2),W/2,H*0.95);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const S=stats();
+    const stopMax=S.mx<S.th, stopMean=S.mean<S.th;
+    let s=`  ${n} states. One is still moving by ${S.stub.toFixed(3)};\n`;
+    s+=`  the other ${n-1} have settled to ${S.small.toFixed(4)} each.\n\n`;
+    s+=`    Δ = max |v - V(s)|  =  ${S.mx.toFixed(6)}\n`;
+    s+=`    the mean change      =  ${S.mean.toFixed(6)}\n`;
+    s+=`    θ                    =  ${S.th.toFixed(3)}\n\n`;
+    s+=`    with Δ = max  : ${stopMax?'STOP  (converged)':'keep sweeping'}\n`;
+    s+=`    with the mean : ${stopMean?'STOP  (converged)':'keep sweeping'}\n`;
+    if(stopMean&&!stopMax){
+      s+=`
+  THE MEAN IS ABOUT TO LIE TO YOU. It says converged; the maximum
+  says one state is still moving by ${S.stub.toFixed(3)}, which is ${(S.stub/S.th).toFixed(1)}x the
+  threshold you set.
+
+  And it gets worse with size. Here the ${n-1} settled states pull the
+  mean down to ${(S.mx/S.mean).toFixed(1)}x below the true worst error${n<1000?`; press "1000 states"
+  and watch that factor grow to about 184 while the real error does
+  not move at all`:` — and nothing about the
+  stubborn state changed to earn that`}.
+
+  THAT IS WHY Δ IS A MAXIMUM. The stopping test has to be a promise
+  about EVERY state. An average is a promise about the typical one,
+  and the typical state was never the problem.`;
+    } else if(stopMax){
+      s+=`
+  BOTH AGREE HERE, because nothing is far out of line any more. Drag
+  "the stubborn state's change" up and watch them come apart.`;
+    } else {
+      s+=`
+  BOTH SAY KEEP GOING. Lower θ, or raise the stubborn state, until
+  the mean says STOP while the max does not — that gap is the whole
+  reason Δ is defined as a maximum.`;
+    }
+    s+=`
+
+  AND WHY Δ AT ALL? Because you cannot test |V - vπ|: vπ is exactly
+  the thing you are computing. Δ measures how far V MOVED, and an
+  array that has stopped moving is a fixed point of the update —
+  which is what vπ is defined to be.`;
+    $('#dlOut').textContent=s;
+  }
+  report();
+});
+/* ===== Lab 3 : sweep the line ===== */
+window.__demos.push(function(){
+  const getPL=makeSlider($('#lnCtl'),{id:'lnP',label:'π(Left)',min:0,max:1,step:0.1,value:0.8},
+    ()=>{k=0;draw();report();});
+  let k=0;
+  mkbtn($('#lnBtns'),'next sweep',()=>{k=Math.min(12,k+1);draw();report();});
+  mkbtn($('#lnBtns'),'four sweeps (the notes)',()=>{k=4;draw();report();});
+  mkbtn($('#lnBtns'),'reset',()=>{k=0;draw();report();});
+  mkbtn($('#lnBtns'),'π(L)=0.8',()=>{const e=$('#lnP');e.value=0.8;
+    e.dispatchEvent(new Event('input',{bubbles:true}));});
+  mkbtn($('#lnBtns'),'π(L)=0.5',()=>{const e=$('#lnP');e.value=0.5;
+    e.dispatchEvent(new Event('input',{bubbles:true}));});
+  const {redraw:draw}=setupCanvas($('#lnCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const rd=cv('--red','#ff6b81'), gr=cv('--green','#62e88a');
+    const cy2=cv('--cyan2','#38f0d8'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c'), pk=cv('--pink','#ff6ec7');
+    const R=lineRun(getPL(),Math.max(k,1),1,false);
+    const cur=R.hist[k], prev=R.hist[Math.max(k-1,0)];
+    ctx.textAlign='center';
+    for(let i=1;i<=5;i++){
+      const x=W*(0.10+(i-1)*0.195);
+      const term=(i===1||i===5);
+      const col=i===1?rd:(i===5?gr:cy2);
+      const moved = !term && k>0 && Math.abs(cur[i]-prev[i])>1e-9;
+      ctx.strokeStyle=col;ctx.lineWidth=term?2.6:(moved?2.6:1.4);
+      ctx.beginPath();ctx.roundRect(x-W*0.058,H*0.33,W*0.116,H*0.22,7);ctx.stroke();
+      if(moved){ctx.fillStyle=col;ctx.globalAlpha=0.14;ctx.fill();ctx.globalAlpha=1;}
+      ctx.fillStyle=col;ctx.font='bold 17px system-ui,sans-serif';
+      ctx.fillText(i,x,H*0.465);
+      if(term){
+        ctx.font='10px system-ui,sans-serif';
+        ctx.fillText(i===1?'bad, −1':'good, +1',x,H*0.26);
+        ctx.fillStyle=dim;ctx.font='11px ui-monospace,monospace';
+        ctx.fillText('0',x,H*0.69);
+      } else {
+        ctx.fillStyle=moved?col:dim;ctx.font='bold 14px ui-monospace,monospace';
+        ctx.fillText(cur[i].toFixed(3),x,H*0.70);
+        if(k>0){
+          ctx.fillStyle=moved?col:pk;ctx.font='9.5px system-ui,sans-serif';
+          ctx.fillText(moved?('Δ '+Math.abs(cur[i]-prev[i]).toFixed(3)):'did not move',
+                       x,H*0.80);
+        }
+      }
+    }
+    ctx.fillStyle=mu;ctx.font='12px system-ui,sans-serif';
+    ctx.fillText(k===0?'press "next sweep"':'after sweep '+k
+                 +'    π(L) = '+getPL().toFixed(1)+'    γ = 1',W/2,H*0.13);
+    if(k===1){
+      ctx.fillStyle=pk;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText('only the states NEXT TO a terminal moved',W/2,H*0.93);
+    } else if(k>=2){
+      ctx.fillStyle=dim;ctx.font='10.5px system-ui,sans-serif';
+      ctx.fillText('Δ this sweep = '+R.delta.toFixed(5),W/2,H*0.93);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const pL=getPL();
+    if(k===0){ $('#lnOut').textContent=
+`  Five cells. Bad terminal left (-1 on entry), good terminal right
+  (+1). Deterministic moves, gamma = 1, every other reward 0.
+
+  Only states 2, 3 and 4 have values to compute.
+
+  Press "next sweep" and watch WHICH states move first.`; return; }
+    const R=lineRun(pL,Math.max(k,1),1,false);
+    let s=`  pi(L) = ${pL.toFixed(1)},  pi(R) = ${(1-pL).toFixed(1)},  gamma = 1\n\n`;
+    s+=`    sweep      V(2)      V(3)      V(4)      delta\n  ${'-'.repeat(52)}\n`;
+    for(let i=1;i<=k;i++){
+      const h=R.hist[i], p=R.hist[i-1];
+      const d=Math.max(...[2,3,4].map(x=>Math.abs(h[x]-p[x])));
+      s+=`      ${String(i).padStart(2)}   ${h[2].toFixed(4).padStart(8)}  `
+       + `${h[3].toFixed(4).padStart(8)}  ${h[4].toFixed(4).padStart(8)}   ${d.toFixed(5)}\n`;
+    }
+    if(k>=1){
+      const h=R.hist[1];
+      s+=`
+  SWEEP 1, BY HAND, FROM ZEROS
+
+    V(2) ← ${pL.toFixed(1)}(−1 + 0) + ${(1-pL).toFixed(1)}(0 + 0) = ${h[2].toFixed(4)}
+           left ENTERS the bad terminal; right goes to state 3,
+           whose old value is still 0.
+
+    V(3) ← ${pL.toFixed(1)}(0 + 0) + ${(1-pL).toFixed(1)}(0 + 0) = ${h[3].toFixed(4)}
+           no reward on either side, and both neighbours still 0.
+
+    V(4) ← ${pL.toFixed(1)}(0 + 0) + ${(1-pL).toFixed(1)}(+1 + 0) = ${h[4].toFixed(4)}
+           right ENTERS the good terminal.
+
+  THE MARKS ARE IN THOSE LINES, not in the final numbers. Write each
+  branch with its probability, its reward, and the OLD value of the
+  successor.
+`;
+    }
+    if(k>=2){
+      s+=`
+  WHY STATE 3 FINALLY MOVED IN SWEEP 2. Its left neighbour became
+  ${R.hist[1][2].toFixed(2)} during sweep 1, so there was finally something to pick up.
+  State 2 did NOT move, because its own backup still reads the OLD
+  V(3), which was 0.
+
+  INFORMATION TRAVELS ONE STATE PER SWEEP. That is not a quirk of
+  five cells. It is why the 3x3 grid in chapter 07 fills in one ring
+  at a time, and why a large problem needs many sweeps before
+  distant states know anything at all.
+`;
+    }
+    if(Math.abs(pL-0.5)<1e-9&&k>=2){
+      s+=`
+  AND NOTICE WHAT pi(L) = 0.5 DID. Its delta is 0.00000 from sweep 2
+  onward. It is not merely 'balanced' as the notes put it -- it is
+  EXACTLY SOLVED after one sweep. The next lab proves it.
+`;
+    }
+    $('#lnOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 4 : is sweep 4 the answer? ===== */
+window.__demos.push(function(){
+  let view='all';
+  mkbtn($('#cvBtns'),'all three policies',()=>{view='all';draw();report();});
+  mkbtn($('#cvBtns'),'how many sweeps to converge?',()=>{view='count';draw();report();});
+  const POL=[[0.8,'A: mostly left'],[0.5,'B: equal'],[0.2,'C: mostly right']];
+  function sweepsTo(pL,tol){
+    let V={1:0,2:0,3:0,4:0,5:0}, d=1, n=0;
+    while(d>tol&&n<2000){ [V,d]=lineSweep(V,pL,1,false); n++; }
+    return n;
+  }
+  const {redraw:draw}=setupCanvas($('#cvCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c'), gr=cv('--green','#62e88a');
+    const rd=cv('--red','#ff6b81'), am=cv('--amber','#ffb454');
+    ctx.textAlign='center';
+    if(view==='all'){
+      const base=H*0.52, amp=H*0.33;
+      ctx.strokeStyle=dim;ctx.lineWidth=0.9;
+      ctx.beginPath();ctx.moveTo(W*0.10,base);ctx.lineTo(W*0.92,base);ctx.stroke();
+      POL.forEach((p,k)=>{
+        const col=[rd,mu,gr][k];
+        const four=lineRun(p[0],4,1,false).V, ex=lineExact(p[0],1);
+        [[four,0.55,'sweep 4',[4,3]],[ex,1,'exact',null]].forEach(L=>{
+          ctx.globalAlpha=L[1];
+          ctx.strokeStyle=col;ctx.lineWidth=2;
+          if(L[3]) ctx.setLineDash(L[3]);
+          ctx.beginPath();
+          [2,3,4].forEach((si,i)=>{
+            const v = L[0][si]!==undefined?L[0][si]:L[0][i];
+            const x=W*(0.24+i*0.26), y=base-v*amp;
+            i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+          });
+          ctx.stroke();ctx.setLineDash([]);
+          [2,3,4].forEach((si,i)=>{
+            const v = L[0][si]!==undefined?L[0][si]:L[0][i];
+            ctx.fillStyle=col;ctx.beginPath();
+            ctx.arc(W*(0.24+i*0.26),base-v*amp,L[3]?2.8:4,0,7);ctx.fill();
+          });
+          ctx.globalAlpha=1;
+        });
+        ctx.fillStyle=col;ctx.font='10.5px system-ui,sans-serif';
+        ctx.textAlign='left';
+        ctx.fillText(p[1],W*0.06,H*0.14+k*H*0.065);
+        ctx.textAlign='center';
+      });
+      ['s2','s3','s4'].forEach((l,i)=>{
+        ctx.fillStyle=dim;ctx.font='10px ui-monospace,monospace';
+        ctx.fillText(l,W*(0.24+i*0.26),base+16);
+      });
+      ctx.fillStyle=mu;ctx.font='10.5px system-ui,sans-serif';
+      ctx.fillText('dotted = after 4 sweeps   ·   solid = the exact fixed point',
+                   W/2,H*0.95);
+      ctx.fillStyle=am;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText('B’s two lines coincide exactly. A and C’s do not.',W/2,H*0.08);
+    } else {
+      const base=H*0.78, gh=H*0.52;
+      const counts=POL.map(p=>sweepsTo(p[0],1e-10));
+      const mx=Math.max(...counts,1);
+      POL.forEach((p,k)=>{
+        const col=[rd,mu,gr][k], x=W*(0.25+k*0.25);
+        ctx.fillStyle=col;ctx.globalAlpha=0.85;
+        ctx.fillRect(x-W*0.07,base-counts[k]/mx*gh,W*0.14,counts[k]/mx*gh);
+        ctx.globalAlpha=1;
+        ctx.fillStyle=col;ctx.font='bold 15px ui-monospace,monospace';
+        ctx.fillText(counts[k],x,base-counts[k]/mx*gh-9);
+        ctx.fillStyle=mu;ctx.font='10.5px system-ui,sans-serif';
+        ctx.fillText(p[1],x,base+18);
+      });
+      axes(ctx,W*0.10,base,W*0.82,gh,dim);
+      ctx.strokeStyle=am;ctx.lineWidth=1.6;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(W*0.10,base-4/mx*gh);ctx.lineTo(W*0.92,base-4/mx*gh);
+      ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=am;ctx.font='10.5px system-ui,sans-serif';
+      ctx.textAlign='left';
+      ctx.fillText('where the notes stop (4 sweeps)',W*0.12,base-4/mx*gh-7);
+      ctx.textAlign='center';
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('sweeps until Δ < 10⁻¹⁰',W/2,H*0.09);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    let s=`  THE NOTES PRINT FOUR SWEEPS. IS THAT THE ANSWER?\n\n`;
+    s+=`   policy        after 4 sweeps              exact fixed point        worst gap\n  ${'-'.repeat(76)}\n`;
+    POL.forEach(p=>{
+      const f=lineRun(p[0],4,1,false).V, ex=lineExact(p[0],1);
+      const four=[f[2],f[3],f[4]];
+      const gap=Math.max(...four.map((v,i)=>Math.abs(v-ex[i])));
+      s+=`   ${p[1].padEnd(15)}(${four.map(v=>v.toFixed(3).padStart(6)).join(',')})  `
+       + `(${ex.map(v=>v.toFixed(4).padStart(7)).join(',')})   ${gap.toFixed(4)}\n`;
+    });
+    s+=`\n   policy        sweeps to Δ < 1e-10\n  ${'-'.repeat(40)}\n`;
+    POL.forEach(p=>{ s+=`   ${p[1].padEnd(15)}${String(sweepsTo(p[0],1e-10)).padStart(4)}\n`; });
+    s+=`
+  POLICY B WAS DONE AFTER ONE SWEEP. Its exact fixed point is the
+  linear ramp -0.5, 0, +0.5, and starting from zeros, one sweep
+  lands on it exactly. (Its counter reads 2 because the loop needs
+  a SECOND sweep to observe that nothing moved.)
+
+  WHY? The walk it induces is symmetric and the two terminal rewards
+  are symmetric, so both branches of every backup cancel into the
+  right answer immediately.
+
+  IT IS A COINCIDENCE OF THIS PROBLEM, not a property of
+  equiprobable policies. Recognise it as a coincidence; do not file
+  it away as a rule.
+
+  POLICIES A AND C WERE NOT DONE. State 4 under policy A reads
+  -0.2800 at sweep 4 against a true -0.5059 -- still 0.2259 away,
+  about a quarter of the whole range of values on this line -- and
+  it takes 42 sweeps to settle.
+
+  THE POINT. Four sweeps printed in a textbook is a DEMONSTRATION OF
+  THE MECHANISM, not a converged answer. If an exam asks for "the
+  value function", solve the linear system or sweep to a threshold;
+  if it asks for "the first two sweeps", do exactly two.`;
+    $('#cvOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 5 : the improvement proof ===== */
+window.__demos.push(function(){
+  let step=0;
+  const L=[
+   ['vπ(s)  ≤  qπ(s, π′(s))',
+    'the hypothesis. Taking π′’s action ONCE, then reverting to π, is no worse.','--cyan2'],
+   ['=  Eπ′[ Rₜ₊₁ + γ vπ(Sₜ₊₁) | Sₜ = s ]',
+    'expand q by its definition. π′ acts now — hence Eπ′ — then vπ values the rest.','--cyan2'],
+   ['≤  Eπ′[ Rₜ₊₁ + γ qπ(Sₜ₊₁, π′(Sₜ₊₁)) ]',
+    'THE ENGINE: apply the hypothesis AGAIN, at Sₜ₊₁. Now π′ acts twice.','--violet'],
+   ['=  Eπ′[ Rₜ₊₁ + γRₜ₊₂ + γ² vπ(Sₜ₊₂) ]',
+    'expand that q the same way. One more REAL reward comes out; vπ moves one step further away.','--violet'],
+   ['≤  …  ≤  vπ′(s)',
+    'repeat. Every step becomes π′’s, and what is left is vπ′(s) by definition.','--green']];
+  mkbtn($('#piBtns'),'next line',()=>{step=Math.min(5,step+1);draw();report();});
+  mkbtn($('#piBtns'),'show it all',()=>{step=5;draw();report();});
+  mkbtn($('#piBtns'),'reset',()=>{step=0;draw();report();});
+  const {redraw:draw}=setupCanvas($('#piCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gr=cv('--green','#62e88a'), vi=cv('--violet','#9b8cff');
+    ctx.textAlign='left';
+    L.forEach((l,k)=>{
+      const y=H*0.15+k*H*0.155, on=(k<step);
+      ctx.globalAlpha=on?1:0.18;
+      ctx.fillStyle=on?cv(l[2],'#888'):dim;
+      ctx.font=(k===2?'bold ':'')+'12.5px ui-monospace,monospace';
+      ctx.fillText(l[0],W*0.07,y);
+      ctx.fillStyle=on?mu:dim;ctx.font='10px system-ui,sans-serif';
+      ctx.fillText(l[1],W*0.07,y+16);
+      ctx.globalAlpha=1;
+    });
+    if(step>=3){
+      ctx.strokeStyle=vi;ctx.lineWidth=1.6;
+      const y1=H*0.15+2*H*0.155-12;
+      ctx.beginPath();ctx.roundRect(W*0.055,y1-6,W*0.60,34,5);ctx.stroke();
+      ctx.fillStyle=vi;ctx.font='bold 10px system-ui,sans-serif';
+      ctx.textAlign='right';
+      ctx.fillText('the only line with an idea in it',W*0.96,y1+12);
+      ctx.textAlign='left';
+    }
+    ctx.textAlign='center';
+    if(step>=5){
+      ctx.fillStyle=gr;ctx.font='bold 11.5px system-ui,sans-serif';
+      ctx.fillText('“no worse for one step”  →  “no worse for ever”',W/2,H-10);
+    } else {
+      ctx.fillStyle=dim;ctx.font='11.5px system-ui,sans-serif';
+      ctx.fillText(step===0?'press "next line"':(5-step)+' to go',W/2,H-10);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    if(step===0){ $('#piOut').textContent=
+`  THE POLICY IMPROVEMENT THEOREM
+
+    If   qπ(s, π′(s))  ≥  vπ(s)   for all s,
+    then vπ′(s)        ≥  vπ(s)   for all s.
+
+  The HYPOTHESIS is about one step: deviate once, then revert.
+  The CONCLUSION is about entire trajectories: follow π′ for ever.
+
+  The proof is the machinery that upgrades one into the other, and
+  it is five lines long. Press "next line".`; return; }
+    let s=`THE PROOF, ${step} of 5 lines\n${'-'.repeat(64)}\n`;
+    L.slice(0,step).forEach((l,i)=>{ s+=`\n  ${i+1}.  ${l[0]}\n      ${l[1]}\n`; });
+    if(step>=3) s+=`
+  LINE 3 IS THE ENGINE AND THE ONLY REAL IDEA. Lines 2 and 4 are the
+  same expansion; line 5 is "repeat". Only line 3 adds anything, and
+  what it adds is the hypothesis applied at a DIFFERENT STATE.
+
+  Each pair of lines (3 then 4) converts one more step of the
+  trajectory from "follow π" to "follow π′", and peels off one more
+  real reward. Run it to the limit and every step is π′'s.
+`;
+    if(step>=5) s+=`
+  WHY GREEDY ALWAYS QUALIFIES. Take π′(s) = argmaxₐ qπ(s,a). Then
+
+      qπ(s,π′(s)) = maxₐ qπ(s,a) ≥ Σₐ π(a|s) qπ(s,a) = vπ(s)
+
+  because A MAXIMUM IS NEVER SMALLER THAN AN AVERAGE of the same
+  numbers. The hypothesis holds automatically, in every state, for
+  free. Greedy improvement CANNOT make a policy worse.
+
+  AND IF IT CHANGES NOTHING? Then vπ(s) = maxₐ qπ(s,a) everywhere,
+  which written out is
+
+      vπ(s) = maxₐ Σ p(s',r|s,a) [ r + γ vπ(s') ]
+
+  -- the BELLMAN OPTIMALITY EQUATION, whose only solution is v*.
+
+  So a policy that survives one greedy step is not merely locally
+  good. It is OPTIMAL. That is why policy iteration stops the moment
+  the policy stops changing, with no further test.
+`;
+    $('#piOut').textContent=s;
+  }
+  report();
+});
+/* ---- shared race-car drawing ---- */
+function drawRace(ctx,W,H,V,pol,g,x0,y0,sc){
+  const cy2=cv('--cyan2','#38f0d8'), am=cv('--amber','#ffb454');
+  const rd=cv('--red','#ff6b81'), gr=cv('--green','#62e88a');
+  const dim=cv('--dim','#5b6a8c'), bg=cv('--bg','#0f1629');
+  const N={Cool:[x0,y0],Warm:[x0+sc*1.5,y0],Over:[x0+sc*2.7,y0+sc*0.62]};
+  const curve=(a,b,up,col,lw)=>{
+    const [p,q]=[N[a],N[b]], r=sc*0.30*(up?-1:1);
+    ctx.strokeStyle=col;ctx.lineWidth=lw;
+    ctx.beginPath();ctx.moveTo(p[0]+sc*0.26,p[1]+(up?-sc*0.12:sc*0.12));
+    ctx.quadraticCurveTo((p[0]+q[0])/2,(p[1]+q[1])/2+r*2,
+                         q[0]-sc*0.26,q[1]+(up?-sc*0.12:sc*0.12));
+    ctx.stroke();
+  };
+  curve('Cool','Warm',true, pol&&pol.Cool==='Fast'?rd:dim, pol&&pol.Cool==='Fast'?2.6:1.1);
+  curve('Warm','Cool',false,pol&&pol.Warm==='Slow'?cy2:dim, pol&&pol.Warm==='Slow'?2.6:1.1);
+  ctx.strokeStyle=pol&&pol.Warm==='Fast'?rd:dim;
+  ctx.lineWidth=pol&&pol.Warm==='Fast'?2.6:1.1;
+  ctx.beginPath();ctx.moveTo(N.Warm[0]+sc*0.22,N.Warm[1]+sc*0.18);
+  ctx.lineTo(N.Over[0]-sc*0.22,N.Over[1]-sc*0.16);ctx.stroke();
+  ctx.textAlign='center';
+  [['Cool',cy2],['Warm',am],['Over',rd]].forEach(n=>{
+    const [x,y]=N[n[0]];
+    ctx.fillStyle=bg;ctx.beginPath();ctx.arc(x,y,sc*0.26,0,7);ctx.fill();
+    ctx.strokeStyle=n[1];ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=n[1];ctx.font='bold '+(sc*0.14)+'px system-ui,sans-serif';
+    ctx.fillText(n[0],x,y-2);
+    if(V&&V[n[0]]!==undefined){
+      ctx.font='bold '+(sc*0.15)+'px ui-monospace,monospace';
+      ctx.fillText(V[n[0]].toFixed(2),x,y+sc*0.15);
+    }
+  });
+  if(pol){
+    ctx.fillStyle=dim;ctx.font=(sc*0.11)+'px system-ui,sans-serif';
+    ctx.fillText(pol.Cool,N.Cool[0],N.Cool[1]+sc*0.42);
+    ctx.fillText(pol.Warm,N.Warm[0],N.Warm[1]+sc*0.42);
+  }
+}
+
+/* ===== Lab 6 : evaluate, then improve ===== */
+window.__demos.push(function(){
+  const getG=makeSlider($('#rcCtl'),{id:'rcG',label:'γ',min:0.05,max:0.95,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  let pol={Cool:'Slow',Warm:'Slow'}, phase='eval';
+  mkbtn($('#rcBtns'),'evaluate this policy',()=>{phase='eval';draw();report();});
+  mkbtn($('#rcBtns'),'improve it',()=>{phase='improve';draw();report();});
+  mkbtn($('#rcBtns'),'take the greedy policy',()=>{
+    pol=raceGreedy(raceEvalExact(pol,getG()),getG());phase='eval';draw();report();});
+  mkbtn($('#rcBtns'),'start over (Slow, Slow)',()=>{
+    pol={Cool:'Slow',Warm:'Slow'};phase='eval';draw();report();});
+  const {redraw:draw}=setupCanvas($('#rcCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const g=getG(), V=raceEvalExact(pol,g);
+    const gr=cv('--green','#62e88a'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c'), am=cv('--amber','#ffb454');
+    const sc=Math.min(W*0.16,H*0.42);
+    drawRace(ctx,W,H,V,pol,g,W*0.17,H*0.46,sc);
+    ctx.textAlign='center';
+    ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+    ctx.fillText('γ = '+g.toFixed(2)+'   ·   π = ('+pol.Cool+', '+pol.Warm+')',
+                 W*0.30,H*0.10);
+    if(phase==='improve'){
+      const nb=raceGreedy(V,g);
+      ctx.textAlign='left';
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('one-step lookahead against this V:',W*0.60,H*0.16);
+      let y=H*0.30;
+      RS.forEach(s=>{
+        const qs=RA.map(a=>[a,qv(V,s,a,g)]);
+        const best=qs.reduce((x,z)=>z[1]>x[1]?z:x);
+        qs.forEach(q=>{
+          ctx.fillStyle=q[0]===best[0]?gr:dim;
+          ctx.font=(q[0]===best[0]?'bold ':'')+'11.5px ui-monospace,monospace';
+          ctx.fillText('q('+s.padEnd(4)+', '+q[0].padEnd(4)+') = '
+            +q[1].toFixed(3).padStart(8)+(q[0]===best[0]?'  ★':''),W*0.60,y);
+          y+=H*0.085;
+        });
+        y+=H*0.03;
+      });
+      const changed=(nb.Cool!==pol.Cool)||(nb.Warm!==pol.Warm);
+      ctx.fillStyle=changed?am:gr;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText(changed?('π′ = ('+nb.Cool+', '+nb.Warm+')  — CHANGED')
+                          :'π is unchanged — it is OPTIMAL',W*0.60,y);
+      ctx.textAlign='center';
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const g=getG(), V=raceEvalExact(pol,g), nb=raceGreedy(V,g);
+    let s=`  POLICY π = (${pol.Cool}, ${pol.Warm}),   γ = ${g.toFixed(2)}\n\n`;
+    s+=`  EVALUATION — solve the two Bellman equations\n\n`;
+    if(pol.Cool==='Slow'){
+      s+=`    Cool under Slow stays Cool with probability 1:\n`;
+      s+=`      v(C) = 1 + ${g}v(C)  ⇒  ${(1-g).toFixed(2)} v(C) = 1  ⇒  v(C) = ${V.Cool.toFixed(4)}\n\n`;
+    } else {
+      s+=`    Cool under Fast splits evenly, both branches paying +2:\n`;
+      s+=`      v(C) = 0.5[2 + ${g}v(C)] + 0.5[2 + ${g}v(W)]  ⇒  v(C) = ${V.Cool.toFixed(4)}\n\n`;
+    }
+    if(pol.Warm==='Slow'){
+      s+=`    Warm under Slow splits evenly:\n`;
+      s+=`      v(W) = 0.5[1 + ${g}(${V.Cool.toFixed(4)})] + 0.5[1 + ${g}v(W)]  ⇒  v(W) = ${V.Warm.toFixed(4)}\n`;
+    } else {
+      s+=`    Warm under Fast goes straight to the terminal:\n`;
+      s+=`      v(W) = -10 + ${g}(0) = ${V.Warm.toFixed(4)}\n`;
+    }
+    s+=`\n    vπ(Cool) = ${V.Cool.toFixed(6)}\n    vπ(Warm) = ${V.Warm.toFixed(6)}\n`;
+    if(Math.abs(g-0.9)<1e-9&&pol.Cool==='Slow'&&pol.Warm==='Slow'){
+      s+=`
+  THE NOTES SAY "APPROXIMATELY 10 AND 10". They are EXACTLY 10 and
+  10, and solving the 2x2 system above is how you know.
+`;
+    }
+    s+=`\n  IMPROVEMENT — one-step lookahead against that V\n\n`;
+    RS.forEach(s2=>{
+      RA.forEach(a=>{
+        const q=qv(V,s2,a,g);
+        s+=`    q(${s2.padEnd(4)}, ${a.padEnd(4)}) = ${q.toFixed(4).padStart(9)}`
+         + (nb[s2]===a?'   <-- greedy':'')+'\n';
+      });
+    });
+    s+=`\n    π′ = (${nb.Cool}, ${nb.Warm})`
+     + ((nb.Cool===pol.Cool&&nb.Warm===pol.Warm)?'   — UNCHANGED, so π is OPTIMAL\n':'   — the policy changed\n');
+    const dC=Math.abs(qv(V,'Cool','Fast',g)-qv(V,'Cool','Slow',g));
+    const dW=Math.abs(qv(V,'Warm','Slow',g)-qv(V,'Warm','Fast',g));
+    s+=`
+  READ THE TWO MARGINS, NOT JUST THE ARGMAX.
+
+    in Cool the gap is ${dC.toFixed(3)}
+    in Warm the gap is ${dW.toFixed(3)}
+`;
+    if(pol.Cool==='Slow'&&pol.Warm==='Slow'&&Math.abs(g-0.9)<1e-9){
+      s+=`
+  IN COOL THE REWARD DECIDED. Both of Fast's successors are worth
+  the same 10, so the γV(s') terms cancel EXACTLY and the comparison
+  reduces to +2 against +1. The margin is 1, the reward difference.
+
+  IN WARM THE SUCCESSOR DECIDED. Fast enters a TERMINAL state worth
+  0, so it collects -10 and nothing else, ever. No future value can
+  rescue it; the margin is 20.
+
+  One improvement step, and it contains both halves of the course's
+  message: sometimes the reward decides, sometimes where you land.
+`;
+    }
+    if((nb.Cool===pol.Cool&&nb.Warm===pol.Warm)){
+      s+=`
+  AND THE POLICY SURVIVED THE GREEDY STEP. That means
+  vπ(s) = maxₐ qπ(s,a) at every state -- which written out IS the
+  Bellman optimality equation. So π is not merely good here. It is
+  OPTIMAL, and policy iteration can stop with no further test.
+`;
+    } else {
+      s+=`
+  Press "take the greedy policy" to adopt π′ and evaluate it. That
+  loop -- evaluate, improve, evaluate, improve -- IS policy
+  iteration, and it stops when a greedy step changes nothing.
+`;
+    }
+    s+=`
+  Drag γ down toward 0.05 and watch Cool's decision: with almost no
+  weight on the future, the comparison is purely +2 against +1, and
+  Fast wins for a completely different reason than it does at 0.9.`;
+    $('#rcOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 7 : average, or maximise ===== */
+window.__demos.push(function(){
+  const getK=makeSlider($('#viCtl'),{id:'viK',label:'sweeps',min:1,max:40,step:1,value:3},
+    ()=>{draw();report();});
+  let mode='both';
+  mkbtn($('#viBtns'),'both side by side',()=>{mode='both';draw();report();});
+  mkbtn($('#viBtns'),'value iteration only',()=>{mode='vi';draw();report();});
+  mkbtn($('#viBtns'),'the three published sweeps',()=>{
+    const e=$('#viK');e.value=3;e.dispatchEvent(new Event('input',{bubbles:true}));
+    mode='vi';draw();report();});
+  const G=0.9, PI={Cool:'Slow',Warm:'Slow'};
+  const {redraw:draw}=setupCanvas($('#viCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const k=getK();
+    const VI=raceVI(G,k,false), PE=racePE(PI,G,k);
+    const base=H*0.80, gh=H*0.56, x0=W*0.10, gw=W*0.84;
+    const hi=16.5;
+    const plot=(hist,key,col,dash)=>{
+      ctx.strokeStyle=col;ctx.lineWidth=2;
+      if(dash) ctx.setLineDash(dash);
+      ctx.beginPath();
+      hist.forEach((h,i)=>{
+        const x=x0+i/Math.max(k,1)*gw, y=base-h[key]/hi*gh;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      });
+      ctx.stroke();ctx.setLineDash([]);
+      const last=hist[hist.length-1];
+      ctx.fillStyle=col;ctx.beginPath();
+      ctx.arc(x0+(hist.length-1)/Math.max(k,1)*gw,base-last[key]/hi*gh,4,0,7);ctx.fill();
+    };
+    if(mode!=='vi') { plot(PE,'Cool',cy2,null); plot(PE,'Warm',cy2,[4,3]); }
+    plot(VI.hist,'Cool',gr,null); plot(VI.hist,'Warm',gr,[4,3]);
+    axes(ctx,x0,base,gw,gh,dim);
+    ctx.textAlign='left';
+    ctx.fillStyle=gr;ctx.font='11px system-ui,sans-serif';
+    ctx.fillText('maxₐ  —  value iteration',x0+6,H*0.14);
+    if(mode!=='vi'){
+      ctx.fillStyle=cy2;
+      ctx.fillText('Σₐ π(a|s)  —  evaluating (Slow, Slow)',x0+6,H*0.22);
+    }
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui,sans-serif';
+    ctx.fillText('solid = Cool,  dashed = Warm',x0+6,H*0.30);
+    ctx.textAlign='center';
+    ctx.fillStyle=mu;ctx.font='10.5px ui-monospace,monospace';
+    ctx.fillText('sweeps →',W/2,base+18);
+    const v=VI.hist[VI.hist.length-1];
+    ctx.fillStyle=gr;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('after '+k+' sweeps: Cool '+v.Cool.toFixed(3)
+                 +'   Warm '+v.Warm.toFixed(3),W/2,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const k=getK();
+    const VI=raceVI(G,k,false), PE=racePE(PI,G,k);
+    let s=`  THE SAME MDP UNDER BOTH UPDATES,  γ = 0.9,  from zeros\n\n`;
+    s+=`         Σₐ π(a|s)  —  evaluating (Slow,Slow)      maxₐ  —  value iteration\n`;
+    s+=`  sweep     Cool       Warm                  Cool       Warm\n  ${'-'.repeat(68)}\n`;
+    for(let i=1;i<=Math.min(k,VI.hist.length-1);i++){
+      s+=`    ${String(i).padStart(2)}  ${PE[i].Cool.toFixed(4).padStart(9)}  `
+       + `${PE[i].Warm.toFixed(4).padStart(9)}        `
+       + `${VI.hist[i].Cool.toFixed(4).padStart(9)}  ${VI.hist[i].Warm.toFixed(4).padStart(9)}\n`;
+    }
+    if(k>=3){
+      s+=`
+  THE THREE PUBLISHED SWEEPS, IN FULL
+
+    Sweep 1 — every successor is 0, so only the rewards matter:
+      V₁(Cool) = max{ 1 + 0.9(0),  2 + 0.9(0) } = max{1, 2} = 2.00
+      V₁(Warm) = max{ 1 + 0.9(0), -10 + 0.9(0) } = max{1,-10} = 1.00
+
+    Sweep 2 — now use V₁ = (2, 1):
+      Slow in Cool : 1 + 0.9(2) = 2.80
+      Fast in Cool : 0.5[2+0.9(2)] + 0.5[2+0.9(1)] = 0.5(3.80)+0.5(2.90) = 3.35
+      V₂(Cool) = 3.35
+      Slow in Warm : 0.5[1+0.9(2)] + 0.5[1+0.9(1)] = 0.5(2.80)+0.5(1.90) = 2.35
+      V₂(Warm) = max{2.35, -10} = 2.35
+
+    Sweep 3 — using V₂ = (3.35, 2.35):
+      V₃(Cool) = max{4.015, 4.565} = 4.565
+      V₃(Warm) = max{3.565, -10} = 3.565
+
+  NOTICE WHAT CHANGED BETWEEN SWEEPS 1 AND 2. Cool went from 2.00 to
+  3.35, and only +2 of that is immediate reward. The other 1.35 is
+  discounted successor value that did not exist one sweep earlier.
+`;
+    }
+    const vf=raceVI(G,2000,false), pf={Cool:10,Warm:10};
+    s+=`
+  WHERE THEY END UP
+
+    evaluating (Slow, Slow) : Cool 10.0000   Warm 10.0000
+    value iteration (v*)    : Cool ${vf.V.Cool.toFixed(4)}   Warm ${vf.V.Warm.toFixed(4)}
+
+  ONE SYMBOL IS WORTH ${(vf.V.Cool/10).toFixed(2)}x IN COOL. Σₐ π(a|s) became maxₐ.
+  Nothing else changed -- not the dynamics, not the bracket, not γ.
+
+  THE max IS THE IMPROVEMENT STEP. It has not been removed from the
+  algorithm; it has been folded into every single backup. That is
+  the entire difference between policy iteration and value
+  iteration, and it is why value iteration needs no separate
+  improvement phase at all.`;
+    $('#viOut').textContent=s;
+  }
+  report();
+});
+/* ===== Lab 8 : the policy settles long before the values ===== */
+window.__demos.push(function(){
+  let view='both';
+  mkbtn($('#stBtns'),'Δ and the policy together',()=>{view='both';draw();report();});
+  mkbtn($('#stBtns'),'just Δ, on a log scale',()=>{view='delta';draw();report();});
+  mkbtn($('#stBtns'),'what each stopping rule costs',()=>{view='cost';draw();report();});
+  const G=0.9;
+  const RUN=raceVI(G,4000,false);
+  const POLS=RUN.hist.map(h=>raceGreedy(h,G));
+  const firstFinal=(()=>{
+    const fin=POLS[POLS.length-1];
+    for(let i=1;i<POLS.length;i++)
+      if(POLS[i].Cool===fin.Cool&&POLS[i].Warm===fin.Warm) return i;
+    return 1;
+  })();
+  function sweepsFor(theta){
+    for(let i=0;i<RUN.deltas.length;i++) if(RUN.deltas[i]<theta) return i+1;
+    return RUN.deltas.length;
+  }
+  const {redraw:draw}=setupCanvas($('#stCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cv('--green','#62e88a'), pk=cv('--pink','#ff6ec7');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const am=cv('--amber','#ffb454'), cy2=cv('--cyan2','#38f0d8');
+    const base=H*0.80, gh=H*0.56, x0=W*0.10, gw=W*0.84;
+    ctx.textAlign='center';
+    if(view==='cost'){
+      const TH=[1e-1,1e-3,1e-6,1e-10,1e-13];
+      const counts=TH.map(sweepsFor);
+      const mx=Math.max(...counts);
+      TH.forEach((t,i)=>{
+        const x=x0+(i+0.5)*(gw/TH.length);
+        ctx.fillStyle=cy2;ctx.globalAlpha=0.85;
+        ctx.fillRect(x-gw/TH.length*0.30,base-counts[i]/mx*gh,
+                     gw/TH.length*0.60,counts[i]/mx*gh);
+        ctx.globalAlpha=1;
+        ctx.fillStyle=cy2;ctx.font='bold 12px ui-monospace,monospace';
+        ctx.fillText(counts[i],x,base-counts[i]/mx*gh-8);
+        ctx.fillStyle=dim;ctx.font='10px ui-monospace,monospace';
+        ctx.fillText('θ='+t.toExponential(0),x,base+16);
+      });
+      axes(ctx,x0,base,gw,gh,dim);
+      ctx.strokeStyle=pk;ctx.lineWidth=2;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(x0,base-firstFinal/mx*gh);
+      ctx.lineTo(x0+gw,base-firstFinal/mx*gh);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=pk;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.textAlign='left';
+      ctx.fillText('the policy was final after '+firstFinal+' sweep'+(firstFinal>1?'s':''),
+                   x0+8,base-firstFinal/mx*gh-8);
+      ctx.textAlign='center';
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('sweeps needed for each tolerance',W/2,H*0.10);
+    } else {
+      const n=Math.min(RUN.deltas.length,120);
+      ctx.strokeStyle=gr;ctx.lineWidth=2;ctx.beginPath();
+      for(let i=0;i<n;i++){
+        const d=Math.max(RUN.deltas[i],1e-14);
+        const y=base-(Math.log10(d)+14)/15*gh;
+        const x=x0+i/(n-1)*gw;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      }
+      ctx.stroke();
+      axes(ctx,x0,base,gw,gh,dim);
+      [[-0,'1'],[-3,'10⁻³'],[-6,'10⁻⁶'],[-9,'10⁻⁹'],[-12,'10⁻¹²']].forEach(t=>{
+        const y=base-(t[0]+14)/15*gh;
+        ctx.strokeStyle=dim;ctx.globalAlpha=.25;ctx.lineWidth=0.8;
+        ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x0+gw,y);ctx.stroke();ctx.globalAlpha=1;
+        ctx.fillStyle=dim;ctx.font='9px ui-monospace,monospace';
+        ctx.textAlign='right';ctx.fillText(t[1],x0-5,y+3);ctx.textAlign='center';
+      });
+      ctx.fillStyle=gr;ctx.font='11px system-ui,sans-serif';
+      ctx.textAlign='left';ctx.fillText('Δ per sweep (log scale)',x0+8,H*0.14);
+      ctx.textAlign='center';
+      if(view==='both'){
+        const xp=x0+(firstFinal-1)/(n-1)*gw;
+        ctx.strokeStyle=pk;ctx.lineWidth=2.4;
+        ctx.beginPath();ctx.moveTo(xp,base);ctx.lineTo(xp,base-gh);ctx.stroke();
+        ctx.fillStyle=pk;ctx.font='bold 11px system-ui,sans-serif';
+        ctx.textAlign='left';
+        ctx.fillText('policy already final here (sweep '+firstFinal+')',xp+8,H*0.26);
+        ctx.fillText('— and Δ keeps falling for '+(RUN.deltas.length-firstFinal)
+                     +' more sweeps',xp+8,H*0.34);
+        ctx.textAlign='center';
+        for(let i=0;i<n;i+=3){
+          const x=x0+i/(n-1)*gw;
+          ctx.fillStyle=pk;ctx.globalAlpha=0.55;
+          ctx.fillRect(x-1.2,base+6,2.4,6);ctx.globalAlpha=1;
+        }
+        ctx.fillStyle=pk;ctx.font='9.5px system-ui,sans-serif';
+        ctx.fillText('the greedy policy, every sweep — it never changes',W/2,base+26);
+      }
+      ctx.fillStyle=mu;ctx.font='10.5px ui-monospace,monospace';
+      ctx.fillText('sweeps →',W/2,H*0.96);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const fin=POLS[POLS.length-1];
+    let s=`  RACE CAR, γ = 0.9, value iteration from zeros\n\n`;
+    s+=`    v*(Cool) = ${RUN.V.Cool.toFixed(6)}\n    v*(Warm) = ${RUN.V.Warm.toFixed(6)}\n`;
+    s+=`    sweeps to Δ < 1e-13 : ${RUN.n}\n\n`;
+    s+=`    sweep      Δ            V(Cool)    greedy policy\n  ${'-'.repeat(58)}\n`;
+    [1,2,3,5,10,25,50,100,200,RUN.n].filter((v,i,a)=>a.indexOf(v)===i&&v<=RUN.n)
+      .forEach(i=>{
+      s+=`     ${String(i).padStart(4)}   ${RUN.deltas[i-1].toExponential(2)}   `
+       + `${RUN.hist[i].Cool.toFixed(4).padStart(9)}    (${POLS[i].Cool}, ${POLS[i].Warm})\n`;
+    });
+    s+=`
+  THE POLICY WAS FINAL AFTER SWEEP ${firstFinal}. It is (${fin.Cool}, ${fin.Warm}), and it was
+  (${fin.Cool}, ${fin.Warm}) after the very first sweep as well.
+
+  ${RUN.n - firstFinal} OF THE ${RUN.n} SWEEPS IMPROVED DECIMALS AND CHANGED NO DECISION.
+
+  WHAT EACH TOLERANCE COSTS
+`;
+    [1e-1,1e-3,1e-6,1e-10,1e-13].forEach(t=>{
+      s+=`    θ = ${t.toExponential(0).padEnd(6)}  →  ${String(sweepsFor(t)).padStart(4)} sweeps\n`;
+    });
+    s+=`
+  SO WHY NOT STOP AT SWEEP ${firstFinal}? Two reasons to be careful.
+
+  You may not KNOW the policy is final. 'It has not changed for one
+  sweep' is not the same as 'it will never change again' -- a value
+  still climbing can overtake a rival action later. In practice you
+  watch for the policy being stable for SEVERAL sweeps.
+
+  And sometimes the values themselves are the deliverable -- for
+  comparing policies, for bootstrapping another algorithm, for
+  checking a model-free agent against the exact answer.
+
+  BUT WHEN A GOOD POLICY IS THE OBJECTIVE, tracking the greedy
+  action alongside Δ can save you two orders of magnitude of work.
+  That is section 10.3 of the notes, and it is also exactly why
+  policy iteration's stopping test is 'did the policy change?'.`;
+    $('#stOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 9 : in-place or not ===== */
+window.__demos.push(function(){
+  let first='Cool', show='compare';
+  mkbtn($('#ipBtns'),'update Cool first',()=>{first='Cool';show='compare';draw();report();});
+  mkbtn($('#ipBtns'),'update Warm first',()=>{first='Warm';show='compare';draw();report();});
+  mkbtn($('#ipBtns'),'run both to convergence',()=>{show='converge';draw();report();});
+  const G=0.9;
+  function sweep2(inplace,order){
+    const V1={Cool:2,Warm:1,Over:0};
+    const src=inplace?Object.assign({},V1):V1;
+    const out=Object.assign({},V1);
+    const steps=[];
+    order.forEach(s=>{
+      const reads={}; RS.forEach(x=>reads[x]=(inplace?src:V1)[x]);
+      out[s]=Math.max(qv(inplace?src:V1,s,'Slow',G),qv(inplace?src:V1,s,'Fast',G));
+      if(inplace) src[s]=out[s];
+      steps.push({s:s,reads:reads,val:out[s]});
+    });
+    return {out:out,steps:steps};
+  }
+  function convergeCount(inplace){
+    let V={Cool:0,Warm:0,Over:0}, n=0, d=1;
+    while(d>1e-13&&n<5000){
+      const src=inplace?V:Object.assign({},V);
+      const out=Object.assign({},V); d=0;
+      for(const s of RS){
+        const old=out[s];
+        out[s]=Math.max(qv(src,s,'Slow',G),qv(src,s,'Fast',G));
+        if(inplace) src[s]=out[s];
+        d=Math.max(d,Math.abs(old-out[s]));
+      }
+      V=out; n++;
+    }
+    return {n:n,V:V};
+  }
+  const {redraw:draw}=setupCanvas($('#ipCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), am=cv('--amber','#ffb454');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gr=cv('--green','#62e88a');
+    const order=first==='Cool'?['Cool','Warm']:['Warm','Cool'];
+    ctx.textAlign='center';
+    ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.globalAlpha=.4;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(W/2,H*0.14);ctx.lineTo(W/2,H*0.88);ctx.stroke();
+    ctx.setLineDash([]);ctx.globalAlpha=1;
+    if(show==='converge'){
+      const A=convergeCount(false), B=convergeCount(true);
+      [[W*0.27,'NOT-IN-PLACE',cy2,A],[W*0.73,'IN-PLACE',am,B]].forEach(P=>{
+        ctx.fillStyle=P[2];ctx.font='bold 12px system-ui,sans-serif';
+        ctx.fillText(P[1],P[0],H*0.22);
+        ctx.font='bold 30px ui-monospace,monospace';
+        ctx.fillText(P[3].n,P[0],H*0.48);
+        ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+        ctx.fillText('sweeps to Δ < 10⁻¹³',P[0],H*0.58);
+        ctx.fillStyle=gr;ctx.font='12px ui-monospace,monospace';
+        ctx.fillText('Cool '+P[3].V.Cool.toFixed(4),P[0],H*0.70);
+        ctx.fillText('Warm '+P[3].V.Warm.toFixed(4),P[0],H*0.78);
+      });
+      ctx.fillStyle=gr;ctx.font='bold 12px system-ui,sans-serif';
+      ctx.fillText('IDENTICAL fixed point — only the path differs',W/2,H*0.94);
+    } else {
+      [[W*0.27,'NOT-IN-PLACE',cy2,false],[W*0.73,'IN-PLACE',am,true]].forEach(P=>{
+        const R=sweep2(P[3],order);
+        ctx.fillStyle=P[2];ctx.font='bold 12px system-ui,sans-serif';
+        ctx.fillText(P[1],P[0],H*0.20);
+        R.steps.forEach((st,i)=>{
+          const y=H*(0.36+i*0.26);
+          ctx.strokeStyle=P[2];ctx.lineWidth=1.4;
+          ctx.beginPath();ctx.roundRect(P[0]-W*0.20,y-H*0.095,W*0.40,H*0.185,6);ctx.stroke();
+          ctx.fillStyle=mu;ctx.font='10.5px ui-monospace,monospace';
+          ctx.fillText((i+1)+'.  update '+st.s+'   reading  Cool='+st.reads.Cool.toFixed(2)
+                       +'  Warm='+st.reads.Warm.toFixed(2),P[0],y-H*0.03);
+          const fresh = P[3] && i>0;
+          ctx.fillStyle=fresh?am:P[2];
+          ctx.font='bold 15px ui-monospace,monospace';
+          ctx.fillText(st.val.toFixed(4),P[0],y+H*0.055);
+        });
+      });
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('sweep 2, starting from V₁ = (Cool 2, Warm 1), '
+                   +order[0]+' updated first',W/2,H*0.10);
+      ctx.fillStyle=cv('--pink','#ff6ec7');ctx.font='bold 10.5px system-ui,sans-serif';
+      const A=sweep2(false,order).out, B=sweep2(true,order).out;
+      const same=RS.every(s=>Math.abs(A[s]-B[s])<1e-12);
+      ctx.fillText(same?'with THIS order the two agree — try the other button'
+                       :'the second state updated reads a BRAND NEW value',W/2,H*0.95);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const order=first==='Cool'?['Cool','Warm']:['Warm','Cool'];
+    const A=sweep2(false,order), B=sweep2(true,order);
+    let s=`  SWEEP 2 FROM V₁ = (Cool 2, Warm 1), γ = 0.9\n`;
+    s+=`  visiting order: ${order.join(', then ')}\n\n`;
+    ['NOT-IN-PLACE (two arrays)','IN-PLACE (one array)'].forEach((t,k)=>{
+      const R=k?B:A;
+      s+=`  ${t}\n`;
+      R.steps.forEach((st,i)=>{
+        s+=`    ${i+1}. V(${st.s.padEnd(4)}) reads Cool=${st.reads.Cool.toFixed(2)}, `
+         + `Warm=${st.reads.Warm.toFixed(2)}  →  ${st.val.toFixed(4)}\n`;
+      });
+      s+='\n';
+    });
+    const diff=RS.some(x=>Math.abs(A.out[x]-B.out[x])>1e-12);
+    if(diff){
+      const s2=order[1];
+      s+=`  THE SECOND STATE UPDATED IS WHERE THEY DIVERGE.\n\n`;
+      s+=`    not-in-place V(${s2}) = ${A.out[s2].toFixed(4)}\n`;
+      s+=`    in-place     V(${s2}) = ${B.out[s2].toFixed(4)}\n`;
+      s+=`    difference         = ${Math.abs(A.out[s2]-B.out[s2]).toFixed(4)}\n`;
+      if(s2==='Warm'){
+        s+=`
+  WHERE THE EXTRA ${Math.abs(A.out.Warm-B.out.Warm).toFixed(4)} CAME FROM. Cool was updated first,
+  from 2 to 3.35. Warm's Slow branch reaches Cool with probability
+  0.5, so the extra value entering the calculation is
+
+      0.5 × 0.9 × (3.35 - 2) = 0.5 × 0.9 × 1.35 = ${(0.5*0.9*1.35).toFixed(4)}
+
+  and 2.35 + 0.6075 = 2.9575. That is review question 9 in full.
+`;
+      }
+    } else {
+      s+=`  WITH THIS ORDER THE TWO AGREE EXACTLY.
+
+  Because the first state updated reads nothing new, and the second
+  one's backup happens not to depend on it enough to matter here.
+  Press the other ordering button and watch 2.35 become 2.9575.
+`;
+    }
+    const CA=convergeCount(false), CB=convergeCount(true);
+    s+=`
+  AND THAT IS THE REAL DIFFERENCE: IN-PLACE DEPENDS ON THE ORDER.
+  Not-in-place never reads the array it is writing, so it cannot.
+  That is why textbooks print not-in-place numbers -- they are
+  reproducible without stating a visiting order.
+
+  TO CONVERGENCE, BOTH REACH THE SAME PLACE:
+
+    not-in-place : Cool ${CA.V.Cool.toFixed(4)}, Warm ${CA.V.Warm.toFixed(4)}   after ${CA.n} sweeps
+    in-place     : Cool ${CB.V.Cool.toFixed(4)}, Warm ${CB.V.Warm.toFixed(4)}   after ${CB.n} sweeps
+
+  IN PRACTICE USE IN-PLACE: half the memory, and information
+  propagates WITHIN a sweep instead of waiting for the next one, so
+  it converges in fewer sweeps -- ${CB.n} against ${CA.n} here.
+
+  SAME DESTINATION, DIFFERENT PATH. Before you compute anything in
+  an exam, write down which convention the question is using.`;
+    $('#ipOut').textContent=s;
+  }
+  report();
+});
+/* ===== Lab 10 : the 3x3 grid ===== */
+window.__demos.push(function(){
+  const getG=makeSlider($('#gdCtl'),{id:'gdG',label:'γ',min:0.1,max:0.99,step:0.01,value:0.9},
+    ()=>{draw();report();});
+  const getK=makeSlider($('#gdCtl'),{id:'gdK',label:'sweeps',min:0,max:12,step:1,value:3},
+    ()=>{draw();report();});
+  let mode='vi';
+  mkbtn($('#gdBtns'),'value iteration (maxₐ)',()=>{mode='vi';draw();report();});
+  mkbtn($('#gdBtns'),'the random policy instead',()=>{mode='pe';draw();report();});
+  mkbtn($('#gdBtns'),'the published three sweeps',()=>{
+    [['#gdG',0.9],['#gdK',3]].forEach(p=>{const e=$(p[0]);e.value=p[1];
+      e.dispatchEvent(new Event('input',{bubbles:true}));});
+    mode='vi';draw();report();});
+  function gridPE(g,n){
+    let V=[[0,0,0],[0,0,0],[0,0,0]]; const hist=[V.map(r=>r.slice())];
+    for(let k=0;k<n;k++){
+      const nv=[[0,0,0],[0,0,0],[0,0,0]];
+      for(let r=0;r<3;r++) for(let c=0;c<3;c++){
+        if((r===0&&c===2)||(r===2&&c===0)) continue;
+        let t=0;
+        for(const m in GM){const x=gstep(r,c,m); t+=0.25*(x[2]+g*V[x[0]][x[1]]);}
+        nv[r][c]=t;
+      }
+      V=nv; hist.push(V.map(r=>r.slice()));
+    }
+    return hist;
+  }
+  function hist(){ const g=getG(), k=getK();
+    return mode==='vi'?gridVI(g,Math.max(k,1)).hist:gridPE(g,Math.max(k,1)); }
+  const {redraw:draw}=setupCanvas($('#gdCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cv('--green','#62e88a'), rd=cv('--red','#ff6b81');
+    const am=cv('--amber','#ffb454'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c'), cy2=cv('--cyan2','#38f0d8');
+    const g=getG(), k=getK(), Hh=hist();
+    const cur=Hh[Math.min(k,Hh.length-1)], prev=Hh[Math.max(Math.min(k,Hh.length-1)-1,0)];
+    const cell=Math.min(W*0.095,H*0.185);
+    const x0=W*0.14, y0=H*0.24;
+    ctx.textAlign='center';
+    let mx=0; cur.forEach(r=>r.forEach(v=>mx=Math.max(mx,Math.abs(v))));
+    for(let r=0;r<3;r++) for(let c=0;c<3;c++){
+      const good=(r===0&&c===2), bad=(r===2&&c===0);
+      const v=cur[r][c], changed = k>0 && Math.abs(v-prev[r][c])>1e-9;
+      ctx.fillStyle=good?gr:(bad?rd:(v>=0?cy2:rd));
+      ctx.globalAlpha=good||bad?0.30:(0.05+0.32*Math.abs(v)/Math.max(mx,1e-9));
+      ctx.fillRect(x0+c*cell,y0+r*cell,cell,cell);
+      ctx.globalAlpha=1;
+      ctx.strokeStyle=changed?am:dim;ctx.lineWidth=changed?2.6:0.8;
+      ctx.globalAlpha=changed?1:0.5;
+      ctx.strokeRect(x0+c*cell,y0+r*cell,cell,cell);ctx.globalAlpha=1;
+      ctx.fillStyle=good?gr:(bad?rd:mu);
+      ctx.font='bold '+(cell*0.21)+'px ui-monospace,monospace';
+      ctx.fillText(good?'G +5':(bad?'B −5':v.toFixed(2)),
+                   x0+c*cell+cell/2,y0+r*cell+cell/2+4);
+    }
+    ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+    ctx.fillText((mode==='vi'?'value iteration':'the equiprobable random policy')
+                 +'   ·   k = '+k+'   ·   γ = '+g.toFixed(2),
+                 x0+cell*1.5,H*0.16);
+    ctx.textAlign='left';
+    ctx.fillStyle=am;ctx.font='10px system-ui,sans-serif';
+    if(k>0) ctx.fillText('amber outline = changed this sweep',x0,y0+cell*3+22);
+    // right-hand panel
+    const neg=cur.flat().filter(v=>v<0).length;
+    const ring=[5,5*g,5*g*g,5*g*g*g];
+    ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+    ctx.fillText(mode==='vi'?'one ring per sweep:':'the random policy cannot avoid the −5:',
+                 W*0.56,H*0.26);
+    if(mode==='vi'){
+      ring.forEach((v,i)=>{
+        ctx.fillStyle=i<=k?cy2:dim;
+        ctx.font=(i<=k?'bold ':'')+'11.5px ui-monospace,monospace';
+        ctx.fillText('ring '+i+':  '+(i?('γ × '+ring[i-1].toFixed(3)+' = '):'')
+                     +v.toFixed(3),W*0.56,H*0.37+i*H*0.085);
+      });
+    } else {
+      ctx.fillStyle=rd;ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillText(neg+' of 9 cells are NEGATIVE',W*0.56,H*0.40);
+      ctx.fillStyle=mu;ctx.font='10.5px system-ui,sans-serif';
+      ctx.fillText('under maxₐ the count is 0',W*0.56,H*0.50);
+      ctx.fillText('same −5, two different value functions',W*0.56,H*0.60);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const g=getG(), k=getK(), Hh=hist();
+    const cur=Hh[Math.min(k,Hh.length-1)];
+    let s=`  ${mode==='vi'?'VALUE ITERATION   V(s) ← maxₐ [ r + γV(s′) ]'
+                           :'POLICY EVALUATION, equiprobable random policy'}\n`;
+    s+=`  γ = ${g.toFixed(2)},  after ${k} sweep${k===1?'':'s'}\n\n`;
+    for(let r=0;r<3;r++){
+      s+='      '+cur[r].map(v=>v.toFixed(3).padStart(8)).join('  ')+'\n';
+    }
+    if(mode==='vi'&&Math.abs(g-0.9)<1e-9&&k<=3){
+      s+=`
+  THE PUBLISHED SWEEPS, AND WHERE EACH NUMBER COMES FROM
+
+    k = 1   cells ADJACENT to the good terminal can enter it:
+              5 + 0.9(0) = 5
+            every other cell has four actions, all collecting 0
+            and landing on a cell still worth 0, so max{0,0,0,0} = 0.
+
+    k = 2   cell (2,2), the centre. Read its neighbours off the
+            k = 1 matrix: up (1,2) = 5, right (2,3) = 5, left and
+            down still 0. Best successor is 5:
+              V₂(2,2) = 0 + 0.9(5) = 4.5
+
+    k = 3   cell (2,1). Its best neighbour is (1,1) or (2,2), both
+            4.5 at k = 2:
+              V₃(2,1) = 0 + 0.9(4.5) = 4.05
+
+  THAT IS REVIEW QUESTION 12, and the instruction "clearly indicate
+  which successor cell is chosen" is the whole question. Note that
+  (2,2) has a TIE -- up and right are both worth 5 -- so say which
+  one you used.
+`;
+    }
+    const ring=[5,5*g,5*g*g,5*g*g*g,5*Math.pow(g,4)];
+    if(mode==='vi') s+=`
+  γ IS NOT AN ABSTRACTION HERE
+
+    ${ring.map((v,i)=>`${i} steps from the goal : ${v.toFixed(4)}`).join('\n    ')}
+
+  Each is γ times the one before, because each is one move further
+  from the +5. γ^k is literally how much of the goal's value
+  survives a journey of k steps. Drag γ and watch the whole grid
+  stretch or collapse.
+`;
+    const neg=cur.flat().filter(v=>v<0).length;
+    if(mode==='vi'){
+      s+=`
+  AND THE −5 NEVER APPEARS. Negative cells in this table: ${neg}.
+
+  maxₐ IS FREE TO AVOID IT. A cell beside the bad terminal has four
+  actions; at most one walks in, and the other three are worth at
+  least 0, so the max never selects the −5.
+
+  A NEGATIVE TERMINAL ONLY SHAPES v* IF THE AGENT CAN BE FORCED
+  INTO IT -- by a wall, a stochastic transition, or a layout with
+  no way round. In this deterministic grid it is an irrelevance.
+
+  AND AT γ = 0.9 THIS GRID IS DONE IN THREE SWEEPS. The third
+  published matrix is not a snapshot on the way somewhere -- it IS
+  v*, and a fourth sweep changes nothing. Drag the sweeps slider
+  past 3 and watch the amber outlines stop appearing.
+
+  Press "the random policy instead" and watch the same −5 start
+  to matter.
+`;
+    } else {
+      s+=`
+  NEGATIVE CELLS: ${neg} of 9.  Under maxₐ that count is 0, and the
+  smallest value anywhere is 4.05.
+
+  THE SAME −5, AND NOW IT MATTERS. A random walk cannot steer away
+  from the bad terminal: from the cells beside it, a quarter of the
+  moves walk straight in.
+
+  AND LOOK AT THE SHAPE, not just the signs. At γ = 0.9 these
+  values converge to
+
+         0.000    1.613    0.000
+        -1.613    0.000    1.613
+         0.000   -1.613    0.000
+
+  Three cells are EXACTLY ZERO, two are +1.613 and two are -1.613.
+  The grid is antisymmetric, because this layout is symmetric under
+  the reflection that swaps the +5 with the -5, and a random walk
+  is equally likely to stumble into either. The anti-diagonal cells
+  are equidistant from both terminals, so they are worth nothing
+  at all.
+
+  SAME STATES, SAME DYNAMICS, SAME REWARDS, SAME γ. Only the
+  behaviour changed, and it took the entire structure of the value
+  function with it. That is why 'value' always means 'value with
+  respect to a policy'.
+`;
+    }
+    $('#gdOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 11 : GPI ===== */
+window.__demos.push(function(){
+  const getE=makeSlider($('#gpCtl'),{id:'gpE',label:'evaluation sweeps before improving',min:1,max:30,step:1,value:30},
+    ()=>{draw();report();});
+  let mode='run';
+  mkbtn($('#gpBtns'),'run it',()=>{mode='run';draw();report();});
+  mkbtn($('#gpBtns'),'policy iteration (30)',()=>{
+    const e=$('#gpE');e.value=30;e.dispatchEvent(new Event('input',{bubbles:true}));});
+  mkbtn($('#gpBtns'),'value iteration (1)',()=>{
+    const e=$('#gpE');e.value=1;e.dispatchEvent(new Event('input',{bubbles:true}));});
+  mkbtn($('#gpBtns'),'cost across the whole range',()=>{mode='sweep';draw();report();});
+  const G=0.9;
+  const VSTAR={Cool:15.5,Warm:14.5};
+  function gpi(evalSweeps,maxRounds){
+    let pol={Cool:'Slow',Warm:'Slow'};
+    let V={Cool:0,Warm:0,Over:0};
+    const path=[]; let backups=0, rounds=0, improvements=0, firstOpt=null;
+    const err=v=>Math.max(Math.abs(v.Cool-VSTAR.Cool),Math.abs(v.Warm-VSTAR.Warm));
+    for(let r=0;r<maxRounds;r++){
+      for(let k=0;k<evalSweeps;k++){
+        const src=Object.assign({},V); const out=Object.assign({},V); let d=0;
+        for(const s of RS){ const old=out[s]; out[s]=qv(src,s,pol[s],G);
+          d=Math.max(d,Math.abs(old-out[s])); backups+=2; }
+        V=out;
+        path.push({V:Object.assign({},V),pol:Object.assign({},pol),kind:'eval'});
+        if(d<1e-13) break;
+      }
+      const nb=raceGreedy(V,G); backups+=4; rounds++;
+      const changed=(nb.Cool!==pol.Cool)||(nb.Warm!==pol.Warm);
+      if(changed) improvements++;
+      pol=nb;
+      if(firstOpt===null && pol.Cool==='Fast' && pol.Warm==='Slow') firstOpt=rounds;
+      path.push({V:Object.assign({},V),pol:Object.assign({},pol),kind:'impr'});
+      if(err(V)<1e-6) break;
+    }
+    return {path:path,pol:pol,V:V,backups:backups,rounds:rounds,
+            improvements:improvements,firstOpt:firstOpt,err:err(V)};
+  }
+  const {redraw:draw}=setupCanvas($('#gpCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const am=cv('--amber','#ffb454');
+    if(mode==='sweep'){
+      const xs=[1,2,3,5,8,12,20,30];
+      const R=xs.map(e=>gpi(e,4000));
+      const mx=Math.max(...R.map(r=>r.backups));
+      const base=H*0.78, gh=H*0.54, x0=W*0.10, gw=W*0.84;
+      xs.forEach((e,i)=>{
+        const x=x0+(i+0.5)*(gw/xs.length);
+        ctx.fillStyle=i===0?gr:(i===xs.length-1?cy2:mu);
+        ctx.globalAlpha=0.82;
+        ctx.fillRect(x-gw/xs.length*0.32,base-R[i].backups/mx*gh,
+                     gw/xs.length*0.64,R[i].backups/mx*gh);
+        ctx.globalAlpha=1;
+        ctx.textAlign='center';
+        ctx.fillStyle=mu;ctx.font='10.5px ui-monospace,monospace';
+        ctx.fillText(R[i].backups,x,base-R[i].backups/mx*gh-7);
+        ctx.fillStyle=dim;ctx.font='10px ui-monospace,monospace';
+        ctx.fillText(e,x,base+16);
+      });
+      axes(ctx,x0,base,gw,gh,dim);
+      ctx.textAlign='center';
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('total backups, by how many evaluation sweeps per round',W/2,H*0.10);
+      ctx.fillStyle=dim;ctx.font='10px system-ui,sans-serif';
+      ctx.fillText('evaluation sweeps per round',W/2,H*0.95);
+      ctx.fillStyle=gr;ctx.font='10.5px system-ui,sans-serif';
+      ctx.textAlign='left';ctx.fillText('1 = value iteration',x0+4,H*0.17);
+      ctx.textAlign='right';ctx.fillStyle=cy2;
+      ctx.fillText('30 = policy iteration',x0+gw-4,H*0.17);
+      ctx.textAlign='left';
+      return;
+    }
+    const R=gpi(getE(),4000);
+    // the two-line GPI picture
+    const x0=W*0.10, y0=H*0.86, sc=Math.min(W*0.0070,H*0.0115);
+    const px=v=>x0+(v-8)*sc*22, py=v=>y0-(v-8)*sc*18;
+    ctx.strokeStyle=cy2;ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(px(8),py(8));ctx.lineTo(px(16.2),py(16.2));ctx.stroke();
+    ctx.fillStyle=cy2;ctx.font='10.5px ui-monospace,monospace';
+    ctx.fillText('v = vπ',px(15.0)+8,py(15.4));
+    ctx.strokeStyle=gr;ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(px(9.2),py(8));ctx.lineTo(px(16.2),py(15.0));ctx.stroke();
+    ctx.fillStyle=gr;
+    ctx.fillText('π = greedy(v)',px(13.5),py(11.2)+16);
+    let last=null;
+    R.path.forEach((p,i)=>{
+      const X=px(Math.min(p.V.Cool,16.2)), Y=py(Math.min(p.V.Warm,16.2));
+      if(last){
+        ctx.strokeStyle=p.kind==='eval'?cy2:gr;
+        ctx.lineWidth=p.kind==='eval'?1.3:2.0;
+        ctx.beginPath();ctx.moveTo(last[0],last[1]);ctx.lineTo(X,Y);ctx.stroke();
+      }
+      if(p.kind==='impr'){
+        ctx.fillStyle=am;ctx.beginPath();ctx.arc(X,Y,3.6,0,7);ctx.fill();
+      }
+      last=[X,Y];
+    });
+    ctx.fillStyle=am;ctx.beginPath();ctx.arc(px(15.5),py(14.5),6,0,7);ctx.fill();
+    ctx.fillStyle=am;ctx.font='bold 10.5px ui-monospace,monospace';
+    ctx.fillText('v*',px(15.5)+10,py(14.5)-4);
+    ctx.textAlign='left';
+    ctx.fillStyle=cy2;ctx.font='10px system-ui,sans-serif';
+    ctx.fillText('thin blue = an evaluation sweep',W*0.58,H*0.20);
+    ctx.fillStyle=gr;ctx.fillText('thick green = a greedy improvement',W*0.58,H*0.28);
+    ctx.fillStyle=am;ctx.fillText('dots = where improvement happened',W*0.58,H*0.36);
+    ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+    ctx.fillText(getE()+' evaluation sweep'+(getE()===1?'':'s')+' per round',W*0.58,H*0.50);
+    ctx.fillText(R.rounds+' round'+(R.rounds===1?'':'s')+',  '+R.backups+' backups',W*0.58,H*0.58);
+    ctx.fillStyle=dim;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('v(Cool) →',x0+8,y0+16);
+  });
+  function report(){
+    const e=getE(), R=gpi(e,4000);
+    let s=`  GENERALIZED POLICY ITERATION, ONE DIAL\n\n`;
+    s+=`  The dial is how many evaluation sweeps to run before improving.\n`;
+    s+=`  Everything is run until V is within 1e-6 of v* = (15.5, 14.5).\n\n`;
+    s+=`    evaluation sweeps per round : ${e}\n`;
+    s+=`    rounds                      : ${R.rounds}\n`;
+    s+=`    total backups               : ${R.backups}\n`;
+    s+=`    times the policy CHANGED    : ${R.improvements}\n`;
+    s+=`    final policy                : (${R.pol.Cool}, ${R.pol.Warm})\n`;
+    s+=`    final values                : Cool ${R.V.Cool.toFixed(6)}, Warm ${R.V.Warm.toFixed(6)}\n`;
+    s+=`\n  THE SAME DIAL, ACROSS ITS WHOLE RANGE\n\n`;
+    s+=`    sweeps/round   rounds   backups   policy changes   policy\n  ${'-'.repeat(62)}\n`;
+    const TAB=[1,2,3,5,8,12,20,30].map(x=>[x,gpi(x,4000)]);
+    TAB.forEach(([x,r])=>{
+      s+=`       ${String(x).padStart(4)}       ${String(r.rounds).padStart(5)}    `
+       + `${String(r.backups).padStart(6)}         ${String(r.improvements).padStart(3)}         `
+       + `(${r.pol.Cool}, ${r.pol.Warm})\n`;
+    });
+    const best=TAB.reduce((a,b)=>b[1].backups<a[1].backups?b:a);
+    const worst=TAB.reduce((a,b)=>b[1].backups>a[1].backups?b:a);
+    s+=`
+  EVERY SETTING REACHES THE SAME POLICY AND THE SAME VALUES. That
+  is the GPI claim: evaluation and improvement need not be
+  separated into blocks of any particular size. They may be
+  complete, partial or interleaved.
+
+  AT 1 SWEEP PER ROUND you have VALUE ITERATION in all but name --
+  the policy is recomputed after every single backup.
+  AT ${TAB[TAB.length-1][0]} SWEEPS PER ROUND you have POLICY ITERATION -- evaluation
+  runs essentially to convergence before anything is improved.
+
+  AND THE COST COLUMN IS A U. It falls from ${worst[1].backups} backups at ${worst[0]} sweep
+  per round to ${best[1].backups} at ${best[0]}, then climbs again. Neither extreme is
+  the cheapest; the best setting is somewhere in the middle.
+
+  WHY THE LEFT END IS EXPENSIVE. An improvement step costs 4
+  backups here, and one evaluation sweep also costs 4. So at 1
+  sweep per round you are paying for a full greedy recomputation
+  after every single sweep -- and it changes the policy ${TAB[0][1].improvements} time in
+  the whole run. That overhead exactly doubles the bill.
+
+  WHY THE RIGHT END IS EXPENSIVE TOO. At ${worst[0]===1?TAB[TAB.length-1][0]:30} sweeps per round you
+  perfect the value of a policy far beyond what the next decision
+  needs. The last round overshoots the tolerance and most of that
+  work is wasted.
+
+  NOW LOOK AT THE "POLICY CHANGES" COLUMN: ${TAB[0][1].improvements} for every setting. On
+  this MDP the policy is optimal after the FIRST improvement, so
+  almost all the work is evaluating one fixed policy. THE DIAL
+  WOULD MATTER FAR MORE on a problem where the policy takes many
+  improvements to settle -- there, every extra evaluation sweep
+  perfects the value of a policy you are about to throw away, and
+  improving sooner wins outright. That is the real argument for
+  value iteration, and the race car is too small to show it in
+  full.
+
+  THEY COMPETE AND THEY COOPERATE. Making V consistent with \u03c0 makes
+  \u03c0 non-greedy; making \u03c0 greedy makes V stale. Each step pulls away
+  from the other condition -- and yet there is exactly one point
+  where both hold at once, and every pair of steps moves nearer it.
+  That point is v*, \u03c0*, which is the Bellman optimality equation
+  restated geometrically.
+
+  THE QUESTION TO CARRY FORWARD. When you meet SARSA or Q-learning,
+  ask first: what is doing evaluation here, and what is doing
+  improvement? For Q-learning the answer is "one sampled backup"
+  and "the max inside it" -- which makes it asynchronous, sampled
+  value iteration.`;
+    $('#gpOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 12 : which obstacle is fatal ===== */
+window.__demos.push(function(){
+  let sel=-1;
+  const ISS=[
+   ['full sweeps are expensive','asynchronous / prioritized DP',false,
+    'A sweep backs up every state, repeatedly. Fine for 25 states; costly for a million.',
+    'SURVIVABLE. Asynchronous DP updates only selected states, and still converges as long as no relevant state is starved. The backup is untouched — only the schedule changes.'],
+   ['V does not store an action','one-step lookahead, or learn q(s,a)',false,
+    'A state-value function says how good a state is, not what to do in it.',
+    'SURVIVABLE IN PLANNING. π(s) = argmaxₐ Σ p[r + γV(s′)] recovers the action — but it needs the model. Without one, learn q(s,a) instead. That is exactly why Q-learning learns q and not v.'],
+   ['the policy settles before the values','watch the policy, not only Δ',false,
+    'On the race car the greedy policy was final after 1 sweep; the values took 289.',
+    'SURVIVABLE, AND CHEAP TO FIX. Track the greedy action alongside Δ and stop when it has been stable for several sweeps. Policy iteration does this by construction.'],
+   ['you need the model p(s′,r|s,a)','Monte Carlo (D7), TD (D9)',true,
+    'Every DP backup computes Σ over s′ and r, weighted by p.',
+    'FATAL. Without p there is nothing to sum over. This is not an expensive computation — it is an impossible one. Monte Carlo estimates the same expectation by averaging complete episodes; TD estimates it from single transitions.'],
+   ['actions must be enumerable','policy gradient, actor-critic',false,
+    'maxₐ means “try every action”. There is no finite list of steering angles.',
+    'SURVIVABLE. Discretize for small demonstrations. For real continuous control, represent the policy directly instead of maximising over actions — which is what policy-gradient and actor-critic methods do.'],
+   ['one value per state does not scale','function approximation, deep RL',false,
+    'Tabular DP stores an array indexed by state.',
+    'SURVIVABLE. Replace the table with a parameterised v̂(s;w). Unvisited states then inherit estimates from similar visited ones — and you have deep reinforcement learning.']];
+  ISS.forEach((it,i)=>mkbtn($('#lmBtns'),it[0],()=>{sel=i;draw();report();}));
+  mkbtn($('#lmBtns'),'all six',()=>{sel=-1;draw();report();});
+  const {redraw:draw}=setupCanvas($('#lmCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const rd=cv('--red','#ff6b81'), gr=cv('--green','#62e88a');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const cols=[cv('--cyan2','#38f0d8'),gr,cv('--amber','#ffb454'),
+                rd,cv('--pink','#ff6ec7'),cv('--violet','#9b8cff')];
+    ctx.textAlign='left';
+    ISS.forEach((it,i)=>{
+      const y=H*(0.17+i*0.135);
+      const on = sel<0 || sel===i;
+      ctx.globalAlpha=on?1:0.22;
+      ctx.fillStyle=it[2]?rd:cols[i];
+      ctx.font=(it[2]?'bold ':'')+'11px system-ui,sans-serif';
+      ctx.fillText(it[0],W*0.05,y);
+      ctx.strokeStyle=dim;ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(W*0.40,y-4);ctx.lineTo(W*0.455,y-4);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(W*0.455,y-4);ctx.lineTo(W*0.445,y-8);
+      ctx.lineTo(W*0.445,y);ctx.fill();
+      ctx.fillStyle=mu;ctx.font='10.5px system-ui,sans-serif';
+      ctx.fillText(it[1],W*0.47,y);
+      ctx.fillStyle=it[2]?rd:gr;ctx.font='bold 9.5px system-ui,sans-serif';
+      ctx.fillText(it[2]?'FATAL':'survivable',W*0.86,y);
+      ctx.globalAlpha=1;
+    });
+    ctx.textAlign='center';
+    ctx.fillStyle=mu;ctx.font='bold 10.5px system-ui,sans-serif';
+    ctx.fillText('the right-hand column is the rest of the syllabus',W/2,H*0.95);
+    ctx.fillStyle=dim;ctx.font='10px system-ui,sans-serif';
+    ctx.fillText('press an issue to read why it is or is not fatal',W/2,H*0.08);
+    ctx.textAlign='left';
+  });
+  function report(){
+    let s='';
+    if(sel<0){
+      s=`  SIX LIMITATIONS, SIX ANSWERS — AND ONLY ONE IS FATAL\n\n`;
+      ISS.forEach(it=>{
+        s+=`    ${it[2]?'[FATAL]      ':'[survivable] '}${it[0].padEnd(40)}→  ${it[1]}\n`;
+      });
+      s+=`
+  PRESS ANY ONE OF THEM to read why.
+
+  THE DISTINCTION IS WORTH A MARK. Scale, enumerability and storage
+  are ENGINEERING problems: they make DP expensive, and there are
+  answers that keep the method intact. A missing model is a
+  DIFFERENT KIND of obstacle: it makes the central computation
+  undefined.
+
+  AND THE BACKUP SURVIVES ALL OF IT. What changes from here on is
+  only how the expectation inside it is obtained -- computed
+  exactly from a model (DP), averaged over complete episodes
+  (Monte Carlo), or sampled one transition at a time (TD). Same
+  shape, three ways of filling it in.`;
+    } else {
+      const it=ISS[sel];
+      s=`  ${it[0].toUpperCase()}\n  ${'-'.repeat(64)}\n\n  THE ISSUE\n    ${it[3]}\n\n`;
+      s+=`  THE VERDICT\n    ${it[4].replace(/\. /g,'.\n    ')}\n\n`;
+      s+=`  THE ANSWER:  ${it[1]}\n`;
+      if(it[2]){
+        s+=`
+  THIS IS THE ONE THAT ENDS DP. Compare it with the other five:
+  those make DP expensive or awkward, and each has a fix that keeps
+  the method recognisable. This one makes the backup undefined.
+
+  IT IS ALSO WHY THE SYLLABUS CONTINUES. Units D7 to D9 are
+  entirely about estimating
+
+      Σ p(s',r|s,a) [ r + γ V(s') ]
+
+  when you cannot write p down.`;
+      }
+    }
+    $('#lmOut').textContent=s;
+  }
+  report();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

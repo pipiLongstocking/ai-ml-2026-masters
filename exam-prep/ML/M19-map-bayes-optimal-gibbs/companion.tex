@@ -1,0 +1,812 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{Module 8 CS11}                 % e.g. "6"
+\newcommand{\LectureTitle}{MAP, the Bayes Optimal Classifier and Gibbs}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{One swap, and everything changes}
+
+The previous unit ended on a single line from slide 9 of the deck, with the two
+options set side by side:
+%
+\begin{align*}
+\text{MLE:}\quad & f(X_1,\dots,X_n \mid \theta)\\
+\text{MAP:}\quad & f(\theta \mid X_1,\dots,X_n)
+\end{align*}
+%
+Look at what actually moved. The same two things appear in both lines; they have
+simply changed sides of the bar. That is the whole difference, and it is worth
+sitting with for a moment, because a swap that small producing a change this
+large is exactly the kind of thing that is easy to nod along to and hard to use.
+
+The \vocab{posterior} is the distribution of the parameter \emph{after} the
+data has been taken into account: $f(\theta \mid X_1,\dots,X_n)$. ``Posterior''
+simply means ``afterwards''. Its partner, the \vocab{prior}, is what you
+believed about $\theta$ \emph{before} any data arrived.
+
+\begin{intuition}
+MLE asks: \emph{which setting of the dial would have made this data most
+likely?} It looks only at the data in front of it.
+
+MAP asks: \emph{which setting of the dial is most likely, now that I have seen
+this data?} It looks at the data \emph{and} at what it already believed about
+the dial.
+
+Both are reasonable questions. They are not the same question, and when you have
+little data they do not have the same answer.
+\end{intuition}
+
+The deck's phrase for MAP is worth keeping: \textbf{best hypothesis $\approx$
+most probable hypothesis}. That little $\approx$ is doing real work. MAP does
+not promise the \emph{right} hypothesis; it returns the one that is most
+probable given what you knew and what you saw. If your prior was wrong, MAP will
+confidently return the wrong answer --- and it will be the most probable wrong
+answer available.
+
+\subsection*{Where the prior comes from, and why Bayes' theorem is the bridge}
+
+The posterior is not something you can write down directly. Bayes' theorem is
+how you get at it, by turning it into two things you \emph{can} write down:
+
+\begin{equation}
+\underbrace{P(\theta \mid D)}_{\text{posterior}}
+= \frac{\overbrace{P(D \mid \theta)}^{\text{likelihood}}\;
+        \overbrace{P(\theta)}^{\text{prior}}}
+       {\underbrace{P(D)}_{\text{evidence}}}
+\label{eq:bayes}
+\end{equation}
+
+The likelihood is the thing the previous unit spent all its time on. The prior
+is new: it is your belief about $\theta$ before the data. The evidence in the
+denominator is the probability of the data averaged over every possible
+$\theta$ --- and, as the next section shows, you usually get to ignore it.
+
+\begin{everyday}
+A doctor sees a patient with a cough. The \emph{likelihood} question --- ``if
+this were pneumonia, how likely is a cough like this?'' --- looks only at how
+well each disease explains the symptom. The \emph{posterior} question --- ``given
+this cough, how likely is pneumonia?'' --- also weighs how common pneumonia is
+to begin with. A disease that explains the symptoms perfectly but affects one
+person in ten million is probably still not the answer.
+
+MLE is the doctor who has forgotten everything except the patient in front of
+them. MAP is the doctor who also remembers what usually walks through the door.
+\end{everyday}
+
+\housefig{figures/swap.png}{Likelihood, prior, and the posterior that is their product.}
+
+\begin{keytake}
+MAP multiplies the likelihood by a prior and maximises the result. The swap is
+one symbol wide; the consequence is that your beliefs now participate in the
+answer.
+\end{keytake}
+
+\section{The recipe, and the evidence you can ignore}
+
+The deck gives MAP twice, in two versions. Slide 4 gives the brute-force
+version, for when $\theta$ takes finitely many values:
+
+\begin{enumerate}
+\item Determine the prior probability.
+\item Find the posterior probability for every distinct prior.
+\item Choose the posterior with the highest value.
+\end{enumerate}
+
+That is just ``try them all and keep the best''. It is perfectly correct and
+perfectly impractical the moment $\theta$ is continuous, because there are
+infinitely many values to try. So slide 5 gives the calculus version:
+
+\begin{enumerate}
+\item Find the prior probability.
+\item Derive the posterior probability.
+\item Differentiate the posterior with respect to (each) $\theta$.
+\item Solve.
+\end{enumerate}
+
+Steps 3 and 4 are exactly what MLE did. The only new work is step 2, and step 2
+is where a very convenient simplification lives.
+
+\subsection*{Why you can throw the denominator away}
+
+Look again at equation~\eqref{eq:bayes}. We want the $\theta$ that maximises the
+left-hand side. The denominator $P(D)$ is the probability of the data --- and
+the data is fixed. It does not contain $\theta$ at all. It is a constant as far
+as the maximisation is concerned, and dividing every candidate by the same
+positive constant cannot change which candidate is largest.
+
+So in practice MAP maximises only the numerator:
+
+\begin{equation}
+\hat\theta_{MAP} = \arg\max_\theta\; \underbrace{P(D \mid \theta)}_{\text{likelihood}}\;
+                                     \underbrace{P(\theta)}_{\text{prior}}
+\label{eq:mapun}
+\end{equation}
+
+\begin{watchout}
+This is the same kind of permission the previous unit gave for dropping
+$1/\sigma^2$, and it comes with the same narrow scope: it is legitimate
+\textbf{for the argmax only}.
+
+The quantity in equation~\eqref{eq:mapun} is the \emph{unnormalised} posterior.
+It is proportional to the posterior, and it peaks in exactly the same place --- but
+it is not a probability and it does not integrate to 1. If you want an actual
+posterior probability, a credible interval, or to compare two different models,
+you need $P(D)$ back.
+
+Keep this in mind for the worked example below, because the deck quietly reports
+an unnormalised value as though it were $P(X \mid Y{=}3)$.
+\end{watchout}
+
+\begin{intuition}
+You are ranking three job candidates and someone divides every score by 7. The
+ranking does not move. That is the evidence term: a constant divisor, invisible
+to the argmax, essential the moment you want to know what a score actually
+means.
+\end{intuition}
+
+\section{The deck's example, worked end to end}
+
+Slides 6 and 7 run a complete MAP calculation. Everything here is doable by
+hand, so we will do all of it.
+
+\begin{worked}
+We are told two things. First, a prior density on $X$:
+%
+\[ f(x) = \begin{cases} 2x & 0 \le x \le 1\\ 0 & \text{otherwise}\end{cases} \]
+%
+Second, a likelihood --- how a second variable $Y$ behaves once $x$ is fixed:
+%
+\[ P(Y = y \mid X = x) = x(1-x)^{y-1} \]
+%
+We observe $Y = 3$, and want the MAP estimate of $x$.
+
+\textbf{Step 0: is the prior legal?} A density must integrate to 1 over its
+support. $\int_0^1 2x\,dx = [x^2]_0^1 = 1$. It is. Thirty seconds, and it rules
+out a transcription error before it costs you the whole question.
+
+\textbf{Step 1: write the unnormalised posterior.} By
+equation~\eqref{eq:mapun}, multiply the likelihood at $y=3$ by the prior:
+%
+\begin{align*}
+h_{MAP} &\propto P(Y{=}3 \mid X{=}x)\, f(x)\\
+        &= x(1-x)^{3-1} \cdot 2x\\
+        &= 2x^2(1-x)^2
+\end{align*}
+
+\textbf{Step 2: expand, so it can be differentiated.}
+%
+\begin{align*}
+2x^2(1-x)^2 &= 2x^2\big(1 - 2x + x^2\big)\\
+            &= 2x^2 - 4x^3 + 2x^4
+\end{align*}
+%
+which is the expression the slide prints.
+
+\textbf{Step 3: differentiate and set to zero.}
+%
+\[ \frac{d}{dx}\big(2x^2 - 4x^3 + 2x^4\big) = 4x - 12x^2 + 8x^3 = 0 \]
+
+\textbf{Step 4: solve.} Factor out the common $4x$:
+%
+\[ 4x\big(1 - 3x + 2x^2\big) = 4x(1-x)(1-2x) = 0 \]
+%
+so $x \in \{0,\; 0.5,\; 1\}$, exactly as the slide reports.
+
+\textbf{Step 5 --- the step the slide does not label, and the one people drop.}
+Three roots came out, but we were looking for a \emph{maximum}, and a derivative
+of zero only marks a flat spot. Evaluate the posterior at each root:
+%
+\begin{align*}
+2(0)^2(1-0)^2     &= 0\\
+2(0.5)^2(0.5)^2   &= 2 \cdot 0.25 \cdot 0.25 = 0.125\\
+2(1)^2(1-1)^2     &= 0
+\end{align*}
+%
+The slide's $\{0,\, 0.125,\, 0\}$. Two of the three roots are \emph{minima}
+where the posterior vanishes. Only $x = 0.5$ is the answer.
+
+\textbf{So $\hat x_{MAP} = 0.5$.}
+\end{worked}
+
+\housefig{figures/example.png}{The posterior and its derivative. Three roots; only one is a maximum.}
+
+\begin{watchout}
+The slide writes this result as $P(X \mid Y{=}3) = \{0,\, 0.125,\, 0\}$, and
+$0.125$ is not that.
+
+$0.125$ is the \emph{unnormalised} posterior --- the numerator of
+equation~\eqref{eq:bayes} with the evidence left out. The evidence here is
+%
+\[ P(Y{=}3) = \int_0^1 2x^2(1-x)^2\,dx = \tfrac{1}{15} \approx 0.0667 \]
+%
+so the actual posterior \emph{density} at $x = 0.5$ is $0.125 \div \frac{1}{15}
+= 1.875$, not $0.125$.
+
+None of this changes the answer --- $0.5$ is the argmax either way --- and that
+is precisely why the slip is easy to make and easy to miss. But a density of
+$1.875$ and a ``probability'' of $0.125$ are different objects, and in an exam
+that asks for the posterior \emph{value} rather than the MAP estimate, the
+difference is the whole mark.
+\end{watchout}
+
+\subsection*{What the prior actually did}
+
+Here is a comparison the deck does not draw, and it is the most useful thing in
+this example. Run MLE on the same likelihood --- maximise $x(1-x)^2$ alone,
+with no prior:
+%
+\[ \frac{d}{dx}\,x(1-x)^2 = (1-x)^2 - 2x(1-x) = (1-x)(1-3x) = 0 \;\Rightarrow\; x = \tfrac{1}{3} \]
+%
+(discarding $x = 1$, where the likelihood is zero).
+
+\begin{center}
+\begin{tabular}{lcl}
+\toprule
+\textbf{Method} & \textbf{Estimate} & \textbf{What it used}\\
+\midrule
+MLE & $1/3 \approx 0.333$ & the likelihood alone\\
+MAP & $1/2 = 0.500$       & likelihood $\times$ the prior $2x$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The prior $f(x) = 2x$ rises with $x$: it says larger values of $x$ were more
+plausible before any data arrived. So it pulls the estimate upward, from $0.333$
+to $0.500$. The data pulled one way, the prior pulled another, and MAP landed
+between them --- which is what MAP always does.
+
+\begin{keytake}
+A prior is not a tiebreaker you apply at the end. It is a second force acting on
+the estimate the whole way through, and you can read off its direction by
+looking at which values of $\theta$ it favours.
+\end{keytake}
+
+\section{When MAP and MLE are the same thing}
+
+Slide 9 slips in a line that is easy to read past and worth stopping on:
+\textbf{MLE and MAP are the same if the prior is uniform.}
+
+This falls straight out of equation~\eqref{eq:mapun}. If the prior $P(\theta)$
+is the same constant $c$ for every $\theta$, then
+
+\[ \arg\max_\theta\; P(D \mid \theta)\, c \;=\; \arg\max_\theta\; P(D \mid \theta) \]
+
+because multiplying every candidate by the same positive constant cannot change
+which one is largest --- the same argument that let us drop the evidence.
+
+\begin{intuition}
+A uniform prior says: \emph{before seeing data, I consider every value of
+$\theta$ equally plausible.} If you believe nothing in particular beforehand,
+there is nothing for the prior to contribute, and MAP has no choice but to
+agree with MLE.
+
+So MLE is not a rival of MAP. \textbf{MLE is MAP with a flat prior} --- a
+special case, not a different philosophy.
+\end{intuition}
+
+The deck's own phrasing on slide 13 is: ``when no prior information is
+available, all hypotheses are equally likely, i.e.\ $p(h_i) = p(h_j)$''. Same
+statement.
+
+\begin{watchout}
+``No prior information'' and ``uniform prior'' are not quite the same claim,
+and the difference bites in practice.
+
+A uniform prior is still a prior --- it is a positive assertion that every value
+is equally plausible, and that assertion is not always innocent. A prior that is
+uniform over $\theta$ is generally \emph{not} uniform over $\theta^2$ or over
+$\log\theta$, so ``I know nothing'' depends on which parameterisation you happened
+to write the problem in.
+
+For this course, take the deck's statement at face value: flat prior
+$\Rightarrow$ MAP $=$ MLE. Just do not carry away the idea that a flat prior is
+the absence of an assumption.
+\end{watchout}
+
+\begin{keytake}
+Uniform prior $\Rightarrow$ MAP and MLE coincide. The more data you have, the
+less the prior matters either way: the likelihood grows sharper with every
+observation, and eventually it overwhelms any fixed prior.
+\end{keytake}
+
+\section{The trap: $h_{MAP}$ is not the most probable classification}
+
+Everything so far has been about estimating a \emph{parameter}. Slide 8 changes
+the question, and does it with a small example that is worth taking seriously
+because the obvious answer is wrong.
+
+Suppose you have narrowed things down to three hypotheses, with these
+posteriors:
+%
+\[ P(h_1 \mid D) = 0.4, \qquad P(h_2 \mid D) = 0.3, \qquad P(h_3 \mid D) = 0.3 \]
+%
+(They sum to 1, as they must.) A new instance $x$ arrives, and the three
+hypotheses classify it like this:
+%
+\[ h_1(x) = +, \qquad h_2(x) = -, \qquad h_3(x) = - \]
+
+The tempting move is: $h_1$ is the most probable hypothesis, $h_1$ says $+$, so
+the answer is $+$. The slide even floats it --- ``may be the classification for
+$X$ is $+$''.
+
+\begin{worked}
+Ask instead for the probability of each \emph{label}, by adding up the
+posterior mass of every hypothesis that votes for it.
+
+For $+$, only $h_1$ votes that way:
+\[ P(+ \mid D) = 1 \cdot 0.4 + 0 \cdot 0.3 + 0 \cdot 0.3 = 0.4 \]
+
+For $-$, both $h_2$ and $h_3$ vote that way:
+\[ P(- \mid D) = 0 \cdot 0.4 + 1 \cdot 0.3 + 1 \cdot 0.3 = 0.6 \]
+
+A check: $0.4 + 0.6 = 1$, as it should.
+
+\textbf{So the most probable classification is $-$, with probability $0.6$ ---
+and $h_{MAP}$ says $+$.} The single most probable hypothesis and the most
+probable classification disagree.
+\end{worked}
+
+\begin{intuition}
+A committee of three votes on a proposal. One member holds 40\% of the voting
+power and is in favour; the other two hold 30\% each and are both against.
+
+The single most influential member says yes. The committee says no, 60--40.
+Asking ``what does the most powerful member think?'' is simply a different
+question from ``what does the committee decide?'', and only the second one is
+the decision.
+\end{intuition}
+
+\begin{watchout}
+This is not a quirk of a contrived example. It happens whenever the posterior
+mass is spread across several hypotheses that disagree, which is the normal
+situation with limited data.
+
+$h_{MAP}$ throws away every hypothesis but one. That is cheap, and it is often
+fine when one hypothesis dominates --- but when the posterior is spread out, you
+have discarded most of the evidence you worked to obtain.
+\end{watchout}
+
+\section{The Bayes optimal classifier}
+
+The fix is to stop picking a hypothesis at all, and let all of them vote,
+weighted by how much you believe each one. Slide 10 states it: the most probable
+classification is obtained by combining the predictions of \emph{all} hypotheses,
+weighted by their posterior probabilities.
+
+With labels $v_j$ drawn from a set $V$ and hypotheses $h_i$ from $H$:
+
+\begin{equation}
+P(v_j \mid D) = \sum_{h_i \in H} P(v_j \mid h_i)\, P(h_i \mid D),
+\qquad
+\hat v = \arg\max_{v_j \in V} \sum_{h_i \in H} P(v_j \mid h_i)\, P(h_i \mid D)
+\label{eq:bayesopt}
+\end{equation}
+
+Read the sum slowly. For a candidate label $v_j$, walk through every hypothesis;
+ask how strongly that hypothesis predicts $v_j$; multiply by how much you believe
+that hypothesis; add it all up. Do that for each label and take the winner. The
+calculation in the worked example above \emph{is} equation~\eqref{eq:bayesopt},
+written out for three hypotheses and two labels.
+
+\housefig{figures/vote.png}{The most probable hypothesis and the most probable classification, side by side.}
+
+\begin{keytake}
+No other classification method using the same hypothesis space and the same
+prior can do better on average than the Bayes optimal classifier. That is what
+``optimal'' means here --- it is a theorem, not a brand name.
+\end{keytake}
+
+\begin{watchout}
+Two limits on that optimality, both easy to overstate.
+
+\textbf{It is optimal relative to what you gave it.} If the true answer is not
+in $H$, or your prior is badly wrong, Bayes optimal is still the best you can do
+\emph{with those ingredients} --- which may not be very good. Optimal is not the
+same as correct.
+
+\textbf{It is usually impossible to run.} The sum is over every hypothesis in
+$H$. For anything but a toy problem $H$ is enormous or infinite, and you cannot
+evaluate the sum at all. The Bayes optimal classifier is mostly a yardstick: the
+thing you would do with unlimited compute, against which real methods are
+measured.
+\end{watchout}
+
+\section{Gibbs: buying speed with a factor of two}
+
+Slide 12 opens with the honest admission: the Bayes optimal classifier gives the
+best result, but can be expensive if there are many hypotheses. The Gibbs
+algorithm is the cheap alternative, and it is almost comically simple:
+
+\begin{enumerate}
+\item Choose \emph{one} hypothesis at random, drawn according to the posterior
+      distribution $P(h \mid D)$.
+\item Use that one hypothesis to classify the new instance.
+\end{enumerate}
+
+That is the entire method. No sum over $H$, no weighting --- one draw, one
+prediction. Note the draw is \emph{according to the posterior}, not uniformly:
+a hypothesis with twice the posterior probability is twice as likely to be
+picked.
+
+\begin{intuition}
+Bayes optimal polls the entire electorate and reports the result. Gibbs stops
+one voter at random and asks them. If you stop them in proportion to how the
+electorate is actually composed, one voter tells you a surprising amount.
+\end{intuition}
+
+The surprising part is the guarantee the deck highlights:
+
+\[ E[\mathrm{error}_{Gibbs}] \;\le\; 2\,E[\mathrm{error}_{BayesOptimal}] \]
+
+Asking one randomly chosen hypothesis is, in expectation, at most \emph{twice}
+as bad as the full weighted vote. Given that Gibbs does a tiny fraction of the
+work, that is a remarkable deal.
+
+\housefig{figures/gibbs.png}{Gibbs against Bayes optimal, and the factor-of-two bound.}
+
+\begin{worked}
+The figure above is a direct simulation of the theorem's own setting: 40
+hypotheses, a correct uniform prior over them, noise-free data, Gibbs drawing
+uniformly from the version space, and 40{,}000 trials at each point. Measured
+expected errors on a held-out point:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+\textbf{points seen} & \textbf{Gibbs} & \textbf{Bayes optimal} & \textbf{ratio}\\
+\midrule
+1 & 0.4753 & 0.4129 & 1.15\\
+2 & 0.4510 & 0.3781 & 1.19\\
+3 & 0.4004 & 0.3274 & 1.22\\
+4 & 0.3148 & 0.2611 & 1.21\\
+6 & 0.1254 & 0.1162 & 1.08\\
+8 & 0.0357 & 0.0344 & 1.04\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two things to read off. Gibbs is worse \emph{in expectation} --- the true ratio
+cannot drop below 1, because Bayes optimal is optimal and throwing away every
+hypothesis but one cannot help. And it is never close to twice as bad: the worst
+ratio here is $1.22$. The bound of 2 is a worst-case guarantee, and worst cases
+are rare.
+
+One caution about reading a table like this. At $n=8$ both errors are tiny
+($0.036$ and $0.034$), and the gap between them is comparable to the sampling
+error of the simulation itself. Run it with too few trials and that row can
+come out \emph{below} 1 --- which is the simulation being unsure, not Gibbs
+beating the optimum. Knowing which digits of a simulated number you are
+entitled to believe is part of reading one.
+\end{worked}
+
+\begin{watchout}
+The bound holds \textbf{under certain conditions} --- the deck's own wording,
+and it matters. Specifically: a correct prior, drawn over the hypothesis space
+the truth actually lives in.
+
+``Correct prior'' is a strong assumption, and in practice the one you are least
+likely to be able to check. The factor of two is not a free licence to use Gibbs
+anywhere; it is a guarantee that applies when the setup is honest.
+\end{watchout}
+
+\section{Where this leaves you}
+
+Slide 13 closes the module's parameter-estimation arc, and it is worth laying
+the four methods out together, because they answer four different questions:
+
+\begin{center}
+\begin{tabular}{lp{5.4cm}p{4.4cm}}
+\toprule
+\textbf{Method} & \textbf{The question it answers} & \textbf{Cost}\\
+\midrule
+MLE & Which $\theta$ makes the observed data most likely? & cheap\\
+MAP & Which $\theta$ is most likely, given the data and my prior? & cheap\\
+Bayes optimal & Which \emph{label} is most probable, over all hypotheses? & usually impossible\\
+Gibbs & A single sample from the posterior --- within a factor of 2. & very cheap\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The first two estimate a parameter. The last two classify an instance. Confusing
+those two jobs is the single most common error on this material, and it is
+exactly the confusion slide 8 was built to provoke.
+
+\begin{keytake}
+\begin{itemize}
+\item MAP $=$ MLE with a prior multiplied in. The swap is one symbol; the prior
+      pulls the estimate towards what you already believed.
+\item You may drop the evidence $P(D)$ when maximising --- it has no $\theta$ in
+      it --- but what is left is not a probability.
+\item A flat prior makes MAP and MLE identical. More data makes the prior matter
+      less, whatever it was.
+\item $h_{MAP}$ is not the most probable classification. Sum over hypotheses,
+      weighted by posterior, and you get the Bayes optimal classifier.
+\item Gibbs picks one hypothesis at random from the posterior and is at most
+      twice as bad, under the theorem's conditions.
+\end{itemize}
+\end{keytake}
+
+\begin{exam}
+Expect to be handed a prior and a likelihood and asked for the MAP estimate.
+Multiply, expand, differentiate, solve --- and then \emph{evaluate at every
+root}, because the marks for $\{0, 0.5, 1\}$ and the marks for ``$0.5$, because
+the other two give zero'' are different marks.
+
+Expect the three-hypothesis voting example, or one like it, with the numbers
+changed. Do not answer with $h_{MAP}$'s vote. Sum the posterior mass behind each
+label and compare.
+
+Expect ``when are MLE and MAP the same?'' --- answer: a uniform prior --- and
+``what is the Gibbs bound?'' --- answer: at most twice the Bayes optimal error,
+under a correct prior.
+\end{exam}
+
+The next unit takes the Bayes classifier from a yardstick to something you can
+actually run. The move is a single, aggressive independence assumption, and it
+produces the naive Bayes classifier.
+
+\end{document}

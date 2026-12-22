@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N7 — POS Tagging, HMMs and Viterbi · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>NLP &middot; Unit N7<small>POS Tagging, HMMs &amp; Viterbi</small></div></div>
+  <nav class="toc" id="toc">
+    <div class="grp">Start here</div>
+    <a href="#intro"><span class="n">00</span> Overview</a>
+    <div class="grp">The problem</div>
+    <a href="#task"><span class="n">01</span> What Tagging Is</a>
+    <a href="#ambig"><span class="n">02</span> Why It Is Hard</a>
+    <div class="grp">The model</div>
+    <a href="#markov"><span class="n">03</span> Markov Chains</a>
+    <a href="#hmm"><span class="n">04</span> Hidden Markov Models</a>
+    <a href="#bayes"><span class="n">05</span> Two Countable Tables</a>
+    <div class="grp">The algorithm</div>
+    <a href="#viterbi"><span class="n">06</span> The Viterbi Algorithm</a>
+    <a href="#memm"><span class="n">07</span> MEMMs and Issues</a>
+    <div class="grp">Wrap up</div>
+    <a href="#summary"><span class="n">08</span> Key Takeaways</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">NLP Companion &middot; Unit N7 &middot; Interactive Edition</div>
+  <h1>POS Tagging, HMMs<br>and Viterbi</h1>
+  <p class="lead">Units N4 and N6 both asked <em>what word comes next?</em> This unit asks a different question: <strong>what is each word doing here?</strong> That sounds smaller. It is actually harder &mdash; because the answer for one word depends on the answers for its neighbours, and those depend back on it.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="240" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--violet)"></i> hidden tags &mdash; what you want</span>
+      <span><i style="background:var(--green)"></i> observed words &mdash; what you have</span>
+      <span><i style="background:var(--pink)"></i> the best path through the trellis</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">Word classes and the Penn tagset. Why ambiguity makes tagging a sequence problem. Markov chains, then hidden Markov models. The Bayes derivation into two countable tables, and how to count them. The Viterbi algorithm with back-pointers. Greedy decoding and why it fails. MEMMs, bidirectionality, and the open problems.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; drag the controls. Try the <strong>&#9654; Guided tour</strong> for a narrated walkthrough, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">Chapters 05 and 06. Expect to derive the HMM equation from \(\arg\max P(T\mid W)\) and to run Viterbi by hand on a small table. Lab 5 fills that exact table; Lab 6 shows why the obvious shortcut is wrong.</p></div>
+  </div>
+  <div class="note"><b>One genuinely new idea.</b> Everything so far has been about scoring. This unit adds <em>search</em>: there are \(45^{20}\) ways to tag a twenty-word sentence, and we need the best one without looking at them all. The Viterbi algorithm is the first real dynamic program of the course, and the pattern will come back &mdash; you will meet it again in reinforcement learning.</div>
+ </div>
+</section>
+
+<section id="task">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The job</div>
+  <h2>What POS Tagging Is</h2>
+  <p class="lead"><strong>POS tagging</strong> is the process of assigning a part-of-speech, or lexical class marker, to each word in a sentence &mdash; and to all sentences in a collection.</p>
+
+  <table class="tbl">
+    <tr><th>Input</th><td><code>the lead paint is unsafe</code></td></tr>
+    <tr><th>Output</th><td><code>the/Det lead/N paint/N is/V unsafe/Adj</code></td></tr>
+  </table>
+
+  <p>The traditional count is <strong>8 (ish) parts of speech</strong> &mdash; noun, verb, adjective, preposition, adverb, article, interjection, pronoun, conjunction. They go by many names. Parts-of-speech, lexical categories, word classes, morphological classes, lexical tags. Linguistics debates the number, nature and universality of these categories at length. The slides are refreshingly direct: <em>we will completely ignore this debate</em>.</p>
+
+  <h3>Open and closed classes</h3>
+  <table class="tbl">
+    <tr><th></th><th>Closed class</th><th>Open class</th></tr>
+    <tr><td>Membership</td><td>small, fixed</td><td>new ones all the time</td></tr>
+    <tr><td>Examples</td><td>of, in, by; may, can, will; I, you, she</td><td>nouns, verbs, adjectives, adverbs</td></tr>
+    <tr><td>Usually</td><td><em>function words</em></td><td>content words</td></tr>
+  </table>
+
+  <div class="note"><b>Why "closed" matters practically.</b> You will never meet a new preposition. You meet new nouns constantly &mdash; <em>podcast</em>, <em>vape</em>, <em>rizz</em>. So a tagger can simply memorise every closed-class word and be right nearly always; for open classes it must reason from context. <strong>English has exactly four open classes.</strong> This asymmetry is why unknown-word handling is almost entirely a problem about nouns, verbs and adjectives.</div>
+
+  <h3>The tagset</h3>
+  <p>To tag at all we must fix a standard set of tags. A coarse set would be just <code>N, V, Adj, Adv</code>. More commonly used is the finer-grained <strong>Penn Treebank tagset</strong>, with <strong>45 tags</strong> &mdash; <code>PRP$</code>, <code>WRB</code>, <code>WP$</code>, <code>VBG</code>. Even finer tagsets exist.</p>
+  <p><code>The/DT grand/JJ jury/NN commented/VBD on/IN a/DT number/NN of/IN other/JJ topics/NNS ./.</code></p>
+
+  <div class="warn"><b>Two Penn conventions that catch people out.</b> Prepositions <em>and</em> subordinating conjunctions are both marked <code>IN</code> &mdash; as in <code>although/IN I/PRP</code> &mdash; so <code>IN</code> is not simply "preposition". And the preposition <em>to</em> is an exception: it is marked <code>TO</code>, not <code>IN</code>. That <code>TO</code> tag is the entire basis of the worked example in Chapter 05.</div>
+ </div>
+</section>
+
+<section id="ambig">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The difficulty</div>
+  <h2>Why It Is Hard</h2>
+  <p class="lead">If every word had one tag, tagging would be a lookup. The difficulty is that words often have more than one part of speech.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; one word, four tags</h4>
+    <p class="muted">Step through four sentences containing the same word. Watch the tag change while the spelling does not, and see what information actually decides it.</p>
+    <div id="amBtns" class="btnrow"></div>
+    <canvas id="amCanvas" width="880" height="280" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="amOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>The POS tagging problem is to determine the POS tag for a <em>particular instance</em> of a word.</strong> Not for the word in the abstract &mdash; for this occurrence, in this sentence. Say "instance" in an exam answer; it is the word that shows you understand what makes the problem non-trivial.</div>
+
+  <h3>The same problem under other names</h3>
+  <p>Tagging is one instance of <strong>sequence labelling</strong>: map a sequence of observations to a sequence of labels. The machinery is identical in each case.</p>
+  <table class="tbl">
+    <tr><th>Task</th><th>Observations</th><th>Labels</th></tr>
+    <tr><td>POS tagging</td><td>words</td><td>parts of speech</td></tr>
+    <tr><td>Named entity recognition</td><td>words</td><td>person / organisation / place</td></tr>
+    <tr><td>Semantic role labelling</td><td>noun phrases</td><td>agent / patient / source / destination</td></tr>
+    <tr><td>Bioinformatics</td><td>bases <code>A C G T</code></td><td>extron / intron</td></tr>
+  </table>
+
+  <div class="warn"><b>Why not just classify each word independently?</b> The slides give two reasons, and they motivate everything that follows.<br><br>1. It is <strong>not easy to integrate information from the category of tokens on both sides</strong>.<br>2. It is <strong>difficult to propagate uncertainty between decisions</strong> and "collectively" determine the most likely <em>joint</em> assignment of categories to all the tokens in a sequence.<br><br><strong>"Collectively" is the hinge.</strong> We want the best <em>whole sequence</em>, not a row of separately-best guesses &mdash; and those are different things, as Lab 6 demonstrates with an explicit counterexample.</div>
+ </div>
+</section>
+
+<section id="markov">
+ <div class="wrap">
+  <div class="kicker">03 &middot; The visible model first</div>
+  <h2>Markov Chains</h2>
+  <p class="lead">Before the <em>hidden</em> model, the visible one. A <strong>Markov chain</strong>, or first-order observable Markov model, has a set of states, a matrix of transition probabilities, and an initial probability vector &mdash; plus one assumption.</p>
+
+  <div class="keyidea"><strong>The current state depends only on the previous state.</strong> Not on anything earlier. This is the <strong>Markov assumption</strong>, and you met it in Unit N4 as the n-gram assumption. Same idea, same purpose: it turns an intractable joint probability into a product of small, countable pieces.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; the weather chain</h4>
+    <p class="muted">Set the self-transition probability and the run length, and watch what happens to the probability of a run. The shape of that curve explains something important about how we judge whole sequences later.</p>
+    <div id="mkCtl" class="ctrls"></div>
+    <canvas id="mkCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="mkOut"></pre>
+  </div>
+
+  <div class="note"><b>Why this matters for everything after.</b> Each extra step multiplies by a number less than one, so probability decays <em>geometrically</em> with sequence length. Long sequences always have tiny probabilities. That is why in Chapter 06 we compare whole paths <em>against each other</em> rather than asking whether any one of them is "likely" in absolute terms. A path probability of \(0.005\) sounds negligible and may still be the best by a factor of a thousand.</div>
+ </div>
+</section>
+
+<section id="hmm">
+ <div class="wrap">
+  <div class="kicker">04 &middot; Making it hidden</div>
+  <h2>Hidden Markov Models</h2>
+  <p class="lead">In the weather chain the states <em>were</em> the observations. In tagging they are not: you see <strong>words</strong>, and the <strong>tags</strong> that produced them are hidden. That is the whole content of the word "hidden".</p>
+
+  <div class="note"><b>Eisner's ice-cream diary.</b> You are a climatologist in 2799 studying global warming. You cannot find any records of the weather in Baltimore for summer 2007 &mdash; but you find Jason Eisner's diary, which lists how many ice creams he ate each day.<br><br><strong>Given:</strong> an ice-cream observation sequence \(1, 2, 3, 2, 2, 2, 3 \ldots\)<br><strong>Produce:</strong> the hidden weather sequence \(H, C, H, H, H, C, C \ldots\)<br><br>Swap ice creams for words and weather for tags and you have POS tagging exactly.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; score every path by hand</h4>
+    <p class="muted">Three days, two possible weathers, eight possible explanations. Score them all and watch the alternating pattern of factors &mdash; transition, emission, transition, emission. That pattern <em>is</em> the HMM equation.</p>
+    <div id="icBtns" class="btnrow"></div>
+    <canvas id="icCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="icOut"></pre>
+  </div>
+
+  <h3>The five pieces</h3>
+  <table class="tbl">
+    <tr><th>Piece</th><th>Symbol</th><th>In POS tagging</th></tr>
+    <tr><td>States</td><td>\(T = t_1 \ldots t_N\)</td><td>the tags</td></tr>
+    <tr><td>Observations</td><td>\(W = w_1 \ldots w_N\)</td><td>the words</td></tr>
+    <tr><td>Transition matrix</td><td>\(A = \{a_{ij}\}\)</td><td>\(P(t_i \mid t_{i-1})\)</td></tr>
+    <tr><td>Output matrix</td><td>\(B = \{b_i(k)\}\)</td><td>\(P(w_k \mid t_i)\)</td></tr>
+    <tr><td>Initial vector</td><td>\(\pi\)</td><td>how sentences start</td></tr>
+  </table>
+
+  <div class="keyidea"><strong>Two types of information are useful. The HMM uses exactly these two.</strong><br>&bull; relations between <strong>tags and tags</strong> &mdash; the transitions, as in <code>DT NN</code> or <code>DT JJ NN</code>.<br>&bull; relations between <strong>words and tags</strong> &mdash; the emissions.<br><br>If you remember nothing else about the architecture, remember that the model is made of these two tables and nothing more.</div>
+ </div>
+</section>
+
+<section id="bayes">
+ <div class="wrap">
+  <div class="kicker">05 &middot; Where the marks are</div>
+  <h2>From Bayes' Rule to Two Countable Tables</h2>
+  <p class="lead">We want the single tag sequence such that \(P(t_1 \ldots t_n \mid w_1 \ldots w_n)\) is highest. We cannot count that directly &mdash; it would need a count for every (sentence, tagging) pair, and almost all of them occur zero times.</p>
+
+  <div class="eqbox">
+    $$\hat{T} = \arg\max_{T}\ P(T \mid W) \quad\text{(what we want)}$$
+    $$= \arg\max_{T} \frac{P(W \mid T)\, P(T)}{P(W)} \quad\text{(Bayes' rule)}$$
+    $$= \arg\max_{T}\ P(W \mid T)\, P(T) \quad\text{(}P(W)\text{ is constant in }T\text{)}$$
+    $$\approx \arg\max_{T} \prod_{i=1}^{n} P(w_i \mid t_i)\, P(t_i \mid t_{i-1})$$
+  </div>
+
+  <div class="keyidea">The last step uses <strong>two separate assumptions</strong>, and an exam answer should name both.<br><br><strong>Independence</strong>, for the likelihood: the probability of a word depends only on its own tag. \(P(W \mid T) \approx \prod_i P(w_i \mid t_i)\).<br><br><strong>Markov</strong>, for the prior: the probability of a tag depends only on the previous tag. \(P(T) \approx \prod_i P(t_i \mid t_{i-1})\).<br><br><strong>What was bought:</strong> an uncountable quantity became a product of two tables, each a simple count over a tagged corpus.</div>
+
+  <div class="warn"><b>The single most common error on this topic.</b> In \(P(w_i \mid t_i)\,P(t_i \mid t_{i-1})\), the word is conditioned on the <em>tag</em>, not the other way round. It feels backwards &mdash; we want tags, so why condition on them? Because that is what Bayes' rule gave us: the likelihood runs <strong>tag &rarr; word</strong>, and the model is <em>generative</em> in exactly that sense. Writing \(P(t_i \mid w_i)\) here does not just lose a mark; it turns the HMM into a different model (Chapter 07).</div>
+
+  <h3>Counting the two tables</h3>
+  <div class="eqbox">
+    $$P(t_i \mid t_{i-1}) = \frac{C(t_{i-1},\, t_i)}{C(t_{i-1})} \qquad P(w_i \mid t_i) = \frac{C(t_i,\, w_i)}{C(t_i)}$$
+  </div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; the <em>race</em> example, and where the decision really comes from</h4>
+    <p class="muted">Two readings of one word. Compute both, see the verb win &mdash; then take the two kinds of probability apart and find that they disagree with each other. This is the whole argument for sequence models in one example.</p>
+    <div id="rcBtns" class="btnrow"></div>
+    <canvas id="rcCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="rcOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="viterbi">
+ <div class="wrap">
+  <div class="kicker">06 &middot; The algorithm</div>
+  <h2>The Viterbi Algorithm</h2>
+  <p class="lead">We can now score any tag sequence. The remaining problem is that there are far too many to score.</p>
+
+  <div class="note"><b>How bad is it?</b> With \(N\) tags and \(n\) words there are \(N^n\) taggings. For the Penn tagset, \(N = 45\): a five-word sentence has \(1.8\times10^{8}\), a ten-word sentence \(3.4\times10^{16}\), and an ordinary twenty-word sentence <strong>\(1.2\times10^{33}\)</strong>. Enumerating those is not slow &mdash; it is impossible, by a margin no hardware will ever close. The same sentence needs <strong>900 Viterbi cells</strong>.</div>
+
+  <div class="keyidea"><strong>The insight that makes Viterbi work.</strong> Suppose the best path through the whole sentence passes through tag <code>NN</code> at word 7. Then the part of that path up to word 7 must itself be the best path ending at <code>NN</code> at word 7.<br><br><em>Why?</em> If some other path reached <code>NN</code> at word 7 with a higher score, you could swap it in and improve the whole path. That contradicts the assumption that it was best.<br><br>So for each word and each tag you need remember only <strong>one number</strong> (the best score ending there) and <strong>one back-pointer</strong> (which tag it came from). Everything else can be thrown away, immediately and safely.</div>
+
+  <h3>The algorithm</h3>
+  <div class="eqbox">
+    $$\text{initialise:}\quad V[t, 1] = P(t \mid \langle S \rangle)\; P(w_1 \mid t)$$
+    $$\text{recurse:}\quad V[t, j] = \max_{t'}\; V[t', j-1]\; P(t \mid t')\; P(w_j \mid t)$$
+  </div>
+  <p>recording the \(\arg\max\) as the <strong>back-pointer</strong>. Finally take the largest value in the last column and follow the back-pointers backwards &mdash; the <strong>backtrace</strong>.</p>
+
+  <div class="note"><b>Three verbs worth separating.</b> <strong>Fill</strong> &mdash; compute \(V[t,j]\) for every cell, left to right. <strong>Record</strong> &mdash; store each cell's back-pointer. <strong>Backtrace</strong> &mdash; start at the best cell of the last column and walk back, producing the tags in reverse. The value in the final cell is the probability of the best path; the <em>path itself</em> only exists in the back-pointers. An answer that fills the table but never mentions back-pointers is incomplete.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; fill the trellis, cell by cell</h4>
+    <p class="muted">Tag "the doctor is in" one column at a time, with every max shown in full. Then check the answer against brute force over all 625 sequences &mdash; and switch the <code>STOP</code> transition on to see something the slides got wrong.</p>
+    <div id="vtBtns" class="btnrow"></div>
+    <canvas id="vtCanvas" width="880" height="380" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="vtOut"></pre>
+  </div>
+
+  <div class="warn"><b>The slides' STOP column does not add up.</b> Slide 66 prints \(0.005443\) in the <strong>Noun</strong> row of the <code>STOP</code> column. But \(0.005443\) is \(V(\text{Prep}, \textit{in})\) &mdash; and \(P(\texttt{STOP} \mid \text{Prep}) = 0\), so the Prep path cannot reach <code>STOP</code> at all. If you genuinely require a <code>STOP</code> transition, the best tagging becomes <strong>Det Noun Verb Adv</strong> instead, at \(2.72\times10^{-5}\). Lab 5 verifies both readings by brute force.<br><br><strong>In an exam:</strong> the intended answer is <strong>Det Noun Verb Prep</strong>. State your assumption in one line &mdash; "argmax over the final column, no <code>STOP</code> transition" &mdash; and you are safe either way. And remember that <strong>a zero in a transition matrix is a prohibition, not a small number</strong>.</div>
+
+  <h3>Greedy decoding, and why it is not enough</h3>
+  <p>The simplest way to turn a classifier into a sequence model is to classify each word left to right, making a <strong>hard decision</strong> on the first word, then the second, and so on. This is <strong>greedy decoding</strong>.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; greedy gets it wrong</h4>
+    <p class="muted">A garden-path sentence where the locally obvious tag is the wrong one. Watch greedy take the bait, then watch Viterbi decline it &mdash; and see exactly what greedy could not see at the moment it chose.</p>
+    <div id="gdBtns" class="btnrow"></div>
+    <canvas id="gdCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="gdOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>The problem with the greedy algorithm</strong> is that by making a hard decision on each word before moving on to the next, the classifier <strong>cannot use evidence from future decisions</strong>. Although it is very fast, and <em>occasionally has sufficient accuracy to be useful</em>, <em>in general the hard decision causes too great a drop in performance, and we don't use it</em>.</div>
+
+  <div class="note"><b>Why keeping options open costs almost nothing.</b> Greedy keeps one path. Viterbi keeps one path <em>per tag</em> &mdash; 45 of them for the Penn tagset, not \(45^n\). The number of things you carry forward does not grow with sentence length at all. You pay a constant factor of 45 and in exchange you never make an irreversible mistake.</div>
+ </div>
+</section>
+
+<section id="memm">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Beyond the HMM</div>
+  <h2>MEMMs, Bidirectionality and Known Issues</h2>
+  <p class="lead">An HMM knows about exactly two things: the previous tag and the current word. Suppose you want to use the fact that a word is capitalised, or ends in <em>-ing</em>, or starts the sentence. There is nowhere in \(P(w_i \mid t_i)\) to put that.</p>
+
+  <div class="keyidea"><strong>The MEMM in one sentence.</strong> Turn logistic regression into a discriminative sequence model simply by running it on successive words, using the class assigned to the prior word as a feature in the classification of the next word. Applied this way, logistic regression is called a <strong>maximum entropy Markov model</strong>.</div>
+
+  <table class="tbl">
+    <tr><th></th><th>HMM</th><th>MEMM</th></tr>
+    <tr><td>Type</td><td>generative</td><td>discriminative</td></tr>
+    <tr><td>Computes</td><td>likelihood</td><td>posterior</td></tr>
+    <tr><td>Per step</td><td>\(P(w_i \mid t_i)\)</td><td>\(P(t_i \mid w_i, t_{i-1})\)</td></tr>
+    <tr><td>Arrow</td><td>tag &rarr; word</td><td>word &rarr; tag</td></tr>
+    <tr><td>Features</td><td>word identity only</td><td>anything computable</td></tr>
+  </table>
+
+  <div class="note"><b>The motivation, in the slides' own words.</b> <em>The reason to use a discriminative sequence model is that it's easier to incorporate a lot of features.</em> For <code>Janet/NNP will/MD back/VB the/DT bill/NN</code>, when \(w_i\) is <em>back</em>, the model can use the word's identity, its neighbours, the previous tag, capitalisation, suffixes &mdash; anything that may contribute to the choice.</div>
+
+  <div class="keyidea"><strong>Viterbi is not part of the HMM.</strong> It is a general algorithm for finding the best path through a trellis. It works for any model that scores a sequence as a product of local, Markov-factored terms. Only the quantity inside the recursion changes:<br><br>HMM: \(V[t,j] = \max_{t'} V[t',j-1]\, P(t \mid t')\, P(w_j \mid t)\)<br>MEMM: \(V[t,j] = \max_{t'} V[t',j-1]\, P(t \mid t', w_j)\)<br><br>Separating "the model" from "the decoder" is worth a mark whenever a question asks you to compare them. <strong>Training</strong> an MEMM uses the same gradient descent as logistic regression in Unit N5.</div>
+
+  <h3>Bidirectionality</h3>
+  <p>One problem with HMM models as presented is that they are <strong>exclusively run left-to-right</strong>. Viterbi still allows present decisions to be influenced <em>indirectly</em> by future ones, because the backtrace happens after the whole sentence is seen &mdash; but the features themselves only look leftward.</p>
+
+  <div class="note"><b>Any sequence model can be turned bidirectional using multiple passes.</b><br>&bull; <strong>Two-pass:</strong> the first pass uses POS features only from already-disambiguated words on the left; in the second pass, tags for <em>all</em> words, including those on the right, can be used.<br>&bull; <strong>Two directions:</strong> run the tagger twice, left-to-right and right-to-left; in Viterbi decoding, choose the higher-scoring of the two sequences.<br><br><strong>Modern taggers are generally run bidirectionally.</strong></div>
+
+  <h3>Three issues with HMMs</h3>
+  <table class="tbl">
+    <tr><th>Issue</th><th>What goes wrong</th><th>Remedy</th></tr>
+    <tr><td>Unknown words</td><td>no probabilities for them</td><td>smoothing</td></tr>
+    <tr><td>Limited context</td><td>only one previous tag</td><td>trigrams / 4-grams</td></tr>
+    <tr><td>Sparsity</td><td>many counts are zero</td><td>smoothing again</td></tr>
+  </table>
+
+  <div class="warn"><b>This is Unit N4's catastrophe returning in a new costume.</b> An unknown word has \(P(w \mid t) = 0\) for <em>every</em> tag. So every path through that column scores zero, and the model has no opinion at all. Same disease, same cure, same trade-off. Widening to trigrams gives more information per decision, but it multiplies the parameters by \(|T|\) and makes sparsity worse.<br><br><strong>Contrast Unit N6</strong>, where a softmax output is strictly positive and the zero can never arise in the first place. That is not a coincidence &mdash; it is the same structural advantage, appearing again.</div>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">08 &middot; Wrap up</div>
+  <h2>Key Takeaways</h2>
+
+  <div class="grid2">
+    <div class="card"><h4>The chain of reasoning</h4><ol class="muted" style="font-size:14px;padding-left:18px">
+      <li>Words have several possible tags; pick the tag for <em>this instance</em>.</li>
+      <li>Classifying each word alone fails &mdash; the decisions constrain one another.</li>
+      <li>So model the whole sequence: \(\arg\max_T P(T\mid W)\), which we cannot count.</li>
+      <li>Bayes + independence + Markov &rArr; \(\arg\max_T \prod_i P(w_i\mid t_i)P(t_i\mid t_{i-1})\).</li>
+      <li>Scoring one sequence is easy; there are \(N^n\) of them, which is impossible.</li>
+      <li>Viterbi: one score and one back-pointer per cell. \(O(N^2T)\).</li>
+      <li>Greedy is the cheap alternative and is not used &mdash; it cannot revisit.</li>
+      <li>MEMMs swap the generative emission for a discriminative classifier.</li>
+      <li>HMMs run left to right; bidirectionality needs multiple passes.</li>
+      <li>Open problems: unknown words, limited context, sparsity.</li>
+    </ol></div>
+    <div class="card"><h4>Numbers worth remembering</h4><ul class="muted" style="font-size:14px;padding-left:18px">
+      <li>Penn Treebank tagset: <strong>45 tags</strong>.</li>
+      <li>Open classes in English: <strong>4</strong>.</li>
+      <li>Weather, 4 warm days: \(0.2\times0.6^3=\) <strong>0.0432</strong>.</li>
+      <li>Ice cream, \(\texttt{CHC}\) given \(1\,3\,1\): <strong>0.0024</strong>.</li>
+      <li><em>race</em> as verb: \(2.7\times10^{-7}\); as noun: \(3.2\times10^{-10}\).</li>
+      <li>Viterbi complexity: \(O(N^2T)\).</li>
+      <li>20 words, 45 tags: \(\approx 10^{33}\) sequences, <strong>900 cells</strong>.</li>
+    </ul></div>
+  </div>
+
+  <h3>Questions you should be able to answer cold</h3>
+  <ul>
+    <li><strong>Derive the HMM equation.</strong> Bayes; drop \(P(W)\); name <em>both</em> assumptions.</li>
+    <li><strong>Which way round is the emission?</strong> \(P(w_i\mid t_i)\). The word given the tag.</li>
+    <li><strong>Why not enumerate all taggings?</strong> \(45^{20}\approx10^{33}\). Viterbi is \(O(N^2T)\).</li>
+    <li><strong>What makes Viterbi correct?</strong> The best path through a cell contains the best path <em>to</em> that cell.</li>
+    <li><strong>Why is greedy not used?</strong> It cannot use evidence from future decisions.</li>
+    <li><strong>HMM vs MEMM?</strong> Generative/discriminative; likelihood/posterior; arbitrary features.</li>
+  </ul>
+
+  <div class="keyidea"><b>The one-sentence version.</b> Tagging is a search problem disguised as a classification problem: an exponential space of whole taggings, collapsed into a polynomial table, because the best solution through a state contains the best solution to that state.</div>
+
+  <div class="note"><b>Where this sits.</b> Unit N4 gave you the Markov assumption. Unit N6 replaced word identities with embeddings. This unit keeps the Markov assumption but changes the question &mdash; and introduces the first genuine <em>search</em> algorithm of the course. When you reach dynamic programming in reinforcement learning, you will recognise exactly this move.</div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>lab/lab.py</code>. It builds a complete HMM tagger in pure Python &mdash; counting both matrices, running Viterbi with back-pointers, checking against brute force &mdash; and its last experiment catches greedy decoding getting a real sentence wrong. Then take the flashcard deck (30 cards, ten groups) and attempt the ten exam questions in the companion on paper.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',t:'Welcome',x:'Unit N7 changes the question: not what comes next, but what is each word doing. Eight chapters, six live labs. Arrow keys to move, space to pause.'},
+ {id:'ambig',t:'Why it is hard',x:'The word "back" has four tags. Nothing about the word decides which - only the context does, and the contexts constrain each other.'},
+ {id:'markov',t:'Markov chains',x:'Lab 2 is the weather chain. Watch probability decay geometrically with run length, which is why we compare paths rather than judge them.'},
+ {id:'hmm',t:'Hidden models',x:'Ice creams instead of words, weather instead of tags. Same machinery, and it is easier to think about.'},
+ {id:'bayes',t:'Two tables',x:'Lab 4 is the race example. The word evidence says noun; one tag of context overrules it. That is the whole argument for sequence models.'},
+ {id:'viterbi',t:'Viterbi',x:'Lab 5 fills the trellis cell by cell. Lab 6 shows greedy decoding getting a sentence wrong that Viterbi gets right.'},
+ {id:'memm',t:'MEMMs',x:'Reverse one arrow and the model becomes discriminative, which lets it use any feature you can compute. Viterbi decodes it unchanged.'},
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ============================================================
+   DEMOS - each registers itself; runDemos() fires them on load
+   ============================================================ */
+
+/* ===== shared tiny HMM engine (used by labs 3-6) ===== */
+function hmmScore(tags, obs, T, E, start){
+  let p=1, prev=start;
+  for(let i=0;i<tags.length;i++){
+    p *= (T[prev]?.[tags[i]] ?? 0) * (E[tags[i]]?.[obs[i]] ?? 0);
+    prev = tags[i];
+  }
+  return p;
+}
+function hmmViterbi(obs, tags, T, E, start, stop){
+  const n=obs.length, V=[], BP=[];
+  for(let j=0;j<n;j++){V.push({});BP.push({});}
+  tags.forEach(t=>{V[0][t]=(T[start]?.[t]??0)*(E[t]?.[obs[0]]??0);BP[0][t]=null;});
+  for(let j=1;j<n;j++) tags.forEach(t=>{
+    let best=-1,arg=null;
+    tags.forEach(p=>{
+      const v=V[j-1][p]*(T[p]?.[t]??0)*(E[t]?.[obs[j]]??0);
+      if(v>best){best=v;arg=p;}
+    });
+    V[j][t]=best;BP[j][t]=arg;
+  });
+  let last, prob;
+  if(stop){
+    last=tags.reduce((a,b)=>V[n-1][a]*(T[a]?.[stop]??0) >= V[n-1][b]*(T[b]?.[stop]??0)?a:b);
+    prob=V[n-1][last]*(T[last]?.[stop]??0);
+  } else {
+    last=tags.reduce((a,b)=>V[n-1][a]>=V[n-1][b]?a:b);
+    prob=V[n-1][last];
+  }
+  const path=[last];
+  for(let j=n-1;j>0;j--) path.push(BP[j][path[path.length-1]]);
+  return {path:path.reverse(), prob, V, BP};
+}
+function hmmBrute(obs, tags, T, E, start, stop){
+  let best=-1, arg=null, count=0;
+  const rec=(cur)=>{
+    if(cur.length===obs.length){
+      count++;
+      let p=hmmScore(cur,obs,T,E,start);
+      if(stop) p*= (T[cur[cur.length-1]]?.[stop] ?? 0);
+      if(p>best){best=p;arg=cur.slice();}
+      return;
+    }
+    tags.forEach(t=>{cur.push(t);rec(cur);cur.pop();});
+  };
+  rec([]);
+  return {path:arg, prob:best, count};
+}
+function hmmGreedy(obs, tags, T, E, start){
+  const path=[]; let prev=start;
+  obs.forEach(o=>{
+    const t=tags.reduce((a,b)=>
+      (T[prev]?.[a]??0)*(E[a]?.[o]??0) >= (T[prev]?.[b]??0)*(E[b]?.[o]??0)?a:b);
+    path.push(t); prev=t;
+  });
+  return {path, prob:hmmScore(path,obs,T,E,start)};
+}
+
+/* ===== hero ===== */
+(function(){
+  const c=$('#heroCanvas'); if(!c) return;
+  setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const vi=cs.getPropertyValue('--violet').trim()||'#9b8cff';
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    const words=['the','doctor','is','in'];
+    const tags=['Noun','Verb','Det','Prep','Adv'];
+    const V=[[0,.0756,.001512,0],[0,.00021,.027216,0],[.21,0,0,0],
+             [0,0,0,.0054432],[0,0,0,.00027216]];
+    const best=[2,0,1,3];
+    const xs=[220,390,560,730], ys=[48,84,120,156,192];
+    ctx.textAlign='center';
+    words.forEach((w,j)=>{
+      ctx.font='bold 14px ui-monospace,monospace';ctx.fillStyle=gr;
+      ctx.fillText(w,xs[j],26);
+    });
+    tags.forEach((t,i)=>{
+      ctx.font='11px system-ui,sans-serif';ctx.fillStyle=mu;
+      ctx.textAlign='right';ctx.fillText(t,170,ys[i]+4);
+    });
+    ctx.textAlign='center';
+    for(let j=0;j<3;j++)for(let i=0;i<5;i++)for(let k=0;k<5;k++){
+      if(V[i][j]>0&&V[k][j+1]>0){
+        const on=(best[j]===i&&best[j+1]===k);
+        ctx.strokeStyle=on?pk:dim;ctx.lineWidth=on?2.4:0.7;
+        ctx.globalAlpha=on?1:0.25;
+        ctx.beginPath();ctx.moveTo(xs[j]+26,ys[i]);ctx.lineTo(xs[j+1]-26,ys[k]);
+        ctx.stroke();ctx.globalAlpha=1;
+      }
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<5;i++){
+      const live=V[i][j]>0, on=(best[j]===i);
+      const col=on?pk:(live?vi:dim);
+      ctx.strokeStyle=col;ctx.lineWidth=on?2:(live?1.2:0.6);
+      ctx.beginPath();ctx.roundRect(xs[j]-26,ys[i]-12,52,24,5);ctx.stroke();
+      if(live){ctx.fillStyle=col;ctx.globalAlpha=.18;ctx.fill();ctx.globalAlpha=1;}
+      ctx.fillStyle=live?col:dim;ctx.font='9px ui-monospace,monospace';
+      ctx.fillText(live?(V[i][j]<0.001?V[i][j].toExponential(1):V[i][j].toFixed(4)):'0',
+                   xs[j],ys[i]+3);
+    }
+    ctx.font='bold 13px system-ui,sans-serif';ctx.fillStyle=pk;
+    ctx.fillText('Det  →  Noun  →  Verb  →  Prep',475,222);
+    ctx.font='11px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.textAlign='left';
+    ctx.fillText('you see these',20,26);
+    ctx.fillText('you want these',20,124);
+    ctx.textAlign='center';
+  });
+})();
+
+/* ===== Lab 1 : ambiguity ===== */
+window.__demos.push(function(){
+  const S=[["The","back","door"],["On","my","back"],
+           ["Win","the","voters","back"],["Promised","to","back","the","bill"]];
+  const TAG=['JJ','NN','RB','VB'];
+  const NAME=['adjective','noun','adverb','verb'];
+  const WHY=['sits before a noun, modifying it',
+             'follows a possessive — it is a thing',
+             'modifies the verb "win" — how, not what',
+             'follows "to" — an infinitive verb'];
+  let i=0;
+  const bw=$('#amBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  TAG.forEach((t,k)=>mk(t,()=>{i=k;draw();report();}));
+  mk('all four',()=>{
+    $('#amOut').textContent=
+`THE WORD "back", FOUR TIMES
+${'-'.repeat(60)}
+${S.map((s,k)=>`  ${s.join(' ').padEnd(28)} ${TAG[k]}   ${NAME[k]}`).join('\n')}
+
+  Same five letters every time. Nothing INSIDE the word changed.
+  What changed is what sits either side of it.
+
+  So the tag does not belong to the WORD. It belongs to the
+  INSTANCE -- this occurrence, in this sentence.
+
+  That one observation is why tagging cannot be a dictionary
+  lookup, and why the rest of this unit exists.`;
+  });
+  const {redraw:draw}=setupCanvas($('#amCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const C=[cs.getPropertyValue('--cyan2').trim()||'#38f0d8',
+             cs.getPropertyValue('--green').trim()||'#62e88a',
+             cs.getPropertyValue('--amber').trim()||'#ffb454',
+             cs.getPropertyValue('--violet').trim()||'#9b8cff'];
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    ctx.textAlign='center';
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('the same word, four parts of speech',W/2,30);
+    S.forEach((s,k)=>{
+      const y=72+k*48, on=(k===i), col=on?C[k]:dim;
+      ctx.font=on?'bold 16px ui-monospace,monospace':'15px ui-monospace,monospace';
+      const wds=s.map(w=>ctx.measureText(w).width+18);
+      const tot=wds.reduce((a,b)=>a+b,0)+(s.length-1)*5;
+      let x=W/2-tot/2-70;
+      s.forEach((w,j)=>{
+        const isb=(w==='back');
+        if(isb){
+          ctx.fillStyle=on?pk:dim;ctx.globalAlpha=on?.2:.08;
+          ctx.beginPath();ctx.roundRect(x,y-15,wds[j],30,5);ctx.fill();ctx.globalAlpha=1;
+          ctx.strokeStyle=on?pk:dim;ctx.lineWidth=on?1.8:0.8;
+          ctx.beginPath();ctx.roundRect(x,y-15,wds[j],30,5);ctx.stroke();
+        }
+        ctx.fillStyle=isb?(on?pk:dim):(on?col:dim);
+        ctx.fillText(w,x+wds[j]/2,y+5);
+        x+=wds[j]+5;
+      });
+      ctx.font=on?'bold 14px ui-monospace,monospace':'13px ui-monospace,monospace';
+      ctx.fillStyle=col;
+      ctx.fillText(TAG[k],W/2+250,y+5);
+      ctx.font='11px system-ui,sans-serif';
+      ctx.fillText(NAME[k],W/2+330,y+5);
+    });
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=C[i];
+    ctx.fillText('▲  '+WHY[i],W/2,274);
+    ctx.textAlign='left';
+  });
+  function report(){
+    $('#amOut').textContent=
+`  sentence : ${S[i].join(' ')}
+  tag      : ${TAG[i]}   (${NAME[i]})
+  because  : ${WHY[i]}
+
+  Notice what did the work: the words NEXT TO "back", not "back"
+  itself. A classifier that saw only the word could not do this.
+
+  And notice the circularity waiting for us -- to tag "back" you
+  want to know about its neighbours, but to tag THEM you want to
+  know about "back". The decisions constrain each other, which is
+  exactly why we will end up modelling the whole sequence at once.`;
+  }
+  report();
+});
+
+/* ===== Lab 2 : Markov chain / geometric decay ===== */
+window.__demos.push(function(){
+  const getA=makeSlider($('#mkCtl'),{id:'mkA',label:'self-transition a',min:0.1,max:0.95,step:0.05,value:0.6},()=>{draw();report();});
+  const getN=makeSlider($('#mkCtl'),{id:'mkN',label:'run length (days)',min:1,max:12,step:1,value:4},()=>{draw();report();});
+  const PI=0.2;
+  const pr=()=>PI*Math.pow(getA(),getN()-1);
+  const {redraw:draw}=setupCanvas($('#mkCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const rd=cs.getPropertyValue('--red').trim()||'#ff6b81';
+    const bl=cs.getPropertyValue('--cyan2').trim()||'#38f0d8';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const a=getA(), n=getN();
+    ctx.textAlign='center';
+    ctx.font='bold 14px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('a run of warm days, and what it costs',W/2,28);
+    // the chain of days
+    const x0=90, gap=Math.min(62,(W-180)/Math.max(n,1));
+    for(let k=0;k<n;k++){
+      const x=x0+k*gap+gap/2;
+      ctx.beginPath();ctx.arc(x,92,20,0,7);
+      ctx.fillStyle=rd;ctx.globalAlpha=.18;ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=rd;ctx.lineWidth=1.5;ctx.stroke();
+      ctx.fillStyle=rd;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText('W',x,96);
+      if(k<n-1){
+        ctx.strokeStyle=rd;ctx.lineWidth=1.3;
+        ctx.beginPath();ctx.moveTo(x+21,92);ctx.lineTo(x+gap-21,92);ctx.stroke();
+        ctx.font='9px ui-monospace,monospace';ctx.fillStyle=mu;
+        ctx.fillText(a.toFixed(2),x+gap/2,84);
+      }
+    }
+    ctx.font='9px ui-monospace,monospace';ctx.fillStyle=gr;
+    ctx.fillText('π='+PI,x0+gap/2,132);
+    // decay curve
+    const gx=90, gy=290, gw=W-180, gh=140;
+    ctx.strokeStyle=mu;ctx.lineWidth=0.8;
+    ctx.beginPath();ctx.moveTo(gx,gy-gh);ctx.lineTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.stroke();
+    ctx.font='9px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.textAlign='right';ctx.fillText('P',gx-6,gy-gh+8);
+    ctx.textAlign='center';ctx.fillText('run length',gx+gw/2,gy+18);
+    ctx.strokeStyle=bl;ctx.lineWidth=2;ctx.beginPath();
+    for(let k=1;k<=12;k++){
+      const x=gx+(k-1)/11*gw, y=gy-(PI*Math.pow(a,k-1))/PI*gh;
+      k===1?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    const cx=gx+(n-1)/11*gw, cy=gy-(Math.pow(a,n-1))*gh;
+    ctx.fillStyle=gr;ctx.beginPath();ctx.arc(cx,cy,5,0,7);ctx.fill();
+    ctx.font='bold 11px ui-monospace,monospace';ctx.fillStyle=gr;
+    ctx.fillText(pr().toExponential(2),cx,cy-12);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const a=getA(), n=getN(), p=pr();
+    const terms = Array(n-1).fill(a.toFixed(2)).join(' x ');
+    $('#mkOut').textContent=
+`  P(${n} consecutive warm days)
+    = pi_W x a^${n-1}
+    = ${PI}${n>1?' x '+terms:''}
+    = ${p.toExponential(4)}   (${p.toFixed(6)})
+
+  At the slide's settings (a = 0.60, 4 days) this is
+    0.2 x 0.6^3 = 0.0432     <- the companion's worked value
+
+  DRAG THE RUN LENGTH. Every extra day multiplies by ${a.toFixed(2)},
+  so the probability decays GEOMETRICALLY. By 12 days it is
+  ${(PI*Math.pow(a,11)).toExponential(2)}.
+
+  WHY THIS MATTERS LATER. Long sequences ALWAYS have tiny
+  probabilities. So when Viterbi reports a best path at 0.005, that
+  is not evidence the path is unlikely -- it is simply what any
+  path of that length looks like. We never ask "is this path
+  probable?". We only ask "is it MORE probable than the others?"`;
+  }
+  report();
+});
+
+/* ===== Lab 3 : ice cream, all eight paths ===== */
+window.__demos.push(function(){
+  const T={'<S>':{H:.8,C:.2},H:{H:.7,C:.3},C:{H:.4,C:.6}};
+  const E={H:{'1':.2,'2':.4,'3':.4},C:{'1':.5,'2':.4,'3':.1}};
+  const OBS=['1','3','1'];
+  let sel='CHC', step=0;
+  const bw=$('#icBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('step through CHC',()=>{sel='CHC';step=Math.min(6,step+1);draw();report();});
+  mk('score all 8',()=>{sel=null;step=6;draw();allReport();});
+  mk('reset',()=>{sel='CHC';step=0;draw();report();});
+  const paths=[];
+  for(const a of 'HC')for(const b of 'HC')for(const c of 'HC') paths.push(a+b+c);
+  const sc=p=>hmmScore(p.split(''),OBS,T,E,'<S>');
+  const {redraw:draw}=setupCanvas($('#icCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const rd=cs.getPropertyValue('--red').trim()||'#ff6b81';
+    const bl=cs.getPropertyValue('--cyan2').trim()||'#38f0d8';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    ctx.textAlign='center';
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('observed ice creams:  1  3  1       hidden weather: ?',W/2,26);
+    if(sel){
+      const xs=[260,440,620];
+      ctx.font='bold 15px ui-monospace,monospace';
+      OBS.forEach((o,j)=>{
+        ctx.fillStyle=gr;ctx.fillText(o,xs[j],68);
+        const c=sel[j], col=(c==='H')?rd:bl;
+        const shown=(step> j*2);
+        ctx.strokeStyle=shown?col:mu;ctx.lineWidth=shown?1.8:0.7;
+        ctx.beginPath();ctx.arc(xs[j],130,24,0,7);ctx.stroke();
+        if(shown){ctx.fillStyle=col;ctx.globalAlpha=.18;ctx.fill();ctx.globalAlpha=1;}
+        ctx.fillStyle=shown?col:mu;ctx.font='bold 14px system-ui,sans-serif';
+        ctx.fillText(shown?c:'?',xs[j],136);
+        ctx.strokeStyle=gr;ctx.lineWidth=1.1;
+        if(shown){ctx.beginPath();ctx.moveTo(xs[j],106);ctx.lineTo(xs[j],80);ctx.stroke();}
+        if(j<2&&step>j*2+1){
+          ctx.strokeStyle=mu;ctx.lineWidth=1.3;
+          ctx.beginPath();ctx.moveTo(xs[j]+25,130);ctx.lineTo(xs[j+1]-25,130);ctx.stroke();
+        }
+      });
+      const F=[['P(C|Start)',.2],['P(1|C)',.5],['P(H|C)',.4],
+               ['P(3|H)',.4],['P(C|H)',.3],['P(1|C)',.5]];
+      let run=1;
+      ctx.font='11px ui-monospace,monospace';
+      F.forEach(([n,v],k)=>{
+        if(k>=step) return;
+        run*=v;
+        const y=186+k*23;
+        ctx.textAlign='right';ctx.fillStyle=k%2?gr:pk;
+        ctx.fillText(n+' = '+v,460,y);
+        ctx.textAlign='left';ctx.fillStyle=mu;
+        ctx.fillText('running  '+run.toFixed(6),490,y);
+        ctx.textAlign='center';
+      });
+      ctx.font='9px system-ui,sans-serif';ctx.fillStyle=mu;
+      ctx.textAlign='left';
+      ctx.fillText('transition',160,198);ctx.fillText('emission',160,221);
+      ctx.textAlign='center';
+      if(step>=6){
+        ctx.font='bold 14px ui-monospace,monospace';ctx.fillStyle=gr;
+        ctx.fillText('P(CHC, 1 3 1) = 0.0024',W/2,330);
+      } else {
+        ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+        ctx.fillText('press "step through CHC" again — '+(6-step)+' factors left',W/2,330);
+      }
+    } else {
+      const rows=paths.map(p=>[p,sc(p)]).sort((a,b)=>b[1]-a[1]);
+      const max=rows[0][1];
+      ctx.font='11px ui-monospace,monospace';
+      rows.forEach(([p,v],k)=>{
+        const y=62+k*33;
+        const on=(k===0), isC=(p==='CHC');
+        const col=on?gr:(isC?pk:mu);
+        ctx.textAlign='right';ctx.fillStyle=col;
+        ctx.font=on?'bold 13px ui-monospace,monospace':'12px ui-monospace,monospace';
+        ctx.fillText(p,250,y+4);
+        ctx.fillStyle=col;ctx.globalAlpha=on?.9:.45;
+        ctx.beginPath();ctx.roundRect(266,y-9,(v/max)*420,18,4);ctx.fill();
+        ctx.globalAlpha=1;
+        ctx.textAlign='left';ctx.font='11px ui-monospace,monospace';
+        ctx.fillStyle=col;
+        ctx.fillText(v.toFixed(6)+(on?'   ← best':(isC?'   ← the one we scored':'')),
+                     272+(v/max)*420,y+4);
+        ctx.textAlign='center';
+      });
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    $('#icOut').textContent=
+`  Eisner's task: you have the ice-cream diary, you want the weather.
+
+  Scoring ONE path, C H C, factor by factor. ${step} of 6 shown.
+
+  Notice the alternation: transition, emission, transition,
+  emission... That IS the HMM equation. Scoring a path is never
+  harder than this.
+${step>=6?`
+  P(CHC and 1 3 1) = 0.0024   <- the companion's worked value
+
+  Now press "score all 8" and ask the obvious question: if scoring
+  one path is this easy, why not score them all?` : ''}`;
+  }
+  function allReport(){
+    const rows=paths.map(p=>[p,sc(p)]).sort((a,b)=>b[1]-a[1]);
+    const tot=rows.reduce((a,r)=>a+r[1],0);
+    $('#icOut').textContent=
+`ALL EIGHT EXPLANATIONS OF "1 3 1"
+${'-'.repeat(60)}
+${rows.map(([p,v],k)=>`  ${p}   ${v.toFixed(6)}${k===0?'   <-- best':''}${p==='CHC'?'   <-- the one we scored by hand':''}`).join('\n')}
+
+  sum = ${tot.toFixed(4)}  -- the probability of seeing 1 3 1 at all,
+  by any weather whatsoever.
+
+  CHC was NOT the best. HHC is. The slides only ever used CHC to
+  show you HOW to score a path, never claiming it won.
+
+  AND HERE IS THE PROBLEM. Eight paths for three days with two
+  states. A 20-word sentence with the 45-tag Penn set has
+
+      45^20  =  1.2 x 10^33  taggings
+
+  That is not slow to enumerate. It is impossible -- by a margin
+  no hardware will ever close. Chapter 06 is how we avoid it.`;
+  }
+  report();
+});
+
+/* ===== Lab 4 : race ===== */
+window.__demos.push(function(){
+  const P={vbto:.83, nnto:.00047, racevb:.00012, racenn:.00057,
+           nrvb:.0027, nrnn:.0012};
+  let mode=0;   // 0 both, 1 emission only, 2 transition only
+  const bw=$('#rcBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('the full product',()=>{mode=0;draw();report();});
+  mk('emission evidence only',()=>{mode=1;draw();report();});
+  mk('transition evidence only',()=>{mode=2;draw();report();});
+  const vb=P.vbto*P.nrvb*P.racevb, nn=P.nnto*P.nrnn*P.racenn;
+  const {redraw:draw}=setupCanvas($('#rcCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const rd=cs.getPropertyValue('--red').trim()||'#ff6b81';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const am=cs.getPropertyValue('--amber').trim()||'#ffb454';
+    ctx.textAlign='center';
+    ctx.font='bold 15px ui-monospace,monospace';ctx.fillStyle=mu;
+    ctx.fillText('to/TO     race/?     tomorrow/NR',W/2,34);
+    let pair, title, note;
+    if(mode===0){ pair=[['VB',vb,gr],['NN',nn,rd]];
+      title='the full product: transition x transition x emission';
+      note='VERB wins by '+(vb/nn).toFixed(0)+'x'; }
+    else if(mode===1){ pair=[['VB',P.racevb,gr],['NN',P.racenn,rd]];
+      title='emission evidence ONLY:  P(race | tag)';
+      note='NOUN wins by '+(P.racenn/P.racevb).toFixed(1)+'x  — the word says NOUN'; }
+    else { pair=[['VB',P.vbto,gr],['NN',P.nnto,rd]];
+      title='transition evidence ONLY:  P(tag | TO)';
+      note='VERB wins by '+(P.vbto/P.nnto).toFixed(0)+'x  — after "to", a verb'; }
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText(title,W/2,68);
+    const max=Math.max(pair[0][1],pair[1][1]);
+    pair.forEach(([n,v,c],k)=>{
+      const y=120+k*62;
+      ctx.textAlign='right';ctx.font='bold 15px ui-monospace,monospace';
+      ctx.fillStyle=c;ctx.fillText(n,210,y+6);
+      const wdt=Math.max(4,(v/max)*470);
+      ctx.fillStyle=c;ctx.globalAlpha=.8;
+      ctx.beginPath();ctx.roundRect(228,y-14,wdt,28,5);ctx.fill();ctx.globalAlpha=1;
+      ctx.textAlign='left';ctx.font='12px ui-monospace,monospace';
+      ctx.fillStyle=c;ctx.fillText(v.toExponential(2),238+wdt,y+5);
+      ctx.textAlign='center';
+    });
+    const win=pair[0][1]>pair[1][1]?pair[0]:pair[1];
+    ctx.font='bold 15px system-ui,sans-serif';ctx.fillStyle=win[2];
+    ctx.fillText(note,W/2,252);
+    if(mode===1){
+      ctx.font='13px system-ui,sans-serif';ctx.fillStyle=am;
+      ctx.fillText('↑ and yet the answer is VERB. Something else decided it.',W/2,286);
+    }
+    if(mode===0){
+      ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+      ctx.fillText('press "emission evidence only" — the word alone points the other way',W/2,286);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    $('#rcOut').textContent=
+`  Secretariat/NNP is/VBZ expected/VBN to/TO  race/VB  tomorrow/NR
+  People/NNS continue/VB to/TO inquire/VB the/DT  race/NN  for/IN ...
+
+  Same word. Two tags. The counts:
+
+    P(VB|TO)   = ${P.vbto}        P(race|VB) = ${P.racevb}
+    P(NN|TO)   = ${P.nnto}     P(race|NN) = ${P.racenn}
+    P(NR|VB)   = ${P.nrvb}       P(NR|NN)   = ${P.nrnn}
+
+  VERB : ${P.vbto} x ${P.nrvb} x ${P.racevb} = ${vb.toExponential(2)}
+  NOUN : ${P.nnto} x ${P.nrnn} x ${P.racenn} = ${nn.toExponential(2)}
+
+  The verb wins, by a factor of ${(vb/nn).toFixed(0)}.
+
+  NOW TAKE IT APART. Where did that decision actually come from?
+
+    emission alone : P(race|NN) = ${P.racenn} vs P(race|VB) = ${P.racevb}
+                     the NOUN is ${(P.racenn/P.racevb).toFixed(1)}x more likely.
+                     ON THE WORD ALONE, NOUN WINS.
+
+    transition     : P(VB|TO) = ${P.vbto} vs P(NN|TO) = ${P.nnto}
+                     the VERB is ${(P.vbto/P.nnto).toFixed(0)}x more likely after "to".
+
+  So the word evidence points at NOUN and is overruled by a single
+  tag of context.
+
+  THIS IS THE WHOLE ARGUMENT FOR SEQUENCE MODELS, in two lines of
+  arithmetic. A classifier looking at "race" on its own would say
+  noun and be wrong. Context is not a refinement here -- it is the
+  thing that gets the answer right.`;
+  }
+  report();
+});
+
+/* ===== Lab 5 : Viterbi trellis ===== */
+window.__demos.push(function(){
+  const TAGS=['Noun','Verb','Det','Prep','Adv'];
+  const T={'<S>':{Noun:.3,Verb:.1,Det:.3,Prep:.2,Adv:.1,STOP:0},
+    Noun:{Noun:.2,Verb:.4,Det:.01,Prep:.3,Adv:.04,STOP:.05},
+    Verb:{Noun:.3,Verb:.05,Det:.3,Prep:.2,Adv:.1,STOP:.05},
+    Det:{Noun:.9,Verb:.01,Det:.01,Prep:.01,Adv:.07,STOP:0},
+    Prep:{Noun:.4,Verb:.05,Det:.4,Prep:.1,Adv:.05,STOP:0},
+    Adv:{Noun:.1,Verb:.5,Det:.1,Prep:.1,Adv:.1,STOP:.1}};
+  const E={Noun:{a:0,cat:.5,doctor:.4,in:0,is:.1,the:0,very:0},
+    Verb:{a:0,cat:0,doctor:.1,in:0,is:.9,the:0,very:0},
+    Det:{a:.3,cat:0,doctor:0,in:0,is:0,the:.7,very:0},
+    Prep:{a:0,cat:0,doctor:0,in:1.0,is:0,the:0,very:0},
+    Adv:{a:0,cat:0,doctor:0,in:.1,is:0,the:0,very:.9}};
+  const OBS=['the','doctor','is','in'];
+  let col=0, useStop=false;
+  const R=()=>hmmViterbi(OBS,TAGS,T,E,'<S>',useStop?'STOP':null);
+  const bw=$('#vtBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('fill next column',()=>{col=Math.min(4,col+1);draw();report();});
+  mk('fill all + backtrace',()=>{col=4;draw();report();});
+  mk('check vs brute force',()=>{
+    const b=hmmBrute(OBS,TAGS,T,E,'<S>',useStop?'STOP':null), v=R();
+    $('#vtOut').textContent=
+`VITERBI vs BRUTE FORCE${useStop?'   (STOP required)':''}
+${'-'.repeat(60)}
+  viterbi     : ${v.path.join(' ')}
+                p = ${v.prob.toExponential(6)}
+  brute force : ${b.path.join(' ')}
+                p = ${b.prob.toExponential(6)}
+  scored ${b.count} complete sequences (5^4)
+
+  They ${v.path.join()===b.path.join()?'AGREE':'DISAGREE'}.
+
+  COUNT THE WORK.
+    viterbi     : ${TAGS.length*OBS.length} cells
+    brute force : ${b.count} paths
+
+  At this size brute force is trivial. At 20 words with 45 tags it
+  is 10^33 paths against 900 cells -- and that is the whole reason
+  the algorithm exists.`;
+  });
+  mk('toggle STOP',()=>{useStop=!useStop;col=4;draw();stopReport();});
+  const {redraw:draw}=setupCanvas($('#vtCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const pk=cs.getPropertyValue('--pink').trim()||'#ff6ec7';
+    const vi=cs.getPropertyValue('--violet').trim()||'#9b8cff';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    const r=R(), V=r.V;
+    const bestIdx=r.path.map(t=>TAGS.indexOf(t));
+    const xs=[250,420,590,760], ys=[90,140,190,240,290];
+    ctx.textAlign='center';
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('V[t,j] = max over t′ of  V[t′,j-1] × P(t|t′) × P(w|t)'
+                 +(useStop?'     — STOP required':''),W/2,30);
+    OBS.forEach((w,j)=>{
+      ctx.font='bold 15px ui-monospace,monospace';
+      ctx.fillStyle=(j<col)?pk:dim;
+      ctx.fillText(w,xs[j],62);
+    });
+    TAGS.forEach((t,i)=>{
+      ctx.textAlign='right';ctx.font='12px system-ui,sans-serif';
+      ctx.fillStyle=mu;ctx.fillText(t,205,ys[i]+4);
+    });
+    ctx.textAlign='center';
+    for(let j=0;j<Math.min(col,4)-1;j++)for(let i=0;i<5;i++)for(let k=0;k<5;k++){
+      if(V[j][TAGS[i]]>0&&V[j+1][TAGS[k]]>0){
+        const on=(col>=4&&bestIdx[j]===i&&bestIdx[j+1]===k);
+        ctx.strokeStyle=on?pk:dim;ctx.lineWidth=on?2.6:0.7;
+        ctx.globalAlpha=on?1:.25;
+        ctx.beginPath();ctx.moveTo(xs[j]+32,ys[i]);ctx.lineTo(xs[j+1]-32,ys[k]);
+        ctx.stroke();ctx.globalAlpha=1;
+      }
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<5;i++){
+      const shown=(j<col);
+      const v=shown?V[j][TAGS[i]]:null;
+      const live=shown&&v>0;
+      const on=(col>=4&&bestIdx[j]===i);
+      const c=on?pk:(live?vi:dim);
+      ctx.strokeStyle=c;ctx.lineWidth=on?2.2:(live?1.3:0.6);
+      ctx.beginPath();ctx.roundRect(xs[j]-32,ys[i]-14,64,28,5);ctx.stroke();
+      if(live){ctx.fillStyle=c;ctx.globalAlpha=.18;ctx.fill();ctx.globalAlpha=1;}
+      ctx.fillStyle=shown?(live?c:dim):dim;
+      ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(shown?(v>0?(v<0.001?v.toExponential(1):v.toFixed(5)):'0'):'·',
+                   xs[j],ys[i]+4);
+    }
+    if(col>=4){
+      ctx.font='bold 15px system-ui,sans-serif';ctx.fillStyle=pk;
+      ctx.fillText(r.path.join('  →  '),W/2,340);
+      ctx.font='11px ui-monospace,monospace';ctx.fillStyle=mu;
+      ctx.fillText('p = '+r.prob.toExponential(5),W/2,364);
+    } else {
+      ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+      ctx.fillText('press "fill next column" — '+(4-col)+' to go',W/2,345);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const r=R(), V=r.V;
+    if(col===0){ $('#vtOut').textContent=
+`  Tagging "the doctor is in" with 5 tags.
+
+  The table has 5 rows (one per tag) and 4 columns (one per word).
+  Press "fill next column" to build it one word at a time.`; return; }
+    let out=`AFTER ${col} COLUMN${col>1?'S':''}\n${'-'.repeat(60)}\n`;
+    for(let j=0;j<col;j++){
+      out+=`\n  column ${j+1}  (${OBS[j]})\n`;
+      TAGS.forEach(t=>{
+        const v=V[j][t];
+        if(j===0){
+          out+=`    V(${t.padEnd(5)}) = P(${t}|<S>) x P(${OBS[0]}|${t})`
+             + ` = ${T['<S>'][t]} x ${E[t][OBS[0]]} = ${v>0?v:'0'}\n`;
+        } else {
+          out+=`    V(${t.padEnd(5)}) = ${v>0?v.toExponential(5):'0'}`
+             + (v>0?`   via ${r.BP[j][t]}`:'   (cannot emit this word)')+`\n`;
+        }
+      });
+    }
+    if(col>=4){
+      const walk=r.path.slice().reverse();
+      out+=`\n  BACKTRACE. Start at the largest value in the LAST column and
+  follow the back-pointers backwards:\n\n`
+         +`    ${walk.join('  <-  ')}\n`
+         +`\n  That walk produced the tags in reverse. Turn it round:\n`
+         +`\n    ${r.path.join('  ->  ')}\n`
+         +`\n  TAGGED: ${OBS.map((w,i)=>w+'/'+r.path[i]).join('  ')}\n`
+         +`\n  Note how much of the table is ZERO. Those zeros are words a
+  tag simply cannot emit, and they kill whole families of paths
+  at a stroke -- which is a large part of why real tagging is fast.`;
+    }
+    $('#vtOut').textContent=out;
+  }
+  function stopReport(){
+    const a=hmmViterbi(OBS,TAGS,T,E,'<S>',null);
+    const b=hmmViterbi(OBS,TAGS,T,E,'<S>','STOP');
+    const bb=hmmBrute(OBS,TAGS,T,E,'<S>','STOP');
+    $('#vtOut').textContent=
+`THE STOP TRANSITION -- and an error in the slides
+${'-'.repeat(60)}
+  without STOP : ${a.path.join(' ')}
+                 p = ${a.prob.toExponential(5)}
+  with    STOP : ${b.path.join(' ')}
+                 p = ${b.prob.toExponential(5)}
+  brute force  : ${bb.path.join(' ')}  (${bb.path.join()===b.path.join()?'agrees':'DISAGREES'})
+
+  P(STOP|Prep) = ${T.Prep.STOP}   <-- a hard ZERO
+  P(STOP|Adv)  = ${T.Adv.STOP}
+
+  REQUIRING STOP CHANGES THE ANSWER. The Prep path cannot reach
+  STOP at all, so the Adv path wins by default.
+
+  Slide 66 prints .005443 in the STOP column -- but that number is
+  V(Prep, 'in'), and Prep has no route to STOP. The intended answer
+  is the no-STOP one, Det Noun Verb Prep.
+
+  IN AN EXAM: state your assumption in one line -- "argmax over the
+  final column, no STOP transition" -- and you are safe either way.
+
+  AND REMEMBER: a zero in a transition matrix is a PROHIBITION,
+  not a small number. It does not make a path unlikely. It makes
+  the path impossible.`;
+  }
+  report();
+});
+
+/* ===== Lab 6 : greedy vs viterbi ===== */
+window.__demos.push(function(){
+  const TAGS=['Det','Noun','Verb','Adv'];
+  const T={'<S>':{Det:.85,Noun:.10,Verb:.03,Adv:.02},
+    Det:{Det:.01,Noun:.95,Verb:.02,Adv:.02},
+    Noun:{Det:.10,Noun:.55,Verb:.33,Adv:.02},
+    Verb:{Det:.80,Noun:.10,Verb:.05,Adv:.05},
+    Adv:{Det:.40,Noun:.20,Verb:.35,Adv:.05}};
+  const E={Det:{the:1.0,police:0,man:0,barricade:0},
+    Noun:{the:0,police:.55,man:.80,barricade:.45},
+    Verb:{the:0,police:.45,man:.20,barricade:0},
+    Adv:{the:0,police:0,man:0,barricade:0}};
+  const OBS=['the','police','man','the','barricade'];
+  let shown=0;
+  const g=hmmGreedy(OBS,TAGS,T,E,'<S>');
+  const v=hmmViterbi(OBS,TAGS,T,E,'<S>',null);
+  const bw=$('#gdBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('run greedy',()=>{shown=1;draw();report();});
+  mk('run viterbi',()=>{shown=2;draw();report();});
+  mk('why greedy fell for it',()=>{shown=3;draw();whyReport();});
+  const {redraw:draw}=setupCanvas($('#gdCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cs=getComputedStyle(document.body);
+    const rd=cs.getPropertyValue('--red').trim()||'#ff6b81';
+    const gr=cs.getPropertyValue('--green').trim()||'#62e88a';
+    const am=cs.getPropertyValue('--amber').trim()||'#ffb454';
+    const mu=cs.getPropertyValue('--muted').trim()||'#93a4c8';
+    const dim=cs.getPropertyValue('--dim').trim()||'#5b6a8c';
+    ctx.textAlign='center';
+    ctx.font='bold 15px ui-monospace,monospace';ctx.fillStyle=mu;
+    ctx.fillText(OBS.join('   '),W/2,34);
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=dim;
+    ctx.fillText('a garden-path sentence — "man" is a VERB here',W/2,56);
+    const xs=OBS.map((_,i)=>120+i*160);
+    [[g.path,'GREEDY',rd,120,shown>=1],[v.path,'VITERBI',gr,215,shown>=2]]
+      .forEach(([path,nm,col,y,on])=>{
+      ctx.textAlign='right';ctx.font='bold 12px system-ui,sans-serif';
+      ctx.fillStyle=on?col:dim;ctx.fillText(nm,100,y+5);
+      ctx.textAlign='center';
+      if(!on) return;
+      path.forEach((t,i)=>{
+        const wrong=(nm==='GREEDY'&&t!==v.path[i]);
+        const c=wrong?am:col;
+        ctx.strokeStyle=c;ctx.lineWidth=wrong?2.2:1.4;
+        ctx.beginPath();ctx.roundRect(xs[i]-45,y-16,90,32,6);ctx.stroke();
+        ctx.fillStyle=c;ctx.globalAlpha=wrong?.26:.15;ctx.fill();ctx.globalAlpha=1;
+        ctx.fillStyle=c;ctx.font='bold 12px ui-monospace,monospace';
+        ctx.fillText(t,xs[i],y+5);
+        if(wrong){ctx.font='18px system-ui,sans-serif';
+          ctx.fillStyle=am;ctx.fillText('✕',xs[i]+58,y+6);}
+      });
+    });
+    OBS.forEach((w,i)=>{
+      ctx.font='11px ui-monospace,monospace';ctx.fillStyle=dim;
+      ctx.fillText(w,xs[i],92);
+    });
+    if(shown>=2){
+      ctx.font='12px ui-monospace,monospace';
+      ctx.fillStyle=rd;ctx.fillText('greedy  p = '+g.prob.toExponential(4),W/2-130,278);
+      ctx.fillStyle=gr;ctx.fillText('viterbi p = '+v.prob.toExponential(4),W/2+130,278);
+      ctx.font='bold 13px system-ui,sans-serif';ctx.fillStyle=gr;
+      ctx.fillText('Viterbi’s tagging is '+(v.prob/g.prob).toFixed(2)
+                   +'× more probable',W/2,308);
+    }
+    if(shown>=3){
+      ctx.font='12px system-ui,sans-serif';ctx.fillStyle=am;
+      ctx.fillText('at "man", Noun looked 6.7× better than Verb — locally',W/2,334);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    if(shown===1){ $('#gdOut').textContent=
+`GREEDY: decide each word on the spot, never look back.
+
+  ${OBS.map((w,i)=>w+'/'+g.path[i]).join('  ')}
+  p = ${g.prob.toExponential(6)}
+
+  It tagged "man" as a Noun. Read the sentence again: the police
+  are MANNING the barricade. "man" is a verb, and greedy has
+  already committed.
+
+  Press "run viterbi".`; return; }
+    const right=g.path.filter((t,i)=>t===v.path[i]).length;
+    const wrongAt=OBS[g.path.findIndex((t,i)=>t!==v.path[i])];
+    $('#gdOut').textContent=
+`GREEDY vs VITERBI
+${'-'.repeat(60)}
+  greedy  : ${OBS.map((w,i)=>w+'/'+g.path[i]).join('  ')}
+            p = ${g.prob.toExponential(6)}
+  viterbi : ${OBS.map((w,i)=>w+'/'+v.path[i]).join('  ')}
+            p = ${v.prob.toExponential(6)}
+
+  They differ. Viterbi's tagging is ${(v.prob/g.prob).toFixed(2)}x more probable.
+  Greedy got ${right} of ${v.path.length} tags right -- it missed only "${wrongAt}".
+
+  NOTE THE SIZE OF THE MARGIN. Only 1.2x, and greedy was right
+  about four words out of five. That is exactly what the slides
+  say: greedy "occasionally has sufficient accuracy to be useful",
+  but "in general the hard decision causes too great a drop in
+  performance, and we don't use it".
+
+  Press "why greedy fell for it" for the arithmetic.`;
+  }
+  function whyReport(){
+    let s=`WHY GREEDY FELL FOR IT\n${'-'.repeat(60)}\n`;
+    s+=`\n  At "man", having just committed to Noun, greedy compares:\n\n`;
+    TAGS.forEach(t=>{
+      const a=T.Noun[t], b=E[t].man;
+      s+=`    ${t.padEnd(5)} P(${t}|Noun)=${String(a).padEnd(5)} x P(man|${t})=${String(b).padEnd(5)}`
+       + ` = ${(a*b).toFixed(4)}${t===g.path[2]?'   <-- takes this':''}\n`;
+    });
+    s+=`\n    Noun looks ${((.55*.80)/(.33*.20)).toFixed(1)}x better than Verb. Locally, that is correct.
+    So greedy takes Noun -- and can never take it back.
+
+  WHAT IT COULD NOT SEE. The next word is "the", and only Det
+  emits "the". Look at how each choice reaches a Det:
+
+    from Noun : P(Det|Noun) = ${T.Noun.Det}
+    from Verb : P(Det|Verb) = ${T.Verb.Det}   <-- ${(T.Verb.Det/T.Noun.Det).toFixed(0)}x better
+
+  Taking Verb costs a factor of 6.7 now and repays 8 at the very
+  next word. Greedy cannot make that trade, because at the moment
+  it chooses it has not yet seen the word that justifies the
+  choice.
+
+  THAT IS THE ENTIRE CASE FOR VITERBI. Not that it is cleverer --
+  it uses the same two tables. It simply declines to commit until
+  it has seen the whole sentence.`;
+    $('#gdOut').textContent=s;
+  }
+  $('#gdOut').textContent=
+`  Sentence: ${OBS.join(' ')}
+
+  This is a garden-path sentence. "man" is a VERB -- the police
+  are manning the barricade. Almost everyone reads it as a noun
+  the first time.
+
+  Press "run greedy".`;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

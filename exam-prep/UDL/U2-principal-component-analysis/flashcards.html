@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U2 — Principal Component Analysis · Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="What PCA is" data-tag="defn">
+      <div class="fc-front"><p>What are the only two operations PCA is allowed to perform?</p></div>
+      <div class="fc-back"><p><b>Rotate</b> the coordinate system, and <b>truncate</b> — throw away some of the new coordinates.<br><br>That is its entire vocabulary. It cannot bend, split clusters, or represent a circle.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="rot" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="What PCA is" data-tag="why">
+      <div class="fc-front"><p>Why use PCA at all, given how limited it is?</p></div>
+      <div class="fc-back"><p>Within that tiny vocabulary it gives the <b>provably optimal</b> answer, in <b>closed form</b> — no optimizer, no learning rate, no local minima, no initialization.<br><br>Nothing else in this course can say that.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="What PCA is" data-tag="exam">
+      <div class="fc-front"><p>Name five uses of PCA.</p></div>
+      <div class="fc-back"><p><b>Visualization</b> (project to 2D/3D)<br><b>Compression</b> (store k numbers instead of d)<br><b>Eigenfaces</b> (components are face-like images)<br><b>Denoising</b> (discard small-variance directions)<br><b>Preprocessing</b> before a classifier</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Covariance" data-tag="core">
+      <div class="fc-front"><p>Define variance and covariance, and state the relationship between them.</p></div>
+      <div class="fc-back"><p>Var(x<sub>j</sub>) = (1/n) Σ (x<sub>ij</sub> − x̄<sub>j</sub>)²<br>Cov(x<sub>j</sub>,x<sub>k</sub>) = (1/n) Σ (x<sub>ij</sub>−x̄<sub>j</sub>)(x<sub>ik</sub>−x̄<sub>k</sub>)<br><br><b>Cov(x,x) = Var(x)</b> — the covariance of a dimension with itself is its variance, which is why the diagonal of S holds the variances.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="cov" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Covariance" data-tag="exam">
+      <div class="fc-front"><p>What does a near-zero covariance tell you, and what does it NOT?</p></div>
+      <div class="fc-back"><p>It tells you there is no <b>linear</b> relationship.<br><br>It does <b>not</b> tell you the variables are independent. Points on a circle have zero covariance and are perfectly dependent — which is exactly the gap ICA exists to close.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="cov" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Covariance" data-tag="watchout">
+      <div class="fc-front"><p>Why must you centre the data, and what happens if you don't?</p></div>
+      <div class="fc-back"><p>Without centring, (1/n)XᵀX is the <b>second-moment matrix</b>, not the covariance. Its top eigenvector points at the <b>mean of the data</b>.<br><br>Measured: shifting a dataset off-origin gave an uncentred PC1 <b>0.0001° from the direction to the mean</b> and <b>89.66° from the true PC1</b> — while reporting <b>99.96% explained variance</b>.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="centre" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Covariance" data-tag="exam">
+      <div class="fc-front"><p>Does 1/n or 1/(n−1) change your principal components?</p></div>
+      <div class="fc-back"><p><b>No.</b> The matrices differ by the scalar n/(n−1), so they have <b>identical eigenvectors</b>, and the eigenvalue ratios λ<sub>i</sub>/Σλ are unchanged.<br><br>Only the raw eigenvalues move. Measured: 1.284028 vs 1.155625, ratio 1.111111 = 10/9 exactly, and PC1 explains 96.3181% either way.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Two objectives" data-tag="core">
+      <div class="fc-front"><p>State PCA's two objectives and the identity linking them.</p></div>
+      <div class="fc-back"><p><b>Maximize</b> the variance of the projections.<br><b>Minimize</b> the squared reconstruction error.<br><br>total variance = variance kept + reconstruction error<br><br>The left side doesn't depend on the direction, so the two terms trade off exactly.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="ident" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Two objectives" data-tag="exam">
+      <div class="fc-front"><p>Prove the two objectives are equivalent.</p></div>
+      <div class="fc-back"><p>For unit u, orthogonal decomposition gives<br>‖x‖² = (xᵀu)² + ‖x − (xᵀu)u‖²<br><br>Average over the data: <b>total = kept + error</b>. The left side is independent of u, so maximizing the first term <i>is</i> minimizing the second.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="ident" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Two objectives" data-tag="insight">
+      <div class="fc-front"><p>Measured on a 26-point dataset: variance kept 0.872905, error 0.051734. What must the total be?</p></div>
+      <div class="fc-back"><p><b>0.924639</b> — and it is, to every digit the computer carries.<br><br>The identity is exact, not approximate. It is Pythagoras applied to an orthogonal decomposition.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Eigenvectors" data-tag="core">
+      <div class="fc-front"><p>Derive why the principal components are eigenvectors of S.</p></div>
+      <div class="fc-back"><p>Variance along u is uᵀSu. Maximize subject to uᵀu = 1:<br>ℒ = uᵀSu − λ(uᵀu − 1)<br>∂ℒ/∂u = 2Su − 2λu = 0<br><br><b>Su = λu</b><br><br>And at that point the variance is uᵀSu = λ.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="eig" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Eigenvectors" data-tag="core">
+      <div class="fc-front"><p>What do the eigenvalue and the eigenvector each represent?</p></div>
+      <div class="fc-back"><p>The <b>eigenvector</b> is a direction in the original space — a principal component.<br>The <b>eigenvalue</b> is the <b>variance of the data along that direction</b>.<br><br>So 'keep the directions of greatest variance' becomes 'sort the eigenvalues and take the largest'.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="eig" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Eigenvectors" data-tag="exam">
+      <div class="fc-front"><p>Why are the principal components orthogonal?</p></div>
+      <div class="fc-back"><p>Because S is <b>real and symmetric</b>, and the spectral theorem guarantees an orthonormal eigenbasis.<br><br>Intuitively: after extracting PC1 you remove its contribution, so the residual has zero variance along PC1 — any direction maximizing variance in the residual must be perpendicular to it.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Eigenvectors" data-tag="watchout">
+      <div class="fc-front"><p>Your PC1 is the negative of the answer key's. Are you wrong?</p></div>
+      <div class="fc-back"><p><b>No.</b> If Su = λu then S(−u) = λ(−u). The sign is arbitrary and any software may return either.<br><br>Your scores flip sign with it and nothing meaningful changes. Say so in one line and move on.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Eigenvectors" data-tag="exam">
+      <div class="fc-front"><p>Why does reconstruction use V<sub>k</sub> and projection V<sub>k</sub>ᵀ?</p></div>
+      <div class="fc-back"><p>Because the columns are <b>orthonormal</b>: V<sub>k</sub>ᵀV<sub>k</sub> = I, so V<sub>k</sub> acts as the inverse of V<sub>k</sub>ᵀ on the subspace.<br><br>Merely independent components would need a true matrix inverse. The word 'orthonormal' in the slides is carrying all of this.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Worked example" data-tag="exam">
+      <div class="fc-front"><p>For C = [[2,0,2],[0,4,3],[2,3,8]], find the characteristic polynomial.</p></div>
+      <div class="fc-back"><p>tr C = 14;  M₂ = 8 + 12 + 23 = 43;  det C = 30<br><br><b>λ³ − 14λ² + 43λ − 30 = 0</b><br><br>M₂ is the sum of the three 2×2 principal minors.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="work" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Worked example" data-tag="exam">
+      <div class="fc-front"><p>Solve λ³ − 14λ² + 43λ − 30 = 0 and check your answer.</p></div>
+      <div class="fc-back"><p>Rational root theorem: a root divides 30. λ=1 gives 1−14+43−30 = 0 ✓<br>Factor: (λ−1)(λ²−13λ+30) = (λ−1)(λ−3)(λ−10)<br><br><b>λ = 10, 3, 1</b><br><br><b>Check:</b> sum = 14 = trace ✓, product = 30 = det ✓</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="work" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Worked example" data-tag="exam">
+      <div class="fc-front"><p>Find the eigenvector of C for λ = 10.</p></div>
+      <div class="fc-back"><p>(C − 10I)v = 0:<br>Row 1: −8v₁ + 2v₃ = 0 → v₃ = 4v₁<br>Row 2: −6v₂ + 3v₃ = 0 → v₂ = 2v₁<br><br>v ∝ <b>(1, 2, 4)</b>, and row 3 checks: 2 + 6 − 8 = 0 ✓<br><br><b>PC1 = (1,2,4)/√21</b></p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="work" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Worked example" data-tag="exam">
+      <div class="fc-front"><p>Given λ = 10, 3, 1 — how much variance do the first two components keep?</p></div>
+      <div class="fc-back"><p>(10 + 3)/14 = <b>13/14 = 92.86%</b><br><br>PC1 alone keeps 10/14 = 71.43%. Note a 90% threshold keeps two; a 95% threshold would force all three.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="scree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Worked example" data-tag="exam">
+      <div class="fc-front"><p>Project x = (3,1,2) onto PC1 = (1,2,4)/√21.</p></div>
+      <div class="fc-back"><p>z₁ = (3·1 + 1·2 + 2·4)/√21 = <b>13/√21 ≈ 2.836833</b><br><br>Use the <b>normalized</b> vector. With (1,2,4) unnormalized you'd report 13 — wrong by a factor of √21 ≈ 4.58.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="work" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Worked example" data-tag="insight">
+      <div class="fc-front"><p>What free check confirms all three scores at once?</p></div>
+      <div class="fc-back"><p>The squared scores must sum to ‖x‖²:<br>169/21 + 25/14 + 25/6 = 8.047619 + 1.785714 + 4.166667 = <b>14</b> = 3² + 1² + 2² ✓<br><br>An orthonormal basis preserves length. Costs ten seconds, catches almost every slip.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Worked example" data-tag="exam">
+      <div class="fc-front"><p>Reconstruct x = (3,1,2) from PC1 alone. What is the squared error?</p></div>
+      <div class="fc-back"><p>x̂ = z₁u₁ = (13/21)(1,2,4) ≈ (0.6190, 1.2381, 2.4762)<br><br>‖x − x̂‖² = ‖x‖² − z₁² = 14 − 169/21 = <b>5.952381</b><br><br>And that equals z₂² + z₃² = 1.785714 + 4.166667 exactly: <b>the error is the mass you discarded</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Choosing k" data-tag="core">
+      <div class="fc-front"><p>Name four rules for choosing k, and the honest verdict on each.</p></div>
+      <div class="fc-back"><p><b>Variance threshold</b> (90%/95%) — most common; the threshold is a choice.<br><b>Elbow</b> — honest when sharp, useless when not.<br><b>Kaiser (λ>1)</b> — correlation-matrix PCA only.<br><b>Downstream performance</b> — the only defensible criterion, and the only one that costs compute.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="scree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Choosing k" data-tag="insight">
+      <div class="fc-front"><p>λ = 10, 3, 1. What k do thresholds of 70%, 90% and 95% give?</p></div>
+      <div class="fc-back"><p>Cumulative: 71.43%, 92.86%, 100%<br><br>70% → <b>1</b>   90% → <b>2</b>   95% → <b>3</b><br><br>The data never changed. There is no k hiding in the eigenvalues waiting to be found — only a trade you must make.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="scree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Choosing k" data-tag="watchout">
+      <div class="fc-front"><p>Your features are height (m), mass (kg) and income (₹). What goes wrong?</p></div>
+      <div class="fc-back"><p>Income's variance is ~10¹⁰; height's is ~0.01. <b>PC1 becomes the income axis</b> — not because income matters, but because rupees are small units.<br><br><b>Fix:</b> standardize each feature, i.e. run PCA on the <b>correlation</b> matrix.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="SVD" data-tag="core">
+      <div class="fc-front"><p>How does the SVD of X<sub>c</sub> give the principal components?</p></div>
+      <div class="fc-back"><p>X<sub>c</sub> = UΣVᵀ. Then<br>S = (1/(n−1))X<sub>c</sub>ᵀX<sub>c</sub> = V(Σ²/(n−1))Vᵀ<br><br>So <b>V's columns are the components</b> and <b>λ<sub>i</sub> = σ<sub>i</sub>²/(n−1)</b>. Uses only UᵀU = I.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="svd" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="SVD" data-tag="why">
+      <div class="fc-front"><p>Why do libraries use the SVD instead of eigendecomposing the covariance?</p></div>
+      <div class="fc-back"><p>Forming X<sub>c</sub>ᵀX<sub>c</sub> <b>squares the condition number</b>. The SVD works on X<sub>c</sub> directly and never squares anything.<br><br>It also avoids forming the d×d matrix at all, which matters when d is large.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="svd" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="SVD" data-tag="insight">
+      <div class="fc-front"><p>On a Läuchli matrix with ε = 10⁻⁸, the exact smallest eigenvalue is 10⁻¹⁶. What do the two routes give?</p></div>
+      <div class="fc-back"><p><b>SVD: 1.000e−16</b> — exact.<br><b>Covariance: −5.483e−16</b> — <i>negative</i>, which cannot be a variance.<br><br>Once ε² falls below the rounding error of the 1's, the information is destroyed by the multiplication. No eigenvalue algorithm can recover it.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="svd" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Randomized PCA" data-tag="core">
+      <div class="fc-front"><p>Describe the randomized SVD algorithm.</p></div>
+      <div class="fc-back"><p>1. Random Gaussian Ω of size d×(k+p)<br>2. Sketch Y = X<sub>c</sub>Ω<br>3. Power iterations: Y ← X<sub>c</sub>(X<sub>c</sub>ᵀY), q times<br>4. Q = qr(Y)<br>5. B = QᵀX<sub>c</sub> — small<br>6. SVD of B, map back</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="rand" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Randomized PCA" data-tag="core">
+      <div class="fc-front"><p>Why do power iterations help?</p></div>
+      <div class="fc-back"><p>(X<sub>c</sub>X<sub>c</sub>ᵀ)<sup>q</sup>X<sub>c</sub> has singular values σ<sub>i</sub><sup>2q+1</sup>, so the <b>ratio</b> between any two is raised to that power.<br><br>With σ<sub>i</sub>/σ<sub>j</sub> = 1.1 and q = 2: 1.1⁵ = 1.61. A slowly decaying spectrum is forced to decay fast.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="rand" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Randomized PCA" data-tag="exam">
+      <div class="fc-front"><p>On a slowly decaying spectrum, how accurate is randomized PCA at q = 0 vs q = 4?</p></div>
+      <div class="fc-back"><p>Measured max relative error on the top 10:<br><b>q=0: 41.9%</b> &nbsp; q=1: 21.2% &nbsp; q=2: 13.6% &nbsp; q=3: 6.8% &nbsp; <b>q=4: 3.5%</b><br><br>q=0 is not a rounding error — it is the wrong answer. Libraries default to q = 4 or 7.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="rand" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Randomized PCA" data-tag="insight">
+      <div class="fc-front"><p>When is q = 0 perfectly fine?</p></div>
+      <div class="fc-back"><p>When the spectrum has a <b>clear gap</b>. Measured on a 5-large-then-flat spectrum, q=0 gave 0.219% error.<br><br><b>Accuracy is a property of your data's spectrum</b>, not just of k and p — which the one-line description never says.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Incremental PCA" data-tag="core">
+      <div class="fc-front"><p>Describe incremental PCA as the slides do.</p></div>
+      <div class="fc-back"><p>Split the data into batches that fit in memory. Call <b>partial_fit</b> on each rather than fit on everything. The components update after each batch, ending as an <b>approximation</b> of full PCA.<br><br>Useful for streaming data and datasets larger than RAM.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="inc" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Incremental PCA" data-tag="insight">
+      <div class="fc-front"><p>Is incremental PCA approximate BECAUSE of the batching?</p></div>
+      <div class="fc-back"><p><b>No.</b> A covariance is a <b>sum</b>, and Chan's merge formula is exact algebra. Measured: accumulating the full covariance in batches reproduces full PCA to <b>0.000000°</b> at every batch size.<br><br>The error comes from <b>truncation</b> — keeping only the top k directions between batches.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="inc" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Incremental PCA" data-tag="exam">
+      <div class="fc-front"><p>Measured angles to the true PC1: full covariance 0.000000°, top-10 truncated 4.86° (batch 50) and 1.03° (batch 1000). What do these two facts tell you?</p></div>
+      <div class="fc-back"><p><b>(1)</b> All the error is in the truncation, which is what holds memory at O(dk) instead of O(d²) — the point of the method AND the source of its error.<br><b>(2)</b> Larger batches are more accurate because there are <b>fewer truncations</b>. Two dials, not one.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="inc" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Limits" data-tag="watchout">
+      <div class="fc-front"><p>PCA is used for denoising. What assumption is hidden in that?</p></div>
+      <div class="fc-back"><p>That the <b>signal is the high-variance part</b>.<br><br>If your noise is a loud 50 Hz hum and your signal is faint, PCA keeps the hum and discards the signal — faithfully, optimally, and uselessly.<br><br><b>PCA knows about variance. It knows nothing about relevance.</b></p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Limits" data-tag="core">
+      <div class="fc-front"><p>Name four things PCA structurally cannot do.</p></div>
+      <div class="fc-back"><p><b>Nonlinearity</b> — a circle or spiral cannot be unrolled (→ Kernel PCA, LLE)<br><b>Higher moments</b> — it sees only covariance, so it cannot find independence (→ ICA)<br><b>Relevance</b> — it maximizes variance, not usefulness<br><b>Supervision</b> — it never sees labels, so it can discard the very direction that separates classes</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Limits" data-tag="insight">
+      <div class="fc-front"><p>State PCA's deepest limitation in one sentence.</p></div>
+      <div class="fc-back"><p>PCA assumes the interesting structure is a <b>linear subspace</b>, and that 'interesting' means <b>high variance</b>.<br><br>Every later method in this course relaxes one of those two assumptions.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="course" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+ rot(x,w,h){const c=x,cx=w/2,cy=74;
+  const P=[];for(let i=0;i<40;i++){const t=(i/39-0.5)*2.2;
+   P.push([t*46+(i%7-3)*2.6, t*22+(i%5-2)*3.2]);}
+  P.forEach(p=>{c.fillStyle='rgba(147,164,200,0.65)';
+   c.beginPath();c.arc(cx-78+p[0],cy-p[1],1.8,0,7);c.fill();});
+  c.strokeStyle='#38f0d8';c.lineWidth=2.2;c.beginPath();
+  c.moveTo(cx-78-52,cy+25);c.lineTo(cx-78+52,cy-25);c.stroke();
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';c.textAlign='center';
+  c.fillText('rotate',cx-78,cy+54);
+  c.strokeStyle='#5b6a8c';c.beginPath();
+  c.moveTo(cx-14,cy);c.lineTo(cx+22,cy);c.stroke();
+  c.beginPath();c.moveTo(cx+22,cy);c.lineTo(cx+16,cy-4);c.lineTo(cx+16,cy+4);c.fill();
+  P.forEach(p=>{const t=(p[0]*52+p[1]*25)/Math.hypot(52,25)/Math.hypot(52,25);
+   c.fillStyle='#62e88a';c.beginPath();
+   c.arc(cx+78+p[0]*0.9,cy,1.8,0,7);c.fill();});
+  c.strokeStyle='#62e88a';c.lineWidth=2.2;c.beginPath();
+  c.moveTo(cx+78-52,cy);c.lineTo(cx+78+52,cy);c.stroke();
+  c.fillStyle='#93a4c8';c.fillText('then truncate',cx+78,cy+54);
+  c.fillStyle='#ff6ec7';c.font='bold 10px ui-sans-serif';
+  c.fillText('that is the whole vocabulary',cx,20);},
+ cov(x,w,h){const c=x;c.font='9px ui-sans-serif';c.textAlign='center';
+  const sets=[['positive','#62e88a',1],['negative','#ff6b81',-1],['zero','#93a4c8',0]];
+  sets.forEach((s,i)=>{const cx=52+i*((w-80)/2),cy=62;
+   for(let k=0;k<26;k++){const t=(k/25-0.5)*2,
+     X=t*26+((k*37)%11-5)*1.6, Y=s[2]*t*20+((k*53)%11-5)*(s[2]?1.6:3.4);
+    c.fillStyle=s[1];c.globalAlpha=0.7;c.beginPath();c.arc(cx+X,cy-Y,1.7,0,7);c.fill();}
+   c.globalAlpha=1;c.fillStyle=s[1];c.font='bold 9px ui-sans-serif';
+   c.fillText(s[0],cx,112);c.font='9px ui-sans-serif';});
+  c.fillStyle='#ffb454';c.font='bold 9px ui-sans-serif';
+  c.fillText('zero covariance is not independence',w/2,134);},
+ centre(x,w,h){const c=x;
+  const P=[];for(let i=0;i<30;i++){const t=(i/29-0.5)*2;
+   P.push([t*30+((i*31)%9-4)*1.8, t*26+((i*17)%9-4)*1.8]);}
+  const ox=w*0.70, oy=52;
+  c.strokeStyle='#2a3a5c';c.lineWidth=1;
+  c.beginPath();c.moveTo(16,112);c.lineTo(w-14,112);c.moveTo(22,14);c.lineTo(22,112);c.stroke();
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';c.fillText('0',16,122);
+  P.forEach(p=>{c.fillStyle='rgba(147,164,200,0.7)';
+   c.beginPath();c.arc(ox+p[0]*0.55,oy-p[1]*0.4,1.7,0,7);c.fill();});
+  c.strokeStyle='#ff6b81';c.lineWidth=2.2;c.beginPath();
+  c.moveTo(22,112);c.lineTo(ox,oy);c.stroke();
+  c.fillStyle='#ff6b81';c.font='bold 9px ui-sans-serif';c.textAlign='left';
+  c.fillText('uncentred "PC1"',30,80);
+  c.fillText('= direction to the MEAN',30,94);
+  c.strokeStyle='#62e88a';c.lineWidth=2.2;c.beginPath();
+  c.moveTo(ox-24,oy+16);c.lineTo(ox+24,oy-16);c.stroke();
+  c.fillStyle='#62e88a';c.textAlign='center';c.fillText('true PC1',ox,20);
+  c.fillStyle='#ffb454';c.font='bold 9px ui-sans-serif';
+  c.fillText('89.7° apart; 99.96% "explained"',w/2,134);},
+ ident(x,w,h){const c=x;const base=112,x0=30,W=w-56;
+  const kept=0.873,err=0.052,tot=kept+err;
+  c.fillStyle='#38f0d8';c.fillRect(x0,46,W*kept/tot,26);
+  c.fillStyle='#ff6b81';c.fillRect(x0+W*kept/tot,46,W*err/tot,26);
+  c.strokeStyle='#5b6a8c';c.lineWidth=1.2;c.strokeRect(x0,46,W,26);
+  c.font='9px ui-sans-serif';c.textAlign='center';
+  c.fillStyle='#0f1629';c.font='bold 9px ui-sans-serif';
+  c.fillText('variance kept',x0+W*kept/tot/2,63);
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';
+  c.fillText('error',x0+W*kept/tot+W*err/tot/2,90);
+  c.strokeStyle='#ffb454';c.setLineDash([3,3]);c.beginPath();
+  c.moveTo(x0,36);c.lineTo(x0+W,36);c.stroke();c.setLineDash([]);
+  c.fillStyle='#ffb454';c.font='bold 9px ui-sans-serif';
+  c.fillText('TOTAL VARIANCE — fixed, whatever direction you pick',w/2,28);
+  c.fillStyle='#62e88a';c.fillText('0.872905  +  0.051734  =  0.924639',w/2,110);
+  c.fillStyle='#9b8cff';c.font='9px ui-sans-serif';
+  c.fillText('maximize the left = minimize the right',w/2,130);},
+ eig(x,w,h){const c=x;const cx=w/2,cy=62;
+  c.strokeStyle='#2a3a5c';c.lineWidth=1;
+  for(let a=0;a<12;a++){const t=a*Math.PI/12;
+   c.globalAlpha=0.35;c.beginPath();
+   c.moveTo(cx-Math.cos(t)*56,cy+Math.sin(t)*34);
+   c.lineTo(cx+Math.cos(t)*56,cy-Math.sin(t)*34);c.stroke();}
+  c.globalAlpha=1;
+  c.strokeStyle='#62e88a';c.lineWidth=2.6;c.beginPath();
+  c.moveTo(cx-56,cy-26);c.lineTo(cx+56,cy+26);c.stroke();
+  c.strokeStyle='#ff6b81';c.lineWidth=2.2;c.beginPath();
+  c.moveTo(cx-20,cy+44);c.lineTo(cx+20,cy-44);c.stroke();
+  c.font='bold 9px ui-sans-serif';c.textAlign='center';
+  c.fillStyle='#62e88a';c.fillText('Su = λu,  λ large',cx,20);
+  c.fillStyle='#ff6b81';c.fillText('λ small',cx+74,cy-38);
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';
+  c.fillText('variance along u is uᵀSu; at a stationary point it is λ',w/2,122);
+  c.fillStyle='#9b8cff';c.font='bold 9px ui-sans-serif';
+  c.fillText('orthogonal because S is symmetric',w/2,138);},
+ work(x,w,h){const c=x;c.font='10px ui-monospace,monospace';c.textAlign='left';
+  c.fillStyle='#9b8cff';c.fillText('C = [[2,0,2],[0,4,3],[2,3,8]]',18,22);
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';
+  c.fillText('tr = 14      M₂ = 43      det = 30',18,40);
+  c.fillStyle='#38f0d8';c.font='bold 10px ui-sans-serif';
+  c.fillText('λ³ − 14λ² + 43λ − 30 = (λ−10)(λ−3)(λ−1)',18,60);
+  const rows=[['λ=10','(1, 2, 4)/√21','#62e88a'],
+              ['λ=3','(−2, 3, −1)/√14','#ffb454'],
+              ['λ=1','(2, 1, −1)/√6','#ff6b81']];
+  rows.forEach((r,i)=>{const y=80+i*17;
+   c.fillStyle=r[2];c.font='bold 9px ui-sans-serif';c.fillText(r[0],22,y);
+   c.font='10px ui-monospace,monospace';c.fillText(r[1],68,y);});
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';c.textAlign='right';
+  c.fillText('sum = tr ✓   product = det ✓',w-16,96);},
+ scree(x,w,h){const c=x;const L=[10,3,1],base=104,x0=36,bw=30;
+  L.forEach((v,i)=>{const H=v/10*68,X=x0+i*(bw+16);
+   c.fillStyle=['#62e88a','#38f0d8','#93a4c8'][i];
+   c.fillRect(X,base-H,bw,H);
+   c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';c.textAlign='center';
+   c.fillText('PC'+(i+1),X+bw/2,base+14);
+   c.fillStyle='#e8eeff';c.font='bold 9px ui-sans-serif';
+   c.fillText('λ='+v,X+bw/2,base-H-6);});
+  const cum=[10/14,13/14,1];
+  const px=w-130;
+  c.strokeStyle='#ffb454';c.lineWidth=2;c.beginPath();
+  cum.forEach((v,i)=>{const X=px+i*38,Y=base-v*68;i?c.lineTo(X,Y):c.moveTo(X,Y);});
+  c.stroke();
+  cum.forEach((v,i)=>{const X=px+i*38,Y=base-v*68;
+   c.fillStyle='#ffb454';c.beginPath();c.arc(X,Y,3,0,7);c.fill();
+   c.font='8px ui-sans-serif';c.textAlign='center';
+   c.fillText((100*v).toFixed(1)+'%',X,Y-8);});
+  c.strokeStyle='#ff6b81';c.setLineDash([3,3]);c.lineWidth=1.2;
+  c.beginPath();c.moveTo(px-8,base-0.9*68);c.lineTo(px+84,base-0.9*68);c.stroke();
+  c.setLineDash([]);
+  c.fillStyle='#ff6b81';c.font='8px ui-sans-serif';c.textAlign='left';
+  c.fillText('90%',px+86,base-0.9*68+3);
+  c.fillStyle='#9b8cff';c.font='bold 9px ui-sans-serif';c.textAlign='center';
+  c.fillText('the threshold decides k, not the data',w/2,136);},
+ svd(x,w,h){const c=x;c.font='9px ui-sans-serif';c.textAlign='center';
+  c.fillStyle='#9b8cff';c.font='bold 10px ui-sans-serif';
+  c.fillText('Xᴄ (centred)',w/2,18);
+  c.strokeStyle='#5b6a8c';c.lineWidth=1.1;c.beginPath();
+  c.moveTo(w/2,24);c.lineTo(w*0.26,40);c.moveTo(w/2,24);c.lineTo(w*0.74,40);c.stroke();
+  c.fillStyle='#38f0d8';c.font='bold 9px ui-sans-serif';
+  c.fillText('S = XᴄᵀXᴄ/(n−1)',w*0.26,54);
+  c.fillStyle='#62e88a';c.fillText('SVD: Xᴄ = UΣVᵀ',w*0.74,54);
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';
+  c.fillText('eigendecompose',w*0.26,72);
+  c.fillText('take V, σᵢ',w*0.74,72);
+  c.strokeStyle='#5b6a8c';c.beginPath();
+  c.moveTo(w*0.26,78);c.lineTo(w*0.44,94);c.moveTo(w*0.74,78);c.lineTo(w*0.56,94);c.stroke();
+  c.fillStyle='#ffb454';c.font='bold 10px ui-sans-serif';
+  c.fillText('same V,  λᵢ = σᵢ²/(n−1)',w/2,108);
+  c.fillStyle='#ff6b81';c.font='9px ui-sans-serif';
+  c.fillText('but forming S squares the condition number',w/2,128);},
+ rand(x,w,h){const c=x;c.font='9px ui-sans-serif';c.textAlign='center';
+  const Q=[0,1,2,3,4],E=[41.9,21.2,13.6,6.8,3.5];
+  const base=102,x0=40,W=w-80;
+  c.strokeStyle='#2a3a5c';c.lineWidth=1;c.beginPath();
+  c.moveTo(x0,base);c.lineTo(x0+W,base);c.moveTo(x0,24);c.lineTo(x0,base);c.stroke();
+  c.strokeStyle='#9b8cff';c.lineWidth=2.4;c.beginPath();
+  Q.forEach((q,i)=>{const X=x0+i*W/4,Y=base-E[i]/45*70;i?c.lineTo(X,Y):c.moveTo(X,Y);});
+  c.stroke();
+  Q.forEach((q,i)=>{const X=x0+i*W/4,Y=base-E[i]/45*70;
+   c.fillStyle='#9b8cff';c.beginPath();c.arc(X,Y,3,0,7);c.fill();
+   c.fillStyle='#93a4c8';c.fillText(E[i].toFixed(1)+'%',X,Y-9);
+   c.fillText('q='+q,X,base+14);});
+  c.fillStyle='#ff6b81';c.font='bold 9px ui-sans-serif';
+  c.fillText('q = 0 is not a rounding error',w/2,20);
+  c.fillStyle='#62e88a';c.font='9px ui-sans-serif';
+  c.fillText('each q costs one more sweep of the data',w/2,134);},
+ inc(x,w,h){const c=x;c.font='9px ui-sans-serif';c.textAlign='center';
+  c.fillStyle='#62e88a';c.font='bold 9px ui-sans-serif';
+  c.fillText('keep the FULL covariance',w*0.5,20);
+  c.fillStyle='#62e88a';c.font='9px ui-sans-serif';
+  for(let i=0;i<4;i++){c.strokeStyle='#62e88a';c.lineWidth=1.4;
+   c.strokeRect(28+i*((w-80)/4),30,((w-80)/4)-10,16);}
+  c.fillStyle='#62e88a';c.fillText('error 0.000000°  —  batching is EXACT',w/2,60);
+  c.fillStyle='#ff6b81';c.font='bold 9px ui-sans-serif';
+  c.fillText('keep only the top k',w*0.5,80);
+  for(let i=0;i<4;i++){const X=28+i*((w-80)/4);
+   c.strokeStyle='#ff6b81';c.lineWidth=1.4;c.strokeRect(X,88,((w-80)/4)-10,16);
+   c.fillStyle='#ff6b81';c.globalAlpha=0.3;
+   c.fillRect(X+((w-80)/4-10)*0.6,88,((w-80)/4-10)*0.4,16);c.globalAlpha=1;}
+  c.fillStyle='#ff6b81';c.font='9px ui-sans-serif';
+  c.fillText('error 1–5°  —  the TRUNCATION is the approximation',w/2,120);
+  c.fillStyle='#ffb454';c.font='bold 9px ui-sans-serif';
+  c.fillText('and it buys O(dk) memory instead of O(d²)',w/2,138);},
+ course(x,w,h){const c=x;c.font='9px ui-sans-serif';c.textAlign='center';
+  const S=[['PCA','#93a4c8'],['AE','#38f0d8'],['AR','#62e88a'],['VAE','#ffb454'],['GAN','#ff6b81']];
+  S.forEach((s,i)=>{const X=30+i*((w-60)/4);
+   c.fillStyle=s[1];c.beginPath();c.arc(X,54,13,0,7);c.fill();
+   c.fillStyle='#0f1629';c.font='bold 9px ui-sans-serif';c.fillText(s[0],X,58);
+   if(i<4){c.strokeStyle='#5b6a8c';c.lineWidth=1.1;c.beginPath();
+    c.moveTo(X+15,54);c.lineTo(X+(w-60)/4-15,54);c.stroke();}});
+  c.fillStyle='#93a4c8';c.font='9px ui-sans-serif';
+  c.fillText('linear subspace + high variance',w/2,24);
+  c.fillStyle='#ff6b81';c.fillText('each step relaxes one assumption',w/2,92);
+  c.fillStyle='#62e88a';c.font='bold 9px ui-sans-serif';
+  c.fillText('PCA is the most constrained member',w/2,118);}
+};
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

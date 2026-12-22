@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M24 — Gradient Boosting and XGBoost</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML M24<small>GRADIENT BOOSTING AND XGBOOST</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">Residuals carry more than weights</a>
+  <a href="#s2">Pseudo-residuals are just gradients</a>
+  <a href="#s3">Descent in function space</a>
+  <a href="#s4">The worked example, round by round</a>
+  <a href="#s5">The tree that was drawn, not fitted</a>
+  <a href="#s6">A row that gets worse</a>
+  <a href="#s7">The learning rate</a>
+  <a href="#s8">AdaBoost, XGBoost, and where this fits</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+<h2>Residuals carry more than weights</h2>
+<p>AdaBoost's loop is: find the rows you got wrong, make them heavier, fit
+the next model to the reweighted data. It works. But look at what a weight
+actually says.</p>
+<p>A weight says <em>this row matters more now</em>. It does not say which
+direction you were wrong in, or by how much. A row you overshot by 0.1 and
+a row you overshot by 40 are both just "wrong", and both get multiplied by
+the same \(e^{\alpha}\).</p>
+<p><strong>Gradient boosting</strong> keeps what AdaBoost throws away. Instead
+of a weight, hand the next model the <strong>residual</strong> — the signed
+gap between what you predicted and what is true.</p>
+<p>Drag the slider to change how wrong one row is, and watch what each method
+passes on to the next model.</p>
+<div class="demo" id="d-signal"></div>
+<p>Past a point the weight stops changing — it saturates — while the residual
+keeps growing in proportion. That extra information is the whole idea.</p>
+</section>
+
+<section id="s2">
+<h2>Pseudo-residuals are just gradients</h2>
+<p>The lecture's algorithm box does not say "residual". It says
+<strong>pseudo-residual</strong>, defined as the negative gradient of the
+loss. That sounds harder. It is not.</p>
+<p>Take squared loss on one row, with the conventional half in front:</p>
+<p>\[ L(y, F) = \tfrac{1}{2}(y - F)^2 \]</p>
+<p>Differentiate with respect to the <em>prediction</em> \(F\):</p>
+<p>\[ \frac{\partial L}{\partial F} = -(y - F) \qquad\Longrightarrow\qquad
+-\frac{\partial L}{\partial F} = y - F \]</p>
+<p>The negative gradient <em>is</em> the residual. Same numbers, longer name.</p>
+<p>So why the longer name? Because that identity is special to squared loss.
+Change the loss and the pseudo-residual becomes something else entirely.
+Pick a loss and see.</p>
+<div class="demo" id="d-loss"></div>
+<p>Absolute loss hands the next tree \(\pm 1\) — direction only, magnitude
+thrown away. That is not a defect; it is a cap on how much one extreme row
+can drag the ensemble around.</p>
+</section>
+
+<section id="s3">
+<h2>Descent in function space</h2>
+<p>Ordinary gradient descent optimises over <em>parameters</em>: compute
+\(\partial L/\partial\theta\), step downhill, repeat.</p>
+<p>Gradient boosting optimises over <em>functions</em>. Forget parameters and
+think of the model as the vector of its own predictions,
+\((F(x_1), \ldots, F(x_n))\) — a point in \(n\)-dimensional space. The loss
+is a function of that point, so we can ask for its gradient, and stepping
+downhill gives</p>
+<p>\[ F(x_i) \;\leftarrow\; F(x_i) + \rho\,\bigl(y_i - F(x_i)\bigr) \]</p>
+<p>which is exactly \(F_m = F_{m-1} + \rho\,h_m\) with \(h_m\) fitted to the
+residuals. Adding a tree <em>is</em> a gradient step.</p>
+<p>Watch two rows descend. The surface is the loss; each step is one tree.</p>
+<div class="demo" id="d-descent"></div>
+<p>One wrinkle, and it is why a tree appears at all: the gradient is only
+defined <em>at the training points</em>. Fitting a tree to those \(n\)
+numbers is how you turn them back into a function defined everywhere. The
+tree is a generaliser, not an optimiser.</p>
+</section>
+
+<section id="s4">
+<h2>The worked example, round by round</h2>
+<p>Six people; predict weight from height, age and gender. \(F_0\) is the
+constant that minimises squared loss, which for squared loss is the
+<strong>mean</strong>: \(427/6 = 71.1\overline{6}\), which the slide rounds
+to \(71.2\).</p>
+<p>Then each round: compute the residuals, fit a four-leaf tree to them,
+add a tenth of it on. Step through it.</p>
+<div class="demo" id="d-round"></div>
+<p>Every number here matches slides 37–41 exactly — both residual columns,
+both sets of leaf values, and the updated predictions.</p>
+</section>
+
+<section id="s5">
+<h2>The tree that was drawn, not fitted</h2>
+<p>Here is the thing that will save you an hour when you run this yourself
+and get different numbers.</p>
+<p>Look at the second leaf of the lecture's tree. Rows with residuals
+\(+4.8\) and \(-15.2\) share it, and it predicts \(-5.2\) for both. Those
+rows disagree by twenty kilograms. A regression tree exists to put
+<em>similar</em> values together, so no fitting procedure would choose that
+grouping if a better one were available. Better ones are.</p>
+<p>Score every candidate root split by the error it leaves behind.</p>
+<div class="demo" id="d-split"></div>
+<p>The lecture's split on gender is not even the best split available, and
+the consequence is not cosmetic — see the next section.</p>
+</section>
+
+<section id="s6">
+<h2>A row that gets worse</h2>
+<p>Run both trees for sixty rounds and compare. The fitted tree drives the
+error to nearly zero. The lecture's tree halves it and then stops dead,
+because its \(-5.2\) leaf is permanently wrong for both rows in it, by about
+\(+10\) and \(-10\), and no number of rounds fixes that.</p>
+<div class="demo" id="d-stall"></div>
+<p>There is a second lesson hiding in round 2. One row's residual gets
+<em>bigger</em>, not smaller. That is not a bug: a leaf fits the
+<strong>average</strong> of its members, so an individual row can be pushed
+the wrong way while the total loss still falls. Only the aggregate is
+guaranteed to improve.</p>
+</section>
+
+<section id="s7">
+<h2>The learning rate</h2>
+<p>Why damp a correction you just computed? The tree said row 1 is 16.8
+kilograms light. Why move it only 1.68?</p>
+<p>Because the tree is a guess made from six rows, and "everyone in this leaf
+is 16.8 light" is a noisy estimate. Taking a tenth of it means the ensemble
+only moves where <em>many</em> trees agree. Noise disagrees with itself and
+averages away; signal repeats and accumulates.</p>
+<p>Here is a real measurement: Friedman-1, 900 train / 600 held out, depth-3
+trees, 600 rounds, 15 paired repeats.</p>
+<div class="demo" id="d-lr"></div>
+<p>Two findings, and the second is the one people miss. Shrinkage helps down
+to about 0.1 and then stops helping. But a small rate also makes
+<em>overshooting</em> nearly free — and since you never know the best round
+in advance, that forgiveness is the real prize.</p>
+</section>
+
+<section id="s8">
+<h2>AdaBoost, XGBoost, and where this fits</h2>
+<p>AdaBoost identifies shortcomings by <strong>high-weight data points</strong>;
+gradient boosting identifies them by <strong>gradients</strong>. Both tell you
+how to improve. The gradient says more.</p>
+<p>In fact AdaBoost <em>is</em> gradient boosting with the exponential loss
+\(L(y,F) = e^{-yF}\): its negative gradient is \(y\,e^{-yF}\), which is
+exactly a per-row weight. Two views of one method — which is the observation
+that produced gradient boosting in the first place.</p>
+<p>And <strong>XGBoost</strong> is a library, not a new algorithm: the same
+loop, plus a regularised objective, a second-order step, and a great deal of
+systems engineering.</p>
+<div class="demo" id="d-map"></div>
+<p>Bagging and forests make many strong models and average out their noise —
+so they use deep unpruned trees. Boosting stacks corrections from
+deliberately weak models — so it uses stumps or depth-3. That is the whole
+difference in one line.</p>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {s:"s1", t:"A weight says 'wrong'. A residual says 'wrong by this much, in this direction.'"},
+ {s:"s2", t:"For squared loss, the negative gradient IS the residual. Same numbers."},
+ {s:"s3", t:"Adding a tree fitted to residuals is one step of gradient descent — over functions."},
+ {s:"s4", t:"Mean, residuals, four-leaf tree, add a tenth. That is the entire loop."},
+ {s:"s5", t:"The lecture's tree splits on gender. Height at 5.10 is three times better."},
+ {s:"s6", t:"A leaf averaging +4.8 and -15.2 can never fit either. The error stalls at 5.89."},
+ {s:"s7", t:"A small learning rate doesn't mainly find a better answer. It makes overshooting free."},
+ {s:"s8", t:"AdaBoost is gradient boosting with exponential loss. XGBoost is the same loop, engineered."}
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+function cv(name,o){o=o||{};const c=document.createElement('canvas');
+  c.width=o.w||820;c.height=o.h||300;c.style.width='100%';
+  c.style.maxWidth=(o.w||820)+'px';c.style.display='block';
+  c.style.margin='10px auto';c.dataset.demo=name;return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(){}
+
+const HEIGHT=[5.4,5.2,5.0,5.6,6.0,4.0];
+const AGE=[28,26,28,25,25,22];
+const MALE=[1,0,0,1,1,0];
+const YW=[88,76,56,73,77,57];
+const NAMES=['5.4 M','5.2 F','5.0 F','5.6 M','6.0 M','4.0 F'];
+const NN=6, F0=71.2, LRATE=0.1;
+const DECKG=[[0],[1,2],[3,4],[5]];
+
+function leafFit(res,groups){const out=new Array(NN).fill(0);
+  for(const g of groups){let m=0;for(const i of g)m+=res[i];m/=g.length;
+    for(const i of g)out[i]=m;}return out;}
+function sseOf(idx,res){if(!idx.length)return 0;let m=0;
+  for(const i of idx)m+=res[i];m/=idx.length;let s=0;
+  for(const i of idx)s+=(res[i]-m)*(res[i]-m);return s;}
+function bestSplit(idx,res){const feats=[HEIGHT,AGE,MALE];let best=null;
+  for(const f of feats){const vals=[...new Set(idx.map(i=>f[i]))].sort((a,b)=>a-b);
+    for(let k=0;k<vals.length-1;k++){const t=(vals[k]+vals[k+1])/2;
+      const L=idx.filter(i=>f[i]<t), R=idx.filter(i=>f[i]>=t);
+      if(!L.length||!R.length)continue;
+      const s=sseOf(L,res)+sseOf(R,res);
+      if(!best||s<best.s)best={s:s,L:L,R:R};}}
+  return best;}
+function bestTree(res,maxLeaves){maxLeaves=maxLeaves||4;
+  let leaves=[[...Array(NN).keys()]];
+  while(leaves.length<maxLeaves){const gains=[];
+    for(let li=0;li<leaves.length;li++){const sp=bestSplit(leaves[li],res);
+      if(sp)gains.push({g:sseOf(leaves[li],res)-sp.s,li:li,sp:sp});}
+    if(!gains.length)break;
+    gains.sort((a,b)=>b.g-a.g);
+    const w=gains[0];
+    leaves=leaves.slice(0,w.li).concat([w.sp.L,w.sp.R],leaves.slice(w.li+1));}
+  return leaves;}
+function treeVals(res,leaves){const out=new Array(NN).fill(0);
+  for(const lf of leaves){let m=0;for(const i of lf)m+=res[i];m/=lf.length;
+    for(const i of lf)out[i]=m;}return out;}
+function rmseOf(F){let s=0;for(let i=0;i<NN;i++)s+=(YW[i]-F[i])*(YW[i]-F[i]);
+  return Math.sqrt(s/NN);}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-signal'); if(!host)return;
+  const c=cv('signal',{w:820,h:260}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getErr=makeSlider(host,{id:'sg-e',label:'how wrong row 3 is (kg)',
+    min:0,max:60,step:1,value:15},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    const err=getErr();
+    ctx.clearRect(0,0,w,h);
+    // AdaBoost weight: normalised exp(alpha) on a misclassified row.
+    // the row is "wrong" as soon as err>0, and the weight does not
+    // depend on HOW wrong -- that is the whole point.
+    const wrong = err>0 ? 1 : 0;
+    const eps = wrong ? 0.2 : 0.001;
+    const alpha = 0.5*Math.log((1-eps)/eps);
+    const wgt = wrong ? Math.exp(alpha) : Math.exp(-alpha);
+    const res = err;
+    const midx=w*0.5;
+    function barAt(x0,label,val,maxv,col){
+      const bw=w*0.33, bh=26, y0=h*0.40;
+      ctx.fillStyle=DIM; ctx.font='13px ui-sans-serif,system-ui';
+      ctx.textAlign='left'; ctx.fillText(label,x0,y0-16);
+      ctx.fillStyle=FILL; ctx.fillRect(x0,y0,bw,bh);
+      const fr=Math.min(1,val/maxv);
+      ctx.fillStyle=col; ctx.fillRect(x0,y0,bw*fr,bh);
+      ctx.strokeStyle=LINE; ctx.strokeRect(x0,y0,bw,bh);
+      ctx.fillStyle=INK; ctx.font='bold 15px ui-monospace,monospace';
+      ctx.fillText(val.toFixed(2),x0,y0+bh+24);
+    }
+    barAt(w*0.08,'what AdaBoost passes on  (a weight)',wgt,4,AMB);
+    barAt(w*0.56,'what gradient boosting passes on  (a residual)',res,60,GRN);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(midx,h*0.18); ctx.lineTo(midx,h*0.82); ctx.stroke();
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('the row is simply "wrong" -- same weight at 1 kg or 60 kg',
+                 w*0.245,h*0.80);
+    ctx.fillText('grows in proportion to the error, and keeps its sign',
+                 w*0.745,h*0.80);
+    let o='';
+    o+='row 3 is wrong by '+err.toFixed(0)+' kg\n\n';
+    o+='  AdaBoost weight on it   = '+wgt.toFixed(4)+'\n';
+    o+='  gradient boosting sends = '+res.toFixed(2)+'\n\n';
+    if(err===0){
+      o+='  nothing is wrong, so neither method has anything to say.\n';
+    } else {
+      o+='  The weight is '+wgt.toFixed(4)+' whether the error is 1 kg or\n';
+      o+='  60 kg -- AdaBoost only knows WRONG or RIGHT. The residual\n';
+      o+='  says wrong BY '+res.toFixed(1)+', and says it is an UNDER-estimate.\n';
+      o+='  That is strictly more information, for free.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-loss'); if(!host)return;
+  const c=cv('loss',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  const bl=document.createElement('div'); bl.style.textAlign='center';
+  host.appendChild(bl);
+  let which=0, api=null;
+  const LOSSES=[
+    {n:'squared',  tex:'(1/2)(y-F)^2', g:r=>r,
+     note:'the pseudo-residual IS the residual'},
+    {n:'absolute', tex:'|y-F|',        g:r=>r>0?1:(r<0?-1:0),
+     note:'direction only -- magnitude thrown away'},
+    {n:'Huber d=5',tex:'quadratic then linear', g:r=>Math.max(-5,Math.min(5,r)),
+     note:'squared loss for small errors, capped at +-5 for large'}
+  ];
+  for(let k=0;k<LOSSES.length;k++){
+    mkbtn(bl,LOSSES[k].n,function(){which=k; if(api)api.redraw();});
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const L=LOSSES[which];
+    const res=YW.map(y=>+(y-F0).toFixed(1));
+    const g=res.map(L.g);
+    const maxv=Math.max(...g.map(Math.abs),1);
+    const x0=w*0.10, x1=w*0.96, y0=h*0.14, y1=h*0.74;
+    const mid=(y0+y1)/2, half=(y1-y0)/2;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,mid); ctx.lineTo(x1,mid); ctx.stroke();
+    const bw=(x1-x0)/NN*0.52;
+    for(let i=0;i<NN;i++){
+      const cx=x0+(x1-x0)*(i+0.5)/NN;
+      const hh=half*0.88*(g[i]/maxv);
+      ctx.fillStyle = g[i]>=0?GRN:PINK;
+      ctx.fillRect(cx-bw/2, hh>=0?mid-hh:mid, bw, Math.abs(hh));
+      ctx.fillStyle=INK; ctx.font='bold 12px ui-monospace,monospace';
+      ctx.textAlign='center';
+      ctx.fillText(g[i].toFixed(2), cx, g[i]>=0?mid-hh-7:mid-hh+17);
+      ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+      ctx.fillText(NAMES[i], cx, y1+20);
+    }
+    ctx.fillStyle=INK; ctx.font='bold 15px ui-sans-serif,system-ui';
+    ctx.textAlign='left';
+    ctx.fillText(L.n+'   L = '+L.tex, x0, y0-2);
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.fillText(L.note, x0, h*0.93);
+    let o='';
+    o+='loss: '+L.n+'\n\n';
+    o+='  '+rpad('row',9)+NAMES.map(n=>pad(n,8)).join('')+'\n';
+    o+='  '+rpad('residual',9)+res.map(v=>pad(v.toFixed(1),8)).join('')+'\n';
+    o+='  '+rpad('sent on',9)+g.map(v=>pad(v.toFixed(2),8)).join('')+'\n\n';
+    if(which===0){
+      o+='  SQUARED LOSS: the next tree is told "88 is 16.8 light".\n';
+      o+='  Full magnitude, full sign. This is the default and it is\n';
+      o+='  what the lecture uses.\n';
+    } else if(which===1){
+      o+='  ABSOLUTE LOSS: every row sends +1 or -1. The tree is told\n';
+      o+='  "88 is light" and nothing more. The 16.8 kg row and the\n';
+      o+='  1.8 kg row get IDENTICAL treatment.\n\n';
+      o+='  That caps how much one extreme row can drag the ensemble.\n';
+      o+='  Choosing the loss is choosing how much an outlier matters.\n';
+    } else {
+      const capped=g.filter((v,i)=>Math.abs(res[i])>5).length;
+      o+='  HUBER: '+capped+' of 6 rows are clipped to +-5; the other '+(6-capped)+'\n';
+      o+='  pass through unchanged. Squared loss where errors are small,\n';
+      o+='  absolute loss where they are large -- the compromise.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-descent'); if(!host)return;
+  const c=cv('descent',{w:820,h:320}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getR=makeSlider(host,{id:'dsc-r',label:'learning rate x100',
+    min:5,max:100,step:5,value:30},()=>{if(api)api.redraw();});
+  const getM=makeSlider(host,{id:'dsc-m',label:'rounds taken',
+    min:0,max:20,step:1,value:6},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const rho=getR()/100, M=getM();
+    // one row: y = 88, F starts at 71.2. The loss as a function of F.
+    const y=88, Fstart=71.2;
+    const lo=66, hi=95;
+    const X=F=>w*0.09+(w*0.88)*(F-lo)/(hi-lo);
+    const loss=F=>0.5*(y-F)*(y-F);
+    const Lmax=loss(lo);
+    const Yc=L=>h*0.80-(h*0.62)*(L/Lmax);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.4; ctx.beginPath();
+    for(let p=0;p<=200;p++){const F=lo+(hi-lo)*p/200;
+      const xx=X(F), yy=Yc(loss(F));
+      if(p===0)ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);}
+    ctx.stroke();
+    // the minimum
+    ctx.strokeStyle=DIM; ctx.setLineDash([3,4]); ctx.beginPath();
+    ctx.moveTo(X(y),Yc(0)); ctx.lineTo(X(y),h*0.12); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.textAlign='center'; ctx.fillText('y = 88',X(y),h*0.09);
+    // walk
+    let F=Fstart; const path=[F];
+    for(let m=0;m<M;m++){ F = F + rho*(y-F); path.push(F); }
+    for(let k=0;k<path.length;k++){
+      const xx=X(path[k]), yy=Yc(loss(path[k]));
+      if(k<path.length-1){
+        const x2=X(path[k+1]), y2=Yc(loss(path[k+1]));
+        ctx.strokeStyle=AMB; ctx.lineWidth=1.6;
+        ctx.beginPath(); ctx.moveTo(xx,yy); ctx.lineTo(x2,y2); ctx.stroke();
+      }
+      ctx.fillStyle = k===path.length-1?GRN:AMB;
+      ctx.beginPath(); ctx.arc(xx,yy,k===path.length-1?6:3.6,0,7); ctx.fill();
+    }
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('prediction F(x) for one row  \u2014  each dot is one tree added',
+                 w*0.5,h*0.95);
+    ctx.textAlign='left'; ctx.fillStyle=INK;
+    ctx.font='bold 13px ui-sans-serif,system-ui';
+    ctx.fillText('loss  L = (1/2)(y - F)\u00b2', w*0.09, h*0.10);
+    const Fe=path[path.length-1];
+    let o='';
+    o+='learning rate = '+rho.toFixed(2)+'   rounds = '+M+'\n\n';
+    o+='  '+rpad('round',8)+pad('F(x)',10)+pad('residual',12)+pad('loss',12)+'\n';
+    o+='  '+'-'.repeat(42)+'\n';
+    for(let k=0;k<path.length;k++){
+      if(path.length>9 && k>2 && k<path.length-3){
+        if(k===3)o+='  '+rpad('...',8)+'\n';
+        continue;}
+      o+='  '+rpad(k,8)+pad(path[k].toFixed(4),10)
+        +pad((y-path[k]).toFixed(4),12)+pad(loss(path[k]).toFixed(4),12)+'\n';
+    }
+    o+='\n';
+    o+='  final residual = '+(y-Fe).toFixed(4)+'\n';
+    const frac=Math.pow(1-rho,M);
+    o+='  residual left  = (1 - rho)^M = (1 - '+rho.toFixed(2)+')^'+M
+      +' = '+frac.toFixed(6)+'\n';
+    o+='  as a fraction of the original '+(y-Fstart).toFixed(1)+' kg gap.\n\n';
+    if(M===0){
+      o+='  Zero rounds: the model is still the constant 71.2.\n';
+    } else if(rho>=0.99){
+      o+='  At rate 1.00 the first tree lands exactly on the answer --\n';
+      o+='  on ONE row. On real data that same step would also land\n';
+      o+='  exactly on the noise. That is why nobody uses rate 1.\n';
+    } else if(Math.abs(y-Fe)<0.05){
+      o+='  Converged -- '+(y-Fe).toFixed(4)+' kg left of the original 16.8.\n';
+      o+='  Every step closes the same FRACTION of the\n';
+      o+='  remaining gap, so progress is geometric, never linear.\n';
+    } else {
+      o+='  Still '+(y-Fe).toFixed(2)+' kg short. Each step closes '
+        +(rho*100).toFixed(0)+'% of what is\n';
+      o+='  left, so the gap shrinks geometrically and never quite\n';
+      o+='  reaches zero in finite rounds.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-round'); if(!host)return;
+  const c=cv('round',{w:820,h:280}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getM=makeSlider(host,{id:'rd-m',label:'round',
+    min:0,max:4,step:1,value:1},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const M=getM();
+    // replay the deck's own arithmetic, with its rounding
+    let F=new Array(NN).fill(F0);
+    const hist=[];
+    for(let m=0;m<4;m++){
+      const r=[]; for(let i=0;i<NN;i++)r.push(+(YW[i]-F[i]).toFixed(1));
+      const hh=leafFit(r,DECKG);
+      const Fn=[]; for(let i=0;i<NN;i++)Fn.push(+(F[i]+LRATE*hh[i]).toFixed(1));
+      hist.push({r:r,h:hh,F:F.slice(),Fn:Fn});
+      F=Fn;
+    }
+    const cur = M===0 ? null : hist[M-1];
+    const Fnow = M===0 ? new Array(NN).fill(F0) : hist[M-1].Fn;
+    const x0=w*0.10, x1=w*0.97, yb=h*0.78, yt=h*0.12;
+    const lo=50, hi=92;
+    const Yc=v=>yb-(yb-yt)*(v-lo)/(hi-lo);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb); ctx.lineTo(x1,yb); ctx.stroke();
+    for(let i=0;i<NN;i++){
+      const cx=x0+(x1-x0)*(i+0.5)/NN;
+      ctx.strokeStyle=DIM; ctx.setLineDash([2,3]); ctx.beginPath();
+      ctx.moveTo(cx,Yc(YW[i])); ctx.lineTo(cx,Yc(Fnow[i])); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=DIM; ctx.beginPath(); ctx.arc(cx,Yc(YW[i]),5.5,0,7); ctx.fill();
+      ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(cx,Yc(Fnow[i]),5.5,0,7); ctx.fill();
+      ctx.fillStyle=INK; ctx.font='11px ui-monospace,monospace';
+      ctx.textAlign='center';
+      ctx.fillText(Fnow[i].toFixed(1),cx,Yc(Fnow[i])+ (Fnow[i]<YW[i]?18:-11));
+      ctx.fillStyle=DIM; ctx.font='11px ui-sans-serif,system-ui';
+      ctx.fillText(NAMES[i],cx,yb+18);
+    }
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.textAlign='left';
+    ctx.fillText('grey = true weight,  green = current prediction', x0, h*0.95);
+    ctx.fillStyle=INK; ctx.font='bold 14px ui-sans-serif,system-ui';
+    ctx.fillText(M===0?'round 0  \u2014  the constant model':
+                       ('after round '+M), x0, h*0.07);
+    let o='';
+    if(M===0){
+      o+='F0 = the constant that minimises squared loss = the MEAN\n\n';
+      o+='  ('+YW.join(' + ')+') / 6 = '+(YW.reduce((a,b)=>a+b,0))+' / 6 = '
+        +(YW.reduce((a,b)=>a+b,0)/6).toFixed(4)+'\n\n';
+      o+='  the slide rounds this to 71.2 and carries 71.2 forward.\n';
+      o+='  Drag the slider to run the rounds.\n';
+    } else {
+      const H=hist[M-1];
+      o+='ROUND '+M+'\n\n';
+      o+='  '+rpad('row',8)+pad('y',7)+pad('F',9)+pad('resid',9)
+        +pad('leaf h',9)+pad('F + 0.1h',11)+'\n';
+      o+='  '+'-'.repeat(53)+'\n';
+      for(let i=0;i<NN;i++){
+        o+='  '+rpad(NAMES[i],8)+pad(YW[i],7)+pad(H.F[i].toFixed(1),9)
+          +pad(H.r[i].toFixed(1),9)+pad(H.h[i].toFixed(1),9)
+          +pad(H.Fn[i].toFixed(1),11)+'\n';
+      }
+      o+='\n  the four leaves (each is the MEAN of its members residuals):\n';
+      for(const g of DECKG){
+        const vals=g.map(i=>H.r[i].toFixed(1)).join(', ');
+        o+='    {'+g.map(i=>NAMES[i]).join(', ')+'}  residuals '+vals
+          +'  ->  '+H.h[g[0]].toFixed(1)+'\n';
+      }
+      o+='\n  RMSE after this round = '+rmseOf(H.Fn).toFixed(4)+'\n';
+      if(M===1){
+        o+='\n  Every number matches slide 39: residuals 16.8 4.8 -15.2 1.8\n';
+        o+='  5.8 -14.2, and predictions 72.9 70.7 70.7 71.6 71.6 69.8.\n';
+      } else if(M===2){
+        o+='\n  Every number matches slide 40: residuals 15.1 5.3 -14.7 1.4\n';
+        o+='  5.4 -12.8, and leaves 15.1, -4.7, 3.4, -12.8.\n';
+      } else {
+        o+='\n  Past the slides now -- same loop, nothing new.\n';
+      }
+      const sum=H.r.reduce((a,b)=>a+b,0);
+      if(M===1){
+        o+='\n  One thing the slide hides: these residuals sum to '+sum.toFixed(1)+',\n';
+        o+='  not 0. Residuals from a least-squares constant MUST sum to\n';
+        o+='  zero; these do not, because they were taken against the\n';
+        o+='  ROUNDED 71.2 instead of 71.1667. Round when you print.\n';
+      }
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-split'); if(!host)return;
+  const c=cv('split',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  const bl=document.createElement('div'); bl.style.textAlign='center';
+  host.appendChild(bl);
+  let pick=-1, api=null;
+  const res=YW.map(y=>+(y-F0).toFixed(1));
+  // enumerate every candidate root split
+  const CAND=[];
+  const FN=[{f:HEIGHT,n:'height'},{f:AGE,n:'age'},{f:MALE,n:'gender'}];
+  for(const o of FN){
+    const vals=[...new Set(o.f)].sort((a,b)=>a-b);
+    for(let k=0;k<vals.length-1;k++){
+      const t=(vals[k]+vals[k+1])/2;
+      const L=[],R=[];
+      for(let i=0;i<NN;i++)((o.f[i]>=t)?R:L).push(i);
+      if(!L.length||!R.length)continue;
+      const label = o.n==='gender' ? 'gender = male'
+                  : (o.n+' >= '+t.toFixed(2));
+      CAND.push({label:label,L:L,R:R,s:sseOf(L,res)+sseOf(R,res)});
+    }
+  }
+  CAND.sort((a,b)=>a.s-b.s);
+  const DECKI=CAND.findIndex(x=>x.label==='gender = male');
+  mkbtn(bl,'the lecture\'s split',function(){pick=DECKI; if(api)api.redraw();});
+  mkbtn(bl,'the best split',function(){pick=0; if(api)api.redraw();});
+  mkbtn(bl,'show all',function(){pick=-1; if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const maxs=Math.max(...CAND.map(x=>x.s));
+    const x0=w*0.33, x1=w*0.96, yt=h*0.10, bh=(h*0.80)/CAND.length;
+    for(let k=0;k<CAND.length;k++){
+      const y=yt+k*bh;
+      const isDeck = k===DECKI, isBest = k===0;
+      const on = pick<0 || pick===k;
+      ctx.fillStyle = isBest?GRN : (isDeck?PINK:BLU);
+      ctx.globalAlpha = on?0.92:0.20;
+      ctx.fillRect(x0, y+1.5, (x1-x0)*CAND[k].s/maxs, bh-3.5);
+      ctx.globalAlpha=1;
+      ctx.fillStyle = on?INK:DIM;
+      ctx.font='12px ui-monospace,monospace'; ctx.textAlign='right';
+      ctx.fillText(CAND[k].label, x0-9, y+bh*0.72);
+      ctx.textAlign='left'; ctx.font='11px ui-monospace,monospace';
+      ctx.fillStyle = on?INK:DIM;
+      ctx.fillText(CAND[k].s.toFixed(2), x0+(x1-x0)*CAND[k].s/maxs+6, y+bh*0.72);
+    }
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('sum of squared error left behind  \u2014  shorter is better',
+                 w*0.6,h*0.97);
+    let o='';
+    const best=CAND[0], deck=CAND[DECKI];
+    o+='the residuals to split: '+res.map(v=>v.toFixed(1)).join('  ')+'\n';
+    o+='total SSE about their mean: '+sseOf([...Array(NN).keys()],res).toFixed(2)+'\n\n';
+    o+='  BEST root split     '+rpad(best.label,18)+' SSE '+best.s.toFixed(2)+'\n';
+    o+='  LECTURE root split  '+rpad(deck.label,18)+' SSE '+deck.s.toFixed(2)+'\n\n';
+    o+='  the lecture\'s split is '+(deck.s/best.s).toFixed(2)
+      +'x worse than the best one.\n\n';
+    if(pick>=0){
+      const C=CAND[pick];
+      o+='  showing: '+C.label+'\n';
+      o+='    left  {'+C.L.map(i=>NAMES[i]).join(', ')+'}  residuals '
+        +C.L.map(i=>res[i].toFixed(1)).join(', ')+'\n';
+      o+='    right {'+C.R.map(i=>NAMES[i]).join(', ')+'}  residuals '
+        +C.R.map(i=>res[i].toFixed(1)).join(', ')+'\n\n';
+    }
+    // grow both trees to four leaves
+    const bl2=bestTree(res,4), bv=treeVals(res,bl2);
+    const dv=leafFit(res,DECKG);
+    let sb=0, sd=0;
+    for(let i=0;i<NN;i++){sb+=(res[i]-bv[i])*(res[i]-bv[i]);
+                          sd+=(res[i]-dv[i])*(res[i]-dv[i]);}
+    o+='  grown out to four leaves:\n';
+    o+='    fitted tree  training SSE '+pad(sb.toFixed(2),8)+'\n';
+    o+='    lecture tree training SSE '+pad(sd.toFixed(2),8)
+      +'   ('+(sd/sb).toFixed(0)+'x worse)\n\n';
+    o+='  The lecture puts 5.2 F (+4.8) and 5.0 F (-15.2) in ONE leaf,\n';
+    o+='  which then predicts -5.2 for a row that needs +4.8. Those two\n';
+    o+='  rows disagree by 20 kg. No fitting procedure chooses that.\n\n';
+    o+='  The slide\'s ARITHMETIC is right. Its TREE was drawn, not fitted.\n';
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-stall'); if(!host)return;
+  const c=cv('stall',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getM=makeSlider(host,{id:'st-m',label:'rounds',
+    min:1,max:60,step:1,value:60},()=>{if(api)api.redraw();});
+  host.appendChild(out);
+  // precompute both runs once
+  const RMAX=60;
+  const runs={};
+  for(const kind of ['deck','fit']){
+    let F=new Array(NN).fill(F0);
+    const curve=[rmseOf(F)], Fs=[F.slice()];
+    for(let m=0;m<RMAX;m++){
+      const r=[]; for(let i=0;i<NN;i++)r.push(YW[i]-F[i]);
+      const hh = kind==='deck' ? leafFit(r,DECKG) : treeVals(r,bestTree(r,4));
+      F=F.map((v,i)=>v+LRATE*hh[i]);
+      curve.push(rmseOf(F)); Fs.push(F.slice());
+    }
+    runs[kind]={curve:curve,Fs:Fs};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const M=getM();
+    const x0=w*0.10, x1=w*0.96, yb=h*0.80, yt=h*0.12;
+    const top=12;
+    const X=m=>x0+(x1-x0)*m/RMAX;
+    const Yc=v=>yb-(yb-yt)*v/top;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(x0,yb); ctx.lineTo(x1,yb); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0,yb); ctx.lineTo(x0,yt); ctx.stroke();
+    for(const o of [{k:'fit',c:GRN},{k:'deck',c:PINK}]){
+      ctx.strokeStyle=o.c; ctx.lineWidth=2.6; ctx.beginPath();
+      for(let m=0;m<=M;m++){
+        const xx=X(m), yy=Yc(runs[o.k].curve[m]);
+        if(m===0)ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);
+      }
+      ctx.stroke();
+      ctx.fillStyle=o.c;
+      ctx.beginPath(); ctx.arc(X(M),Yc(runs[o.k].curve[M]),5,0,7); ctx.fill();
+    }
+    ctx.fillStyle=GRN; ctx.font='bold 12px ui-sans-serif,system-ui';
+    ctx.textAlign='left'; ctx.fillText('a fitted four-leaf tree',x0+10,yt+4);
+    ctx.fillStyle=PINK; ctx.fillText('the lecture\'s fixed tree',x0+10,yt+22);
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('boosting round',w*0.53,h*0.94);
+    ctx.save(); ctx.translate(w*0.035,h*0.46); ctx.rotate(-Math.PI/2);
+    ctx.fillText('training RMSE (kg)',0,0); ctx.restore();
+    const rd=runs.deck.curve[M], rf=runs.fit.curve[M];
+    const Fd=runs.deck.Fs[M];
+    let o='';
+    o+='after '+M+' round'+(M===1?'':'s')+' at rate 0.1\n\n';
+    o+='  RMSE, fitted tree         = '+rf.toFixed(4)+'\n';
+    o+='  RMSE, the lecture\'s tree  = '+rd.toFixed(4)+'\n';
+    o+='  RMSE at round 0           = '+runs.deck.curve[0].toFixed(4)+'\n\n';
+    o+='  where the lecture\'s tree ends up:\n';
+    o+='    '+rpad('row',8)+pad('target',9)+pad('got',10)+pad('off by',10)+'\n';
+    o+='    '+'-'.repeat(37)+'\n';
+    for(let i=0;i<NN;i++){
+      o+='    '+rpad(NAMES[i],8)+pad(YW[i].toFixed(1),9)
+        +pad(Fd[i].toFixed(2),10)+pad((Fd[i]-YW[i]).toFixed(2),10)+'\n';
+    }
+    o+='\n';
+    const drop=runs.deck.curve[M-1]-rd;
+    if(M<8){
+      o+='  Early on both trees look similar -- both are still taking the\n';
+      o+='  big, obvious corrections that any grouping would catch.\n';
+    } else if(drop>0.004){
+      o+='  The lecture\'s tree is still improving, but slowing: this round\n';
+      o+='  bought it '+drop.toFixed(4)+' RMSE and the gap to the fitted tree\n';
+      o+='  is already '+(rd-rf).toFixed(2)+'.\n';
+    } else {
+      o+='  *** THE LECTURE\'S TREE HAS STALLED ***\n';
+      o+='  This round bought it '+drop.toFixed(5)+' RMSE. It will never do\n';
+      o+='  better than '+rd.toFixed(2)+', however long you run it. Look at\n';
+      o+='  the table: 5.2 F and 5.0 F are off by about -10 and +10.\n';
+      o+='  They share a leaf, so every tree hands them the SAME value,\n';
+      o+='  and the only value that leaf can send is the average of two\n';
+      o+='  numbers 20 apart. A leaf cannot be wrong in two directions\n';
+      o+='  at once, so it stays wrong in both.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-lr'); if(!host)return;
+  const c=cv('lr',{w:820,h:300}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  const bl=document.createElement('div'); bl.style.textAlign='center';
+  host.appendChild(bl);
+  let view=0, api=null;
+  // measured: Friedman-1, 900/600, depth 3, 600 rounds, 15 paired repeats
+  const LR=[
+    {r:1.00, best:4.8186, at:4,   tr:0.0001, fin:5.9815, d:+0.5121, se:0.0519, ov:1.1629, ose:0.0591},
+    {r:0.50, best:4.4389, at:10,  tr:0.0122, fin:4.9813, d:+0.1324, se:0.0250, ov:0.5424, ose:0.0465},
+    {r:0.20, best:4.3398, at:36,  tr:0.3408, fin:4.6613, d:+0.0334, se:0.0146, ov:0.3215, ose:0.0302},
+    {r:0.10, best:4.3065, at:82,  tr:1.0733, fin:4.5410, d: 0.0000, se:0.0000, ov:0.2345, ose:0.0292},
+    {r:0.05, best:4.3007, at:172, tr:1.9649, fin:4.4312, d:-0.0058, se:0.0107, ov:0.1306, ose:0.0231},
+    {r:0.02, best:4.3029, at:385, tr:2.8474, fin:4.3272, d:-0.0036, se:0.0103, ov:0.0244, ose:0.0080}
+  ];
+  mkbtn(bl,'best error reached',function(){view=0; if(api)api.redraw();});
+  mkbtn(bl,'trees needed',function(){view=1; if(api)api.redraw();});
+  mkbtn(bl,'cost of overshooting',function(){view=2; if(api)api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const key=['best','at','ov'][view];
+    const ttl=['best held-out RMSE (lower is better)',
+               'rounds needed to reach it',
+               'RMSE lost by running to 600 instead of stopping at the best'][view];
+    const vals=LR.map(o=>o[key]);
+    const lo = view===0 ? 4.25 : 0;
+    const hi = Math.max(...vals)*1.12;
+    const x0=w*0.17, x1=w*0.95, yt=h*0.16, yb=h*0.78;
+    const bw=(yb-yt)/LR.length;
+    for(let k=0;k<LR.length;k++){
+      const y=yt+k*bw;
+      const fr=(vals[k]-lo)/(hi-lo);
+      const col = view===0 ? (LR[k].d>LR[k].se?PINK:GRN)
+                : (view===1 ? BLU : (LR[k].ov>0.3?PINK:GRN));
+      ctx.fillStyle=col;
+      ctx.fillRect(x0, y+2.5, Math.max(2,(x1-x0)*fr), bw-5);
+      ctx.fillStyle=INK; ctx.font='12px ui-monospace,monospace';
+      ctx.textAlign='right';
+      ctx.fillText('rate '+LR[k].r.toFixed(2), x0-9, y+bw*0.66);
+      ctx.textAlign='left'; ctx.font='bold 12px ui-monospace,monospace';
+      const lab = view===1 ? vals[k].toFixed(0) : vals[k].toFixed(3);
+      ctx.fillText(lab, x0+Math.max(2,(x1-x0)*fr)+7, y+bw*0.66);
+    }
+    ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+    ctx.textAlign='center'; ctx.fillText(ttl, w*0.56, h*0.93);
+    ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui';
+    ctx.textAlign='left';
+    ctx.fillText('Friedman-1, 900 train / 600 held out, depth-3 trees, 15 paired repeats',
+                 w*0.04, h*0.08);
+    let o='';
+    o+='  '+rpad('rate',7)+pad('best RMSE',12)+pad('at trees',10)
+      +pad('train@600',12)+pad('test@600',11)+'\n';
+    o+='  '+'-'.repeat(52)+'\n';
+    for(const q of LR){
+      o+='  '+rpad(q.r.toFixed(2),7)+pad(q.best.toFixed(4),12)+pad(q.at,10)
+        +pad(q.tr.toFixed(4),12)+pad(q.fin.toFixed(4),11)+'\n';
+    }
+    o+='\n  paired difference against rate 0.10, with 2 standard errors:\n';
+    for(const q of LR){
+      if(q.r===0.10){o+='    rate 0.10  (the reference)\n'; continue;}
+      const verdict = (q.d>q.se) ? 'WORSE' : ((-q.d>q.se)?'better':'no difference');
+      o+='    rate '+rpad(q.r.toFixed(2),6)+pad((q.d>=0?'+':'')+q.d.toFixed(4),9)
+        +' +- '+q.se.toFixed(4)+'   '+verdict+'\n';
+    }
+    o+='\n';
+    if(view===0){
+      o+='  FINDING 1: shrinkage helps, and then stops helping.\n';
+      o+='  Rate 1.00 -> 0.10 improves held-out error by 0.512, which is\n';
+      o+='  far outside the error bars. Below 0.10 nothing more is bought:\n';
+      o+='  0.05 and 0.02 are statistically indistinguishable from 0.10.\n';
+    } else if(view===1){
+      o+='  The cost, though, keeps climbing: 4 trees, then 10, 36, 82,\n';
+      o+='  172, 385. Rate and tree count are ONE knob, not two --\n';
+      o+='  halve the rate and you roughly double the trees.\n';
+    } else {
+      o+='  FINDING 2 -- the one people miss. You never know the best\n';
+      o+='  round in advance. So ask what it costs to overshoot it.\n\n';
+      o+='  At rate 1.00 the optimum is round 4, and running to 600\n';
+      o+='  costs you 1.163 -- more than twice the entire benefit of\n';
+      o+='  shrinkage. At rate 0.02 the optimum is round 385 and running\n';
+      o+='  to 600 costs 0.024, which is nothing.\n\n';
+      o+='  A small rate does not mainly find a BETTER answer. It turns\n';
+      o+='  the stopping point from a knife-edge into a plateau.\n';
+    }
+    const worst=LR[0];
+    o+='\n  And look at rate 1.00: training RMSE '+worst.tr.toFixed(4)
+      +' -- a perfect\n';
+    o+='  memorisation of the training set -- with the WORST held-out\n';
+    o+='  error of all six. Training error never tells you when to stop.\n';
+    out.textContent=o;
+  });
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-map'); if(!host)return;
+  const c=cv('map',{w:820,h:320}); host.appendChild(c);
+  const out=document.createElement('pre'); out.className='readout';
+  const bl=document.createElement('div'); bl.style.textAlign='center';
+  host.appendChild(bl);
+  let pick=0, api=null;
+  const M=[
+    {k:'bagging', n:'Bagging',
+     fit:'parallel', sig:'nothing -- members never speak',
+     tree:'deep, unpruned', attacks:'variance',
+     why:'Each tree is strong but noisy. Averaging many of them cancels the noise, so you WANT high-variance members.'},
+    {k:'forest', n:'Random forest',
+     fit:'parallel', sig:'nothing, plus a feature subsample per split',
+     tree:'deep, unpruned', attacks:'variance',
+     why:'Bagging plus decorrelation. Every member is deliberately weakened so the members disagree more -- which pays only when informative features are plentiful.'},
+    {k:'ada', n:'AdaBoost',
+     fit:'sequential', sig:'row weights', tree:'stumps',
+     attacks:'bias',
+     why:'Each round makes the missed rows heavier. A weight says WHICH rows matter, not by how much or in which direction.'},
+    {k:'gb', n:'Gradient boosting',
+     fit:'sequential', sig:'pseudo-residuals (the gradient)', tree:'depth 2-5',
+     attacks:'bias',
+     why:'Each round fits the gradient of a loss you chose. Carries direction AND magnitude, and works for any differentiable loss.'},
+    {k:'xgb', n:'XGBoost',
+     fit:'sequential', sig:'pseudo-residuals, second order', tree:'depth 2-8',
+     attacks:'bias',
+     why:'The SAME loop as gradient boosting, plus a regularised objective, a Newton-like step, and heavy systems engineering. Not a new algorithm.'}
+  ];
+  for(let k=0;k<M.length;k++){
+    mkbtn(bl,M[k].n,function(){pick=k; if(api)api.redraw();});
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const P=M[pick];
+    const par = P.fit==='parallel';
+    const cx=w*0.5, cy=h*0.44;
+    if(par){
+      // five independent trees feeding one average
+      for(let i=0;i<5;i++){
+        const x=w*(0.14+0.18*i), y=h*0.22;
+        ctx.fillStyle=FILL; ctx.strokeStyle=BLU; ctx.lineWidth=1.8;
+        ctx.beginPath(); ctx.roundRect?ctx.roundRect(x-34,y-18,68,36,8)
+                                      :ctx.rect(x-34,y-18,68,36);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle=INK; ctx.font='12px ui-sans-serif,system-ui';
+        ctx.textAlign='center'; ctx.fillText('tree '+(i+1),x,y+4);
+        ctx.strokeStyle=DIM; ctx.lineWidth=1.2; ctx.beginPath();
+        ctx.moveTo(x,y+18); ctx.lineTo(cx,h*0.62); ctx.stroke();
+      }
+      ctx.fillStyle=FILL; ctx.strokeStyle=GRN; ctx.lineWidth=2.2;
+      ctx.beginPath(); ctx.roundRect?ctx.roundRect(cx-70,h*0.62,140,40,10)
+                                    :ctx.rect(cx-70,h*0.62,140,40);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle=INK; ctx.font='bold 13px ui-sans-serif,system-ui';
+      ctx.textAlign='center'; ctx.fillText('average / vote',cx,h*0.62+25);
+      ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+      ctx.fillText('fitted independently, in any order, all at once',cx,h*0.90);
+    } else {
+      // a chain
+      for(let i=0;i<5;i++){
+        const x=w*(0.13+0.185*i), y=cy;
+        ctx.fillStyle=FILL; ctx.strokeStyle=AMB; ctx.lineWidth=1.8;
+        ctx.beginPath(); ctx.roundRect?ctx.roundRect(x-32,y-18,64,36,8)
+                                      :ctx.rect(x-32,y-18,64,36);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle=INK; ctx.font='12px ui-sans-serif,system-ui';
+        ctx.textAlign='center'; ctx.fillText('h'+(i+1),x,y+4);
+        if(i<4){
+          ctx.strokeStyle=GRN; ctx.lineWidth=2;
+          ctx.beginPath(); ctx.moveTo(x+32,y); ctx.lineTo(w*(0.13+0.185*(i+1))-34,y);
+          ctx.stroke();
+          ctx.fillStyle=GRN; ctx.font='10px ui-sans-serif,system-ui';
+          ctx.fillText(P.k==='ada'?'weights':'residuals',
+                       (x+32+w*(0.13+0.185*(i+1))-34)/2, y-9);
+        }
+      }
+      ctx.fillStyle=DIM; ctx.font='12px ui-sans-serif,system-ui';
+      ctx.textAlign='center';
+      ctx.fillText('each tree is fitted to what the previous ones left behind',
+                   w*0.5,h*0.74);
+      ctx.fillText('the order is the method -- you cannot shuffle these',
+                   w*0.5,h*0.90);
+    }
+    ctx.fillStyle=INK; ctx.font='bold 16px ui-sans-serif,system-ui';
+    ctx.textAlign='left'; ctx.fillText(P.n, w*0.04, h*0.10);
+    ctx.fillStyle = P.attacks==='variance'?BLU:AMB;
+    ctx.font='bold 13px ui-sans-serif,system-ui'; ctx.textAlign='right';
+    ctx.fillText('attacks '+P.attacks, w*0.96, h*0.10);
+    let o='';
+    o+=P.n+'\n\n';
+    o+='  fitted            : '+P.fit+'\n';
+    o+='  passed between    : '+P.sig+'\n';
+    o+='  member trees      : '+P.tree+'\n';
+    o+='  reduces           : '+P.attacks+'\n\n';
+    o+='  '+P.why+'\n\n';
+    o+='  '+rpad('method',20)+rpad('fitted',13)+rpad('trees',16)+'reduces\n';
+    o+='  '+'-'.repeat(58)+'\n';
+    for(const q of M){
+      const mark = q.k===P.k ? '>' : ' ';
+      o+=mark+' '+rpad(q.n,20)+rpad(q.fit,13)+rpad(q.tree,16)+q.attacks+'\n';
+    }
+    o+='\n';
+    if(P.attacks==='variance'){
+      o+='  Deep unpruned trees ON PURPOSE: this family needs variance to\n';
+      o+='  average away. Pruning its members would remove the very thing\n';
+      o+='  the averaging is there to cancel.\n';
+    } else {
+      o+='  Shallow trees ON PURPOSE: this family needs bias to chip at,\n';
+      o+='  one correction at a time. Deep members would fit the training\n';
+      o+='  set in a couple of rounds and leave nothing to boost.\n';
+    }
+    if(P.k==='ada'){
+      o+='\n  And AdaBoost IS gradient boosting, with the exponential loss\n';
+      o+='  L = exp(-yF). Its negative gradient is y*exp(-yF), which is\n';
+      o+='  exactly a per-row weight. One method, two views.\n';
+    }
+    if(P.k==='xgb'){
+      o+='\n  Nothing in the loop above changed. If you understand\n';
+      o+='  pseudo-residuals, additive updates and the learning rate,\n';
+      o+='  you already understand what XGBoost is doing.\n';
+    }
+    out.textContent=o;
+  });
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

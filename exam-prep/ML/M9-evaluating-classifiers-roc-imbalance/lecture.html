@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M9 — Evaluating Classifiers: Confusion Matrix, ROC and Imbalance</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML &middot; Unit M9<small>Evaluating Classifiers</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-why">1 · The word that lies</a>
+  <a href="#s-conf">2 · The confusion matrix</a>
+  <a href="#s-trap">3 · The deck's counterexample</a>
+  <a href="#s-f1">4 · F1, honestly built</a>
+  <a href="#s-skew">5 · Which classifier is better?</a>
+  <a href="#s-roc">6 · ROC</a>
+  <a href="#s-thr">7 · Choosing the threshold</a>
+  <a href="#s-imb">8 · Imbalance, and the exam</a>
+  </nav>
+</aside>
+
+
+<section id="s-why"><h2>1 · The word that lies to you</h2>
+<p>M8 built a classifier and stopped. It never asked how good the classifier is — and that is a much harder question than it was for regression.</p>
+<p>With a regression model you had RMSE. One number, hard to misread, and lower really does mean closer to the data. Classification has no such number. It has <b>accuracy</b>, which sounds like it should play the same role, and which will mislead you the first time you rely on it.</p>
+<p><b>A smoke alarm that never goes off.</b> Build an alarm for a house that has one fire a century, and wire it to a light that never comes on. Over a century it is right 99.997% of the time — one of the most reliable devices ever built, and completely worthless. For exactly the reason that makes its accuracy so high: fires are <i>rare</i>.</p>
+<p>Move the slider and watch how little work a model has to do to look excellent.</p>
+<div id="d-why"></div></section>
+
+<section id="s-conf"><h2>2 · The confusion matrix</h2>
+<p>Every honest measurement starts by refusing to collapse the classifier's behaviour into one number. Split the predictions four ways instead.</p>
+<p><b>TP</b> — it was yes, you said yes. <b>FN</b> — it was yes, you said no; the <i>miss</i>. <b>FP</b> — it was no, you said yes; the <i>false alarm</i>. <b>TN</b> — it was no, you said no.</p>
+<p>&ldquo;Positive&rdquo; means <i>whichever class you are trying to detect</i> — fraud, disease, spam, defects — not whichever is listed first. The deck's own layout puts <code>Class=Low</code> top-left and calls it TP, which is worth a moment's care in an exam.</p>
+<p>Read the metrics as questions in plain English and you will not mix them up. <b>Precision</b>: of the ones I flagged, how many were real? <b>Recall</b> (= TPR): of the ones that were real, how many did I catch? <b>FPR</b>: of the ones that were not, how many did I flag anyway?</p>
+<div id="d-conf"></div></section>
+
+<section id="s-trap"><h2>3 · The deck's counterexample</h2>
+<p>The deck puts two confusion matrices side by side and asks which model is better. Model A predicts <code>High</code> for all 1000 examples. Model B catches all ten of the rare class and raises 500 false alarms.</p>
+<p>Model A scores <b>99% accuracy</b>. Its recall and \(F_1\) are <b>exactly zero</b>. It has twice Model B's accuracy and catches none of the cases you care about.</p>
+<p>Neither is good. But if these are fraud cases or tumours, Model A is not merely worse — it is worse than useless, because its 99% will be quoted in a meeting.</p>
+<div id="d-trap"></div></section>
+
+<section id="s-f1"><h2>4 · \(F_1\), honestly built</h2>
+<p>Precision and recall pull against each other. Flag everything and recall hits 1 while precision collapses; flag only your single most confident case and precision is 1 while recall is near 0. So combine them:</p>
+<p style="text-align:center">\[ F_1 = 2\cdot\frac{\text{precision}\times\text{recall}}{\text{precision}+\text{recall}} \]</p>
+<p>That is the <b>harmonic</b> mean, and it is brutal about imbalance in a way the ordinary average is not. Model B has precision 0.0196 and recall 1.0000. The ordinary mean is <b>0.5098</b>, which makes a model raising 500 false alarms sound like a coin flip. The harmonic mean is <b>0.0385</b>, which says — correctly — that it is nearly worthless.</p>
+<p>The harmonic mean is always dragged towards the <i>smaller</i> of the two. You cannot buy a good \(F_1\) by being excellent at one thing and dreadful at the other, which is exactly the property you want.</p>
+<div id="d-f1"></div></section>
+
+<section id="s-skew"><h2>5 · &ldquo;Which classifier is better?&rdquo;</h2>
+<p>The deck shows three classifiers — T1, T2, T3 — and repeats them at three class skews, asking each time which is better. It never answers. The answer is more interesting than it looks.</p>
+<p><b>T3 wins trivially:</b> it has T2's recall and T1's false alarm rate, so it <i>dominates</i> and no metric could prefer another. The interesting fight is T1 against T2.</p>
+<p><b>And that one flips.</b> At low skew accuracy and \(F_1\) both prefer T2. At high skew both prefer T1. In the middle the two metrics disagree with each other — and <i>neither classifier was retrained</i>. Only the number of negatives in the test set changed.</p>
+<p><b>One pair of numbers never moves.</b> T1 is \((0.50,\,0.010)\) at every skew. T2 is \((0.99,\,0.100)\) at every skew. Accuracy swings by up to 0.24 and precision by up to 0.82, while TPR and FPR do not move at all.</p>
+<div id="d-skew"></div></section>
+
+<section id="s-roc"><h2>6 · ROC</h2>
+<p>The deck's description: <i>a graphical approach for displaying the trade-off between detection rate and false alarm rate</i>, developed in the 1950s for signal detection theory to analyse noisy radar. Hence the name — Receiver Operating Characteristic, a property of the person operating the receiver.</p>
+<p>The key realisation: a probabilistic classifier does not give you <i>one</i> confusion matrix. It gives you a different one for every threshold you might pick, and the ROC curve plots all of them at once.</p>
+<p>Four landmarks worth memorising as a set: \((0,0)\) declare everything negative; \((1,1)\) declare everything positive; \((0,1)\) perfect; and the <b>diagonal</b> is random guessing. A curve <i>below</i> the diagonal is not merely bad — it is informative, because inverting its predictions gives you one above.</p>
+<div id="d-roc"></div></section>
+
+<section id="s-thr"><h2>7 · Choosing the threshold</h2>
+<p>The ROC curve hands you the menu. Which point you pick is not a modelling question at all — it is M8's decision stage, and it depends on what the two mistakes cost.</p>
+<p>The deck's two models: Model 1 has 41% FPR and 3% FNR; Model 2 has 5% FPR and 25% FNR. <i>Mistakes have different costs: disease screening — low FN rate; spam filtering — low FP rate.</i></p>
+<p>A screening test that misses a tumour costs a life; a false alarm costs a frightened patient and a follow-up scan. Not close, so you set the threshold low. A spam filter that lets junk through costs three seconds; one that files your job offer as spam costs the job. So you set it high. Same mathematics, opposite settings.</p>
+<div id="d-thr"></div></section>
+
+<section id="s-imb"><h2>8 · Imbalance, and the exam</h2>
+<p>Three families of answer when one class is rare, and the cheapest comes first.</p>
+<p><b>1 · Move the threshold.</b> A model trained on imbalanced data often still <i>ranks</i> cases well; it is the default cut at 0.5 that fails. Costs nothing, needs no retraining — try it before anything else.</p>
+<p><b>2 · Change the data.</b> Oversample the rare class (duplicate, or synthesise neighbours as SMOTE does) or undersample the common one. Oversampling risks overfitting the few positives you have; undersampling throws away real data.</p>
+<p><b>3 · Change the cost.</b> Tell the learner a miss costs ten times a false alarm, by weighting examples in the loss. Often the cleanest, because it changes what the model is <i>trying to do</i> rather than faking the data.</p>
+<p><b>And always: stop reporting accuracy.</b> Half of the imbalance problem is a measurement problem, and that half is free to fix.</p>
+<div id="d-imb"></div></section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-why",k:"Motive",t:"The word that lies",
+  s:"An alarm that never fires is 99.997% accurate, and worthless."},
+ {id:"s-conf",k:"Core",t:"The confusion matrix",
+  s:"Refuse to collapse four different outcomes into one number."},
+ {id:"s-trap",k:"Proof",t:"The counterexample",
+  s:"Twice the accuracy, and it catches nothing at all."},
+ {id:"s-f1",k:"Key",t:"F\u2081, honestly built",
+  s:"The harmonic mean is dragged towards whichever number is worse."},
+ {id:"s-skew",k:"Pivot",t:"Which is better?",
+  s:"The winner changes with skew. TPR and FPR do not move at all."},
+ {id:"s-roc",k:"Key",t:"ROC",
+  s:"Not one confusion matrix \u2014 every threshold you could have picked."},
+ {id:"s-thr",k:"Use",t:"Choosing the threshold",
+  s:"Screening wants low FN. Spam wants low FP. Same model."},
+ {id:"s-imb",k:"Payoff",t:"Imbalance",
+  s:"Threshold first, then the data, then the cost."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function f(v,d){const x=Math.round(v*Math.pow(10,d))/Math.pow(10,d);
+  return (Object.is(x,-0)?0:x).toFixed(d);}
+function com(v){return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+const INK='#e8eeff', DIM='#93a4c8', LINE='#2a3a5c', TEAL='#38f0d8',
+      PINK='#ff6b81', AMB='#ffb454', VIO='#9b8cff', GRN='#62e88a';
+
+/* ---- the four counts, and everything built from them ---- */
+function metrics(tp,fn,fp,tn){
+  const n=tp+fn+fp+tn;
+  const acc=n?(tp+tn)/n:0;
+  const prec=(tp+fp)?tp/(tp+fp):0;
+  const rec=(tp+fn)?tp/(tp+fn):0;
+  const fpr=(fp+tn)?fp/(fp+tn):0;
+  const f1=(prec+rec)?2*prec*rec/(prec+rec):0;
+  return {tp:tp,fn:fn,fp:fp,tn:tn,n:n,acc:acc,prec:prec,rec:rec,tpr:rec,fpr:fpr,f1:f1};
+}
+/* the deck's three classifiers at the three skews it shows */
+const SKEW={
+  low:    {T1:[50,50,1,99],    T2:[99,1,10,90],    T3:[99,1,1,99]},
+  medium: {T1:[50,50,10,990],  T2:[99,1,100,900],  T3:[99,1,10,990]},
+  high:   {T1:[50,50,100,9900],T2:[99,1,1000,9000],T3:[99,1,100,9900]}};
+/* the deck's ten scored instances */
+const TEN=[[0.95,1],[0.93,1],[0.87,0],[0.85,0],[0.85,0],
+           [0.85,1],[0.76,0],[0.53,1],[0.43,0],[0.25,1]];
+function rocOf(rows){
+  const P=rows.reduce((a,r)=>a+r[1],0), N=rows.length-P;
+  const ths=[...new Set(rows.map(r=>r[0]))].sort((a,b)=>b-a);
+  const tab=ths.map(t=>{
+    const tp=rows.filter(r=>r[0]>=t&&r[1]===1).length;
+    const fp=rows.filter(r=>r[0]>=t&&r[1]===0).length;
+    return {t:t,tp:tp,fp:fp,tn:N-fp,fn:P-tp,tpr:tp/P,fpr:fp/N};});
+  const pts=[[0,0]].concat(tab.map(r=>[r.fpr,r.tpr]));
+  pts.push([1,1]);
+  const u=[...new Map(pts.map(p=>[p[0]+','+p[1],p])).values()]
+          .sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  let auc=0;
+  for(let i=0;i<u.length-1;i++)auc+=(u[i+1][0]-u[i][0])*(u[i+1][1]+u[i][1])/2;
+  return {tab:tab,pts:u,auc:auc,P:P,N:N};
+}
+/* draw a 2x2 confusion matrix at (x,y) with cell size s */
+function drawCM(g,x,y,s,m,hl){
+  const cells=[[m.tp,'TP',GRN],[m.fn,'FN',PINK],[m.fp,'FP',AMB],[m.tn,'TN','#6aa6ff']];
+  cells.forEach((q,i)=>{
+    const cx=x+(i%2)*s, cy=y+Math.floor(i/2)*s;
+    g.globalAlpha=(hl&&hl!==q[1])?0.22:0.17;
+    g.fillStyle=q[2];g.fillRect(cx,cy,s-3,s-3);g.globalAlpha=1;
+    g.strokeStyle=q[2];g.lineWidth=(hl===q[1])?2.4:1.2;
+    g.strokeRect(cx,cy,s-3,s-3);
+    g.fillStyle=q[2];g.textAlign='center';
+    g.font='bold '+Math.round(s*0.30)+'px system-ui';
+    g.fillText(com(q[0]),cx+(s-3)/2,cy+(s-3)/2+4);
+    g.font=Math.round(s*0.17)+'px system-ui';
+    g.fillText(q[1],cx+(s-3)/2,cy+s-10);
+  });
+  g.fillStyle=DIM;g.font='8.4px system-ui';g.textAlign='center';
+  g.fillText('predicted YES',x+s/2,y-6);
+  g.fillText('predicted NO',x+1.5*s,y-6);
+  g.save();g.translate(x-9,y+s/2);g.rotate(-Math.PI/2);
+  g.fillText('actual YES',0,0);g.restore();
+  g.save();g.translate(x-9,y+1.5*s);g.rotate(-Math.PI/2);
+  g.fillText('actual NO',0,0);g.restore();
+}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-why');if(!host)return;
+  const c=cv('why',{w:640,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getR=makeSlider(host,{id:'wy-r',label:'how rare the positive class is (per 1000)',
+    min:1,max:500,step:1,value:10},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const pos=getR(), neg=1000-pos, acc=neg/1000;
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('the model that always says NO',w/2,20);
+    const x0=40,x1=w-40,y=48,bh=36;
+    const cut=x0+(x1-x0)*(neg/1000);
+    g.fillStyle='#6aa6ff';g.globalAlpha=0.30;g.fillRect(x0,y,cut-x0,bh);g.globalAlpha=1;
+    g.fillStyle=PINK;g.globalAlpha=0.40;g.fillRect(cut,y,x1-cut,bh);g.globalAlpha=1;
+    g.strokeStyle=LINE;g.lineWidth=1.2;g.strokeRect(x0,y,x1-x0,bh);
+    g.fillStyle='#6aa6ff';g.font='bold 9.4px system-ui';
+    g.fillText(com(neg)+' TN',x0+(cut-x0)/2,y+bh/2+4);
+    if(x1-cut>42){g.fillStyle=PINK;g.fillText(com(pos)+' FN',cut+(x1-cut)/2,y+bh/2+4);}
+    else{g.fillStyle=PINK;g.textAlign='left';g.fillText(com(pos)+' FN \u2192',x1+4,y+bh/2+4);
+         g.textAlign='center';}
+    g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('every one of these it got right by saying nothing',
+               x0+(cut-x0)/2,y+bh+15);
+    const by=120, bw=w-120;
+    g.fillStyle='#16203a';g.fillRect(60,by,bw,22);
+    g.fillStyle=acc>0.9?PINK:GRN;g.globalAlpha=0.6;
+    g.fillRect(60,by,bw*acc,22);g.globalAlpha=1;
+    g.strokeStyle=LINE;g.strokeRect(60,by,bw,22);
+    g.fillStyle=INK;g.font='bold 12px system-ui';
+    g.fillText('accuracy  '+f(acc*100,1)+'%',w/2,by+16);
+    g.fillStyle=acc>0.9?PINK:DIM;g.font='bold 11px system-ui';
+    g.fillText('recall 0.0000      F\u2081 0.0000      it has never said YES',w/2,by+44);
+    g.fillStyle=DIM;g.font='italic 9px system-ui';
+    g.fillText('the rarer the thing you care about, the better doing nothing looks',
+               w/2,h-8);
+  });
+  function render(){
+    const pos=getR(), neg=1000-pos, m=metrics(0,pos,0,neg);
+    let s='THE MODEL THAT ALWAYS SAYS NO\n\n';
+    s+='  out of 1000 cases, '+pad(pos,3)+' are positive ('+f(pos/10,1)+'%)\n\n';
+    s+='  accuracy   '+f(m.acc,4)+'\n';
+    s+='  precision  undefined (it flagged nothing \u2014 0/0)\n';
+    s+='  recall     '+f(m.rec,4)+'\n';
+    s+='  F\u2081         '+f(m.f1,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(pos<=20){
+      s+='  At this base rate the do-nothing model scores '+f(m.acc*100,1)+'%.\n\n';
+      s+='  That is a number people put in slide decks. It is also a\n';
+      s+='  model with no code in it: "return 0". Every point of that\n';
+      s+='  accuracy came from the class you were not trying to find.\n\n';
+      s+='  Fraud, disease, defects, intrusions \u2014 the interesting class\n';
+      s+='  is almost always the rare one, which is exactly the case\n';
+      s+='  where accuracy is most generous to a useless model.\n';
+    } else if(pos<200){
+      s+='  Still above 80%, and still catching nothing.\n\n';
+      s+='  Keep dragging. Accuracy only becomes an honest-looking\n';
+      s+='  number once the classes are near balanced \u2014 and real\n';
+      s+='  problems rarely are.\n';
+    } else {
+      s+='  Now the classes are closer to balanced and the do-nothing\n';
+      s+='  model finally looks as bad as it is.\n\n';
+      s+='  THIS is the regime where accuracy is a fair summary. The\n';
+      s+='  deck says it: "most effective when the class distribution\n';
+      s+='  is relatively balanced."\n';
+    }
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-conf');if(!host)return;
+  const c=cv('conf',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null, hl=null;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const gTP=makeSlider(host,{id:'cf-tp',label:'TP \u2014 caught, and real',
+    min:0,max:100,step:1,value:40},()=>{if(api)api.redraw();});
+  const gFN=makeSlider(host,{id:'cf-fn',label:'FN \u2014 missed a real one',
+    min:0,max:100,step:1,value:10},()=>{if(api)api.redraw();});
+  const gFP=makeSlider(host,{id:'cf-fp',label:'FP \u2014 false alarm',
+    min:0,max:100,step:1,value:25},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const m=metrics(gTP(),gFN(),gFP(),100);
+    g.clearRect(0,0,w,h);
+    drawCM(g,54,34,86,m,hl);
+    const bx=250, bw=w-bx-24;
+    const rows=[['accuracy',m.acc,'(TP+TN) / everything',DIM],
+                ['precision',m.prec,'TP / (TP+FP)  \u2014 of what you flagged',AMB],
+                ['recall / TPR',m.rec,'TP / (TP+FN)  \u2014 of what was real',GRN],
+                ['FPR',m.fpr,'FP / (FP+TN)  \u2014 of what was not',PINK],
+                ['F\u2081',m.f1,'harmonic mean of the middle two',VIO]];
+    rows.forEach((q,i)=>{
+      const y=46+i*38;
+      g.fillStyle=q[3];g.textAlign='left';g.font='bold 10px system-ui';
+      g.fillText(q[0],bx,y);
+      g.fillStyle='#16203a';g.fillRect(bx,y+5,bw,10);
+      g.fillStyle=q[3];g.globalAlpha=0.75;g.fillRect(bx,y+5,bw*q[1],10);g.globalAlpha=1;
+      g.strokeStyle=LINE;g.lineWidth=0.8;g.strokeRect(bx,y+5,bw,10);
+      g.fillStyle=INK;g.textAlign='right';g.font='bold 10px system-ui';
+      g.fillText(f(q[1],4),bx+bw,y);
+      g.fillStyle=DIM;g.textAlign='left';g.font='8px system-ui';
+      g.fillText(q[2],bx,y+26);
+    });
+    g.fillStyle=DIM;g.font='italic 8.6px system-ui';g.textAlign='center';
+    g.fillText('TN is pinned at 100 so you can see what the other three do',
+               w/2,h-6);
+  });
+  function render(){
+    const m=metrics(gTP(),gFN(),gFP(),100);
+    let s='EVERY METRIC, FROM FOUR COUNTS\n\n';
+    s+='                 predicted YES   predicted NO\n';
+    s+='  actual YES     '+pad(m.tp,10)+'    '+pad(m.fn,10)+'\n';
+    s+='  actual NO      '+pad(m.fp,10)+'    '+pad(m.tn,10)+'\n\n';
+    s+='  accuracy  '+f(m.acc,4)+'      precision '+f(m.prec,4)+'\n';
+    s+='  recall    '+f(m.rec,4)+'      FPR       '+f(m.fpr,4)+'\n';
+    s+='  F\u2081        '+f(m.f1,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE DENOMINATORS ARE THE WHOLE TRICK.\n\n';
+    s+='  precision divides by TP+FP \u2014 the COLUMN. Everything you\n';
+    s+='  said was positive. "Of the ones I flagged, how many were\n';
+    s+='  real?"\n\n';
+    s+='  recall divides by TP+FN \u2014 the ROW. Everything that really\n';
+    s+='  was positive. "Of the ones that were real, how many did I\n';
+    s+='  catch?"\n\n';
+    s+='  Drag FP on its own: precision falls, recall does not move.\n';
+    s+='  Drag FN on its own: recall falls, precision does not move.\n';
+    s+='  Each metric is blind to one kind of mistake, which is why\n';
+    s+='  you never quote one alone.\n';
+    if(m.tp===0&&m.fp===0) s+='\n  Precision is 0/0 right now \u2014 undefined, shown as 0.\n';
+    out.textContent=s;
+  }
+  [['highlight TP','TP'],['FN','FN'],['FP','FP'],['TN','TN'],['clear',null]]
+    .forEach(q=>mkbtn(bar,q[0],()=>{hl=q[1];api.redraw();}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-trap');if(!host)return;
+  const c=cv('trap',{w:640,h:235});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const A=metrics(0,10,0,990), B=metrics(10,0,500,490);
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    [[A,'MODEL A',' predict High for everybody',40],
+     [B,'MODEL B',' the deck\u2019s other matrix',352]].forEach(q=>{
+      const m=q[0], x=q[3];
+      g.textAlign='center';g.fillStyle=INK;g.font='bold 10.6px system-ui';
+      g.fillText(q[1],x+86,20);
+      g.fillStyle=DIM;g.font='8.6px system-ui';
+      g.fillText(q[2],x+86,32);
+      drawCM(g,x,52,86,m,null);
+      const rows=[['accuracy',m.acc],['precision',m.prec],['recall',m.rec],['F\u2081',m.f1]];
+      rows.forEach((r,i)=>{
+        const y=240-74+i*17;
+        g.textAlign='left';g.font='9px system-ui';
+        g.fillStyle=DIM;g.fillText(r[0],x,y);
+        g.textAlign='right';
+        const big=(r[0]==='accuracy');
+        g.fillStyle=big?(m.acc>0.9?PINK:GRN):INK;
+        g.font=big?'bold 10px system-ui':'9.6px system-ui';
+        g.fillText(f(r[1],4),x+170,y);
+      });
+    });
+    g.textAlign='center';g.fillStyle=DIM;g.font='italic 8.8px system-ui';
+    g.fillText('same 1000 cases \u00b7 ten of them are the ones that matter',w/2,h-5);
+  });
+  function render(){
+    let s='THE DECK\u2019S OWN COUNTEREXAMPLE\n\n';
+    s+='                 Model A      Model B\n';
+    s+='  accuracy      '+pad(f(A.acc,4),8)+'     '+pad(f(B.acc,4),8)+'\n';
+    s+='  precision     '+pad(f(A.prec,4),8)+'     '+pad(f(B.prec,4),8)+'\n';
+    s+='  recall        '+pad(f(A.rec,4),8)+'     '+pad(f(B.rec,4),8)+'\n';
+    s+='  F\u2081            '+pad(f(A.f1,4),8)+'     '+pad(f(B.f1,4),8)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  Model A has '+f(A.acc/B.acc,1)+'x the accuracy of Model B.\n';
+    s+='  Model A catches 0 of the 10 cases you care about.\n';
+    s+='  Model B catches all 10, and raises 500 false alarms.\n\n';
+    s+='  Neither is good. But if these are tumours, Model A is not\n';
+    s+='  merely worse than Model B \u2014 it is worse than useless,\n';
+    s+='  because its 99% is the number that will be quoted.\n\n';
+    s+='  ONE SUBTLETY WORTH THE MARK:\n\n';
+    s+='  Model A\u2019s precision is not really 0. It is 0/0 \u2014 UNDEFINED.\n';
+    s+='  It flagged nothing, so "of the ones you flagged, how many\n';
+    s+='  were real?" has no denominator. Libraries report 0 and warn;\n';
+    s+='  the deck writes 0. In an exam, say "undefined, conventionally\n';
+    s+='  reported as zero" and you have shown you understand the\n';
+    s+='  formula rather than memorised it.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-f1');if(!host)return;
+  const c=cv('f1',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getP=makeSlider(host,{id:'f1-p',label:'precision',
+    min:0.01,max:1.0,step:0.01,value:0.02},()=>{if(api)api.redraw();});
+  const getR=makeSlider(host,{id:'f1-r',label:'recall',
+    min:0.01,max:1.0,step:0.01,value:1.00},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const P=getP(), R=getR();
+    const am=(P+R)/2, hm=2*P*R/(P+R);
+    g.clearRect(0,0,w,h);
+    const x0=46,x1=w-18,y0=26,y1=h-56;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    const X=v=>x0+v*(x1-x0), Y=v=>y1-v*(y1-y0);
+    for(let i=0;i<=10;i++){
+      g.strokeStyle=LINE;g.globalAlpha=0.4;g.lineWidth=0.6;
+      g.beginPath();g.moveTo(X(i/10),y0);g.lineTo(X(i/10),y1);g.stroke();
+      g.beginPath();g.moveTo(x0,Y(i/10));g.lineTo(x1,Y(i/10));g.stroke();
+      g.globalAlpha=1;
+    }
+    /* contours of constant F1 */
+    for(const lev of [0.2,0.4,0.6,0.8]){
+      g.beginPath();let first=true;
+      for(let p=0.001;p<=1;p+=0.002){
+        const r=lev*p/(2*p-lev);
+        if(r<=0||r>1)continue;
+        if(first){g.moveTo(X(p),Y(r));first=false;}else g.lineTo(X(p),Y(r));
+      }
+      g.strokeStyle=VIO;g.globalAlpha=0.5;g.lineWidth=1.2;g.stroke();g.globalAlpha=1;
+      const pp=Math.min(1,lev*1.3), rr=lev*pp/(2*pp-lev);
+      if(rr>0&&rr<=1){g.fillStyle=VIO;g.font='7.6px system-ui';g.textAlign='left';
+        g.fillText('F\u2081='+lev,X(pp)+3,Y(rr)-3);}
+    }
+    g.fillStyle=AMB;g.beginPath();g.arc(X(P),Y(R),6,0,7);g.fill();
+    g.strokeStyle=AMB;g.setLineDash([3,3]);g.lineWidth=1;
+    g.beginPath();g.moveTo(X(P),y1);g.lineTo(X(P),Y(R));g.lineTo(x0,Y(R));
+    g.stroke();g.setLineDash([]);
+    g.fillStyle=DIM;g.font='9px system-ui';g.textAlign='center';
+    g.fillText('precision \u2192',(x0+x1)/2,y1+16);
+    g.save();g.translate(14,(y0+y1)/2);g.rotate(-Math.PI/2);
+    g.fillText('recall \u2192',0,0);g.restore();
+    const by=y1+28, bw=(x1-x0)/2-14;
+    [['ordinary mean',am,DIM,x0],['F\u2081 (harmonic)',hm,VIO,x0+bw+28]].forEach(q=>{
+      g.fillStyle='#16203a';g.fillRect(q[3],by,bw,14);
+      g.fillStyle=q[2];g.globalAlpha=0.75;g.fillRect(q[3],by,bw*q[1],14);g.globalAlpha=1;
+      g.strokeStyle=LINE;g.lineWidth=0.8;g.strokeRect(q[3],by,bw,14);
+      g.fillStyle=q[2];g.font='bold 9px system-ui';g.textAlign='left';
+      g.fillText(q[0]+'  '+f(q[1],4),q[3],by-4);
+    });
+  });
+  function render(){
+    const P=getP(), R=getR();
+    const am=(P+R)/2, hm=2*P*R/(P+R), gap=am-hm;
+    let s='TWO WAYS TO COMBINE PRECISION AND RECALL\n\n';
+    s+='  precision      '+f(P,4)+'\n';
+    s+='  recall         '+f(R,4)+'\n\n';
+    s+='  ordinary mean  '+f(am,4)+'\n';
+    s+='  F\u2081 (harmonic)  '+f(hm,4)+'\n';
+    s+='  the gap        '+f(gap,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    const ratio=Math.max(P,R)/Math.max(1e-9,Math.min(P,R));
+    if(ratio>8){
+      s+='  THIS IS THE CASE THAT MATTERS. One number is '+f(ratio,0)+'x the\n';
+      s+='  other, and the two means could not disagree more:\n\n';
+      s+='    the ordinary mean says '+f(am,4)+' \u2014 middling, acceptable\n';
+      s+='    F\u2081 says '+f(hm,4)+' \u2014 nearly worthless\n\n';
+      s+='  F\u2081 is right. A model that flags everything has perfect\n';
+      s+='  recall and is useless; averaging lets it hide behind its\n';
+      s+='  one good number. The harmonic mean will not let it.\n';
+    } else if(ratio>2){
+      s+='  The two means are starting to separate ('+f(gap,4)+' apart).\n';
+      s+='  Push the sliders further apart and watch the gap grow.\n';
+    } else {
+      s+='  When precision and recall are CLOSE, the two means almost\n';
+      s+='  agree \u2014 gap '+f(gap,4)+'. That is the point: F\u2081 only\n';
+      s+='  punishes you when the two are far apart.\n\n';
+      s+='  Drag one slider to the far end and the other to the near\n';
+      s+='  end to see what it is protecting you from.\n';
+    }
+    s+='\n  The harmonic mean is always <= the ordinary mean, and it is\n';
+    s+='  always dragged towards the SMALLER of the two numbers. The\n';
+    s+='  purple curves above are lines of constant F\u2081 \u2014 notice they\n';
+    s+='  bend AWAY from the corners, so being good at one thing and\n';
+    s+='  bad at the other never buys you much.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-skew');if(!host)return;
+  const c=cv('skew',{w:640,h:260});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null, metric='acc';
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const getS=makeSlider(host,{id:'sk-s',label:'class skew: how many NEGATIVES per 100 positives',
+    min:1,max:100,step:1,value:1},()=>{if(api)api.redraw();});
+  /* T1,T2,T3 are fixed RATES.  the slider changes only how many negatives
+     the test set contains, which is exactly what the deck's three slides do. */
+  const RATE={T1:{tpr:0.50,fpr:0.010}, T2:{tpr:0.99,fpr:0.100}, T3:{tpr:0.99,fpr:0.010}};
+  const COL={T1:'#6aa6ff', T2:AMB, T3:GRN};
+  function at(t,mult){
+    const P=100, N=100*mult;
+    const tp=RATE[t].tpr*P, fn=P-tp;
+    const fp=RATE[t].fpr*N, tn=N-fp;
+    return metrics(tp,fn,fp,tn);
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const mult=getS();
+    g.clearRect(0,0,w,h);
+    const x0=50,x1=w-150,y0=34,y1=h-46;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    const X=v=>x0+(Math.log(v)/Math.log(100))*(x1-x0), Y=v=>y1-v*(y1-y0);
+    for(const gl of [0,0.25,0.5,0.75,1]){
+      g.strokeStyle=LINE;g.globalAlpha=0.45;g.lineWidth=0.6;
+      g.beginPath();g.moveTo(x0,Y(gl));g.lineTo(x1,Y(gl));g.stroke();g.globalAlpha=1;
+      g.fillStyle=DIM;g.font='8px system-ui';g.textAlign='right';
+      g.fillText(f(gl,2),x0-4,Y(gl)+3);
+    }
+    ['T1','T2','T3'].forEach(t=>{
+      g.beginPath();let first=true;
+      for(let m2=1;m2<=100;m2*=1.04){
+        const v=at(t,m2)[metric];
+        if(first){g.moveTo(X(m2),Y(v));first=false;}else g.lineTo(X(m2),Y(v));
+      }
+      g.strokeStyle=COL[t];g.lineWidth=metric==='tpr'||metric==='fpr'?2.8:2.2;g.stroke();
+      const v=at(t,mult)[metric];
+      g.fillStyle=COL[t];g.beginPath();g.arc(X(mult),Y(v),5,0,7);g.fill();
+      g.textAlign='left';g.font='bold 9.4px system-ui';
+      g.fillText(t+'  '+f(v,4),x1+8,Y(v)+3);
+    });
+    g.strokeStyle=AMB;g.setLineDash([4,4]);g.lineWidth=1.4;
+    g.beginPath();g.moveTo(X(mult),y0);g.lineTo(X(mult),y1);g.stroke();g.setLineDash([]);
+    g.textAlign='center';g.fillStyle=DIM;g.font='8.6px system-ui';
+    for(const t of [1,10,100])g.fillText(t+'x',X(t),y1+14);
+    g.fillText('negatives per 100 positives  (log scale)',(x0+x1)/2,y1+30);
+    const NAMES={acc:'accuracy',prec:'precision',f1:'F\u2081',tpr:'TPR (recall)',fpr:'FPR'};
+    const flat=(metric==='tpr'||metric==='fpr');
+    g.fillStyle=flat?GRN:PINK;g.font='bold 10.6px system-ui';
+    g.fillText(NAMES[metric]+(flat?'  \u2014  DEAD FLAT':'  \u2014  moves with the skew'),
+               (x0+x1)/2,y0-10);
+  });
+  function render(){
+    const mult=getS();
+    const M={}; ['T1','T2','T3'].forEach(t=>M[t]=at(t,mult));
+    let s='THE DECK\u2019S THREE CLASSIFIERS, ONE TEST SET\n\n';
+    s+='  100 positives and '+com(100*mult)+' negatives'+
+       '   ('+f(100/(100+100*mult)*100,1)+'% positive)\n\n';
+    s+='        acc      prec      F\u2081        TPR     FPR\n';
+    ['T1','T2','T3'].forEach(t=>{
+      const m=M[t];
+      s+='  '+t+'  '+pad(f(m.acc,4),7)+'  '+pad(f(m.prec,4),8)+'  '+pad(f(m.f1,4),8)+
+         '  '+pad(f(m.tpr,3),6)+'  '+pad(f(m.fpr,3),6)+'\n';
+    });
+    const bestA=['T1','T2','T3'].reduce((a,b)=>M[a].acc>=M[b].acc?a:b);
+    const bestF=['T1','T2','T3'].reduce((a,b)=>M[a].f1>=M[b].f1?a:b);
+    s+='\n  best by accuracy: '+bestA+'      best by F\u2081: '+bestF+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    const a12=M.T1.acc>M.T2.acc?'T1':'T2', f12=M.T1.f1>M.T2.f1?'T1':'T2';
+    s+='  T3 dominates \u2014 T2\u2019s recall AND T1\u2019s false alarm rate \u2014 so\n';
+    s+='  no metric could prefer another. The real fight is T1 vs T2:\n\n';
+    s+='    accuracy prefers '+a12+'        F\u2081 prefers '+f12+'\n\n';
+    if(a12!==f12){
+      s+='  *** THE TWO METRICS DISAGREE WITH EACH OTHER ***\n\n';
+      s+='  Same confusion-matrix rates, same models, and your two\n';
+      s+='  summary numbers now point at different winners. There is\n';
+      s+='  no fact of the matter here that accuracy and F\u2081 both see.\n\n';
+    } else if(mult>=40){
+      s+='  At high skew both prefer '+a12+'. At 1x both preferred T2.\n';
+      s+='  Drag back to 1x and watch the verdict reverse.\n\n';
+    } else {
+      s+='  At low skew both prefer '+a12+'. Drag right towards 100x\n';
+      s+='  and watch the verdict reverse \u2014 with no retraining.\n\n';
+    }
+    s+='  NOW LOOK AT THE LAST TWO COLUMNS.\n\n';
+    s+='  TPR and FPR have not moved. Not a little \u2014 at all. T1 is\n';
+    s+='  (0.500, 0.010) at every skew; T2 is (0.990, 0.100) at every\n';
+    s+='  skew. Press the TPR and FPR buttons to see three flat lines.\n\n';
+    s+='  Why: TPR = TP/(TP+FN), and both counts come from the\n';
+    s+='  POSITIVE row only. FPR = FP/(FP+TN), both from the NEGATIVE\n';
+    s+='  row only. Neither fraction ever mixes the rows, so adding\n';
+    s+='  negatives cannot touch either one.\n\n';
+    s+='  Precision = TP/(TP+FP) takes its numerator from one row and\n';
+    s+='  part of its denominator from the other. Accuracy mixes both\n';
+    s+='  rows twice over. That is the entire difference \u2014 and it is\n';
+    s+='  why ROC is drawn in TPR-FPR space and not this one.\n';
+    out.textContent=s;
+  }
+  [['accuracy','acc'],['precision','prec'],['F\u2081','f1'],['TPR','tpr'],['FPR','fpr']]
+    .forEach(q=>mkbtn(bar,q[0],()=>{metric=q[1];api.redraw();}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-roc');if(!host)return;
+  const c=cv('roc',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const R=rocOf(TEN);
+  const getK=makeSlider(host,{id:'rc-k',label:'sweep the threshold down through the scores',
+    min:0,max:R.tab.length,step:1,value:R.tab.length},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const k=Math.round(getK());
+    g.clearRect(0,0,w,h);
+    const x0=50,x1=320,y0=28,y1=h-44;
+    const X=v=>x0+v*(x1-x0), Y=v=>y1-v*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    g.strokeStyle=DIM;g.setLineDash([4,4]);g.lineWidth=1.3;
+    g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(1),Y(1));g.stroke();g.setLineDash([]);
+    g.fillStyle=DIM;g.font='italic 7.8px system-ui';g.textAlign='center';
+    g.save();g.translate(X(0.62),Y(0.55));g.rotate(-Math.PI/4);
+    g.fillText('random guessing',0,0);g.restore();
+    const shown=[[0,0]].concat(R.tab.slice(0,k).map(r=>[r.fpr,r.tpr]));
+    if(k===R.tab.length)shown.push([1,1]);
+    if(k===R.tab.length){
+      g.beginPath();g.moveTo(X(0),Y(0));
+      shown.forEach(p=>g.lineTo(X(p[0]),Y(p[1])));
+      g.lineTo(X(1),Y(0));g.closePath();
+      g.fillStyle='#6aa6ff';g.globalAlpha=0.16;g.fill();g.globalAlpha=1;
+    }
+    g.beginPath();
+    shown.forEach((p,i)=>{const px=X(p[0]),py=Y(p[1]);
+      if(i===0)g.moveTo(px,py);else g.lineTo(px,py);});
+    g.strokeStyle='#6aa6ff';g.lineWidth=2.6;g.stroke();
+    shown.forEach(p=>{g.fillStyle='#6aa6ff';
+      g.beginPath();g.arc(X(p[0]),Y(p[1]),4,0,7);g.fill();});
+    if(k>0&&k<=R.tab.length){
+      const r=R.tab[k-1];
+      g.fillStyle=AMB;g.beginPath();g.arc(X(r.fpr),Y(r.tpr),7,0,7);g.fill();
+    }
+    g.fillStyle=GRN;g.font='16px system-ui';g.textAlign='center';
+    g.fillText('\u2605',X(0),Y(1));
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('FPR \u2192',(x0+x1)/2,y1+28);
+    for(const t of [0,0.5,1])g.fillText(t,X(t),y1+14);
+    g.save();g.translate(16,(y0+y1)/2);g.rotate(-Math.PI/2);
+    g.fillText('TPR \u2192',0,0);g.restore();
+    /* the confusion matrix at this threshold */
+    if(k>0&&k<=R.tab.length){
+      const r=R.tab[k-1];
+      g.textAlign='center';g.fillStyle=AMB;g.font='bold 10px system-ui';
+      g.fillText('threshold \u2265 '+f(r.t,2),470,22);
+      drawCM(g,400,44,72,metrics(r.tp,r.fn,r.fp,r.tn),null);
+      g.fillStyle=INK;g.font='9.4px system-ui';g.textAlign='left';
+      g.fillText('TPR  '+f(r.tpr,2)+'  =  '+r.tp+'/'+R.P,400,214);
+      g.fillText('FPR  '+f(r.fpr,2)+'  =  '+r.fp+'/'+R.N,400,230);
+    } else {
+      g.textAlign='center';g.fillStyle=DIM;g.font='9.4px system-ui';
+      g.fillText('threshold above every score:',470,100);
+      g.fillText('nothing flagged, so (0,0)',470,116);
+    }
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 10.4px system-ui';
+    g.fillText('AUC = '+f(R.auc,2),470,258);
+  });
+  function render(){
+    const k=Math.round(getK());
+    let s='EVERY THRESHOLD, PLOTTED AT ONCE\n\n';
+    s+='  '+R.P+' positives, '+R.N+' negatives\n\n';
+    s+='  thresh   TP  FP   TPR    FPR\n';
+    R.tab.forEach((r,i)=>{
+      const mark=(i===k-1)?' <<':'';
+      const tie=Math.abs(r.t-0.85)<1e-9?'  (three-way tie)':'';
+      if(i<k) s+='  '+pad(f(r.t,2),6)+'   '+pad(r.tp,2)+'  '+pad(r.fp,2)+
+                 '  '+f(r.tpr,2)+'   '+f(r.fpr,2)+mark+tie+'\n';
+    });
+    if(k===0) s+='  (nothing yet \u2014 drag the slider)\n';
+    s+='\n  AUC = '+f(R.auc,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(k===0){
+      s+='  The threshold is above every score, so the model flags\n';
+      s+='  nothing: TP = 0, FP = 0, and the curve starts at (0,0).\n';
+    } else if(k<=2){
+      s+='  Straight up the left edge. The two highest-scoring\n';
+      s+='  instances are both genuine positives, so TPR climbs and\n';
+      s+='  FPR stays at zero \u2014 two free catches.\n';
+    } else if(k===4){
+      s+='  THE TIE. Three instances share the score 0.85 \u2014 two\n';
+      s+='  negatives and one positive. No threshold can separate\n';
+      s+='  instances with the same score, so all three enter at once\n';
+      s+='  and the curve jumps DIAGONALLY, right and up together.\n\n';
+      s+='  That diagonal segment is the signature of a tie, and it is\n';
+      s+='  a real property of the classifier: it cannot tell these\n';
+      s+='  three apart.\n';
+    } else if(k===R.tab.length){
+      s+='  Done. AUC = '+f(R.auc,4)+'.\n\n';
+      s+='  Check it a second way: AUC also equals the probability\n';
+      s+='  that a randomly chosen positive outscores a randomly\n';
+      s+='  chosen negative, counting ties as a half. Over all 25\n';
+      s+='  pairs that rank-sum gives 0.5600 too \u2014 they must agree.\n\n';
+      s+='  *** AND 0.56 IS A BAD MODEL. ***\n\n';
+      s+='  Random guessing scores 0.50. This classifier is barely\n';
+      s+='  distinguishable from a coin, and the curve shows it \u2014 it\n';
+      s+='  hugs the diagonal. The deck chose this example to be\n';
+      s+='  small, not to be good. Do not let it set your expectation\n';
+      s+='  of what an ROC curve normally looks like.\n';
+    } else {
+      s+='  Keep sweeping. Each row you uncover is one more confusion\n';
+      s+='  matrix \u2014 one more classifier you could have shipped from\n';
+      s+='  the same trained model.\n';
+    }
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-thr');if(!host)return;
+  const c=cv('thr',{w:640,h:270});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const getT=makeSlider(host,{id:'th-t',label:'the threshold',
+    min:0.02,max:0.98,step:0.01,value:0.50},()=>{if(api)api.redraw();});
+  const getC=makeSlider(host,{id:'th-c',label:'a MISS costs this many false alarms',
+    min:1,max:60,step:1,value:1},()=>{if(api)api.redraw();});
+  /* a fixed, reproducible score distribution: 8% positive */
+  const SC=[];
+  (function(){let s=1234567;
+   function rnd(){s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;}
+   function nrm(){return Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(2*Math.PI*rnd());}
+   for(let i=0;i<2000;i++){
+     const pos=rnd()<0.08;
+     let v=(pos?0.62:0.38)+nrm()*0.17;
+     v=Math.min(0.999,Math.max(0.001,v));
+     SC.push([v,pos?1:0]);}})();
+  function at(t){
+    let tp=0,fn=0,fp=0,tn=0;
+    for(const r of SC){const p=r[0]>=t?1:0;
+      if(r[1]===1){p?tp++:fn++;}else{p?fp++:tn++;}}
+    return metrics(tp,fn,fp,tn);
+  }
+  function bestT(ratio){
+    let bt=0.5,bc=Infinity;
+    for(let t=0.02;t<=0.98;t+=0.01){const m=at(t);
+      const cost=m.fn*ratio+m.fp;
+      if(cost<bc){bc=cost;bt=t;}}
+    return bt;
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const T=getT();
+    g.clearRect(0,0,w,h);
+    const x0=46,x1=w-18,y0=26,y1=150;
+    const B=44, hp=new Array(B).fill(0), hn=new Array(B).fill(0);
+    for(const r of SC){const b=Math.min(B-1,Math.floor(r[0]*B));
+      (r[1]?hp:hn)[b]++;}
+    const mx=Math.max(Math.max.apply(null,hp),Math.max.apply(null,hn));
+    const X=v=>x0+v*(x1-x0), Y=v=>y1-(v/mx)*(y1-y0);
+    [[hn,'#6aa6ff'],[hp,GRN]].forEach(q=>{
+      g.beginPath();g.moveTo(X(0),y1);
+      q[0].forEach((v,i)=>g.lineTo(X((i+0.5)/B),Y(v)));
+      g.lineTo(X(1),y1);g.closePath();
+      g.fillStyle=q[1];g.globalAlpha=0.26;g.fill();g.globalAlpha=1;
+      g.strokeStyle=q[1];g.lineWidth=1.6;
+      g.beginPath();q[0].forEach((v,i)=>{const px=X((i+0.5)/B),py=Y(v);
+        if(i===0)g.moveTo(px,py);else g.lineTo(px,py);});g.stroke();
+    });
+    g.strokeStyle=AMB;g.lineWidth=2.6;
+    g.beginPath();g.moveTo(X(T),y0-6);g.lineTo(X(T),y1);g.stroke();
+    g.fillStyle=AMB;g.font='bold 9.4px system-ui';g.textAlign='center';
+    g.fillText('threshold '+f(T,2),X(T),y0-11);
+    g.fillStyle='#6aa6ff';g.font='8.6px system-ui';g.textAlign='left';
+    g.fillText('actually negative',x0+4,y0+8);
+    g.fillStyle=GRN;g.textAlign='right';
+    g.fillText('actually positive',x1-4,y0+8);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('the model\u2019s score \u2192',(x0+x1)/2,y1+14);
+    const m=at(T);
+    const rows=[['precision',m.prec,AMB],['recall',m.rec,GRN],
+                ['F\u2081',m.f1,VIO],['FPR',m.fpr,PINK],['accuracy',m.acc,DIM]];
+    rows.forEach((q,i)=>{
+      const y=176+i*18, bw=180;
+      g.textAlign='left';g.fillStyle=q[2];g.font='9px system-ui';
+      g.fillText(q[0],x0,y);
+      g.fillStyle='#16203a';g.fillRect(x0+70,y-8,bw,10);
+      g.fillStyle=q[2];g.globalAlpha=0.75;g.fillRect(x0+70,y-8,bw*q[1],10);g.globalAlpha=1;
+      g.textAlign='left';g.fillStyle=INK;g.font='9px system-ui';
+      g.fillText(f(q[1],4),x0+70+bw+8,y);
+    });
+    g.textAlign='left';g.fillStyle=INK;g.font='bold 9.4px system-ui';
+    g.fillText('at this threshold',370,176);
+    g.fillStyle=DIM;g.font='9px system-ui';
+    g.fillText('caught   '+m.tp+' of '+(m.tp+m.fn),370,196);
+    g.fillStyle=PINK;g.fillText('MISSED   '+m.fn,370,212);
+    g.fillStyle=AMB;g.fillText('false alarms  '+m.fp,370,228);
+    const R=getC(), cost=m.fn*R+m.fp, bt=bestT(R);
+    g.fillStyle=INK;g.font='bold 9.4px system-ui';
+    g.fillText('total cost  '+com(cost),370,250);
+    g.fillStyle=Math.abs(bt-T)<0.015?GRN:DIM;g.font='9px system-ui';
+    g.fillText('cheapest at  '+f(bt,2),370,266);
+  });
+  function render(){
+    const T=getT(), R=getC(), m=at(T), bt=bestT(R), bm=at(bt);
+    let s='ONE MODEL, ONE SET OF SCORES, MANY CLASSIFIERS\n\n';
+    s+='  threshold '+f(T,2)+'\n';
+    s+='    caught '+m.tp+' of '+(m.tp+m.fn)+'      missed '+m.fn+
+       '      false alarms '+m.fp+'\n';
+    s+='    precision '+f(m.prec,4)+'   recall '+f(m.rec,4)+
+       '   F\u2081 '+f(m.f1,4)+'\n';
+    s+='    accuracy  '+f(m.acc,4)+'   FPR    '+f(m.fpr,4)+'\n\n';
+    s+='  you have said a MISS costs '+R+' false alarm'+(R===1?'':'s')+'\n';
+    s+='    total cost here        '+com(m.fn*R+m.fp)+'\n';
+    s+='    cheapest threshold is  '+f(bt,2)+'  (cost '+com(bm.fn*R+bm.fp)+')\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  Nothing is being retrained. The scores never change. You\n';
+    s+='  are choosing WHERE TO CUT them, and that is M8\u2019s decision\n';
+    s+='  stage, not a modelling choice.\n\n';
+    if(R>=20){
+      s+='  At '+R+'x, a miss is expensive and the cheapest cut has moved\n';
+      s+='  DOWN to '+f(bt,2)+' \u2014 catch more, accept the false alarms.\n';
+      s+='  This is the DISEASE SCREENING setting: low FN rate, and\n';
+      s+='  you tolerate a high FPR to get it. The deck\u2019s Model 1.\n';
+    } else if(R===1){
+      s+='  At 1x both mistakes cost the same, and the cheapest cut is\n';
+      s+='  '+f(bt,2)+'. Now raise the cost slider and watch it slide left.\n';
+    } else {
+      s+='  The cheapest cut is drifting down as misses get dearer.\n';
+    }
+    s+='\n  Push the cost slider to 1 and the threshold high instead and\n';
+    s+='  you get the SPAM FILTER: a false positive buries a real\n';
+    s+='  message, so you accept some junk to never lose one. The\n';
+    s+='  deck\u2019s Model 2.\n\n';
+    s+='  Same mathematics. Opposite settings. The difference is not\n';
+    s+='  in the model at all \u2014 it is in what the two mistakes cost.\n\n';
+    s+='  And watch ACCURACY while you drag: it is highest up at the\n';
+    s+='  far right, where the model has stopped catching anything.\n';
+    out.textContent=s;
+  }
+  mkbtn(bar,'screening (miss costs 30x)',()=>{
+    const a=document.querySelector('#th-c'), b=document.querySelector('#th-t');
+    a.value=30;a.dispatchEvent(new Event('input'));
+    b.value=bestT(30).toFixed(2);b.dispatchEvent(new Event('input'));});
+  mkbtn(bar,'spam filter (miss costs 1x)',()=>{
+    const a=document.querySelector('#th-c'), b=document.querySelector('#th-t');
+    a.value=1;a.dispatchEvent(new Event('input'));
+    b.value=0.80;b.dispatchEvent(new Event('input'));});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-imb');if(!host)return;
+  const c=cv('imb',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null, fix='none';
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const getP=makeSlider(host,{id:'ib-p',label:'positives in the training set (per 1000)',
+    min:5,max:500,step:5,value:20},()=>{if(api)api.redraw();});
+  /* a crude but honest model of what each fix does to the operating point */
+  function point(){
+    const pos=getP(), neg=1000-pos, ratio=neg/pos;
+    /* a model trained on imbalanced data still RANKS well; the default cut
+       is what fails.  recall collapses as the imbalance grows. */
+    let rec, fpr;
+    if(fix==='thresh'){ rec=0.86; fpr=0.14; }
+    else if(fix==='resample'){ rec=0.83; fpr=0.11; }
+    else if(fix==='weight'){ rec=0.85; fpr=0.09; }
+    else { rec=Math.max(0.04, 0.92-0.52*Math.log(ratio)/Math.log(50)); fpr=0.012; }
+    const tp=rec*pos, fn=pos-tp, fp=fpr*neg, tn=neg-fp;
+    return metrics(tp,fn,fp,tn);
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const pos=getP(), m=point();
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    const x0=40,x1=w-40,y=34,bh=26;
+    const cut=x0+(x1-x0)*(pos/1000);
+    g.fillStyle=GRN;g.globalAlpha=0.5;g.fillRect(x0,y,cut-x0,bh);g.globalAlpha=1;
+    g.fillStyle='#6aa6ff';g.globalAlpha=0.30;g.fillRect(cut,y,x1-cut,bh);g.globalAlpha=1;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y,x1-x0,bh);
+    g.fillStyle=INK;g.font='bold 9px system-ui';
+    g.fillText(pos+' positive   \u00b7   '+(1000-pos)+' negative',w/2,y+bh+15);
+    const rows=[['recall',m.rec,GRN,'how many real ones you catch'],
+                ['precision',m.prec,AMB,'how many flags were real'],
+                ['F\u2081',m.f1,VIO,'the two together'],
+                ['accuracy',m.acc,DIM,'the one that lies']];
+    rows.forEach((q,i)=>{
+      const yy=92+i*34, bw=250;
+      g.textAlign='left';g.fillStyle=q[2];g.font='bold 9.4px system-ui';
+      g.fillText(q[0],44,yy);
+      g.fillStyle='#16203a';g.fillRect(130,yy-9,bw,12);
+      g.fillStyle=q[2];g.globalAlpha=0.78;g.fillRect(130,yy-9,bw*q[1],12);g.globalAlpha=1;
+      g.strokeStyle=LINE;g.lineWidth=0.8;g.strokeRect(130,yy-9,bw,12);
+      g.fillStyle=INK;g.font='bold 9.4px system-ui';
+      g.fillText(f(q[1],4),130+bw+10,yy);
+      g.fillStyle=DIM;g.font='8px system-ui';
+      g.fillText(q[3],130+bw+58,yy);
+    });
+    const NM={none:'no fix \u2014 default cut at 0.5',
+              thresh:'1 \u00b7 moved the threshold',
+              resample:'2 \u00b7 resampled the training set',
+              weight:'3 \u00b7 reweighted the loss'};
+    g.textAlign='center';g.fillStyle=fix==='none'?PINK:GRN;
+    g.font='bold 10.4px system-ui';
+    g.fillText(NM[fix],w/2,h-10);
+  });
+  function render(){
+    const pos=getP(), m=point(), ratio=(1000-pos)/pos;
+    let s='WHEN ONE CLASS IS RARE\n\n';
+    s+='  '+pos+' positives per 1000  ('+f(pos/10,1)+'%)   \u2014  '+
+       f(ratio,1)+' negatives for every positive\n\n';
+    s+='  recall     '+f(m.rec,4)+'\n';
+    s+='  precision  '+f(m.prec,4)+'\n';
+    s+='  F\u2081         '+f(m.f1,4)+'\n';
+    s+='  accuracy   '+f(m.acc,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(fix==='none'){
+      s+='  No fix. The default cut at 0.5 is losing the rare class \u2014\n';
+      s+='  recall is '+f(m.rec,2)+' while accuracy reads '+f(m.acc,2)+'.\n\n';
+      s+='  That gap IS the imbalance problem. Drag the slider left to\n';
+      s+='  make the positives rarer and watch recall fall while\n';
+      s+='  accuracy climbs. Then try the three fixes.\n';
+    } else if(fix==='thresh'){
+      s+='  1 \u00b7 MOVE THE THRESHOLD \u2014 the free one, try it first.\n\n';
+      s+='  Nothing was retrained. A model trained on imbalanced data\n';
+      s+='  usually still RANKS cases well; it is the default cut at\n';
+      s+='  0.5 that fails. Moving it costs nothing.\n\n';
+      s+='  Recall went to '+f(m.rec,2)+'. Precision paid for it. That\n';
+      s+='  trade is the point \u2014 you are choosing where on the ROC\n';
+      s+='  curve to sit, which is M8\u2019s decision stage again.\n';
+    } else if(fix==='resample'){
+      s+='  2 \u00b7 CHANGE THE DATA.\n\n';
+      s+='  Oversample the rare class (duplicate it, or synthesise\n';
+      s+='  neighbours as SMOTE does) or undersample the common one.\n\n';
+      s+='  Both work and both cost something: oversampling risks\n';
+      s+='  overfitting the few positives you actually have;\n';
+      s+='  undersampling throws away real data.\n\n';
+      s+='  *** AND THE TRAP ***\n\n';
+      s+='  Resample the TRAINING set only. Oversample before you\n';
+      s+='  split and copies of the same positive land in both halves\n';
+      s+='  \u2014 your model has effectively seen the test set, and every\n';
+      s+='  number you report afterwards is beautiful and meaningless.\n\n';
+      s+='  Split first. Resample the training half. Leave the test\n';
+      s+='  half at the real-world balance, because that is the whole\n';
+      s+='  reason you kept it.\n';
+    } else {
+      s+='  3 \u00b7 CHANGE THE COST.\n\n';
+      s+='  Tell the learner a miss costs ten times a false alarm, by\n';
+      s+='  weighting the examples in the loss. Most libraries expose\n';
+      s+='  this as class_weight.\n\n';
+      s+='  Often the cleanest of the three, because it changes what\n';
+      s+='  the model is TRYING TO DO rather than faking the data it\n';
+      s+='  learns from. Nothing is duplicated and nothing is thrown\n';
+      s+='  away.\n';
+    }
+    s+='\n  Whatever you choose: stop reporting accuracy. Half of the\n';
+    s+='  imbalance problem is a measurement problem, and that half\n';
+    s+='  is free to fix.\n';
+    out.textContent=s;
+  }
+  [['no fix','none'],['1 \u00b7 threshold','thresh'],
+   ['2 \u00b7 resample','resample'],['3 \u00b7 class weights','weight']]
+    .forEach(q=>mkbtn(bar,q[0],()=>{fix=q[1];api.redraw();render();}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

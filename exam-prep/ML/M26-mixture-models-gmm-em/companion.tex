@@ -1,0 +1,865 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{Module 10 CS14-15}                 % e.g. "6"
+\newcommand{\LectureTitle}{Mixture Models, GMM and EM}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{Where k-means runs out of road}
+
+Last unit ended with k-means doing something slightly uncomfortable. Every point
+got handed to exactly one cluster, with total confidence, including the points
+sitting right on the fence. The algorithm had no way to say ``this one could go
+either way.'' It just picked.
+
+The lecture puts the complaint in four bullets, and each one is a different
+symptom of the same underlying choice:
+
+\begin{itemize}\itemsep3pt
+  \item \textbf{What if clusters overlap?} Then it is genuinely hard to tell
+        which cluster is right --- and, in the lecture's own phrase, ``maybe we
+        should try to remain uncertain.''
+  \item \textbf{What if a cluster is not circular?} k-means only ever asks
+        ``which centroid is nearest,'' so its boundaries are always straight.
+        A long thin cluster is not something it can describe.
+  \item \textbf{Hard assignments are brittle.} Nudge a borderline point a
+        hair and it flips to a different cluster. Nothing warned you it was
+        that close.
+  \item \textbf{Borderline points carry information, and we throw it away.}
+        A point near the border between two clusters is better described by
+        ``roughly 50/50'' than by a confident label that happens to be wrong
+        half the time.
+\end{itemize}
+
+\begin{intuition}
+Picture a doctor reading a blood test. k-means is the doctor who writes
+\emph{healthy} or \emph{ill} on every chart and never writes anything else ---
+including on the chart that sits one point either side of the cutoff. What you
+want is the doctor who writes ``85\% likely fine, worth a retest.'' Same
+evidence; one of them is telling you how sure they are.
+
+That number --- how sure --- is the entire content of this unit.
+\end{intuition}
+
+\housefig{figures/soft.png}{Two overlapping clusters, clustered twice. Left:
+k-means draws one straight line and every point is fully assigned. Right: a
+Gaussian mixture gives each point a \emph{responsibility}, a number between 0
+and 1. The ringed points are the ones whose best guess is below 0.9 --- the
+honest ``not sure'' cases that the left-hand picture cannot express.}
+
+On that data, \textbf{56{} of 240{} points (23.3\%)} have a top
+responsibility below 0.9, and \textbf{8{} (3.3\%)} are below
+0.6 --- genuinely undecided. k-means labelled every one of them without
+hesitation.
+
+\begin{keytake}
+Soft clustering is not a nicer-looking version of hard clustering. It answers a
+different question: not \emph{which cluster} but \emph{how much of each}.
+\end{keytake}
+
+\section{A mixture model, in plain words}
+
+Here is the move. Instead of ``here are some centres, go to the nearest,'' we
+say: \emph{the data was generated by a process, and we will guess the process.}
+
+The process is a two-step story for each point:
+
+\begin{enumerate}\itemsep3pt
+  \item Roll a weighted die with $K$ faces. Face $k$ comes up with probability
+        $\pi_k$. Say it lands on $k$.
+  \item Draw the point from distribution number $k$.
+\end{enumerate}
+
+You see the point. You never see the die. That hidden roll is the
+\vocab{latent variable} --- the lecture's ``$K$ classes are latent.''
+
+Write the density of a point as a sum over every way it could have been made:
+%
+\begin{equation}\label{eq:mix}
+p(\mathbf{x}) = \sum_{j=1}^{K} \pi_j\, p_j(\mathbf{x}),
+\qquad 0 \le \pi_j \le 1, \qquad \sum_{j=1}^{K}\pi_j = 1.
+\end{equation}
+
+Every symbol: $K$ is how many components; $\pi_j$ are the \vocab{mixture
+weights} (the die); $p_j$ is a family of distributions --- Gaussian, Bernoulli,
+whatever fits the data. The two constraints just say the die is a real die: no
+negative faces, and the faces sum to one.
+
+\begin{everyday}
+Pick a person at random off the street and measure their height. The histogram
+you get is not one bell curve --- it is two overlapping ones, because you first
+``rolled'' which group they came from. Nobody told you the group. That is a
+mixture model, and you have been living inside one all along.
+\end{everyday}
+
+Choose Gaussians for the components and you have the \vocab{Gaussian mixture
+model}:
+%
+\begin{equation}\label{eq:gmm}
+p(\mathbf{x} \mid \boldsymbol\theta)
+  = \sum_{j=1}^{K} \pi_j\, \mathcal{N}(\mathbf{x} \mid \boldsymbol\mu_j, \boldsymbol\Sigma_j),
+\qquad
+\boldsymbol\theta := \{\pi_1,\dots,\pi_K,\ \boldsymbol\mu_1,\dots,\boldsymbol\mu_K,\
+\boldsymbol\Sigma_1,\dots,\boldsymbol\Sigma_K\}.
+\end{equation}
+
+$\boldsymbol\theta$ is just a bag holding everything we need to learn: $K$
+weights, $K$ means, $K$ covariance matrices.
+
+\begin{watchout}
+A single Gaussian is \textbf{unimodal} --- one peak, and that is all it can ever
+have. The lecture's Old Faithful geyser data has two clear clumps, so no single
+Gaussian can describe it, however you choose the mean and covariance. You do not
+need a fancier \emph{single} distribution. You need \emph{several}, added
+together.
+\end{watchout}
+
+\section{Responsibilities: the E-step}
+
+We want, for each point, the probability it came from component $k$. That is a
+question about the hidden die given the visible point, so it is Bayes' rule:
+%
+\begin{equation}\label{eq:resp}
+\begin{split}
+\gamma(z_{nk}) \;\equiv\; p(z_{k}=1 \mid \mathbf{x}_n)
+&= \frac{p(z_k=1)\,p(\mathbf{x}_n \mid z_k = 1)}
+        {\sum_{j=1}^{K} p(z_j=1)\,p(\mathbf{x}_n \mid z_j = 1)} \\[6pt]
+&= \frac{\pi_k\, \mathcal{N}(\mathbf{x}_n \mid \boldsymbol\mu_k, \boldsymbol\Sigma_k)}
+        {\sum_{j=1}^{K} \pi_j\, \mathcal{N}(\mathbf{x}_n \mid \boldsymbol\mu_j, \boldsymbol\Sigma_j)}.
+\end{split}
+\end{equation}
+
+Read it slowly, because it is simpler than it looks. The numerator is one
+number: how plausible is this point under component $k$, weighted by how popular
+component $k$ is to begin with. The denominator is the same number added up over
+every component. So each $\gamma$ is a share --- this component's slice of the
+total plausibility.
+
+This is exactly the prior-times-likelihood-over-evidence shape from the Bayes
+units, with the latent $z$ in the place of the class label. The lecture's own
+gloss is the one to remember: \textbf{if $\mathbf{x}_n$ is very likely under the
+$k$th Gaussian, it gets high weight.}
+
+\begin{watchout}
+$\gamma(z_{nk})$ sums to 1 \emph{across components for one point} --- it splits
+that point up. It does \emph{not} sum to 1 down a component. Summing down a
+component gives $N_k$, the effective number of points that component owns, which
+is a different and equally useful number.
+\end{watchout}
+
+Compare the two E-steps side by side and the whole unit is visible in one line:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+ & \textbf{k-means} & \textbf{GMM} \\
+\midrule
+assignment  & $r_{nk} \in \{0,1\}$ & $\gamma(z_{nk}) \in [0,1]$ \\
+rule        & nearest centroid & Bayes' rule \\
+uses        & distance only & distance, spread and weight \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+That third row is worth a sentence. k-means asks only ``how far.'' The GMM also
+asks ``how spread out is that component'' --- a point 3 units from a wide
+Gaussian can be more plausible than a point 2 units from a very tight one ---
+``and how popular is it.''
+
+
+\section{The M-step, and the whole algorithm}
+
+Hold the responsibilities fixed and ask: what parameters best explain the data,
+given that split? Apply maximum likelihood to
+$\ln p(\mathbf{X} \mid \boldsymbol\pi, \boldsymbol\mu, \boldsymbol\Sigma)$ with
+$\gamma(z_{nk})$ treated as a constant, and three formulas drop out. First
+define the \vocab{effective count}:
+%
+\begin{equation}\label{eq:nk}
+N_k = \sum_{n=1}^{N} \gamma(z_{nk}).
+\end{equation}
+
+The lecture calls this ``the effective number of points assigned to cluster
+$k$'' --- and \emph{effective} is doing real work. It need not be a whole
+number. A component owning three points at 0.5 each has $N_k = 1.5$.
+
+\begin{align}
+\boldsymbol\mu_k^{\text{new}} &= \frac{1}{N_k}\sum_{n} \gamma(z_{nk})\,\mathbf{x}_n,
+   \label{eq:mstep} \\[4pt]
+\boldsymbol\Sigma_k^{\text{new}} &= \frac{1}{N_k}\sum_{n} \gamma(z_{nk})
+   (\mathbf{x}_n - \boldsymbol\mu_k^{\text{new}})
+   (\mathbf{x}_n - \boldsymbol\mu_k^{\text{new}})^{\!\top},
+   \label{eq:mcov} \\[4pt]
+\pi_k^{\text{new}} &= \frac{N_k}{N}. \label{eq:mpi}
+\end{align}
+
+Every one of these is an ordinary statistic with the responsibilities used as
+weights. The mean is a weighted mean. The covariance is a weighted covariance.
+The mixture weight is the share of the data this component ended up owning.
+If you set every $\gamma$ to 0 or 1, equation \eqref{eq:mstep} collapses into the
+k-means M-step exactly --- the mean of the members. \textbf{k-means is the hard
+limit of this algorithm.}
+
+\begin{keytake}
+E-step: given the parameters, split the points. M-step: given the split,
+re-fit the parameters. Repeat. The only difference from k-means is that the
+split is fractional.
+\end{keytake}
+
+What are we climbing? The log-likelihood of the whole dataset:
+%
+\begin{equation}\label{eq:ll}
+\ln p(\mathbf{X} \mid \boldsymbol\pi, \boldsymbol\mu, \boldsymbol\Sigma)
+ = \sum_{n=1}^{N} \ln \left\{ \sum_{k=1}^{K}
+   \pi_k\, \mathcal{N}(\mathbf{x}_n \mid \boldsymbol\mu_k, \boldsymbol\Sigma_k) \right\}.
+\end{equation}
+
+Note the shape: a \emph{log of a sum}. That is precisely what makes this hard to
+maximise directly, and precisely what EM sidesteps by introducing the hidden
+$z$. Each EM round is guaranteed never to lower \eqref{eq:ll} --- which is the
+same promise k-means made about $J$, in the opposite direction.
+
+The lecture's stopping rule: stop when the change in the log-likelihood, or in
+the parameters, falls below some threshold. Remember that word \emph{threshold};
+we are going to come back to it in a way that will not be comfortable.
+
+\section{The lecture's worked example, every number}
+
+Three documents, two word counts each.
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textbf{Word1} & \textbf{Word2} \\
+\midrule
+Doc1 & 2 & 2 \\
+Doc2 & 4 & 5 \\
+Doc3 & 7 & 2 \\
+\bottomrule
+\end{tabular}
+\qquad
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Mean} & \textbf{SD} & \textbf{Weight} \\
+\midrule
+Cluster 1 & $(3,3)$ & $(4,\ 0.707)$ & 0.5 \\
+Cluster 2 & $(4,4)$ & $(0.5,\ 0.707)$ & 0.5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The off-diagonal covariance terms are assumed zero --- the lecture notes this is
+usual in text analysis. That means each component factorises into a
+one-dimensional Gaussian per word, and we can just multiply.
+
+\begin{worked}{E-step --- Doc1 against cluster 1}
+We want cluster 1's share of Doc1. Multiply the two one-dimensional Gaussians
+and scale by the mixture weight:
+\[
+\pi_1 \mathcal{N}(\mathbf{x}_1 \mid \boldsymbol\mu_1, \boldsymbol\Sigma_1)
+ = 0.5 \times
+   \frac{e^{-(2-3)^2 / (2\cdot 4^2)}}{4\sqrt{2\pi}} \times
+   \frac{e^{-(2-3)^2 / (2\cdot 0.707^2)}}{0.707\sqrt{2\pi}}
+\]
+Take it one factor at a time.
+
+\textbf{Word1.} The exponent is $-(2-3)^2/(2 \cdot 16) = -1/32 = -0.03125$, so
+$e^{-0.03125} = 0.96923$. The denominator is $4\sqrt{2\pi} = 10.0265$. The
+factor is $0.096667$.
+
+\textbf{Word2.} The exponent is $-(2-3)^2/(2 \cdot 0.5) = -1$, so $e^{-1} =
+0.367879$. The denominator is $0.707\sqrt{2\pi} = 1.77217$. The factor is
+$0.207587$.
+
+\textbf{Multiply, then weight.} $0.096667 \times 0.207587 = 0.020067$, and
+$0.5 \times 0.020067 = \mathbf{0.01003}$.
+
+The slide gives 0.01004. Agreed.
+
+Notice how differently the two words behave. Cluster 1's spread is 4 in Word1
+and 0.707 in Word2, so the \emph{same} miss of one unit costs almost nothing in
+the first and a factor of $e^{-1}$ in the second. Spread is what converts a
+distance into a plausibility, and it is the thing k-means had no slot for.
+\end{worked}
+
+\begin{worked}{E-step --- Doc2, and its responsibilities}
+The slide reports, for Doc2: $\pi_1\mathcal{N}_1 = 0.0005$,
+$\pi_2\mathcal{N}_2 = 0.0828$, sum $= 0.0833$. Computing without rounding gives
+$0.000499$, $0.082790$ and $0.083288$. Agreed.
+
+Now divide to get the shares:
+\[
+\gamma(z_{21}) = \frac{0.000499}{0.083288} = \mathbf{0.006},
+\qquad
+\gamma(z_{22}) = \frac{0.082790}{0.083288} = \mathbf{0.994}.
+\]
+Doc2 belongs to cluster 2, and the model says so with 99.4\% confidence rather
+than just pointing at it. Doing the same for the other two documents:
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Doc1} & \textbf{Doc2} & \textbf{Doc3} \\
+\midrule
+$\pi_1\mathcal{N}_1$ & 0.010030 & 0.000499 & 0.006277 \\
+$\pi_2\mathcal{N}_2$ & 0.0000014 & 0.082790 & 0.00000000006 \\
+Sum                  & 0.010032 & 0.083288 & 0.006277 \\
+$\gamma(z_{n1})$     & 0.9999 & 0.006 & 1.0000 \\
+$\gamma(z_{n2})$     & 0.0001 & 0.994 & 0.0000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These are the numbers the lecture puts on its M-step slide. They match.
+\end{worked}
+
+\begin{watchout}
+On slide 64 of the main deck the two conclusion lines both read
+``P(ZDoc1-Cluster1),'' once with 0.006 and once with 0.994. The working
+immediately above is Doc2's, and the second line is cluster \emph{2}. The
+separate numerical deck fixes both labels. The arithmetic was never wrong ---
+only the labels --- but if you are checking your own work against the slide,
+check which document you are looking at.
+\end{watchout}
+
+\begin{worked}{The log-likelihood}
+Equation \eqref{eq:ll} says: take the \emph{sum} row, log each entry, add.
+\[
+\ln(0.010032) + \ln(0.083288) + \ln(0.006277)
+ = -4.6002 - 2.4852 - 5.0700 = \mathbf{-12.158}
+\]
+The slide reports $-12.16$. Agreed.
+
+One small thing. The slide writes the computation as
+$\ln(0.010) + \ln(0.083) + \ln(0.006) = -12.16$, but those three \emph{rounded}
+numbers actually give $-12.21$. The $-12.16$ comes from the unrounded sums. It
+is a rounding slip in the presentation, not an error in the answer --- but it is
+worth knowing that logs of small numbers are extremely sensitive to rounding.
+Rounding $0.006277$ to $0.006$ moves its log by $0.045$ all by itself.
+\end{worked}
+
+\begin{worked}{M-step --- cluster 1}
+\textbf{Effective count.} $N_1 = 0.9999 + 0.006 + 1 = \mathbf{2.0059}$, exactly
+as the slide says. Not an integer, and not meant to be.
+
+\textbf{Mean.} Weight each document by how much of it cluster 1 owns:
+\[
+\begin{aligned}
+\boldsymbol\mu_1 &= \left(
+  \frac{0.9999(2) + 0.006(4) + 1(7)}{2.0059},\
+  \frac{0.9999(2) + 0.006(5) + 1(2)}{2.0059}\right) \\[4pt]
+ &= \left(\frac{9.0238}{2.0059},\ \frac{4.0298}{2.0059}\right)
+  = (\mathbf{4.4987},\ \mathbf{2.0090})
+\end{aligned}
+\]
+The slide says $(4.49, 2.00)$. Agreed.
+
+\textbf{Spread.} The same weighting, applied to squared deviations:
+\[
+\frac{0.9999(2-4.49)^2 + 0.006(4-4.49)^2 + 1(7-4.49)^2}{2.0059}
+= \frac{12.50102}{2.0059} = \mathbf{6.2321}
+\]
+and for Word2, $\dfrac{0.006(5-2)^2}{2.0059} = \mathbf{0.0268}$.
+
+\textbf{Weight.} $\pi_1 = N_1/N = 2.0059/3 = \mathbf{0.6686}$, the slide's 0.67.
+
+Doing cluster 2 the same way: $N_2 = 0.9941$, $\boldsymbol\mu_2 = (3.9997,
+4.9996)$, spreads $0.000554$ and $0.001247$, $\pi_2 = 0.3314$. The slide's
+$(3.99, 4.99)$ and $0.33$. Agreed.
+\end{worked}
+
+
+\section{Two things the slide does not tell you}
+
+The lecture now writes those numbers into a table headed ``Means, SDs, Weight''
+and starts iteration 2 with them. Both of those steps deserve a hard look.
+
+\subsection*{The ``SD'' column is not standard deviations}
+
+The iteration-2 table reads:
+
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Means} & \textbf{SDs} & \textbf{Weight} \\
+\midrule
+Cluster 1 & $(4.49,\ 2)$    & $(6.32,\ 0.03)$   & 0.67 \\
+Cluster 2 & $(3.99,\ 4.99)$ & $(0.001,\ 0.001)$ & 0.33 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We just computed those spreads. For cluster 1, Word1:
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{quoted} & \textbf{our variance} & \textbf{our standard deviation} \\
+\midrule
+6.32  & 6.2321 & 2.4964 \\
+0.03  & 0.0268 & 0.1637 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The quoted figures track the \textbf{variance}, not the standard deviation ---
+6.32 against 6.23, not against 2.50. Same for cluster 2, whose variances
+$0.000554$ and $0.001247$ both round to the quoted $0.001$, while its standard
+deviations would be $0.024$ and $0.035$.
+
+That would be a harmless labelling slip, except for one thing: the
+\emph{initial} table used the same heading to mean an actual standard deviation.
+The $4$ in cluster 1's starting $(4, 0.707)$ went into the formula as $\sigma$,
+appearing as $2 \cdot 4^2$ in the exponent. So the deck uses one convention
+going in and the other coming out.
+
+\begin{watchout}
+If you take 6.32 off the second table and feed it back as $\sigma$, your
+iteration 2 is computed with a variance of $39.9$ instead of $6.23$ --- off by a
+factor of six, and every number after it is wrong. Equation \eqref{eq:mstep}
+produces $\boldsymbol\Sigma$, a \textbf{covariance}. Whenever a table hands you
+a spread, establish which one it is before you use it. Squaring the wrong
+quantity is one of the most common ways a correct method gives a wrong answer.
+\end{watchout}
+
+\subsection*{This example does not converge. It explodes.}
+
+The lecture's next slide says ``2nd iteration continues'' and the procedure box
+says ``repeat E \& M step till convergence is achieved.'' Let us actually do it.
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{iteration} & \textbf{log-likelihood} & \textbf{cluster-2 variance} \\
+\midrule
+1 & $-12.158$ & $(0.2500,\ 0.5000)$ \\
+2 & $+0.453$  & $(0.000554,\ 0.001247)$ \\
+3 & $+\infty$ & $(0,\ 0)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+By iteration 3 cluster 2's variance is exactly zero and the log-likelihood is
+infinite. The slide's own ``$0.001$'' is the last finite step before the fall.
+
+Here is the mechanism. Cluster 2 owns essentially one document, Doc2, with
+responsibility $0.994$. The M-step therefore puts its mean almost exactly on
+Doc2 and sets its variance to almost exactly the spread of a single point, which
+is zero. A Gaussian with a tiny variance is enormously tall at its centre ---
+its peak height is $1/(\sigma\sqrt{2\pi})$, which grows without bound as $\sigma
+\to 0$. So the density at Doc2 goes to infinity, and so does the likelihood.
+
+\begin{watchout}
+\textbf{The likelihood of a Gaussian mixture is unbounded.} You can always drive
+it to $+\infty$ by parking one component on a single data point and shrinking
+it. This is not a bug in EM --- EM is doing exactly what it promised, climbing
+the likelihood. It is a defect in the \emph{objective}. Maximum likelihood,
+applied to a mixture of Gaussians, has no maximum to find.
+\end{watchout}
+
+\begin{keytake}
+A positive log-likelihood is your early warning. These are probability
+\emph{densities}, not probabilities, so a density may exceed 1 and a log-density
+may exceed 0 --- it is legal. But when it happens on three data points in two
+iterations, a component is collapsing.
+\end{keytake}
+
+\housefig{figures/blowup.png}{Left: the log-likelihood of the lecture's own
+example over its first three iterations. It passes zero at iteration 2 and is
+infinite at iteration 3. Right: the standard repair --- refuse to let any
+variance fall below a floor. The smaller the floor, the higher the likelihood
+climbs, and none of that climb is learning anything.}
+
+The fix every real implementation uses is a \vocab{variance floor}: add a small
+constant to the diagonal of each $\boldsymbol\Sigma$, or refuse to let a
+variance drop below some $\varepsilon$. In scikit-learn this is the
+\texttt{reg\_covar} parameter, and it defaults to $10^{-6}$ --- not because
+$10^{-6}$ is principled, but because something must stop the fall. Some
+implementations instead detect a collapsing component and restart it somewhere
+else.
+
+\begin{exam}
+Three questions this example is built to ask. \textbf{(i)} Reproduce one
+responsibility by hand --- you will be given the means and spreads, so the only
+real work is keeping $\sigma$ and $\sigma^2$ straight. \textbf{(ii)} Compute
+$N_k$ and one updated mean. \textbf{(iii)} ``Why might the log-likelihood become
+infinite?'' --- the answer is a collapsing component, and the fix is a variance
+floor.
+\end{exam}
+
+\section{When a mixture genuinely beats k-means}
+
+Three documents cannot show the real advantage. Here is data that can: two flat
+horizontal stripes, each 300 points, stretched about 17 times wider than they
+are tall, and separated vertically so cleanly that the two bands do not overlap
+at all in $y$.
+
+\housefig{figures/stripes.png}{The same data clustered three ways. k-means
+cannot split it (accuracy 0.532) --- its boundary is the perpendicular bisector
+of two centroids, so it cuts the stripes down the middle instead of apart. The
+right-hand panel is a Gaussian mixture doing it perfectly. The middle panel is
+the \emph{same} mixture, at scikit-learn's default tolerance.}
+
+k-means scores \textbf{0.532}, barely better than a coin, and no amount of
+restarting will help: a straight bisector simply cannot separate two horizontal
+stripes when the horizontal spread dominates. A Gaussian mixture can, because
+each component gets its own covariance and can be long and flat.
+
+With \texttt{tol=1e-8} the mixture reaches accuracy \textbf{1.000} in
+151{} iterations. That is the result the method is capable of.
+
+\subsection*{The uncomfortable part}
+
+Run the identical model at scikit-learn's \emph{default} tolerance,
+\texttt{tol=1e-3}, and it scores \textbf{0.537} --- chance. It stops after
+7{} iterations. And it sets \texttt{converged\_ = True}.
+
+It is not lying, exactly. Its rule is ``stop when the log-likelihood improves by
+less than \texttt{tol},'' and EM genuinely crawls here: it enters a long flat
+stretch where each round buys less than $10^{-3}$, then finally picks up speed
+and climbs to a solution \textbf{0.83{} nats per point} better. The default
+tolerance cannot tell a plateau from a summit.
+
+\begin{watchout}
+\texttt{converged\_ = True} means ``my stopping rule fired,'' not ``I found the
+answer.'' When an EM fit looks wrong, before you blame the model: tighten
+\texttt{tol}, raise \texttt{max\_iter}, and check whether the log-likelihood was
+still creeping up when it quit. Here the entire difference between a chance-level
+answer and a perfect one was one keyword argument.
+\end{watchout}
+
+\begin{keytake}
+EM inherits every weakness k-means had about local optima --- it only ever
+climbs to a nearby peak --- and adds two of its own: an unbounded objective, and
+a convergence test that can fire on a plateau.
+\end{keytake}
+
+\section{Shapes, and how much freedom to allow}
+
+Each component's $\boldsymbol\Sigma$ is what lets it be long, thin or tilted.
+scikit-learn lets you restrict it, and the lecture lists the options:
+
+\begin{itemize}\itemsep3pt
+  \item \textbf{spherical} --- every cluster round, but each may have its own
+        diameter.
+  \item \textbf{diag} --- any ellipse of any size, but the axes must line up
+        with the coordinate axes.
+  \item \textbf{tied} --- all clusters share one shape, size and orientation.
+  \item \textbf{full} --- the default; every cluster gets its own ellipse,
+        tilted however it likes.
+\end{itemize}
+
+Measured on the stripes, with a generous tolerance in every case:
+
+\begin{center}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\texttt{covariance\_type} & \textbf{accuracy} \\
+\midrule
+full       & 1.000 \\
+diag       & 1.000 \\
+tied       & 1.000 \\
+spherical  & 0.533 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\texttt{diag} is enough --- the stripes are axis-aligned, so no tilt is needed.
+\texttt{tied} works because both stripes have the \emph{same} shape. And
+\texttt{spherical} fails completely, at 0.533, because round components simply
+cannot describe a stripe. That last row is the lesson: restricting the
+covariance is a modelling decision, and the wrong restriction costs you the
+answer even with a perfect fit and a perfect start.
+
+\begin{everyday}
+Think of it as a dress code for your clusters. \texttt{full} is ``wear what you
+like.'' \texttt{spherical} is ``everyone in a circle.'' If your data genuinely
+comes in stripes, the circle rule means nobody can dress for the occasion, and
+no amount of searching fixes it. Fewer parameters is a real benefit when data is
+scarce --- but only if the shape you are imposing is one the data actually has.
+\end{everyday}
+
+\begin{lab}{Today's lab}
+You will implement the E-step and the M-step from equations \eqref{eq:resp} and
+\eqref{eq:mstep}, reproduce every number on the lecture's slides, and then watch
+the example blow up on you --- and stop it. Three \texttt{TODO}s, eight steps.
+\end{lab}
+
+\begin{keytake}
+\textbf{The whole unit in six lines.}
+k-means hands each point to one cluster; a GMM gives it a share.
+The E-step is Bayes' rule \eqref{eq:resp}; the M-step is weighted means and
+weighted covariances \eqref{eq:mstep}.
+$N_k$ is an effective count and need not be whole.
+k-means is the hard limit of EM, so it inherits the local-optimum problem.
+The likelihood is unbounded --- a component can collapse onto a point --- so
+floor the variance.
+And \texttt{converged\_ = True} only means the stopping rule fired.
+\end{keytake}
+
+
+
+\end{document}

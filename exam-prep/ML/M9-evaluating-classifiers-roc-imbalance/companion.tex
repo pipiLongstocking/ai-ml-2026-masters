@@ -1,0 +1,754 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{6}                 % e.g. "6"
+\newcommand{\LectureTitle}{Evaluating Classifiers: Confusion Matrix, ROC and Imbalance}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+\section{The word that lies to you}
+
+M8 built a classifier and stopped. It never asked how good the classifier is,
+and that turns out to be a much harder question than it was for regression.
+
+With a regression model you had RMSE. One number, hard to misread, and a model
+with lower RMSE really is closer to the data. Classification has no such number.
+It has \emph{accuracy}, which sounds like it should play the same role, and
+which will mislead you the first time you rely on it.
+
+\begin{everyday}
+\textbf{A smoke alarm that never goes off.} Suppose you build an alarm for a
+house that has, on average, one fire a century. You wire it to a light that
+never comes on.
+
+Measured over a year, your alarm is correct on 364 days out of 365 --- in fact
+over a century it is right 99.997\% of the time. By accuracy it is one of the
+most reliable devices ever built.
+
+It is also completely worthless, and for exactly the reason that makes its
+accuracy so high: fires are \emph{rare}, and predicting ``no fire'' every single
+time gets you nearly everything right while catching nothing at all.
+\end{everyday}
+
+That is not a contrived example. It is the deck's own slide, with different
+nouns.
+
+\section{The confusion matrix}
+
+Every honest measurement of a classifier starts by refusing to collapse its
+behaviour into one number. Split the predictions four ways instead.
+
+\housefig{figures/confusion.png}{The four cells, and the metrics built from
+them. Note which way each fraction runs: precision divides by the
+\emph{predicted} positives (the column), recall by the \emph{actual} positives
+(the row). Nearly every mistake with these two comes from confusing which
+denominator you wanted.}
+
+The deck's layout puts \texttt{Class=Low} in the top-left and calls it TP, which
+is worth a moment's care in the exam --- ``positive'' means \emph{whichever
+class you are trying to detect}, not whichever one is listed first. Fraud,
+disease, spam, defects: the rare and interesting one is the positive class, by
+convention, and every formula below assumes that.
+
+\begin{intuition}
+\vocab{The four counts.} \textbf{TP} --- it was yes, you said yes.
+\textbf{FN} --- it was yes, you said no; the \emph{miss}. \textbf{FP} --- it
+was no, you said yes; the \emph{false alarm}. \textbf{TN} --- it was no, you
+said no.
+\end{intuition}
+
+\begin{keytake}
+Read the metrics as questions in plain English and you will not mix them up:
+\begin{itemize}
+\item \textbf{Precision} --- \emph{of the ones I flagged, how many were real?}
+      Denominator is what you said.
+\item \textbf{Recall} (= TPR, = sensitivity, = detection rate) --- \emph{of the
+      ones that were real, how many did I catch?} Denominator is what was true.
+\item \textbf{FPR} (= false alarm rate) --- \emph{of the ones that were not
+      real, how many did I flag anyway?}
+\end{itemize}
+Recall and FPR are the pair that matters most in this unit, and section~6 shows
+why.
+\end{keytake}
+
+\section{The deck's counterexample, worked}
+
+The deck puts two confusion matrices side by side and asks which model is
+better. Here they are with every metric computed.
+
+\begin{worked}{99\% accurate and useless}
+\textbf{Model A} predicts \texttt{High} for all 1000 examples:
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+& predicted Low & predicted High \\
+\midrule
+actual Low (10) & 0 & 10 \\
+actual High (990) & 0 & 990 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\[\text{accuracy} = \frac{0 + 990}{1000} = 0.9900\]
+\[\text{precision} = \frac{0}{0+0} \;\;(\text{undefined; reported as } 0)
+\qquad \text{recall} = \frac{0}{0+10} = 0.0000\]
+\[F_1 = 0.0000\]
+
+\textbf{Model B}, the deck's other matrix:
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+& predicted Low & predicted High \\
+\midrule
+actual Low (10) & 10 & 0 \\
+actual High (990) & 500 & 490 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\[\text{accuracy} = \frac{10+490}{1000} = 0.5000 \qquad
+\text{recall} = \frac{10}{10+0} = 1.0000\]
+\[\text{precision} = \frac{10}{10+500} = 0.0196 \qquad F_1 = 0.0385\]
+
+Model A has \textbf{twice the accuracy} of Model B and catches \textbf{none} of
+the ten cases you actually care about. Model B catches \textbf{all ten}, at the
+cost of 500 false alarms.
+
+Neither is good. But if these are fraud cases, or tumours, Model A is not merely
+worse than Model B --- it is worse than useless, because its 99\% will be quoted
+in a meeting.
+\end{worked}
+
+\housefig{figures/trap.png}{The deck's two matrices with every metric filled in.
+The model with twice the accuracy has precision, recall and $F_1$ all exactly
+zero.}
+
+\begin{watchout}
+\textbf{Model A's precision is really \emph{undefined}, not zero.} It flagged
+nothing, so ``of the ones you flagged, how many were real?'' has no denominator:
+$0/0$. Libraries report 0 and usually warn; the deck writes 0. Either is fine as
+long as you know which it is --- in the exam, say ``undefined, conventionally
+reported as zero'' and you have shown you understand the formula rather than
+memorised it.
+\end{watchout}
+
+\section{$F_1$: one number, honestly built}
+
+Precision and recall pull against each other. Flag everything and recall hits 1
+while precision collapses; flag only your single most confident case and
+precision is 1 while recall is near 0. So people combine them:
+\begin{equation}
+F_1 = 2\cdot\frac{\text{precision} \times \text{recall}}
+                 {\text{precision} + \text{recall}}
+\end{equation}
+
+\begin{intuition}
+\textbf{Why that formula and not the average?} It is the \emph{harmonic} mean,
+and the harmonic mean is brutal about imbalance in a way the ordinary average
+is not.
+
+Take Model B above: precision $0.0196$, recall $1.0000$.
+\begin{itemize}
+\item Ordinary mean: $(0.0196 + 1.0000)/2 = 0.5098$ --- which makes a model that
+      raises 500 false alarms sound like a coin flip, i.e.\ fine.
+\item Harmonic mean: $F_1 = 0.0385$ --- which says, correctly, that this model
+      is nearly worthless.
+\end{itemize}
+The harmonic mean is always dragged towards the \emph{smaller} of the two
+numbers. You cannot buy a good $F_1$ by being excellent at one thing and
+dreadful at the other, which is exactly the property you want.
+\end{intuition}
+
+\section{``Which classifier is better?'' --- the deck's real question}
+
+Now the heart of the session. The deck shows three classifiers, T1, T2 and T3,
+and repeats them at three different class skews, asking each time which is
+better. It never answers. The answer is more interesting than it looks.
+
+Here is every metric, computed.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+skew & model & accuracy & precision & $F_1$ & (TPR, FPR) \\
+\midrule
+low (50\% pos) & T1 & 0.7450 & 0.9804 & 0.6623 & (0.50, 0.010) \\
+                & T2 & 0.9450 & 0.9083 & 0.9474 & (0.99, 0.100) \\
+                & T3 & 0.9900 & 0.9900 & 0.9900 & (0.99, 0.010) \\
+\midrule
+medium (9.1\%) & T1 & 0.9455 & 0.8333 & 0.6250 & (0.50, 0.010) \\
+                & T2 & 0.9082 & 0.4975 & 0.6622 & (0.99, 0.100) \\
+                & T3 & 0.9900 & 0.9083 & 0.9474 & (0.99, 0.010) \\
+\midrule
+high (1.0\%) & T1 & 0.9851 & 0.3333 & 0.4000 & (0.50, 0.010) \\
+              & T2 & 0.9009 & 0.0901 & 0.1651 & (0.99, 0.100) \\
+              & T3 & 0.9900 & 0.4975 & 0.6622 & (0.99, 0.010) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Three things fall out of that table, and the third is the one the whole unit is
+built on.
+
+\subsection*{First: T3 wins, always, and trivially}
+
+T3 has T2's recall ($0.99$) with T1's false alarm rate ($0.010$). It
+\emph{dominates} both --- better or equal on every count --- so no metric could
+possibly prefer another. When one model dominates, the question ``which is
+better?'' is not interesting. The interesting comparison is T1 against T2.
+
+\subsection*{Second: T1 versus T2 flips with the skew}
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & accuracy says & $F_1$ says \\
+\midrule
+low skew & T2 (0.945 vs 0.745) & T2 (0.947 vs 0.662) \\
+medium skew & T1 (0.946 vs 0.908) & T2 (0.662 vs 0.625) \\
+high skew & T1 (0.985 vs 0.901) & T1 (0.400 vs 0.165) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+At low skew T2 wins on both. At high skew T1 wins on both. In the middle the two
+metrics \emph{disagree with each other}.
+
+And now the thing worth stopping for: \textbf{T1 and T2 did not change}. Not one
+of them was retrained. The confusion-matrix rates are identical in all three
+rows. The only thing that changed is how many negatives were in the test set ---
+and the verdict reversed.
+
+\subsection*{Third: one pair of numbers did not move at all}
+
+Look down the last column of the big table.
+
+T1 is $(0.50, 0.010)$ at low skew, $(0.50, 0.010)$ at medium skew, $(0.50,
+0.010)$ at high skew. T2 is $(0.99, 0.100)$ three times. T3 is $(0.99, 0.010)$
+three times.
+
+\textbf{TPR and FPR are exactly invariant to class skew.} Accuracy moved by up
+to $0.24$ across those rows, precision by up to $0.82$ --- and TPR and FPR did
+not move at all, in any of the nine cases.
+
+\housefig{figures/skew.png}{The same three classifiers at three skews. Accuracy,
+precision and $F_1$ all swing about and reorder the models. TPR and FPR, in the
+right-hand panel, are three flat lines.}
+
+\begin{intuition}
+\textbf{Why the invariance happens, in one line each.} TPR is $TP/(TP+FN)$ ---
+both counts come from the \emph{positive row only}. FPR is $FP/(FP+TN)$ --- both
+from the \emph{negative row only}.
+
+Neither fraction ever mixes the two rows. So adding ten thousand more negatives
+cannot touch TPR, and adding more positives cannot touch FPR.
+
+Precision is $TP/(TP+FP)$, which takes its numerator from one row and part of
+its denominator from the other. Accuracy mixes both rows in both places. That is
+the entire difference, and it is why those two metrics move when the population
+changes and TPR/FPR do not.
+\end{intuition}
+
+\begin{keytake}
+\textbf{This is why ROC exists.} A curve drawn in TPR--FPR space describes the
+\emph{classifier}. The same curve drawn in precision--recall space describes the
+classifier \emph{and the population you tested it on}, tangled together and
+inseparable.
+
+Neither is wrong, and the choice is not arbitrary: ROC when you want to compare
+models or will deploy where the base rate differs from your test set;
+precision--recall when you care about what a flagged case is actually worth to
+the people acting on it, in \emph{this} population. Say that in an exam and you
+have answered a question most candidates get half of.
+\end{keytake}
+
+\section{ROC}
+
+The deck's description: \emph{a graphical approach for displaying the trade-off
+between detection rate and false alarm rate}, developed in the 1950s for signal
+detection theory to analyse noisy radar. Hence the name --- Receiver Operating
+Characteristic, a property of the person operating the receiver.
+
+The key realisation: a probabilistic classifier does not give you one confusion
+matrix. It gives you \emph{a different one for every threshold you might pick},
+and the ROC curve plots all of them at once.
+
+\begin{worked}{Building the ROC curve from the deck's ten instances}
+The deck's slide gives ten scored instances. Sort by score (already done),
+sweep the threshold down through each distinct value, and count.
+
+There are 5 positives and 5 negatives, so TPR $= TP/5$ and FPR $= FP/5$.
+
+\begin{center}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+threshold $\ge$ & TP & FP & TPR & FPR & \\
+\midrule
+0.95 & 1 & 0 & 0.20 & 0.00 & \\
+0.93 & 2 & 0 & 0.40 & 0.00 & straight up, two free catches \\
+0.87 & 2 & 1 & 0.40 & 0.20 & first false alarm \\
+0.85 & 3 & 3 & 0.60 & 0.60 & three tie here \\
+0.76 & 3 & 4 & 0.60 & 0.80 & \\
+0.53 & 4 & 4 & 0.80 & 0.80 & \\
+0.43 & 4 & 5 & 0.80 & 1.00 & \\
+0.25 & 5 & 5 & 1.00 & 1.00 & everything flagged \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Area under the curve: $0.5600$.}
+
+Worth checking that by a second route, because AUC has a second definition:
+it equals the probability that a randomly chosen positive outscores a randomly
+chosen negative (counting ties as a half). Over all $5\times 5 = 25$ pairs that
+rank-sum gives $0.5600$ as well --- the two agree exactly, as they must.
+\end{worked}
+
+\housefig{figures/roc.png}{The curve, with the threshold that produced each
+point, and the table it was built from. The diagonal jump in the middle is the
+three-way tie at 0.85: when instances share a score no threshold can separate
+them, so the curve moves sideways and upwards together.}
+
+\begin{watchout}
+\textbf{An AUC of 0.56 is a bad model, and the deck's example is one.} Random
+guessing scores 0.5. This classifier is barely distinguishable from a coin, and
+the picture shows it --- the curve hugs the diagonal.
+
+Do not let the worked example leave you with the impression that a curve shaped
+like this is normal. It is a teaching example chosen to be small, not good.
+\end{watchout}
+
+\begin{keytake}
+The four landmarks the deck asks for, which are worth memorising as a set:
+\begin{itemize}
+\item $(0,0)$ --- threshold above every score; declare everything negative.
+\item $(1,1)$ --- threshold below every score; declare everything positive.
+\item $(0,1)$ --- every positive caught, no false alarms. Perfect.
+\item \textbf{the diagonal} --- random guessing. A curve \emph{below} it is not
+      merely bad: it is informative, because its predictions are
+      systematically backwards and inverting them gives you a curve above the
+      diagonal.
+\end{itemize}
+AUC $= 1$ is perfect, AUC $= 0.5$ is random, and for model comparison the larger
+AUC wins --- with the caveat in the next box.
+\end{keytake}
+
+\begin{watchout}
+\textbf{A larger AUC does not mean better everywhere.} The deck's comparison
+slide makes this point and it is easy to skim past: \emph{no model consistently
+outperforms the other --- M1 is better for small FPR, M2 is better for large
+FPR.} Their curves cross.
+
+AUC averages performance over every threshold, including thresholds you would
+never use. If you are building a fraud system that can only afford to
+investigate 1\% of transactions, you live at the far-left edge of the curve and
+should compare models \emph{there}, not by an average that gives equal weight to
+the useless right-hand end.
+\end{watchout}
+
+\section{Choosing the threshold: the decision stage, again}
+
+The ROC curve hands you the menu. Which point you pick is not a modelling
+question at all --- it is M8's decision stage, and it depends on what the two
+mistakes cost.
+
+The deck puts it directly:
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+& false positive rate & false negative rate \\
+\midrule
+Model 1 & 41\% & 3\% \\
+Model 2 & 5\% & 25\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{Mistakes have different costs: disease screening --- low FN rate; spam
+filtering --- low FP rate.}
+
+\housefig{figures/tradeoff.png}{Left: one model's scores, with three different
+thresholds marked --- three genuinely different classifiers out of one trained
+model, no retraining involved. Right: the deck's two models. Neither is better;
+they are different points on the same trade-off.}
+
+\begin{everyday}
+\textbf{Why screening and spam pull opposite ways.}
+
+A cancer screening test that misses a tumour (FN) costs a life. One that raises
+a false alarm (FP) costs a frightened patient and a follow-up scan. These are
+not close, so you set the threshold low, accept a high FPR, and catch
+everything. That is Model 1.
+
+A spam filter that lets junk through (FN) costs you three seconds. One that
+files your job offer as spam (FP) costs you the job. So you set the threshold
+high, accept that some spam arrives, and never touch a real message. That is
+Model 2.
+
+Same mathematics, opposite settings, because the \emph{consequences} are
+asymmetric in opposite directions. And note what the deck adds: \emph{the same
+application might need multiple trade-offs} --- a filter can route borderline
+mail to a junk folder you still see, rather than choosing once for everybody.
+\end{everyday}
+
+\section{Class imbalance}
+
+The deck closes on the problem that has been lurking since the first slide: what
+if one class is rare? Three families of answer, and the deck's own first one is
+the cheapest.
+
+\begin{keytake}
+\textbf{1 · Move the threshold.} You already have this from M8 and section~7. A
+model trained on imbalanced data often still ranks cases well; it is the default
+cut at 0.5 that fails. Changing it costs nothing and requires no retraining ---
+try this before anything else.
+
+\textbf{2 · Change the data.} \emph{Oversample} the rare class (duplicate it, or
+synthesise neighbours as SMOTE does) or \emph{undersample} the common one. Both
+work; both have a cost. Oversampling risks overfitting the few positives you
+have; undersampling throws away real data.
+
+\textbf{3 · Change the cost.} Tell the learner that a miss costs ten times a
+false alarm, by weighting the examples in the loss. Most libraries expose this
+as \texttt{class\_weight}, and it is often the cleanest of the three because it
+changes what the model is \emph{trying to do} rather than faking the data.
+
+\textbf{And always: stop reporting accuracy.} Use precision, recall, $F_1$ and
+the confusion matrix itself. Half of the imbalance problem is a measurement
+problem, and that half is free to fix.
+\end{keytake}
+
+\begin{watchout}
+\textbf{Resample the training set only --- never the test set.} If you
+oversample before splitting, copies of the same positive land in both train and
+test, your model has effectively seen the test data, and your scores come out
+beautiful and meaningless.
+
+Split first. Resample the training half. Leave the test half with the real-world
+class balance, because that is the whole point of having it.
+\end{watchout}
+
+\section{Exam checklist}
+
+\begin{exam}
+\textbf{Write from memory:}
+\begin{itemize}
+\item the four cells, and which is which
+\item precision $= \dfrac{TP}{TP+FP}$, recall $=$ TPR $= \dfrac{TP}{TP+FN}$,
+      FPR $= \dfrac{FP}{FP+TN}$
+\item $F_1 = \dfrac{2PR}{P+R}$, the harmonic mean, dragged towards the smaller
+\item the ROC landmarks: $(0,0)$, $(1,1)$, $(0,1)$ ideal, diagonal $=$ random
+\item AUC $=1$ perfect, $0.5$ random
+\end{itemize}
+
+\textbf{Numbers from this unit:} the trivial always-\texttt{High} model scores
+accuracy 0.9900 with recall and $F_1$ exactly 0. The deck's ten-instance ROC has
+AUC $= 0.56$. Across the three skews, T1 is $(0.50, 0.010)$ every time and T2 is
+$(0.99, 0.100)$ every time, while T1's precision falls from 0.9804 to 0.3333.
+
+\textbf{The five answers that lose marks:}
+\begin{itemize}
+\item \emph{Precision and recall swapped.} Precision divides by what you
+      \textbf{predicted}; recall divides by what was \textbf{true}.
+\item \emph{``The model with higher accuracy is better.''} Only when the
+      classes are balanced \emph{and} both mistakes cost the same. Quote the
+      99\%-and-useless example.
+\item \emph{``AUC is higher, so it is better everywhere.''} AUC is an average
+      over all thresholds. Curves cross; compare at the operating point you
+      will actually use.
+\item \emph{Treating the threshold as part of the model.} One trained model
+      gives you the whole ROC curve. Picking a point on it is the decision
+      stage.
+\item \emph{Resampling before the train/test split.} Leaks positives into the
+      test set and invalidates every number you then report.
+\end{itemize}
+
+\textbf{Likely questions:}
+\begin{itemize}
+\item \emph{``Why is accuracy a poor measure for imbalanced data?''} Give the
+      worked counterexample with real numbers, not just the assertion.
+\item \emph{``Construct the ROC curve for this table.''} Sort by score, sweep
+      the threshold through each distinct value, count TP and FP at each, divide
+      by the totals. Mention that ties produce a diagonal segment.
+\item \emph{``Why use ROC rather than precision--recall?''} TPR and FPR are each
+      computed within a single row of the confusion matrix, so they are
+      invariant to class skew; precision mixes rows and is not. Quote the
+      three-skew table.
+\item \emph{``Which model for cancer screening / spam?''} Low FN for screening,
+      low FP for spam, and say explicitly that it is the asymmetric cost of the
+      two mistakes driving it, not the model's quality.
+\item \emph{``How would you handle class imbalance?''} Threshold first (free),
+      then resampling or class weights, and change what you report.
+\end{itemize}
+\end{exam}
+
+\begin{keytake}
+\textbf{What carries into M10.} Every classifier so far has drawn one straight
+boundary through the whole space. M10 starts the opposite idea: chop the space
+into boxes with a series of yes/no questions, and let the shape of the data
+decide where the cuts go. Decision trees --- and with them, entropy and
+information gain.
+\end{keytake}
+
+\end{document}

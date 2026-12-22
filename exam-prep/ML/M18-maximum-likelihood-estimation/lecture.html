@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M18 — Maximum Likelihood Estimation</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>MLE<small>WHERE YOUR LOSS FUNCTIONS CAME FROM</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">Parameters, and the question</a>
+  <a href="#s2">The recipe, and the log</a>
+  <a href="#s3">Where least squares comes from</a>
+  <a href="#s4">Where cross-entropy comes from</a>
+  <a href="#s5">The discrete example, by hand</a>
+  <a href="#s6">Where MLE runs out</a>
+  <a href="#s7">The bridge to MAP</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+<h2>1 &middot; Parameters, and the question</h2>
+<p>Every model in this course has had numbers in it that the data had to supply.
+\(\theta_0,\theta_1,\theta_2\) in a regression. The same three inside a sigmoid
+for logistic regression. Thresholds in a tree, \(w\) and \(b\) in an SVM. The
+slides call them <strong>parameters</strong>, and finding them from data is
+<strong>parameter estimation</strong> &mdash; which is what machine learning has
+been doing all along, under other names.</p>
+<p>So far you have found them by writing down a loss and minimising it: squared
+error for regression, cross-entropy for logistic regression, Gini for trees.
+Those losses arrived as reasonable-looking choices. Nobody said where they came
+from.</p>
+<div class="box note"><strong>This unit answers that.</strong> Squared error and
+cross-entropy are not arbitrary. Both fall out of one principle, and the
+principle is probability. Once you say what random process you think generated
+your data, the loss is no longer a choice &mdash; it is a consequence.</div>
+<p>The assumption underneath everything is on slide 9. The data are
+<strong>i.i.d.</strong>: independent (one observation tells you nothing about
+the next) and identically distributed (all of them come from one mechanism, so
+there is a single PMF or PDF \(f(X \mid \theta)\) behind them all).</p>
+<p>That bar is the hinge. It says the chance of seeing a value of \(X\)
+<em>depends on</em> \(\theta\). This unit walks down that dependence backwards:
+instead of using \(\theta\) to predict data, we use data to pick \(\theta\).</p>
+<p>Before any algebra, one distinction that trips up almost everybody. Drag the
+slider and watch which axis is free.</p>
+<div class="demo" id="d-flip"></div>
+<div class="box warn"><strong>The likelihood is not a probability distribution
+over \(\theta\).</strong> It does not integrate to 1, and "what is the
+probability that \(\theta = 0.5\)?" is a question MLE is structurally unable to
+answer. If you want that, you need a prior &mdash; and then you are doing MAP,
+which is the next unit.</div>
+<div class="box note"><strong>A fingerprint at a crime scene.</strong> The
+likelihood is "if Smith did it, how likely is a print like this?" &mdash; very
+high. But the court needs "given this print, how likely is it that Smith did
+it?", which also depends on how many others had access to the room. Confusing
+the two has a name in forensics, the prosecutor's fallacy, and it has put
+innocent people in prison.</div>
+</section>
+
+<section id="s2">
+<h2>2 &middot; The recipe, and the log</h2>
+<p>Slide 11 gives the whole method in three lines:</p>
+<ol><li>Determine a formula for \(LL(\theta)\).</li>
+<li>Differentiate \(LL(\theta)\) with respect to (each) \(\theta\).</li>
+<li>Solve.</li></ol>
+<p>Independence means the probability of seeing <em>all</em> the data is the
+product of the individual probabilities, and then we take its logarithm:</p>
+\[ L(\theta)=\prod_{i=1}^{n} f(X_i\mid\theta), \qquad
+LL(\theta)=\sum_{i=1}^{n}\log f(X_i\mid\theta), \qquad
+\hat\theta_{MLE}=\arg\max_\theta LL(\theta) \]
+<p><strong>Why the log is allowed:</strong> \(\log\) is strictly increasing, so
+the \(\theta\) that maximises \(L\) also maximises \(\log L\). The height of the
+peak changes; its location does not, and the location is all we want.</p>
+<p><strong>Why it helps:</strong> products become sums (far easier to
+differentiate), exponentials collapse, and &mdash; the practical one &mdash;
+numbers stop underflowing. Push the sample size below and watch the raw
+likelihood die.</p>
+<div class="demo" id="d-recipe"></div>
+<div class="box note"><strong>A contour map.</strong> You cannot carry a
+mountain, so you carry a map: squashed vertically, but every peak is still a
+peak and still in the same place. Taking logs squashes the likelihood's vertical
+axis without moving a single peak sideways.</div>
+</section>
+
+<section id="s3">
+<h2>3 &middot; Where least squares comes from</h2>
+<p>Now the payoff. Apply the three steps to regression and watch least squares
+&mdash; which we derived many units ago with no probability whatsoever &mdash;
+fall out.</p>
+<p>Slide 12 writes the model as \(y^{(i)}=\theta^{\!\top}x^{(i)}+\epsilon^{(i)}\)
+with \(\epsilon^{(i)}\sim N(0,\sigma^2)\), and draws the conclusion that matters:
+since the noise is Normal, each \(y^{(i)}\) must be Normal too, around the true
+target value:</p>
+\[ y^{(i)} \mid x^{(i)};\theta \;\sim\; N\!\big(\theta^{\!\top}x^{(i)},\,\sigma^2\big) \]
+<p>Slow down here. We are no longer saying "the line should pass close to the
+points". We are saying the points <em>were generated</em> by taking the line and
+adding Gaussian noise. The line is the mean of a distribution; each observation
+is a draw from it. Drag the slope and watch two objectives move as one.</p>
+<div class="demo" id="d-lsq"></div>
+<div class="box warn"><strong>A typo worth spotting.</strong> Slide 12 prints the
+constant as \(\frac{1}{\sqrt{2\pi\sigma}}\). It should be
+\(\frac{1}{\sigma\sqrt{2\pi}}\). You can check which without looking anything
+up: a density must integrate to 1, and with \(\sigma=2\) the slide's version
+integrates to \(\sqrt2=1.414\). Harmless <em>here</em> &mdash; the constant has
+no \(\theta\) in it, so it vanishes on differentiating &mdash; but the same slip
+in a problem that needs the actual likelihood value would scale every answer.</div>
+<p>Dropping the \(\frac{1}{\sigma^2}\) is the step people are least sure about.
+It is legitimate, and for a precise reason. See for yourself:</p>
+<div class="demo" id="d-sigma"></div>
+<div class="box note"><strong>So squared error was never arbitrary.</strong> It
+is what you get when you assume Gaussian noise. That also tells you when it is
+<em>wrong</em>: squared error punishes a large residual quadratically, which is
+right if big errors really are exponentially rare &mdash; and badly wrong if
+your data has genuine outliers, because then you are assuming away the very
+thing that is there.</div>
+</section>
+
+<section id="s4">
+<h2>4 &middot; Where cross-entropy comes from</h2>
+<p>Same three steps, different distribution, and the other loss you have been
+using falls out too. Slide 17 sets the model up as
+\(y_i \mid x_i \sim \text{Bern}(\sigma(w^{\!\top}x_i))\).</p>
+<p>A Bernoulli's PMF is usually written \(p^{X}(1-p)^{1-X}\), which is a trick
+worth pausing on: at \(X=1\) it gives \(p^1(1-p)^0=p\); at \(X=0\) it gives
+\(p^0(1-p)^1=1-p\). One formula, both cases, no <code>if</code> statement
+&mdash; and therefore differentiable.</p>
+\[ LL(\theta)=\sum_{i=1}^{n}\Big[\,y^{(i)}\log h_\theta(x^{(i)})
++\big(1-y^{(i)}\big)\log\big(1-h_\theta(x^{(i)})\big)\Big] \]
+<p>Negate that, divide by \(n\), and read it: that is binary cross-entropy,
+character for character. Fit it below and compare against the library.</p>
+<div class="demo" id="d-logistic"></div>
+<div class="box note"><strong>Two losses, one recipe.</strong> Assume Gaussian
+noise around a line and MLE gives you squared error. Assume a Bernoulli with
+\(p=\sigma(\theta^{\!\top}x)\) and MLE gives you cross-entropy. The only thing
+that changed was what you assumed about how the data was generated.</div>
+</section>
+
+<section id="s5">
+<h2>5 &middot; The discrete example, by hand</h2>
+<p>Slides 22 to 24 run a full MLE on a discrete distribution, and it is the
+cleanest illustration of the three steps because every line is doable by hand.
+A variable \(X\) takes four values whose probabilities all depend on one
+\(\theta\): \(P(0)=2\theta/3\), \(P(1)=\theta/3\), \(P(2)=2(1-\theta)/3\),
+\(P(3)=(1-\theta)/3\).</p>
+<p>First, a thirty-second check that it is a legal PMF &mdash; the four must add
+to 1 for <em>every</em> \(\theta\):</p>
+\[ \tfrac{2\theta}{3}+\tfrac{\theta}{3}+\tfrac{2(1-\theta)}{3}+\tfrac{1-\theta}{3}
+= \tfrac{3\theta}{3}+\tfrac{3(1-\theta)}{3} = 1 \]
+<p>Ten observations arrive: \(3,0,2,1,3,2,1,0,2,1\). Step through the solution.</p>
+<div class="demo" id="d-pmf"></div>
+<div class="box note"><strong>Why 0.5, intuitively?</strong> Outcomes
+\(\{0,1\}\) carry total probability \(\theta\) and \(\{2,3\}\) carry
+\(1-\theta\). In the data \(\{0,1\}\) appeared \(2+3=5\) times and \(\{2,3\}\)
+appeared \(3+2=5\). Five and five, so the estimate that best explains what we
+saw makes the two groups equally likely. MLE agrees with common sense here
+&mdash; and that is a reminder of what it actually does: it matches the model to
+the frequencies you happened to observe, and nothing more.</div>
+</section>
+
+<section id="s6">
+<h2>6 &middot; Where MLE runs out</h2>
+<p>MLE is powerful and it is the default. It is not unconditionally correct, and
+two of its limits are worth knowing now, because each one is the reason a later
+unit exists.</p>
+<p><strong>First: with little data, MLE believes whatever it happened to
+see.</strong> Flip a coin whose true bias is \(p=0.3\) and estimate \(p\) by MLE
+&mdash; which for a coin is just the observed fraction of heads.</p>
+<div class="demo" id="d-zero"></div>
+<div class="box warn"><strong>\(\hat p = 0\) is not an inaccurate estimate.</strong>
+It is a model that assigns probability <em>zero</em> to ever seeing a head again
+&mdash; and in a method that multiplies probabilities, a single zero annihilates
+the entire product no matter what the other factors say. This exact failure is
+what Laplace smoothing fixes in the naive Bayes unit, and what a prior fixes in
+the next one.</div>
+<p><strong>Second: MLE is not automatically unbiased.</strong> Estimate a
+variance by MLE and average many runs; it does not converge to the truth.</p>
+<div class="demo" id="d-bias"></div>
+<div class="box note"><strong>Why.</strong> MLE measures spread around
+\(\bar x\), which was itself computed from the same data and is pulled towards
+the points by construction. The distances come out a little too short. Dividing
+by \(n-1\) corrects exactly this &mdash; which is where that famous \(n-1\)
+comes from.</div>
+<div class="box warn"><strong>Read the claim precisely.</strong> MLE is not
+<em>wrong</em>; it is <em>biased</em>, which is a different and precise thing.
+It is also <em>consistent</em>: the bias shrinks to nothing as \(n\) grows,
+which is why nobody worries about it at \(n=10{,}000\) and everybody should at
+\(n=5\).</div>
+</section>
+
+<section id="s7">
+<h2>7 &middot; The bridge to MAP</h2>
+<p>Pulling it together:</p>
+<ul>
+<li>MLE picks the \(\theta\) under which your data was most probable.</li>
+<li>Take logs &mdash; it never moves the answer, and it turns products into
+sums, kills exponentials, and stops numerical underflow.</li>
+<li>Assume Gaussian noise and MLE <em>is</em> least squares. Assume a Bernoulli
+and MLE <em>is</em> cross-entropy. The losses you were using came from here.</li>
+<li>With plenty of data it is excellent. With little data it overcommits to what
+it happened to see, and can return estimates of exactly zero.</li>
+</ul>
+<p>That last line opens the next unit. Slide 9 put the two options side by side,
+and they differ by exactly one swap &mdash; which side of the bar \(\theta\)
+sits on:</p>
+\[ \text{MLE:}\; f(X_1,\dots,X_n \mid \theta)
+\qquad\qquad \text{MAP:}\; f(\theta \mid X_1,\dots,X_n) \]
+<p>If MLE's problem is that it has no opinion before seeing data, the fix is to
+give it one. Bayes' theorem is the bridge:</p>
+\[ \underbrace{P(\theta\mid\text{data})}_{\text{posterior}}
+= \frac{\overbrace{P(\text{data}\mid\theta)}^{\text{likelihood}}\;
+        \overbrace{P(\theta)}^{\text{prior}}}{P(\text{data})} \]
+<div class="box note"><strong>A doctor sees a patient with a cough.</strong> The
+likelihood question &mdash; "if this were pneumonia, how likely is a cough like
+this?" &mdash; looks only at how well each explanation accounts for what walked
+through the door. The posterior question &mdash; "given this cough, how likely
+is pneumonia?" &mdash; also weighs how common pneumonia is in the first place.
+A disease that explains the symptoms perfectly but affects one person in ten
+million is probably still not the answer.</div>
+<div class="box warn"><strong>MLE is the doctor who has forgotten everything
+except the patient in front of them.</strong> That is sometimes exactly right
+&mdash; it is what makes MLE honest about evidence. With a handful of
+observations it is how you end up certain of something you saw once.</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {s:"s1", t:"One formula, two readings", d:"Fix the parameter and vary the data: a density. Fix the data and vary the parameter: a likelihood. Not the same thing."},
+ {s:"s2", t:"Multiply, then take logs", d:"Independence turns the likelihood into a product; the log turns it into a sum \u2014 and stops it underflowing to zero."},
+ {s:"s3", t:"Least squares, derived", d:"Assume Gaussian noise and the log-likelihood becomes a constant times the sum of squared errors."},
+ {s:"s4", t:"Cross-entropy, derived", d:"Assume a Bernoulli and the log-likelihood becomes the loss you used in the logistic unit."},
+ {s:"s5", t:"Ten observations, one theta", d:"The deck's discrete example done line by line: product, log, differentiate, solve."},
+ {s:"s6", t:"Two honest limits", d:"On sparse data MLE returns exact zeros, and its variance estimate is biased by exactly (n-1)/n."},
+ {s:"s7", t:"What is missing is a prior", d:"Swap which side of the bar theta sits on and you get MAP. Bayes' theorem is the bridge."}
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== M18 house palette (the lecture template exports none) ===== */
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+function cv(name,o){o=o||{};const c=document.createElement('canvas');
+  c.width=(o.w||820);c.height=(o.h||320);c.style.width='100%';
+  c.style.maxWidth=(o.w||820)+'px';c.style.display='block';
+  c.style.margin='0 auto';c.className='demo-canvas';return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){return (v===undefined||v===null||!isFinite(v))?'--':Number(v).toFixed(n===undefined?2:n);}
+function pad(s,n){s=String(s);while(s.length<n)s=' '+s;return s;}
+function rpad(s,n){s=String(s);while(s.length<n)s=s+' ';return s;}
+function com(x){return String(x).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+
+/* ---- numerics ---- */
+function mkrng(s){let x=(s>>>0)||1;return function(){x^=x<<13;x>>>=0;
+  x^=x>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+function gauss(r){let u=0,v=0;while(u===0)u=r();while(v===0)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function npdf(x,mu,s){const z=(x-mu)/s;
+  return Math.exp(-0.5*z*z)/(s*Math.sqrt(2*Math.PI));}
+function logaddexp(a,b){const m=Math.max(a,b);
+  return m+Math.log(Math.exp(a-m)+Math.exp(b-m));}
+function mean(a){let s=0;for(const v of a)s+=v;return s/a.length;}
+function variance(a){const m=mean(a);let s=0;
+  for(const v of a)s+=(v-m)*(v-m);return s/a.length;}
+
+/* ---- the deck's discrete PMF example ---- */
+const OBS18=[3,0,2,1,3,2,1,0,2,1];
+const PMF18={0:t=>2*t/3, 1:t=>t/3, 2:t=>2*(1-t)/3, 3:t=>(1-t)/3};
+function LLpmf(t){ if(t<=0||t>=1)return -Infinity;
+  let s=0; for(const x of OBS18) s+=Math.log(PMF18[x](t)); return s;}
+function gradPmf(t){return -2/(1-t)+2/t-3/(1-t)+3/t;}
+
+/* ---- the SAME 60-point dataset the companion, the figure and the lab use
+     (numpy default_rng(1); y = 3.0 - 1.7x + N(0,0.9^2)); the closed-form
+     least-squares fit on it is intercept 2.94741907, slope -1.73618951 ---- */
+const RX=[0.691168,1.643236,0.660874,-2.606314,1.810712,0.892749,-1.073906,1.162236,0.729145,0.588265,0.056844,1.093426,-1.472908,-0.325820,-0.964239,1.197692,0.079444,-0.584914,-1.563817,-0.514384,0.016284,-0.551206,2.588128,2.013449,-5.422325,-3.778026,-0.349544,-0.844381,0.427286,0.434644,4.235678,-2.224042,-0.755210,4.085543,1.293406,1.326127,-1.028013,-3.296150,0.334929,0.218028,-2.454704,-1.366453,-0.144087,-1.889503,-0.196540,0.190966,0.071172,-1.012583,1.187496,1.782334,0.641697,-1.636460,1.463305,-1.002880,1.758321,-2.143575,1.828934,-0.040127,-2.497498,-0.627799];
+const RY=[1.873706,0.452011,0.992545,6.434099,0.101416,1.062252,5.037596,1.707766,0.276545,2.228899,4.005547,0.873402,4.774211,4.230913,4.867308,1.770218,2.554251,2.660717,5.559479,3.473208,3.670108,4.111319,-2.867581,-1.498509,13.013363,10.034434,3.018006,4.434503,2.674630,2.682669,-3.412034,7.011708,4.198512,-4.178387,1.751378,-1.280184,4.622832,8.633156,1.147806,2.928884,6.586844,6.099171,3.131916,6.814393,4.431077,3.019994,2.090858,3.358505,2.559302,-0.130131,1.289407,5.911814,0.340112,5.471824,0.041389,6.656452,-0.752310,3.490827,6.315266,4.666559];
+const RSIG=0.9;
+
+/* ---- regression helpers ---- */
+function sse(X,y,th){let s=0;
+  for(let i=0;i<y.length;i++){const r=y[i]-(th[0]+th[1]*X[i]); s+=r*r;}
+  return s;}
+function gaussLL(X,y,th,sig){const n=y.length;
+  return -n*Math.log(sig*Math.sqrt(2*Math.PI)) - sse(X,y,th)/(2*sig*sig);}
+/* closed-form least squares for one feature plus an intercept */
+function olsFit(X,y){const n=y.length;
+  let sx=0,sy=0,sxx=0,sxy=0;
+  for(let i=0;i<n;i++){sx+=X[i];sy+=y[i];sxx+=X[i]*X[i];sxy+=X[i]*y[i];}
+  const b=(n*sxy-sx*sy)/(n*sxx-sx*sx);
+  return [(sy-b*sx)/n, b];}
+
+/* ---- the SAME 200-point logistic dataset the companion and the lab use
+     (numpy default_rng(5); y ~ Bern(sigmoid(0.4 + 2.1x))); sklearn with
+     regularisation off returns 0.860783, 2.203150, NLL 68.687718 ---- */
+const LX=[-1.202897,-1.986538,-0.372542,0.630668,1.704070,0.164560,-0.828971,-1.177171,1.123119,2.452175,0.409153,-1.849993,-1.437398,2.400029,0.304324,-2.598202,-0.125544,-1.744839,-0.943932,-0.732009,-1.069970,0.830068,-0.094629,-0.884147,0.614457,1.244783,-2.464535,-0.385095,-1.471121,-0.259733,-1.934128,0.031036,-0.056829,-0.456507,-1.571890,-0.594285,-1.636993,-2.032813,0.337179,-1.664025,1.755444,1.074881,-2.996725,0.408193,-1.652575,0.049586,0.065448,-2.982645,-0.350134,-0.383685,1.443001,-1.772170,1.107063,-1.648459,-0.496936,-1.260710,2.173097,0.852320,3.647599,0.962875,1.267489,1.261024,-0.909917,-0.105043,2.025583,-0.594826,0.283199,-0.031835,0.913825,-0.547363,-0.228543,0.363572,0.154535,-1.297459,1.343675,-1.947722,-1.801673,-1.923738,1.450458,-0.540913,-1.456555,-1.704032,0.631697,-1.582261,-1.908117,0.920990,-1.795062,-0.483657,-0.010142,-0.668003,-0.081141,2.008160,-0.775341,-1.888961,-2.755119,-0.307149,-0.528386,0.397636,-0.696367,-0.717958,-1.081974,-0.779640,0.240340,-0.570529,0.150663,2.851781,0.718677,-2.364135,2.600294,0.521716,-1.412120,1.360573,0.026483,-0.922828,-0.950263,-1.490148,0.072178,1.603225,-0.487578,0.631236,2.813469,-1.821886,0.386283,-0.459655,-1.588884,-1.538771,-0.022928,0.650795,-0.797385,0.081586,1.083313,0.444842,1.303005,0.692093,0.732009,2.739951,0.934758,0.194207,1.064916,-1.378686,-0.506557,1.189831,0.946180,2.322543,0.015710,-2.193492,2.920870,1.639339,-1.588106,2.063736,0.048604,-2.720893,-0.630531,-0.763356,2.386272,-1.188103,-0.380426,-0.415141,-0.568459,-1.371111,0.328630,1.615207,0.935966,-1.391249,-1.724724,0.178460,-1.059870,-0.945248,-2.519542,2.925737,1.374929,-1.460861,1.362315,2.013731,-3.584330,-0.823417,-0.581960,0.972382,-0.182198,-0.345647,-0.087557,2.779989,3.239971,-0.787240,-1.389366,4.038830,-1.469617,-0.860103,0.054872,0.724869,1.543553,0.586466,-1.308575,0.759573,0.374876,2.815378,-0.022500,-2.005459,-1.567530,2.175230];
+const LY=[0,0,1,1,1,1,0,0,0,1,1,0,0,1,0,0,0,0,0,0,1,1,0,0,1,1,0,0,0,1,0,1,1,1,0,0,0,0,1,0,1,1,0,1,0,0,1,0,0,0,1,0,1,0,0,1,1,1,1,1,1,1,0,1,1,0,0,1,1,1,1,0,1,0,1,0,0,0,1,0,0,0,1,0,0,1,0,1,1,1,1,1,0,0,0,0,0,1,1,0,0,0,1,1,1,1,1,0,1,1,1,1,0,0,1,0,1,1,0,1,1,0,1,0,0,0,0,1,1,0,1,1,1,1,1,1,1,1,1,0,0,1,1,1,0,0,1,1,0,1,1,0,0,0,1,1,1,0,1,0,1,1,1,1,0,1,0,0,0,1,1,0,1,1,0,0,0,1,1,1,0,1,1,1,0,1,0,1,1,1,1,1,0,1,1,1,1,0,0,1];
+/* ---- logistic helpers ---- */
+function sigm(z){return 1/(1+Math.exp(-z));}
+function bernLL(X,y,w){let s=0;
+  for(let i=0;i<y.length;i++){const z=w[0]+w[1]*X[i];
+    s+= y[i]*z - logaddexp(0,z);}
+  return s;}
+/* Newton-ish ascent on the Bernoulli log-likelihood; converges to the MLE */
+function fitLogistic(X,y,iters){let w=[0,0];
+  for(let t=0;t<(iters||200);t++){
+    let g0=0,g1=0,h00=0,h01=0,h11=0;
+    for(let i=0;i<y.length;i++){
+      const p=sigm(w[0]+w[1]*X[i]), e=y[i]-p, s=p*(1-p);
+      g0+=e; g1+=e*X[i];
+      h00+=s; h01+=s*X[i]; h11+=s*X[i]*X[i];}
+    const det=h00*h11-h01*h01; if(Math.abs(det)<1e-12)break;
+    const d0=( h11*g0 - h01*g1)/det, d1=(-h01*g0 + h00*g1)/det;
+    w=[w[0]+d0, w[1]+d1];
+    if(Math.abs(d0)+Math.abs(d1)<1e-12)break;}
+  return w;}
+
+/* ===== demo 1: a density and a likelihood are not the same thing ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-flip'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null, mode=0;   /* 0 = density, 1 = likelihood */
+  const getT=makeSlider(host,{id:'m18th',label:'the parameter \u03b8',
+    min:0,max:9,step:0.1,value:2},()=>{if(api)api.redraw();});
+  const c=cv('flip',{w:820,h:320}); host.appendChild(c);
+  mkbtn(host,'show the DENSITY (vary x)',()=>{mode=0;api.redraw();});
+  mkbtn(host,'show the LIKELIHOOD (vary \u03b8)',()=>{mode=1;api.redraw();});
+  host.appendChild(out);
+  const DATA=[3.1,4.4,5.2,6.1,4.8], SD=1.5;
+  function LLof(t){let s=0;for(const o of DATA)s+=Math.log(npdf(o,t,SD));return s;}
+  /* the MLE of a Gaussian mean is the sample mean */
+  const MLE=mean(DATA);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const L=56,R=790,T=24,B=250;
+    const th=getT();
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+    if(mode===0){
+      /* density: x free, theta fixed */
+      const lo=-5,hi=11;
+      const X=u=>L+(u-lo)/(hi-lo)*(R-L);
+      const Y=v=>B-v/0.30*(B-T);
+      ctx.strokeStyle=BLU;ctx.lineWidth=2.8;ctx.beginPath();
+      for(let i=0;i<=400;i++){const u=lo+i/400*(hi-lo);
+        if(i===0)ctx.moveTo(X(u),Y(npdf(u,th,SD)));else ctx.lineTo(X(u),Y(npdf(u,th,SD)));}
+      ctx.stroke();
+      ctx.fillStyle='rgba(106,166,255,0.13)';ctx.beginPath();
+      ctx.moveTo(X(lo),Y(0));
+      for(let i=0;i<=400;i++){const u=lo+i/400*(hi-lo);ctx.lineTo(X(u),Y(npdf(u,th,SD)));}
+      ctx.lineTo(X(hi),Y(0));ctx.closePath();ctx.fill();
+      for(const o of DATA){ctx.strokeStyle=INK;ctx.lineWidth=2.2;
+        ctx.beginPath();ctx.moveTo(X(o),B);ctx.lineTo(X(o),B-18);ctx.stroke();
+        ctx.fillStyle=INK;ctx.beginPath();ctx.arc(X(o),B-18,3.6,0,2*Math.PI);ctx.fill();}
+      ctx.fillStyle=BLU;ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillText('a DENSITY \u2014 \u03b8 is pinned at '+f(th,1)+', the data is free',L,T+4);
+      ctx.fillStyle=DIM;ctx.font='12px ui-monospace,monospace';
+      ctx.fillText('the data x  \u2192  (this axis varies)',L+230,B+28);
+      ctx.fillText('area under the curve = 1.000',L+230,B+48);
+    } else {
+      /* likelihood: theta free, data fixed */
+      const lo=0,hi=9;
+      const X=u=>L+(u-lo)/(hi-lo)*(R-L);
+      const peak=LLof(MLE);
+      const Y=v=>B-Math.exp(v-peak)*(B-T)*0.86;
+      ctx.strokeStyle=GRN;ctx.lineWidth=2.8;ctx.beginPath();
+      for(let i=0;i<=400;i++){const u=lo+i/400*(hi-lo);
+        if(i===0)ctx.moveTo(X(u),Y(LLof(u)));else ctx.lineTo(X(u),Y(LLof(u)));}
+      ctx.stroke();
+      ctx.fillStyle='rgba(98,232,138,0.13)';ctx.beginPath();
+      ctx.moveTo(X(lo),B);
+      for(let i=0;i<=400;i++){const u=lo+i/400*(hi-lo);ctx.lineTo(X(u),Y(LLof(u)));}
+      ctx.lineTo(X(hi),B);ctx.closePath();ctx.fill();
+      for(const o of DATA){ctx.strokeStyle=INK;ctx.lineWidth=2.2;
+        ctx.beginPath();ctx.moveTo(X(o),B);ctx.lineTo(X(o),B-12);ctx.stroke();}
+      /* your theta, and the peak */
+      ctx.strokeStyle=AMB;ctx.lineWidth=2;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(X(th),T);ctx.lineTo(X(th),B);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=AMB;ctx.beginPath();ctx.arc(X(th),Y(LLof(th)),6,0,2*Math.PI);ctx.fill();
+      ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([3,3]);
+      ctx.beginPath();ctx.moveTo(X(MLE),T);ctx.lineTo(X(MLE),B);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=PINK;ctx.font='bold 12px ui-monospace,monospace';
+      ctx.fillText('\u03b8 that maximises it = '+f(MLE,3),X(MLE)+10,T+40);
+      ctx.fillStyle=GRN;ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillText('a LIKELIHOOD \u2014 the 5 observations are pinned, \u03b8 is free',L,T+4);
+      ctx.fillStyle=DIM;ctx.font='12px ui-monospace,monospace';
+      ctx.fillText('the parameter \u03b8  \u2192  (this axis varies)',L+230,B+28);
+      ctx.fillText('this curve does NOT integrate to 1',L+230,B+48);
+    }
+    let o='';
+    o+=('the five observations, which already happened: '+DATA.join(', ')+'\n');
+    o+=('your \u03b8 = '+f(th,1)+'\n\n');
+    if(mode===0){
+      o+=('VIEWING: the density f(x | \u03b8), with \u03b8 pinned at '+f(th,1)+'.\n\n');
+      o+=('  Each observation has a height under this curve:\n');
+      for(const d of DATA) o+=('    x = '+f(d,1)+'   f(x | \u03b8) = '+f(npdf(d,th,SD),5)+'\n');
+      o+=('\n  This curve integrates to exactly 1 across all x, because\n  SOMETHING must happen. That is what makes it a density.\n');
+      o+=('\n  Press the other button to pin the data instead.');
+    } else {
+      o+=('VIEWING: the likelihood L(\u03b8), with the data pinned.\n\n');
+      o+=('  L(\u03b8) = product of the five heights\n');
+      o+=('  at your \u03b8 = '+f(th,1)+':   LL = '+f(LLof(th),4)+'\n');
+      o+=('  at the best \u03b8 = '+f(MLE,3)+':   LL = '+f(LLof(MLE),4)+'\n');
+      o+=('  your \u03b8 explains the data '+f(Math.exp(LLof(MLE)-LLof(th)),2)+
+          'x worse than the best one.\n');
+      if(Math.abs(th-MLE)<0.06)
+        o+=('\n  You are AT the maximum. For a Gaussian mean the MLE is\n  just the sample average, and '+DATA.join('+')+' over 5 = '+f(MLE,3)+'.\n');
+      else
+        o+=('\n  Slide \u03b8 towards '+f(MLE,2)+' and the curve rises. That peak is\n  the maximum likelihood estimate.\n');
+      o+=('\n  This curve does NOT integrate to 1 and is NOT a probability\n  distribution over \u03b8. "What is the probability that \u03b8 = '+f(th,1)+'?"\n  is a question MLE cannot answer \u2014 for that you need a prior,\n  and then you are doing MAP.\n');
+    }
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 2: why we take logs ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-recipe'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getN=makeSlider(host,{id:'m18n',label:'number of observations n',
+    min:1,max:1200,step:1,value:40},()=>{if(api)api.redraw();});
+  const getP=makeSlider(host,{id:'m18p',label:'probability of each observation',
+    min:0.02,max:0.9,step:0.01,value:0.1},()=>{if(api)api.redraw();});
+  const c=cv('recipe',{w:820,h:300}); host.appendChild(c); host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const n=Math.round(getN()), p=getP();
+    const LL=n*Math.log(p);            /* exact, in log space */
+    const raw=Math.pow(p,n);           /* what a computer actually stores */
+    const underflow=(raw===0);
+    const L=60,R=790,T=28,B=236;
+    /* the log-likelihood, which stays finite */
+    const Y=v=>B-(v+2800)/2800*(B-T);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let g=0;g>=-2800;g-=700){const y=Y(g);
+      ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(String(g),14,y+4);}
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.8;ctx.beginPath();
+    for(let i=1;i<=1200;i++){const X=L+(i-1)/1199*(R-L);
+      const v=Math.max(-2800,i*Math.log(p));
+      if(i===1)ctx.moveTo(X,Y(v));else ctx.lineTo(X,Y(v));}
+    ctx.stroke();
+    /* where the raw product hits exactly zero in double precision */
+    const nz=Math.ceil(Math.log(5e-324)/Math.log(p));
+    if(nz<=1200){const X=L+(nz-1)/1199*(R-L);
+      ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(X,T);ctx.lineTo(X,B);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=PINK;ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillText('n = '+nz+': the raw product',X+8,T+16);
+      ctx.fillText('becomes exactly 0.0',X+8,T+32);}
+    const XN=L+(n-1)/1199*(R-L);
+    ctx.strokeStyle=AMB;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.moveTo(XN,T);ctx.lineTo(XN,B);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=AMB;ctx.beginPath();
+    ctx.arc(XN,Y(Math.max(-2800,LL)),6,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=GRN;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('LL(\u03b8) = n log p   \u2014  always an ordinary number',L,T-6);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('n  \u2192',L+360,B+24);
+    let o='';
+    o+=('n = '+n+' observations, each of probability '+f(p,2)+'\n\n');
+    o+=('  the raw likelihood   L = p^n       = '+
+        (underflow?'0  <-- UNDERFLOWED':raw.toExponential(4))+'\n');
+    o+=('  the log-likelihood  LL = n log p  = '+f(LL,4)+'\n\n');
+    if(underflow){
+      o+=('A double-precision float cannot hold anything smaller than about\n');
+      o+=('5e-324, so the product has collapsed to EXACTLY zero. Every\n');
+      o+=('candidate \u03b8 now scores zero, the comparison between them is\n');
+      o+=('gone, and the optimiser has nothing to climb.\n\n');
+      o+=('The log-likelihood is '+f(LL,1)+' \u2014 a perfectly ordinary number\n');
+      o+=('that a computer handles without complaint.\n');
+    } else {
+      o+=('Still representable, but look how fast it is falling. It reaches\n');
+      o+=('exactly zero at n = '+nz+'. For any realistic dataset the log is\n');
+      o+=('not a convenience \u2014 it is the difference between working and\n');
+      o+=('not working. Push n up and watch.\n');
+    }
+    o+=('\nAnd the log is ALLOWED because it is strictly increasing: if\n');
+    o+=('a > b then log a > log b, always. So the \u03b8 that maximises L is\n');
+    o+=('the same \u03b8 that maximises log L. The HEIGHT of the peak changes;\n');
+    o+=('its LOCATION does not, and the location is all we want.\n');
+    o+=('\nIt buys two more things: products become sums (far easier to\n');
+    o+=('differentiate \u2014 no product rule), and the exponentials that sit\n');
+    o+=('inside almost every distribution cancel outright.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 3: least squares IS maximum likelihood ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-lsq'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  /* a fixed dataset, generated once */
+  const XS=RX, YS=RY, N=RY.length, SIG=RSIG;
+  const FIT=olsFit(XS,YS);
+  const getB=makeSlider(host,{id:'m18b',label:'slope \u03b8\u2081',
+    min:-3.0,max:-0.4,step:0.01,value:-2.6},()=>{if(api)api.redraw();});
+  const c=cv('lsq',{w:820,h:330}); host.appendChild(c);
+  mkbtn(host,'jump to the least-squares fit',()=>{
+    const s=document.getElementById('m18b');
+    if(s){s.value=FIT[1].toFixed(2);s.dispatchEvent(new Event('input'));}});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const b=getB(), th=[FIT[0],b];
+    /* left: the data and the line, with bell curves */
+    const L=30,R=400,T=20,B=288;
+    const xlo=-6,xhi=5,ylo=-8,yhi=15;
+    const PX=u=>L+(u-xlo)/(xhi-xlo)*(R-L);
+    const PY=v=>B-(v-ylo)/(yhi-ylo)*(B-T);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    ctx.strokeRect(L,T,R-L,B-T);
+    ctx.strokeStyle=INK;ctx.lineWidth=2.4;ctx.beginPath();
+    ctx.moveTo(PX(xlo),PY(th[0]+th[1]*xlo));
+    ctx.lineTo(PX(xhi),PY(th[0]+th[1]*xhi));ctx.stroke();
+    for(let i=0;i<N;i++){
+      ctx.fillStyle='rgba(106,166,255,0.8)';
+      ctx.beginPath();ctx.arc(PX(XS[i]),PY(YS[i]),3,0,2*Math.PI);ctx.fill();
+      ctx.strokeStyle='rgba(255,107,129,0.33)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(PX(XS[i]),PY(YS[i]));
+      ctx.lineTo(PX(XS[i]),PY(th[0]+th[1]*XS[i]));ctx.stroke();}
+    /* bell curves at three x */
+    for(const xc of [-3.5,0,3.5]){
+      const mu=th[0]+th[1]*xc;
+      ctx.strokeStyle=PINK;ctx.lineWidth=1.7;ctx.beginPath();
+      for(let k=0;k<=60;k++){const yv=mu-3*SIG+k/60*6*SIG;
+        const d=npdf(yv,mu,SIG)*42;
+        if(k===0)ctx.moveTo(PX(xc)+d,PY(yv));else ctx.lineTo(PX(xc)+d,PY(yv));}
+      ctx.stroke();}
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('each x has its own bell curve, centred on the line',L+6,T+16);
+    /* right: the two objectives */
+    const L2=470,R2=800,T2=40,B2=250;
+    let smin=1e18,smax=-1e18,lmin=1e18,lmax=-1e18;
+    const bs=[];
+    for(let i=0;i<=200;i++){const bb=-3.0+i/200*2.6;
+      const S=sse(XS,YS,[FIT[0],bb]), LLv=gaussLL(XS,YS,[FIT[0],bb],SIG);
+      bs.push([bb,S,LLv]);
+      smin=Math.min(smin,S);smax=Math.max(smax,S);
+      lmin=Math.min(lmin,-LLv);lmax=Math.max(lmax,-LLv);}
+    const PX2=u=>L2+(u+3.0)/2.6*(R2-L2);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L2,T2,R2-L2,B2-T2);
+    ctx.strokeStyle=BLU;ctx.lineWidth=3;ctx.beginPath();
+    for(let i=0;i<bs.length;i++){const y=B2-(bs[i][1]-smin)/(smax-smin)*(B2-T2);
+      if(i===0)ctx.moveTo(PX2(bs[i][0]),y);else ctx.lineTo(PX2(bs[i][0]),y);}
+    ctx.stroke();
+    ctx.strokeStyle=AMB;ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();
+    for(let i=0;i<bs.length;i++){const y=B2-((-bs[i][2])-lmin)/(lmax-lmin)*(B2-T2);
+      if(i===0)ctx.moveTo(PX2(bs[i][0]),y);else ctx.lineTo(PX2(bs[i][0]),y);}
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(PX2(b),T2);ctx.lineTo(PX2(b),B2);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=BLU;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('sum of squared errors',L2+6,T2-20);
+    ctx.fillStyle=AMB;ctx.fillText('\u2212 log likelihood (rescaled)',L2+6,T2-6);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('slope \u03b8\u2081  \u2192',L2+120,B2+22);
+    const S=sse(XS,YS,th), LLv=gaussLL(XS,YS,th,SIG);
+    let o='';
+    o+=('slope \u03b8\u2081 = '+f(b,2)+'   (intercept held at '+f(FIT[0],4)+')\n\n');
+    o+=('  sum of squared errors   '+pad(f(S,4),12)+'\n');
+    o+=('  log-likelihood          '+pad(f(LLv,4),12)+'\n');
+    o+=('  negative log-likelihood '+pad(f(-LLv,4),12)+'\n\n');
+    o+=('  least-squares answer (closed form): \u03b8\u2081 = '+f(FIT[1],6)+'\n');
+    if(Math.abs(b-FIT[1])<0.006){
+      o+=('\nYou are AT the optimum. Both curves bottom out here, and they\nare not merely similar \u2014 they are the SAME FUNCTION, rescaled.\n');
+      o+=('\nWhy: the log-likelihood is\n');
+      o+=('   n log(1/(\u03c3\u221a2\u03c0))  \u2212  (1/2\u03c3\u00b2) \u03a3 (y \u2212 \u03b8\u1d40x)\u00b2\n');
+      o+=('The first term has no \u03b8 in it, so it shifts the curve up or\ndown and cannot move the peak. The 1/\u03c3\u00b2 is a positive constant,\nso it stretches the curve vertically and cannot move the peak\neither. Drop both, flip the sign, and what is left is exactly\nthe sum of squared errors.\n');
+      o+=('\nSo least-squares regression \u2014 which we derived with no\nprobability at all \u2014 IS maximum likelihood under a Gaussian\nnoise assumption you were making without saying so.\n');
+      o+=('\nThis is the same 60-point dataset as the companion figure and\nthe lab, so the numbers match: numpy lstsq returns\n2.94741907, -1.73618951, and maximising the Gaussian\nlog-likelihood returns the identical pair to 6 decimal places.');
+    } else {
+      const gap=S-sse(XS,YS,[FIT[0],FIT[1]]);
+      o+=('  you are '+f(Math.abs(b-FIT[1]),3)+' away, costing '+f(gap,3)+' of extra squared error.\n');
+      o+=('\nNotice the two curves on the right move together, perfectly.\nSlide towards '+f(FIT[1],2)+' and BOTH reach their minimum at the\nsame moment. Press the button to jump there.');
+    }
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 4: sigma does not move the argmax ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sigma'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const XS=RX, YS=RY, N=RY.length;
+  const FIT=olsFit(XS,YS);
+  const getS=makeSlider(host,{id:'m18s',label:'assumed noise \u03c3',
+    min:0.1,max:6,step:0.1,value:0.9},()=>{if(api)api.redraw();});
+  const c=cv('sigma',{w:820,h:290}); host.appendChild(c); host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const sg=getS();
+    const L=70,R=790,T=34,B=240;
+    const PX=u=>L+(u+3.0)/2.6*(R-L);
+    /* the negative log-likelihood for this sigma, NOT rescaled */
+    const pts=[];
+    let lo=1e18,hi=-1e18;
+    const cand=[];
+    for(let i=0;i<=240;i++) cand.push(-3.0+i/240*2.6);
+    cand.push(FIT[1]);               /* the closed-form slope, as one candidate */
+    cand.sort(function(a,b){return a-b;});
+    for(const bb of cand){
+      const v=-gaussLL(XS,YS,[FIT[0],bb],sg);
+      pts.push([bb,v]); lo=Math.min(lo,v); hi=Math.max(hi,v);}
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    ctx.strokeStyle=AMB;ctx.lineWidth=3;ctx.beginPath();
+    for(let i=0;i<pts.length;i++){
+      const y=B-(hi-pts[i][1])/(hi-lo)*(B-T);
+      if(i===0)ctx.moveTo(PX(pts[i][0]),y);else ctx.lineTo(PX(pts[i][0]),y);}
+    ctx.stroke();
+    /* the minimum, which never moves */
+    let bi=0;for(let i=1;i<pts.length;i++)if(pts[i][1]<pts[bi][1])bi=i;
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.4;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(PX(FIT[1]),T);ctx.lineTo(PX(FIT[1]),B);
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=GRN;ctx.beginPath();
+    ctx.arc(PX(pts[bi][0]),B,7,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=GRN;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('minimum at \u03b8\u2081 = '+f(pts[bi][0],4),PX(FIT[1])+12,T+20);
+    ctx.fillStyle=AMB;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('\u2212 log likelihood at \u03c3 = '+f(sg,1)+
+      '   (range '+f(lo,1)+' to '+f(hi,1)+')',L,T-12);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('slope \u03b8\u2081  \u2192',L+300,B+22);
+    let o='';
+    o+=('assumed noise \u03c3 = '+f(sg,1)+'   (\u03c3\u00b2 = '+f(sg*sg,2)+')\n\n');
+    o+=('  the curve\'s lowest value   '+pad(f(lo,3),12)+'\n');
+    o+=('  the curve\'s highest value  '+pad(f(hi,3),12)+'\n');
+    o+=('  vertical span             '+pad(f(hi-lo,3),12)+'\n\n');
+    o+=('  argmin over the sweep     '+pad(f(pts[bi][0],6),12)+'\n');
+    o+=('  closed-form least squares '+pad(f(FIT[1],6),12)+'\n\n');
+    o+=('Sweep \u03c3 from 0.1 to 6 and watch. The curve gets dramatically\n');
+    o+=('taller and flatter \u2014 its span moves over several orders of\n');
+    o+=('magnitude \u2014 but the green line never budges. The minimum stays\n');
+    o+=('at '+f(FIT[1],6)+' for every single \u03c3.\n');
+    o+=('\nThat is why the deck is allowed to throw 1/\u03c3\u00b2 away. It is a\n');
+    o+=('positive constant: it scales the objective without moving its\n');
+    o+=('minimum.\n');
+    o+=('\nBUT the permission is narrow. It holds FOR THE ARGMAX ONLY.\n');
+    o+=('If you wanted to estimate \u03c3\u00b2 itself, or compare two models by\n');
+    o+=('their likelihood VALUES, or build a confidence interval, you\n');
+    o+=('would need it back \u2014 and the readout above shows exactly how\n');
+    o+=('much those values change when you drop it.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 5: cross-entropy IS maximum likelihood ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-logistic'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const XS=LX, YS=LY, N=LY.length;
+  const W=fitLogistic(XS,YS,300);
+  const getW=makeSlider(host,{id:'m18w',label:'weight w\u2081',
+    min:0.2,max:4.2,step:0.02,value:0.8},()=>{if(api)api.redraw();});
+  const c=cv('logit',{w:820,h:320}); host.appendChild(c);
+  mkbtn(host,'jump to the maximum-likelihood fit',()=>{
+    const s=document.getElementById('m18w');
+    if(s){s.value=W[1].toFixed(2);s.dispatchEvent(new Event('input'));}});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const w1=getW(), ww=[W[0],w1];
+    /* left: the sigmoid through the data */
+    const L=30,R=400,T=24,B=278;
+    const PX=u=>L+(u+5)/10*(R-L), PY=v=>B-v*(B-T);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    ctx.strokeStyle=INK;ctx.lineWidth=2.6;ctx.beginPath();
+    for(let i=0;i<=240;i++){const u=-5+i/240*10;
+      const p=sigm(ww[0]+ww[1]*u);
+      if(i===0)ctx.moveTo(PX(u),PY(p));else ctx.lineTo(PX(u),PY(p));}
+    ctx.stroke();
+    for(let i=0;i<N;i++){
+      ctx.fillStyle=YS[i]?'rgba(255,107,129,0.55)':'rgba(106,166,255,0.55)';
+      ctx.beginPath();ctx.arc(PX(XS[i]),PY(YS[i]),2.8,0,2*Math.PI);ctx.fill();}
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('y = 1 (pink) above, y = 0 (blue) below',L+6,T+16);
+    /* right: the two objectives */
+    const L2=470,R2=800,T2=44,B2=250;
+    const PX2=u=>L2+(u-0.2)/4.0*(R2-L2);
+    const pts=[];let lo=1e18,hi=-1e18;
+    for(let i=0;i<=200;i++){const u=0.2+i/200*4.0;
+      const nll=-bernLL(XS,YS,[W[0],u]); pts.push([u,nll]);
+      lo=Math.min(lo,nll);hi=Math.max(hi,nll);}
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L2,T2,R2-L2,B2-T2);
+    ctx.strokeStyle=BLU;ctx.lineWidth=3;ctx.beginPath();
+    for(let i=0;i<pts.length;i++){
+      const y=B2-(hi-pts[i][1])/(hi-lo)*(B2-T2);
+      if(i===0)ctx.moveTo(PX2(pts[i][0]),y);else ctx.lineTo(PX2(pts[i][0]),y);}
+    ctx.stroke();
+    /* mean cross-entropy, scaled by n, drawn as dashes on top */
+    ctx.strokeStyle=AMB;ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();
+    for(let i=0;i<pts.length;i++){
+      let ce=0;
+      for(let k=0;k<N;k++){const p=sigm(W[0]+pts[i][0]*XS[k]);
+        ce+= -(YS[k]*Math.log(p)+(1-YS[k])*Math.log(1-p));}
+      const y=B2-(hi-ce)/(hi-lo)*(B2-T2);
+      if(i===0)ctx.moveTo(PX2(pts[i][0]),y);else ctx.lineTo(PX2(pts[i][0]),y);}
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(PX2(w1),T2);ctx.lineTo(PX2(w1),B2);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=BLU;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('\u2212 log likelihood',L2+6,T2-22);
+    ctx.fillStyle=AMB;ctx.fillText('n \u00d7 mean cross-entropy',L2+6,T2-8);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('weight w\u2081  \u2192',L2+120,B2+22);
+    const LLv=bernLL(XS,YS,ww);
+    let ce=0;
+    for(let k=0;k<N;k++){const p=sigm(ww[0]+ww[1]*XS[k]);
+      ce+= -(YS[k]*Math.log(p)+(1-YS[k])*Math.log(1-p));}
+    let o='';
+    o+=('w\u2081 = '+f(w1,2)+'   (bias held at '+f(W[0],6)+')\n\n');
+    o+=('  negative log-likelihood   '+pad(f(-LLv,6),14)+'\n');
+    o+=('  n \u00d7 mean cross-entropy     '+pad(f(ce,6),14)+'\n');
+    o+=('  difference                '+pad((Math.abs(-LLv-ce)).toExponential(2),14)+'\n\n');
+    o+=('These are not two objectives that happen to agree. They are\n');
+    o+=('literally the same sum, written twice:\n\n');
+    o+=('  LL = \u03a3 [ y log h + (1\u2212y) log(1\u2212h) ]\n');
+    o+=('  negate it, divide by n, and that IS binary cross-entropy.\n\n');
+    o+=('  maximum-likelihood fit (Newton):  w = ('+f(W[0],6)+', '+f(W[1],6)+')\n');
+    if(Math.abs(w1-W[1])<0.012){
+      o+=('\nYou are AT the optimum. For reference, scikit-learn with\n');
+      o+=('regularisation switched off returns 0.860783, 2.203149 on this\n');
+      o+=('same data, and a negative log-likelihood of 68.687721 \u2014 the\n');
+      o+=('in-page solver agrees to eight decimal places.\n');
+      o+=('\nSo the loss from the logistic unit was never a design choice\n');
+      o+=('either. It is the negative log-likelihood of a Bernoulli model.');
+    } else {
+      o+=('\nSlide w\u2081 towards '+f(W[1],2)+' and both curves fall together. They\n');
+      o+=('overlap exactly, because they are the same function. Press the\n');
+      o+=('button to jump to the optimum.');
+    }
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 6: the deck's discrete example, stepped through ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-pmf'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let step=0; const MAX=4;
+  let api=null;
+  const getT=makeSlider(host,{id:'m18t',label:'\u03b8  (drag to hunt for the peak)',
+    min:0.05,max:0.95,step:0.01,value:0.2},()=>{if(api)api.redraw();});
+  const c=cv('pmf',{w:820,h:320}); host.appendChild(c);
+  mkbtn(host,'next step',()=>{step=Math.min(MAX,step+1);api.redraw();});
+  mkbtn(host,'back',()=>{step=Math.max(0,step-1);api.redraw();});
+  mkbtn(host,'jump to the answer',()=>{
+    const s=document.getElementById('m18t');
+    if(s){s.value='0.5';s.dispatchEvent(new Event('input'));}
+    step=MAX;api.redraw();});
+  host.appendChild(out);
+  const CNT={0:2,1:3,2:3,3:2};
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const t=getT();
+    /* left: the PMF bars at this theta */
+    const L=30,R=330,T=40,B=270;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    const bw=(R-L)/4*0.6;
+    for(let k=0;k<4;k++){
+      const p=PMF18[k](t), x=L+(k+0.5)*(R-L)/4;
+      ctx.fillStyle=[BLU,VIO,AMB,GRN][k];
+      ctx.fillRect(x-bw/2,B-p*(B-T)/0.7,bw,p*(B-T)/0.7);
+      ctx.fillStyle=INK;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText(f(p,3),x-16,B-p*(B-T)/0.7-6);
+      ctx.fillStyle=DIM;ctx.fillText('X='+k,x-12,B+16);
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText('seen '+CNT[k]+'x',x-18,B+30);}
+    let tot=0;for(let k=0;k<4;k++)tot+=PMF18[k](t);
+    ctx.fillStyle=GRN;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('the four bars sum to '+f(tot,6),L+4,T-10);
+    /* right: the log-likelihood curve */
+    const L2=400,R2=800,T2=40,B2=270;
+    const PX=u=>L2+(u-0.02)/0.96*(R2-L2);
+    const peak=LLpmf(0.5);
+    const PY=v=>B2-(v-(peak-26))/28*(B2-T2);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L2,T2,R2-L2,B2-T2);
+    if(step>=2){
+      ctx.strokeStyle=GRN;ctx.lineWidth=3;ctx.beginPath();
+      for(let i=0;i<=300;i++){const u=0.02+i/300*0.96;
+        const v=Math.max(peak-26,LLpmf(u));
+        if(i===0)ctx.moveTo(PX(u),PY(v));else ctx.lineTo(PX(u),PY(v));}
+      ctx.stroke();}
+    if(step>=4){
+      ctx.strokeStyle=PINK;ctx.lineWidth=2.4;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(PX(0.5),T2);ctx.lineTo(PX(0.5),B2);
+      ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=PINK;ctx.font='bold 12px ui-monospace,monospace';
+      ctx.fillText('\u03b8 = 0.5',PX(0.5)+10,T2+20);}
+    ctx.strokeStyle=AMB;ctx.lineWidth=2;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(PX(t),T2);ctx.lineTo(PX(t),B2);ctx.stroke();
+    ctx.setLineDash([]);
+    if(step>=2){ctx.fillStyle=AMB;ctx.beginPath();
+      ctx.arc(PX(t),PY(Math.max(peak-26,LLpmf(t))),6,0,2*Math.PI);ctx.fill();}
+    ctx.fillStyle=step>=2?GRN:DIM;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText(step>=2?'LL(\u03b8)':'(press "next step")',L2+4,T2-10);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('\u03b8  \u2192',L2+170,B2+18);
+    let o='';
+    o+=('your \u03b8 = '+f(t,2)+'      LL(\u03b8) = '+f(LLpmf(t),5)+'\n');
+    o+=('observations: 3, 0, 2, 1, 3, 2, 1, 0, 2, 1\n');
+    o+=('counts: X=0 twice, X=1 three times, X=2 three times, X=3 twice\n\n');
+    if(step===0){
+      o+=('STEP 0 \u2014 is it even a legal PMF?\n\n');
+      o+=('  2\u03b8/3 + \u03b8/3 + 2(1\u2212\u03b8)/3 + (1\u2212\u03b8)/3\n');
+      o+=('    = 3\u03b8/3 + 3(1\u2212\u03b8)/3 = \u03b8 + (1\u2212\u03b8) = 1\n\n');
+      o+=('  At your \u03b8 the four bars sum to '+f(tot,6)+'. Drag \u03b8 anywhere \u2014\n');
+      o+=('  it stays 1. Thirty seconds, and it rules out a whole class of\n');
+      o+=('  transcription errors. Press "next step".\n');
+    }
+    if(step>=1){
+      o+=('STEP 1 \u2014 the likelihood is a product\n\n');
+      o+=('  L(\u03b8) = P(3)\u00b7P(0)\u00b7P(2)\u00b7P(1)\u00b7P(3)\u00b7P(2)\u00b7P(1)\u00b7P(0)\u00b7P(2)\u00b7P(1)\n');
+      o+=('  grouping by count:\n');
+      o+=('  L(\u03b8) = ((1\u2212\u03b8)/3)\u00b2 \u00b7 (2\u03b8/3)\u00b2 \u00b7 (2(1\u2212\u03b8)/3)\u00b3 \u00b7 (\u03b8/3)\u00b3\n');
+      o+=('  at your \u03b8: L = '+Math.exp(LLpmf(t)).toExponential(4)+'\n');
+    }
+    if(step>=2){
+      o+=('\nSTEP 2 \u2014 take logs: the product becomes a sum\n\n');
+      o+=('  LL(\u03b8) = 2log((1\u2212\u03b8)/3) + 2log(2\u03b8/3)\n');
+      o+=('          + 3log(2(1\u2212\u03b8)/3) + 3log(\u03b8/3)\n');
+      o+=('  at your \u03b8: LL = '+f(LLpmf(t),6)+'\n');
+    }
+    if(step>=3){
+      o+=('\nSTEP 3 \u2014 differentiate\n\n');
+      o+=('  Every constant inside a log (3, 2/3) becomes an ADDITIVE\n');
+      o+=('  constant once expanded, and additive constants differentiate\n');
+      o+=('  to zero. Only the \u03b8-dependent pieces survive:\n\n');
+      o+=('  LL\u2032(\u03b8) = \u22122/(1\u2212\u03b8) + 2/\u03b8 \u2212 3/(1\u2212\u03b8) + 3/\u03b8\n');
+      o+=('          = \u22125/(1\u2212\u03b8) + 5/\u03b8\n');
+      o+=('  at your \u03b8: LL\u2032 = '+f(gradPmf(t),5)+
+          (Math.abs(gradPmf(t))<0.01?'   <-- already at the root':
+           (gradPmf(t)>0?'   (positive: climb RIGHT)':'   (negative: climb LEFT)'))+'\n');
+    }
+    if(step>=4){
+      o+=('\nSTEP 4 \u2014 solve\n\n');
+      o+=('  \u22125/(1\u2212\u03b8) + 5/\u03b8 = (5 \u2212 10\u03b8) / ((1\u2212\u03b8)\u03b8) = 0\n');
+      o+=('  A fraction is zero when its NUMERATOR is zero:\n');
+      o+=('  5 \u2212 10\u03b8 = 0   \u2192   \u03b8 = 0.5\n\n');
+      o+=('  check: LL\u2032(0.5) = '+f(gradPmf(0.5),10)+'\n');
+      o+=('  check: LL(0.5) = '+f(LLpmf(0.5),6)+', and a 200,000-point grid\n');
+      o+=('         search over \u03b8 also lands on 0.500000.\n');
+      o+=('\n  Why 0.5, intuitively? Outcomes {0,1} carry total probability \u03b8\n');
+      o+=('  and {2,3} carry 1\u2212\u03b8. In the data {0,1} appeared 2+3 = 5 times\n');
+      o+=('  and {2,3} appeared 3+2 = 5. Five and five, so the \u03b8 that best\n');
+      o+=('  explains it makes the two groups equally likely.\n');
+      o+=('\n  MLE agrees with common sense here \u2014 and that is a reminder of\n');
+      o+=('  what it does: it matches the model to the frequencies you\n');
+      o+=('  happened to observe, and nothing more.');
+    }
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 7: MLE returns exact zeros on sparse data ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-zero'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getN=makeSlider(host,{id:'m18zn',label:'flips per experiment n',
+    min:1,max:40,step:1,value:3},()=>{if(api)api.redraw();});
+  const getP=makeSlider(host,{id:'m18zp',label:'the coin\u2019s true bias p',
+    min:0.05,max:0.5,step:0.05,value:0.3},()=>{if(api)api.redraw();});
+  const c=cv('zero',{w:820,h:300}); host.appendChild(c); host.appendChild(out);
+  function run(n,p,reps,seed){const r=mkrng(seed);const est=[];
+    for(let k=0;k<reps;k++){let s=0;
+      for(let i=0;i<n;i++)if(r()<p)s++;
+      est.push(s/n);}
+    return est;}
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const n=Math.round(getN()), p=getP();
+    const est=run(n,p,4000,99);
+    let zero=0; for(const e of est) if(e===0) zero++;
+    const frac=zero/est.length;
+    /* histogram of the estimates */
+    const L=50,R=470,T=36,B=250, BINS=21;
+    const hist=new Array(BINS).fill(0);
+    for(const e of est) hist[Math.min(BINS-1,Math.round(e*(BINS-1)))]++;
+    const mx=Math.max.apply(null,hist);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    for(let i=0;i<BINS;i++){
+      const x=L+i*(R-L)/BINS, bh=hist[i]/mx*(B-T);
+      ctx.fillStyle=(i===0)?PINK:BLU;
+      ctx.fillRect(x+1,B-bh,(R-L)/BINS-2,bh);}
+    ctx.strokeStyle=GRN;ctx.lineWidth=2;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(L+p*(R-L),T);ctx.lineTo(L+p*(R-L),B);
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=GRN;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('true p = '+f(p,2),L+p*(R-L)+8,T+16);
+    ctx.fillStyle=PINK;ctx.fillText('p-hat = 0',L+2,T-10);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('the MLE estimate  \u2192',L+130,B+20);
+    /* the headline number */
+    const PXx=520;
+    ctx.fillStyle=INK;ctx.font='bold 13px ui-monospace,monospace';
+    ctx.fillText('n = '+n+' flips per experiment',PXx,T+4);
+    ctx.fillStyle=frac>0.05?PINK:GRN;
+    ctx.font='bold 38px ui-monospace,monospace';
+    ctx.fillText(f(100*frac,1)+'%',PXx,T+58);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('of 4000 experiments returned',PXx,T+80);
+    ctx.fillText('an estimate of EXACTLY zero',PXx,T+96);
+    /* the decay curve */
+    const GX=PXx,GY=T+120,GW=260,GH=96;
+    ctx.strokeStyle=LINE;ctx.strokeRect(GX,GY,GW,GH);
+    ctx.strokeStyle=PINK;ctx.lineWidth=2.2;ctx.beginPath();
+    for(let nn=1;nn<=40;nn++){
+      const fr=Math.pow(1-p,nn);
+      const X=GX+(nn-1)/39*GW, Y=GY+GH-fr*GH;
+      if(nn===1)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
+    ctx.stroke();
+    ctx.fillStyle=AMB;ctx.beginPath();
+    ctx.arc(GX+(n-1)/39*GW, GY+GH-Math.pow(1-p,n)*GH,5,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('theory: (1\u2212p)^n',GX+6,GY+14);
+    ctx.fillText('n \u2192',GX+GW/2,GY+GH+14);
+    let o='';
+    o+=('true p = '+f(p,2)+', n = '+n+' flips, 4000 experiments\n\n');
+    o+=('  measured: '+f(100*frac,2)+'% returned exactly p-hat = 0\n');
+    o+=('  theory:   (1\u2212p)^n = '+f(100*Math.pow(1-p,n),2)+'%\n');
+    o+=('  (they should agree \u2014 getting zero heads in n flips has\n');
+    o+=('   probability (1\u2212p)^n, and the MLE for a coin is just the\n');
+    o+=('   observed fraction of heads.)\n\n');
+    if(frac>0.3)
+      o+=('More than a third of the time, MLE comes back saying this coin\nNEVER lands heads. It has seen a handful of tails and concluded\nthat heads is impossible.\n');
+    else if(frac>0.02)
+      o+=('Still happening, '+f(100*frac,1)+'% of the time. Rare is not the same as\nsafe when the consequence is a probability of exactly zero.\n');
+    else
+      o+=('With this much data it essentially never happens. MLE is\nexcellent once there is enough evidence \u2014 that is the whole\npoint of it. Drag n back down to 1 or 2 and watch it break.\n');
+    o+=('\np-hat = 0 is not a slightly-off estimate. It is a model that\n');
+    o+=('assigns probability ZERO to ever seeing a head again \u2014 and in\n');
+    o+=('a method that multiplies probabilities together, one zero\n');
+    o+=('annihilates the entire product no matter what every other\n');
+    o+=('factor says.\n');
+    o+=('\nMLE has nothing to fall back on because it has no notion of\n');
+    o+=('what is plausible BEFORE seeing data. With plenty of data that\n');
+    o+=('is a virtue: the estimate is driven entirely by evidence. With\n');
+    o+=('little data it is a serious weakness \u2014 and it is exactly the\n');
+    o+=('hole that a prior fills (next unit) and that Laplace smoothing\n');
+    o+=('fills (the unit after).');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 8: the MLE of a variance is biased ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bias'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getN=makeSlider(host,{id:'m18bn',label:'sample size n',
+    min:2,max:60,step:1,value:5},()=>{if(api)api.redraw();});
+  const c=cv('bias',{w:820,h:300}); host.appendChild(c); host.appendChild(out);
+  const TRUE=4.0, SD=2.0, REPS=6000;
+  const cache={};
+  function run(n){
+    if(cache[n])return cache[n];
+    const r=mkrng(1000+n); let sm=0, sc=0;
+    for(let k=0;k<REPS;k++){
+      const a=[];for(let i=0;i<n;i++)a.push(5.0+SD*gauss(r));
+      const m=mean(a); let s=0;
+      for(const v of a)s+=(v-m)*(v-m);
+      sm+=s/n; sc+=s/(n-1);}
+    cache[n]={mle:sm/REPS, corr:sc/REPS};
+    return cache[n];}
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const n=Math.round(getN()), R=run(n);
+    const L=60,R2=790,T=40,B=236;
+    const PX=u=>L+(u-2)/58*(R2-L);
+    const PY=v=>B-(v-0.40)/0.72*(B-T);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R2-L,B-T);
+    /* the unbiased reference */
+    ctx.strokeStyle=GRN;ctx.lineWidth=1.8;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(L,PY(1));ctx.lineTo(R2,PY(1));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=GRN;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('unbiased would be 1.0',L+8,PY(1)-6);
+    /* the theoretical (n-1)/n curve */
+    ctx.strokeStyle=AMB;ctx.lineWidth=3;ctx.beginPath();
+    for(let nn=2;nn<=60;nn++){
+      if(nn===2)ctx.moveTo(PX(nn),PY((nn-1)/nn));
+      else ctx.lineTo(PX(nn),PY((nn-1)/nn));}
+    ctx.stroke();
+    /* the measured points */
+    for(let nn=2;nn<=60;nn+=4){
+      const rr=run(nn);
+      ctx.fillStyle=BLU;ctx.beginPath();
+      ctx.arc(PX(nn),PY(rr.mle/TRUE),4,0,2*Math.PI);ctx.fill();}
+    ctx.fillStyle=PINK;ctx.beginPath();
+    ctx.arc(PX(n),PY(R.mle/TRUE),7,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=AMB;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('theory: (n\u22121)/n',L+360,T+18);
+    ctx.fillStyle=BLU;ctx.fillText('measured, '+REPS+' repeats each',L+360,T+34);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('sample size n  \u2192',L+300,B+22);
+    for(const g of [0.5,0.75,1.0]){
+      ctx.fillStyle=DIM;ctx.fillText(f(g,2),20,PY(g)+4);}
+    let o='';
+    o+=('n = '+n+',  true \u03c3\u00b2 = '+f(TRUE,1)+',  '+REPS+' repeats\n\n');
+    o+=('  MLE,       divides by n     '+pad(f(R.mle,4),9)+'   ratio '+f(R.mle/TRUE,4)+'\n');
+    o+=('  corrected, divides by n\u22121   '+pad(f(R.corr,4),9)+'   ratio '+f(R.corr/TRUE,4)+'\n');
+    o+=('  the predicted ratio (n\u22121)/n  = '+f((n-1)/n,4)+'\n');
+    o+=('  measured minus predicted     = '+f(R.mle/TRUE-(n-1)/n,4)+'\n\n');
+    if(n<=4)
+      o+=('At n = '+n+' the MLE is systematically '+f(100*(1-(n-1)/n),0)+'% too small. That is\nnot noise \u2014 it is 6000 runs averaged, and it lands on (n\u22121)/n.\n');
+    else if(n<=20)
+      o+=('The gap is narrowing but still real: about '+f(100*(1-(n-1)/n),1)+'% too small.\n');
+    else
+      o+=('By n = '+n+' the bias is down to '+f(100*(1-(n-1)/n),1)+'% and nobody worries\nabout it. That is CONSISTENCY: the bias vanishes as n grows.\n');
+    o+=('\nWhy it happens: MLE measures spread around x-bar, the sample\n');
+    o+=('mean \u2014 which was itself computed from the same data and is\n');
+    o+=('pulled towards the points by construction. So the distances to\n');
+    o+=('it come out a little too short, every time. Dividing by n\u22121\n');
+    o+=('instead of n corrects exactly this, and that is where the\n');
+    o+=('famous n\u22121 comes from.\n');
+    o+=('\nRead the claim precisely. MLE is not WRONG here; it is BIASED,\n');
+    o+=('which is a different and precise thing. It is also CONSISTENT.\n');
+    o+=('Nobody worries at n = 10,000. Everybody should at n = 5.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

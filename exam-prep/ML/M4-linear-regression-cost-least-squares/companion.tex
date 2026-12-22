@@ -1,0 +1,832 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{3-4 (part 1)}                 % e.g. "6"
+\newcommand{\LectureTitle}{Linear Regression: Hypothesis, Cost and Least Squares}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\thispagestyle{fancy}
+
+\titlebanner
+  {Machine Learning \textperiodcentered\ Companion Reader \textperiodcentered\ Unit M4}%
+  {Linear Regression: Hypothesis, Cost and Least Squares}%
+  {The first real algorithm --- what a hypothesis is, what makes one better than another, and the equation that finds the best one in a single step}%
+  {Session 3--4 (part 1) \textperiodcentered\ This reader replaces the slides \textperiodcentered\ Every slide example worked out in full}
+
+\noindent\textbf{Where we are.} Three units of groundwork are behind you. This is the
+first unit with an algorithm in it, and it is the template for everything that follows:
+write down a \emph{hypothesis}, write down a \emph{cost} that says how wrong it is, then
+find the parameters that make the cost smallest. Every method in this course is a
+variation on those three moves.
+
+\noindent Linear regression is the right place to learn the pattern, because it is the
+one case where the third step has an exact answer you can write down.
+
+\bigskip
+
+\noindent\textbf{What this unit covers.} The inductive learning hypothesis and what
+makes prediction possible at all; the formal setup for regression; the hypothesis
+$h_\theta(x)$ and the difference between simple and multiple regression; what a cost
+function is, built up from the deck's own car-price example; least squares; convexity
+and why it is the property that matters; and the closed-form solution, derived and then
+worked out in full on the deck's house data. Gradient descent --- the other way to find
+the same answer --- is M5.
+
+\section{Why prediction is possible at all}
+
+Before any algorithm, a claim has to be true. The deck states it as the
+\vocab{inductive learning hypothesis}:
+
+\begin{quote}
+Any hypothesis found to approximate the target function well over a sufficiently large
+set of training examples will also approximate the target function well over other
+unobserved examples.
+\end{quote}
+
+\begin{intuition}
+This is not a theorem. It is an \emph{assumption} --- and it is the assumption the
+entire field rests on. It says the future resembles the past in the particular respect
+you are measuring. If that is false, nothing in this course works, and no amount of
+data or cleverness repairs it.
+
+You already met its failure mode in M3 under another name. \emph{Sampling bias} is
+exactly the situation where the training examples do not represent the unobserved ones
+--- which is to say, the situation where the inductive learning hypothesis is false.
+That is why more data does not fix bias: you are not short of examples, you are short
+of the assumption.
+\end{intuition}
+
+The deck frames the activity as \textbf{inductive learning}, or prediction:
+
+\begin{quote}
+Given examples of a function $(X, F(X))$, predict $F(X)$ for new examples $X$.
+\end{quote}
+
+and names three cases by what $F(X)$ is:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Task} & \textbf{$F(X)$ is} & \textbf{Example} \\
+\midrule
+Classification & discrete & is this email spam? \\
+Regression & continuous & what will this house sell for? \\
+Probability estimation & $P(X)$ & how likely is this customer to default? \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The third is easy to skip and worth noticing. Probability estimation is not the same as
+classification: a classifier hands you a label, an estimator hands you a number between
+0 and 1 that must behave like a probability. M8 is where this distinction starts to pay,
+and M9 is where it changes how you evaluate a model.
+
+\subsection{Should I use ML on this problem?}
+
+The deck asks three questions before any of the above, and they are a genuinely good
+filter:
+
+\begin{itemize}
+  \item \textbf{Is there a pattern to detect?} If the thing is random, no method finds
+    structure in it --- and several will cheerfully report that they did. You met this
+    in M1's gate.
+  \item \textbf{Can I solve it analytically?} If a physical law or a business rule
+    already gives the answer exactly, use it. A learned approximation to a known
+    equation is strictly worse than the equation.
+  \item \textbf{Do I have data?} Not ``is there data somewhere'' --- do you have it,
+    labelled, in a form you can use.
+\end{itemize}
+
+\section{The formal setup}
+
+The deck's statement for supervised regression:
+
+\begin{quote}
+Given $(x_1, y_1), (x_2, y_2), \dots, (x_n, y_n)$, learn a function $f(x)$ to predict
+$y$ given $x$, where $y$ is real-valued. \textbf{Goal:} previously unseen records
+should be assigned a value as accurately as possible.
+\end{quote}
+
+Note what the goal is about: \emph{unseen} records. Not the ones you have. A function
+that reproduces your training data perfectly and fails on everything else has met the
+letter of the first sentence and missed the entire point of the second. M6 gives that
+failure its name.
+
+\housefig{figures/setup.png}{Top: the deck's own diagram --- a training set goes into a
+learning algorithm, which produces $h$, and $h$ turns a new house size into an estimated
+price. Bottom: simple regression has one input, multiple regression has several, and
+nothing else changes.}
+
+The hypothesis for simple linear regression:
+\[
+h_\theta(x) = \theta_0 + \theta_1 x .
+\]
+$\theta_0$ and $\theta_1$ are the \vocab{parameters}; $h(\cdot)$ is the \vocab{model}.
+The deck's question, written on the slide, is the whole of this unit:
+\textbf{how to choose the $\theta$'s?}
+
+For \textbf{multiple} linear regression, with the deck's own example of predicting
+income from education, soft skills, experience and age:
+\[
+h_\theta(x) = \theta_0 + \theta_1 x_1 + \theta_2 x_2 + \theta_3 x_3 + \theta_4 x_4 .
+\]
+
+\begin{watchout}
+``Linear'' means linear \emph{in the parameters}, not in the inputs. $\theta_0 +
+\theta_1 x + \theta_2 x^2$ is still a linear model, because it is a weighted sum of
+fixed functions of $x$ --- and that single observation is what makes M6's basis
+functions possible. The thing that would stop it being linear is a parameter inside a
+nonlinear function, such as $\theta_1 x^{\theta_2}$.
+\end{watchout}
+
+\section{What makes one line better than another}
+
+\begin{everyday}
+You are selling a used car and three friends each give you a pricing rule of thumb.
+There is no way to argue about which rule is right in the abstract. The only honest
+test is to take cars whose prices you actually know, run all three rules on them, and
+see which rule's guesses are least wrong. A \vocab{cost function} is that test, written
+down precisely.
+\end{everyday}
+
+The deck builds this in two steps. First the simplest possible hypothesis, $y =
+\theta_0$ --- a flat line, the same prediction for everybody. Then $y = \theta_0 +
+\theta_1 x$, which can tilt. The question is the same in both cases: given a candidate,
+how wrong is it?
+
+\begin{worked}{The deck's car-price example, every line scored}
+The deck gives four cars and three candidate rules, all with the same intercept:
+
+\begin{center}
+\begin{tabular}{@{}cc@{}}
+\toprule
+\textbf{Mileage (kmpl)} & \textbf{Car price (cr)} \\
+\midrule
+9.80 & 10.48 \\
+9.12 & 1.75 \\
+9.50 & 6.95 \\
+10.00 & 2.51 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The three candidates are $\text{price} = 1 + 0.05\,m$, $1 + 0.25\,m$ and
+$1 + 0.75\,m$, and the deck scores them by the \textbf{sum of absolute error}, which it
+also calls the training error.
+
+\textbf{Candidate 1: $\text{price} = 1 + 0.05\,m$.}
+\[
+\begin{aligned}
+m = 9.80:\ &\hat y = 1 + 0.49 = 1.49, &\ |1.49 - 10.48| &= 8.99 \\
+m = 9.12:\ &\hat y = 1 + 0.456 = 1.456, &\ |1.456 - 1.75| &= 0.294 \\
+m = 9.50:\ &\hat y = 1 + 0.475 = 1.475, &\ |1.475 - 6.95| &= 5.475 \\
+m = 10.00:\ &\hat y = 1 + 0.50 = 1.50, &\ |1.50 - 2.51| &= 1.010
+\end{aligned}
+\]
+Total: $8.99 + 0.294 + 5.475 + 1.010 = 15.769$.
+
+\textbf{Candidate 2: $\text{price} = 1 + 0.25\,m$.}
+Predictions $3.450,\ 3.280,\ 3.375,\ 3.500$; absolute errors
+$7.030,\ 1.530,\ 3.575,\ 0.990$. Total: $13.125$.
+
+\textbf{Candidate 3: $\text{price} = 1 + 0.75\,m$.}
+Predictions $8.350,\ 7.840,\ 8.125,\ 8.500$; absolute errors
+$2.130,\ 6.090,\ 1.175,\ 5.990$. Total: $15.385$.
+
+\textbf{What the three numbers say.} $15.77$, then $13.13$, then $15.39$. Too shallow
+a slope is bad. Too steep a slope is bad. Something in between is best. The cost, read
+as a function of the slope, \emph{goes down and then comes back up} --- and that shape
+is the entire reason an algorithm can find the answer rather than guess it.
+
+\textbf{Note on the deck's own figures.} The slide reports $15.3$, $12.4$ and $15.7$.
+Two of those match the arithmetic above closely (the $0.75$ line at $15.39$ and the
+$0.05$ line at $15.77$); the middle one differs by about $0.7$ from the $13.125$ worked
+out here. Recompute it yourself from the table --- the four subtractions take a minute
+--- and you will see the shape is identical either way. The lesson is in the shape, not
+the third decimal.
+
+\textbf{And the actual best slope.} Holding the intercept at 1 and minimising the sum
+of \emph{squared} errors instead gives $\theta_1 = 0.4638$, which sits between the two
+middle candidates exactly where the shape predicts.
+\end{worked}
+
+\housefig{figures/cost_shape.png}{Left: the deck's three lines on its own four cars,
+with the best-fitting line added. Right: the same cost read as a function of the slope.
+Both the absolute-error and squared-error versions are bowls with one bottom --- that
+is the property everything else depends on.}
+
+\section{Least squares}
+
+The deck uses absolute error to build the intuition and then switches to \textbf{least
+squares} for the real method. The cost function is
+\[
+J(\theta_0, \theta_1) = \frac{1}{2n} \sum_{i=1}^{n} \bigl( h_\theta(x_i) - y_i \bigr)^2 .
+\]
+
+Read it piece by piece, because every symbol is doing a job:
+
+\begin{itemize}
+  \item $h_\theta(x_i) - y_i$ is the \vocab{residual} for example $i$: what the model
+    said minus what actually happened. Positive means the model over-predicted.
+  \item Squaring does two things at once. It makes the sign irrelevant, so
+    over-predicting by 5 costs the same as under-predicting by 5; and it punishes large
+    errors disproportionately, since being wrong by 10 costs four times as much as being
+    wrong by 5, not twice.
+  \item $\sum$ adds the cost over every training example, so the fit must be good
+    \emph{overall}, not just somewhere.
+  \item $\frac{1}{n}$ makes it an average, so the number does not grow simply because
+    you collected more data.
+  \item The extra $\frac{1}{2}$ is pure convenience: when you differentiate the square,
+    a factor of 2 falls out and cancels it. It does not change \emph{where} the minimum
+    is, only what number sits at the bottom --- and the location is the only thing we
+    want.
+\end{itemize}
+
+\begin{watchout}
+Squaring is a \emph{choice}, not a law, and it has a consequence you must be able to
+state: least squares is sensitive to outliers. A single point far from the line
+contributes its distance \emph{squared}, so one bad reading can drag the whole fit
+towards itself. That is the same arithmetic you met in M3 when the three-sigma rule
+broke --- and it is one of the reasons the outlier work in M3 happens before this unit,
+not after it.
+\end{watchout}
+
+\subsection{Maxima, minima, and the property that matters}
+
+To find the bottom of a function you set its derivative to zero. That is the standard
+move, and the deck shows it in general before applying it. But a derivative of zero
+only tells you the surface is \emph{flat} there --- it could be a minimum, a maximum,
+or a saddle, and if the function has several dips it does not tell you which dip you
+have found.
+
+This is why the deck spends a slide on convexity:
+
+\begin{quote}
+A real-valued function defined on an $n$-dimensional interval is called \textbf{convex}
+if the line segment between any two points on the graph of the function lies above or
+on the graph.
+\end{quote}
+
+\housefig{figures/convex.png}{The chord test. Left: a convex function --- pick any two
+points, and the straight line joining them never passes below the curve. Right: a
+non-convex one, where the chord dips underneath, and the surface accordingly has more
+than one bottom.}
+
+\begin{keytake}
+For a convex function, \textbf{any local minimum is the global minimum}. Set the
+derivative to zero, solve, and you are finished --- there is nowhere better and no
+second candidate to check.
+
+The squared-error cost of a linear model is convex. That is the single most important
+structural fact in this unit, and it is why linear regression has an exact answer while
+most of the later methods in this course do not.
+\end{keytake}
+
+\housefig{figures/bowl.png}{Left: contours of $J(\theta_0, \theta_1)$ on the deck's
+house data, with both axes rescaled (size in thousands of square feet, price in hundreds
+of thousands) so the bowl is visible. One minimum, marked. Right: a slice through it ---
+a parabola. Every slice of a convex bowl is convex.}
+
+\section{The closed-form solution}
+
+\begin{intuition}
+Two ways to reach the bottom of a valley. You can walk downhill step by step, feeling
+the slope under your feet --- that is gradient descent, and it is M5. Or, if you happen
+to have the valley's equation, you can solve for the lowest point directly and simply
+be there. Least squares gives you the equation. This section is the direct solve.
+\end{intuition}
+
+\subsection{Simple regression, derived}
+
+Minimise $J$ by setting both partial derivatives to zero. Doing so and solving the two
+resulting equations gives
+\[
+\theta_1 = \frac{\sum_{i=1}^{n}(x_i - \bar x)(y_i - \bar y)}{\sum_{i=1}^{n}(x_i - \bar x)^2},
+\qquad
+\theta_0 = \bar y - \theta_1 \bar x ,
+\]
+where $\bar x$ and $\bar y$ are the means.
+
+Both formulas are worth reading for meaning rather than memorising as shapes.
+
+The numerator of $\theta_1$ asks: when $x$ is above its average, is $y$ also above its
+average? Each term is positive when the two move together and negative when they move
+oppositely, so the sum is large and positive for a strong upward relationship. The
+denominator is the spread of $x$, which converts that agreement into a slope with the
+right units.
+
+The formula for $\theta_0$ says something simpler and rather elegant: \emph{the fitted
+line always passes through the point $(\bar x, \bar y)$.} Whatever slope you end up
+with, the intercept adjusts so that the line goes through the centre of mass of the
+data.
+
+\begin{worked}{The deck's house data, fitted by hand}
+The deck's table:
+
+\begin{center}
+\begin{tabular}{@{}cc@{}}
+\toprule
+\textbf{Size in ft$^2$ ($x$)} & \textbf{Price in \$1000s ($y$)} \\
+\midrule
+2104 & 460 \\
+1416 & 232 \\
+1534 & 315 \\
+852 & 178 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Step 1 --- the means.}
+\[
+\bar x = \frac{2104 + 1416 + 1534 + 852}{4} = \frac{5906}{4} = 1476.5,
+\]
+\[
+\bar y = \frac{460 + 232 + 315 + 178}{4} = \frac{1185}{4} = 296.25 .
+\]
+
+\textbf{Step 2 --- the deviations.}
+\[
+\begin{aligned}
+x_i - \bar x &: \quad 627.5,\quad -60.5,\quad 57.5,\quad -624.5 \\
+y_i - \bar y &: \quad 163.75,\quad -64.25,\quad 18.75,\quad -118.25
+\end{aligned}
+\]
+Notice they have the same signs in all four rows --- the two variables move together,
+so we already know the slope will come out positive.
+
+\textbf{Step 3 --- the numerator.}
+\[
+\begin{aligned}
+\sum (x_i - \bar x)(y_i - \bar y)
+&= (627.5)(163.75) + (-60.5)(-64.25) \\
+&\quad + (57.5)(18.75) + (-624.5)(-118.25) \\
+&= 102753.125 + 3887.125 + 1078.125 + 73847.125 \\
+&= 181565.5
+\end{aligned}
+\]
+
+\textbf{Step 4 --- the denominator.}
+\[
+\begin{aligned}
+\sum (x_i - \bar x)^2 &= 627.5^2 + 60.5^2 + 57.5^2 + 624.5^2 \\
+&= 393756.25 + 3660.25 + 3306.25 + 390000.25 \\
+&= 790723.0
+\end{aligned}
+\]
+
+\textbf{Step 5 --- the slope.}
+\[
+\theta_1 = \frac{181565.5}{790723.0} = 0.22962 .
+\]
+In the units of the problem: each extra square foot adds about \$230 to the predicted
+price.
+
+\textbf{Step 6 --- the intercept.}
+\[
+\theta_0 = 296.25 - (0.22962)(1476.5) = 296.25 - 339.03 = -42.78 .
+\]
+
+\textbf{The fitted model:}
+\[
+\boxed{\;h(x) = -42.78 + 0.2296\,x\;}
+\]
+
+\textbf{Step 7 --- check it, which is not optional.}
+
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$x$ & $y$ & $h(x)$ & residual $y - h(x)$ \\
+\midrule
+2104 & 460 & 440.34 & $+19.66$ \\
+1416 & 232 & 282.36 & $-50.36$ \\
+1534 & 315 & 309.45 & $+5.55$ \\
+852 & 178 & 152.85 & $+25.15$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Sum of squared errors: $386.7 + 2535.9 + 30.8 + 632.4 = 3585.8$. Mean squared error
+$896.4$, and the root mean squared error is $\sqrt{896.4} = 29.9$ --- that is, the model
+is typically off by about \$30{,}000.
+
+\textbf{Now interpret the intercept, because this is where marks are lost.} $\theta_0 =
+-42.78$ says a house of zero square feet is worth minus \$42{,}780. That is nonsense,
+and it is not a bug. The intercept is where the fitted line crosses $x = 0$, and $x = 0$
+is far outside the range of the data, which runs from 852 to 2104. \textbf{A fitted
+model is only meaningful inside the range it was fitted on.} Extrapolating a linear fit
+beyond its data is the most common way to produce a confident, precise, worthless
+number.
+\end{worked}
+
+\housefig{figures/lsq.png}{The fit, with each residual drawn as a vertical line and the
+square of that residual drawn as an actual square. The sum of those four areas is what
+least squares makes as small as possible --- the name is literal.}
+
+\subsection{Multiple regression: the normal equation}
+
+With several inputs there are too many partial derivatives to solve one at a time, so
+the deck moves to matrices --- its \emph{vectorization} slides.
+
+Stack the training data into a matrix $X$ with one row per example and one column per
+feature, with \textbf{a leading column of ones} so that $\theta_0$ has something to
+multiply. Stack the targets into a column vector $y$. Then all $n$ predictions at once
+are $X\theta$, and the cost is
+\[
+J(\theta) = \frac{1}{2n} \, (X\theta - y)^{\top}(X\theta - y) .
+\]
+Setting the derivative with respect to $\theta$ to zero gives the \vocab{normal
+equation}:
+\[
+\boxed{\; \theta = (X^{\top}X)^{-1} X^{\top} y \;}
+\]
+
+\begin{worked}{The same house fit, as matrices, so you can see they agree}
+With one feature plus the intercept column,
+\[
+X = \begin{pmatrix} 1 & 2104 \\ 1 & 1416 \\ 1 & 1534 \\ 1 & 852 \end{pmatrix},
+\qquad
+y = \begin{pmatrix} 460 \\ 232 \\ 315 \\ 178 \end{pmatrix}.
+\]
+
+\textbf{$X^{\top}X$} is $2 \times 2$. Its top-left entry is $n = 4$. Its off-diagonal
+entries are both $\sum x_i = 5906$. Its bottom-right entry is
+\[
+\sum x_i^2 = 2104^2 + 1416^2 + 1534^2 + 852^2 = 9510932 .
+\]
+So
+\[
+X^{\top}X = \begin{pmatrix} 4 & 5906 \\ 5906 & 9510932 \end{pmatrix}.
+\]
+
+\textbf{$X^{\top}y$} has entries $\sum y_i = 1185$ and
+\[
+\sum x_i y_i = (2104)(460) + (1416)(232) + (1534)(315) + (852)(178) = 1931218 .
+\]
+
+\textbf{The determinant} of $X^{\top}X$ is
+\[
+4 \times 9510932 - 5906^2 = 38043728 - 34880836 = 3162892 ,
+\]
+which, reassuringly, is exactly $4 \sum (x_i - \bar x)^2 = 4 \times 790723$.
+
+Carrying out the inverse and the multiplication returns $\theta_0 = -42.78$ and
+$\theta_1 = 0.2296$ --- the same answer as the two scalar formulas, as it must be. The
+matrix form is not a different method; it is the same method written so that it works
+for any number of features without new algebra.
+\end{worked}
+
+\begin{watchout}
+$(X^{\top}X)^{-1}$ only exists when $X^{\top}X$ is invertible, and it fails in exactly
+two situations you can predict in advance:
+
+\textbf{Redundant features.} If two columns are linearly dependent --- price in rupees
+and price in dollars, as in M3's selection discussion --- the determinant is zero and
+there is no unique answer. Infinitely many $\theta$ fit equally well, because the two
+columns can trade off against each other without changing a single prediction.
+
+\textbf{More features than examples.} If you have 100 columns and 50 rows, $X^{\top}X$
+is $100 \times 100$ with rank at most 50, so it is singular. The problem is genuinely
+underdetermined: there are more knobs than constraints.
+
+Both are cured by the same thing, and it is M7's subject: regularization.
+\end{watchout}
+
+\subsection{Closed form versus gradient descent}
+
+The deck sets these side by side, and the comparison is worth having before M5 rather
+than after.
+
+\begin{center}
+\begin{tabular}{@{}lp{44mm}p{44mm}@{}}
+\toprule
+ & \textbf{Closed form} & \textbf{Gradient descent} \\
+\midrule
+Iterations & none --- one calculation & many, until it converges \\
+Learning rate & none to choose & must be chosen, and badly chosen breaks it \\
+Feature scaling & not needed & matters a great deal \\
+Cost with $d$ features & $(X^{\top}X)^{-1}$ is roughly $O(d^3)$ --- slow once $d$ is in the thousands & scales well in $d$ \\
+Works when $X^{\top}X$ is singular & no & yes, it just keeps stepping \\
+Generalises to other models & no --- this inverse is specific to squared error on a linear model & yes, to almost everything in this course \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keytake}
+The last row is the one that matters for the rest of the course. The closed form is
+better here, and here only. Gradient descent is slower and fussier for linear
+regression --- and it is the method that still works for logistic regression, neural
+networks, and nearly everything else, because almost no other model has an inverse you
+can write down.
+\end{keytake}
+
+\section{Today's lab --- fit a line three ways and watch them agree}
+\label{sec:lab}
+
+Open \texttt{lab/lab.py}. You will score candidate lines, then implement the two
+closed-form routes, and check them against each other and against the arithmetic above.
+
+\begin{lab}{1}
+Write \texttt{cost(theta0, theta1, X, Y)} for the least-squares cost $J$. The file
+scores the deck's three car lines with it and prints the bowl.
+\end{lab}
+
+\begin{lab}{2}
+Write \texttt{fit\_simple(X, Y)} using the two scalar formulas. It is checked against
+the worked house fit: you must get $\theta_1 = 0.22962$ and $\theta_0 = -42.78$.
+\end{lab}
+
+\begin{lab}{3}
+Write \texttt{fit\_normal(X, Y)} using $(X^{\top}X)^{-1}X^{\top}y$, with a
+hand-written $2 \times 2$ inverse so you can see every number. It must agree with step
+2 to six decimal places.
+\end{lab}
+
+\begin{lab}{4}
+Run the singular-matrix experiment at the end. It adds a redundant second feature
+(the same size, in square metres) and shows you the determinant collapsing to
+approximately zero --- and then shows two completely different $\theta$ vectors that
+make \emph{identical} predictions.
+\end{lab}
+
+\begin{exam}
+A shop records, for seven days, the temperature $x$ and the number of ice creams sold
+$y$. You compute $\bar x = 24$, $\bar y = 310$, $\sum(x_i - \bar x)(y_i - \bar y) =
+1218$ and $\sum(x_i - \bar x)^2 = 84$.
+
+\begin{enumerate}
+  \item Find $\theta_1$ and $\theta_0$, and write the fitted model.
+  \item Predict sales at $28^\circ$C.
+  \item State in one sentence what $\theta_0$ means here and whether it is meaningful.
+  \item Your colleague says least squares is better than absolute error because it is
+    more accurate. Give the real reason it is used, and name one situation where it is
+    the worse choice.
+  \item The shop adds a column: temperature in Fahrenheit. Say precisely what happens
+    to $(X^{\top}X)^{-1}$ and why.
+\end{enumerate}
+\end{exam}
+
+\end{document}

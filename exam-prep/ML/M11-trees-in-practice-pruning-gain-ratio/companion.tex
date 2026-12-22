@@ -1,0 +1,922 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{8}                 % e.g. "6"
+\newcommand{\LectureTitle}{Trees in Practice: Continuous Splits, Pruning, Gini and Gain Ratio}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{The three things M10 could not do}
+
+ID3, as you built it last unit, has a clean core: entropy measures mess,
+information gain measures the reduction in mess, and you repeatedly split on
+whatever reduces it most. That core is correct and it is not going to change.
+
+But the algorithm as stated cannot be used on a real dataset, for three
+reasons we flagged at the end of M10 and now have to fix:
+
+\begin{enumerate}
+  \item It cannot split a \textbf{continuous} attribute. Every formula assumed
+    a small set of discrete values.
+  \item It \textbf{overfits by construction}. It grows until every leaf is
+    pure, which on noisy data means growing until it has memorised the noise.
+  \item Information gain is \textbf{biased towards many-valued attributes},
+    to the point where a row ID beats every real attribute.
+\end{enumerate}
+
+This unit fixes all three, and then adds a fourth idea --- the minimum
+description length principle --- that turns out to be the same argument as the
+second one, told in a different language.
+
+\section{Continuous attributes: split on a threshold}
+
+The fix is almost disappointingly simple. Instead of one branch per value, you
+invent a \emph{boolean} attribute on the spot:
+
+\[
+  A_c = \begin{cases} \text{True} & \text{if } A < c \\
+                      \text{False} & \text{otherwise} \end{cases}
+\]
+
+One attribute, two branches, whatever the original column contained. All of
+M10's machinery applies unchanged --- you compute the information gain of
+$A_c$ exactly as before.
+
+That leaves exactly one question: \textbf{how do you pick $c$?}
+
+\begin{intuition}
+Think of the rows laid out on a number line, sorted by the attribute, each one
+coloured by its class. Choosing a threshold means choosing where to put a
+fence. You want the fence placed so that the two sides are as uniform as
+possible.
+
+Now notice: if two neighbouring rows have the \emph{same} class, putting the
+fence between them cannot possibly be the best move. You would be separating
+two rows that agree, which is work for no reward. The only fences worth
+considering are the ones that sit between two rows that \emph{disagree}.
+\end{intuition}
+
+That observation is the whole method, and it is what the deck's slide is
+doing. Sort by the attribute, walk along the sorted list, and whenever the
+class changes between two neighbours, take the midpoint of their values as a
+candidate threshold.
+
+\housefig{figures/thresh.png}{The deck's Temperature example. Top: six days
+sorted by temperature, with the two class changes marked. Bottom: every
+midpoint scored. The winner, $c = 54$, sits exactly on a class change --- and
+that is not a coincidence.}
+
+\begin{worked}
+\textbf{The deck's Temperature column, in full.}
+
+Six days, sorted:
+\[
+  \begin{array}{ccccccc}
+    \text{Temperature} & 40 & 48 & 60 & 72 & 80 & 90 \\
+    \text{PlayTennis}  & \text{No} & \text{No} & \text{Yes} & \text{Yes}
+                       & \text{Yes} & \text{No}
+  \end{array}
+\]
+
+Three Yes and three No, so $H(S) = E(3,3) = \mathbf{1.0000}$ --- a perfectly
+even split, the maximum for two classes.
+
+Walk the list looking for class changes. Between 48 and 60 the label flips
+from No to Yes, so $c = (48+60)/2 = \mathbf{54}$. Between 80 and 90 it flips
+from Yes to No, so $c = (80+90)/2 = \mathbf{85}$. Those are the deck's two
+candidates.
+
+\textbf{Score $c = 54$.} Below: $\{40, 48\}$, both No --- two rows, entropy
+$0$. At or above: $\{60, 72, 80, 90\}$, three Yes and one No --- four rows,
+entropy $E(3,1) = 0.8113$.
+\[
+  \text{Gain} = 1.0000 - \tfrac26(0) - \tfrac46(0.8113)
+              = 1.0000 - 0.5409 = \mathbf{0.4591}
+\]
+
+\textbf{Score $c = 85$.} Below: $\{40, 48, 60, 72, 80\}$, three Yes and two
+No --- entropy $E(3,2) = 0.9710$. At or above: $\{90\}$, one No --- entropy
+$0$.
+\[
+  \text{Gain} = 1.0000 - \tfrac56(0.9710) - \tfrac16(0)
+              = 1.0000 - 0.8091 = \mathbf{0.1909}
+\]
+
+So $c = 54$ wins, and comfortably.
+\end{worked}
+
+\begin{intuition}
+\textbf{Is the class-change rule a shortcut or a guarantee?}
+
+It is worth being precise, because the slides present it as a recipe without
+saying why it is safe. Score \emph{all five} midpoints, not just the two the
+rule keeps:
+\[
+  \begin{array}{cccccc}
+    c    & 44 & \mathbf{54} & 66 & 76 & \mathbf{85} \\
+    \text{Gain} & 0.1909 & \mathbf{0.4591} & 0.0817 & 0.0000 & \mathbf{0.1909}
+  \end{array}
+\]
+
+Two things to read off this. First, the non-boundary candidates are not
+worthless --- $c = 44$ scores $0.1909$, tying $c = 85$. The rule is not
+``boundaries are good and the rest are bad.''
+
+Second, and this is the part that matters: \textbf{the maximum is attained at
+a boundary}. That is not luck. Fayyad and Irani proved in 1992 that for
+entropy the optimal threshold always lies at a class boundary, so you can skip
+every other candidate and still be certain you have found the best one.
+
+It is a genuine guarantee, not a heuristic --- which is why every
+implementation uses it. On a column with a thousand distinct values it turns a
+thousand evaluations into however many times the class actually changes,
+usually far fewer.
+\end{intuition}
+
+\begin{watchout}
+Two practical points the slides skip.
+
+\textbf{The attribute is not consumed.} In M10, splitting on an attribute
+removed it from the pool, because every row in a branch then shared its value.
+That reasoning does not apply here: after splitting on $\text{Temperature} <
+54$, the rows below 54 still have \emph{different} temperatures, and a further
+split at, say, 44 may still be informative. \textbf{A continuous attribute can
+be reused all the way down the tree.}
+
+\textbf{Thresholds are chosen per node, not once.} The best threshold inside
+the left branch is computed from that branch's rows alone, and will generally
+differ from the root's. This is what lets a tree carve out a band --- ``income
+between 30k and 50k'' --- using two separate cuts at two different depths.
+\end{watchout}
+
+\begin{keytake}
+Turn a continuous attribute $A$ into a boolean $A_c = [A < c]$. Sort by $A$,
+take midpoints where the class changes, score each with ordinary information
+gain, keep the best. The optimum is guaranteed to be at a class boundary.
+\end{keytake}
+
+\section{Overfitting: the problem trees have by design}
+
+Now the second limitation, and it is the serious one.
+
+ID3 stops when every leaf is pure. On clean data that is fine. On real data,
+some of what the tree is fitting is noise --- a mislabelled row, a genuine
+exception, a coincidence in a small sample --- and the algorithm cannot tell
+the difference. It keeps splitting until it has an explanation for everything,
+including the things that have no explanation.
+
+\begin{everyday}
+A student memorises that question 7 on last year's paper had answer (c). This
+is perfectly true, and perfectly useless, because this year's question 7 is a
+different question.
+
+Memorising is not the opposite of learning --- it is a \emph{failure mode} of
+learning that looks like success right up until the exam. A tree that has
+grown a branch for every oddity in the training set is doing exactly this, and
+its training accuracy is 100\%, which is what makes it so convincing.
+\end{everyday}
+
+The deck's own example is small enough to work out completely, and it repays
+the effort. Nine training rows describing objects by Shape, Colour and Size,
+each either Allowed or Rejected; four more rows held back for validation.
+
+Run ID3 on the nine training rows. The root gains are Shape $0.3244$, Size
+$0.2294$, Colour $0.1861$, so Shape goes first, and the tree comes out like
+this:
+
+\begin{center}
+\begin{tabular}{ll}
+\texttt{Shape = Round}    & $\rightarrow$ \texttt{Reject} (2 rows, pure) \\
+\texttt{Shape = Square}   & $\rightarrow$ ask \texttt{Size}: Big
+                            $\rightarrow$ Allow, Small $\rightarrow$ Reject \\
+\texttt{Shape = Oval}     & $\rightarrow$ ask \texttt{Colour}: Brown
+                            $\rightarrow$ Allow, Green $\rightarrow$ Reject \\
+\end{tabular}
+\end{center}
+
+Eight nodes --- three internal, five leaves --- and it classifies all nine
+training rows correctly. \textbf{Training accuracy $1.0000$.}
+
+On the four validation rows it gets two right. \textbf{Validation accuracy
+$0.5000$.}
+
+\begin{keytake}
+A tree grown to purity will always report perfect training accuracy. That
+number tells you nothing, because it is the number the algorithm was
+optimising. Only held-out data can tell you whether the tree learned anything.
+\end{keytake}
+
+\section{Pruning: two ways to stop}
+
+There are two moments at which you can intervene.
+
+\textbf{Pre-pruning} stops the tree while it is growing. Before accepting a
+split you check some condition --- the node has fewer than $k$ rows, the depth
+limit is reached, the best gain is below a threshold, a statistical test says
+the split is not significant --- and if it fails, you make a leaf instead and
+stop.
+
+\textbf{Post-pruning} lets the tree grow fully, then walks back up it. For each
+internal node you ask: \emph{if I replaced this whole subtree with a single
+leaf labelled with its majority class, would validation accuracy get worse?}
+If not, replace it. Repeat until no replacement helps.
+
+\begin{watchout}
+\textbf{Post-pruning is usually the better of the two, and the reason is worth
+understanding.}
+
+Pre-pruning suffers from the \vocab{horizon effect}. It judges a split on its
+immediate gain, but some splits are worthless on their own and valuable
+because of what they enable two levels down. Consider predicting the XOR of
+two boolean attributes: \emph{neither} attribute has any information gain
+alone --- each one leaves the classes exactly 50/50 --- so a pre-pruner with a
+minimum-gain rule stops immediately and returns a single leaf. Split on either
+one anyway and the second attribute becomes perfectly informative in both
+branches.
+
+Post-pruning cannot be fooled this way, because it has already seen what the
+subtree does before deciding whether to keep it. The price is computational:
+you grow a tree you may throw half of away.
+\end{watchout}
+
+\subsection{The worked example, pruned}
+
+Take the eight-node tree and post-prune it against the four validation rows.
+
+\housefig{figures/prune.png}{Left: the tree ID3 grows, with the part pruning
+removes marked, and what remains. Right: training and validation accuracy for
+every pruning of this tree. Training accuracy falls steadily as nodes are
+removed. Validation accuracy does not move at all --- until you remove the
+root.}
+
+\begin{worked}
+\textbf{Every pruning of this tree, scored.}
+
+There are only two internal nodes below the root, so there are only four trees
+to consider (plus the degenerate single-leaf tree). All of them:
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+tree & nodes & training & validation \\
+\midrule
+full tree                   & 8 & $1.0000$ & $0.5000$ \\
+drop the \texttt{Size} test  & 6 & $0.8889$ & $0.5000$ \\
+drop the \texttt{Colour} test& 6 & $0.8889$ & $0.5000$ \\
+drop both                    & 4 & $0.7778$ & $0.5000$ \\
+collapse the root too        & 1 & $0.5556$ & $0.2500$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Read the validation column. It is \textbf{completely flat} from eight nodes
+down to four. Halving the tree costs nothing at all on held-out data.
+
+Then look at the training column over the same range: $1.0000 \rightarrow
+0.8889 \rightarrow 0.7778$. Those four extra nodes were buying twenty-two
+points of training accuracy and \emph{zero} points of the only accuracy that
+matters. That is what overfitting looks like when you can actually see it.
+
+Only when you collapse the root does validation finally fall, to $0.2500$.
+Shape is doing real work; everything below it was decoration.
+\end{worked}
+
+\begin{watchout}
+\textbf{Why does validation accuracy stop at $0.5000$? Because it cannot go
+higher.}
+
+It would be easy to read the table as ``pruning did not help.'' That is the
+wrong conclusion, and the reason is instructive. Look at the four validation
+rows against the training data:
+
+\begin{itemize}
+  \item \texttt{(Oval, Green, Small)} is labelled \texttt{Allow} in
+    validation. The \emph{identical} row appears in training labelled
+    \texttt{Reject}. Any tree that fits the training row must get the
+    validation row wrong. This row is noise, and it is unlearnable.
+  \item \texttt{(Round, Brown, Big)} is labelled \texttt{Allow}. But both
+    \texttt{Round} rows in training are \texttt{Reject}, so \texttt{Round} is
+    a pure \texttt{Reject} branch and every tree that splits on Shape
+    predicts \texttt{Reject} here.
+\end{itemize}
+
+Two of the four validation rows are unreachable. $0.5000$ is the \textbf{ceiling},
+not a failure --- and pruning reached it with half the tree.
+
+Which is exactly the argument for pruning. Two models, same performance on
+held-out data, one of them half the size: take the smaller one. It is faster,
+it is readable, and it has fewer places to be wrong on data neither of you has
+seen yet.
+\end{watchout}
+
+\begin{watchout}
+\textbf{Four validation rows is not enough, and you should say so.}
+
+A validation set this small gives accuracies that come in steps of $0.25$. The
+difference between $0.50$ and $0.75$ is one row. No conclusion drawn from four
+rows deserves much confidence, and the honest thing is to say that out loud
+rather than report $0.5000$ to four decimal places as though it meant
+something.
+
+The deck uses four rows because it has to fit on a slide. Real pruning uses a
+proper held-out set --- and when data is scarce, \vocab{cross-validation},
+which is M13's subject, lets you use every row for validation without ever
+training on it.
+\end{watchout}
+
+\section{Gini: the other impurity measure}
+
+A short section, because there is less here than the slides suggest.
+
+Entropy is not the only way to measure how mixed a set is. CART, the other
+classic tree algorithm, uses the \vocab{Gini index}:
+
+\begin{equation}\label{eq:gini}
+  \text{Gini}(S) = 1 - \sum_c p(c)^2
+\end{equation}
+
+The interpretation: $\sum_c p(c)^2$ is the probability that two items drawn at
+random (with replacement) have the \emph{same} class. So Gini is the
+probability they \emph{differ} --- another perfectly reasonable reading of
+``how mixed is this set.''
+
+Everything else works identically. You take the weighted average over the
+children and subtract, exactly as with entropy.
+
+\housefig{figures/gini.png}{Left: Gini and entropy over a two-class set. Same
+shape, same zeros, same peak position --- Gini just tops out at $0.5$ instead
+of $1.0$. Right: the deck's HomeOwner split, worked through.}
+
+\begin{worked}
+\textbf{The deck's HomeOwner split.}
+
+Ten rows, three \texttt{Allow} and seven \texttt{Reject}.
+\[
+  \text{Gini(parent)} = 1 - \left(\tfrac{3}{10}\right)^2
+                          - \left(\tfrac{7}{10}\right)^2
+                      = 1 - 0.09 - 0.49 = \mathbf{0.4200}
+\]
+
+Splitting on HomeOwner gives two children:
+\[
+  N_1 \;(\texttt{Yes},\ 3 \text{ rows}, 0/3) =
+    1 - \left(\tfrac03\right)^2 - \left(\tfrac33\right)^2 = \mathbf{0}
+\]
+\[
+  N_2 \;(\texttt{No},\ 7 \text{ rows}, 3/4) =
+    1 - \left(\tfrac37\right)^2 - \left(\tfrac47\right)^2
+    = 1 - 0.1837 - 0.3265 = \mathbf{0.4898}
+\]
+
+Weighted average, each child by its share of the rows:
+\[
+  \tfrac{3}{10}(0) + \tfrac{7}{10}(0.4898) = \mathbf{0.3429}
+\]
+\[
+  \text{gain} = 0.4200 - 0.3429 = \mathbf{0.0771}
+\]
+which is the deck's $0.077$. Every figure on that slide is correct.
+\end{worked}
+
+\begin{intuition}
+\textbf{Does the choice matter?} Almost never.
+
+The two curves have the same shape, the same zeros and the same maximum
+position. On the overwhelming majority of splits they pick the same winner,
+and where they disagree the two candidates were close to begin with.
+
+Gini is marginally cheaper --- squaring beats taking a logarithm --- which is
+why CART and most library implementations default to it. If an exam asks you
+which is better, the honest answer is \emph{neither, and the choice is not
+where tree performance comes from}. Depth, pruning and the data matter
+enormously; the impurity measure barely registers.
+
+Note the ranges differ, though: entropy maxes at $1$ for two classes, Gini at
+$0.5$. Never compare a Gini number to an entropy number.
+\end{intuition}
+
+\section{Gain ratio: correcting the many-values bias}
+
+The third limitation, and the one with the most elegant fix.
+
+Recall the problem from M10: an attribute with many values is rewarded simply
+for having many values. A row ID splits a 14-row table into 14 pure branches,
+scores the maximum possible gain, and generalises not at all.
+
+The diagnosis is precise. Gain is high when the children are pure, and
+\emph{a branch with one row is automatically pure}. So gain conflates two very
+different things: genuinely separating the classes, and merely chopping the
+data into pieces too small to be mixed.
+
+The fix is to measure the chopping separately and divide it out.
+
+\begin{equation}\label{eq:splitinfo}
+  \text{SplitInformation}(S, A) = -\sum_{i=1}^{c}
+    \frac{|S_i|}{|S|} \log_2 \frac{|S_i|}{|S|}
+\end{equation}
+
+Look carefully at that formula and compare it with entropy. It is
+\emph{exactly} the entropy formula --- but applied to the \textbf{sizes of the
+branches} rather than to the class labels. It asks: how much information does
+the split itself carry? How evenly does it scatter the rows? It never looks at
+the classes at all.
+
+\begin{equation}\label{eq:gainratio}
+  \text{GainRatio}(S, A) = \frac{\text{Gain}(S, A)}{\text{SplitInformation}(S, A)}
+\end{equation}
+
+\begin{intuition}
+An attribute that splits into two even halves has split information
+\[
+  -\tfrac12\log_2\tfrac12 - \tfrac12\log_2\tfrac12 = 1
+\]
+so its gain ratio equals its gain --- no penalty at all.
+
+An attribute that splits $n$ rows into $n$ singletons has
+\[
+  -n \cdot \tfrac1n \log_2 \tfrac1n = \log_2 n
+\]
+which for $n = 20$ is $4.32$. Its gain gets divided by $4.32$, and that is the
+penalty. Many branches, big divisor.
+\end{intuition}
+
+\housefig{figures/gainratio.png}{Left: the deck's three candidate attributes.
+Information gain ranks Customer ID first; gain ratio ranks it third, because
+its split information is $\log_2 20 = 4.32$. Right: the penalty as a function
+of the branch count.}
+
+\begin{worked}
+\textbf{The deck's Gender / Car Type / Customer ID example.}
+
+Twenty customers, ten in each class, so $H(S) = E(10,10) = 1.0000$.
+
+\textbf{Gender} splits into two tens: Male $(6, 4)$ and Female $(4, 6)$. Each
+child has entropy $E(6,4) = 0.9710$, so the weighted average is $0.9710$ and
+\[
+  \text{Gain} = 1.0000 - 0.9710 = 0.0290
+\]
+Split information: two even branches, so $1.0000$. Gain ratio
+$= 0.0290 / 1.0000 = \mathbf{0.0290}$.
+
+\textbf{Car Type} splits three ways: Family $(1,3)$, Sports $(8,0)$, Luxury
+$(1,7)$. Entropies $0.8113$, $0$, $0.5436$; weighted by $\tfrac4{20},
+\tfrac8{20}, \tfrac8{20}$ gives $0.3797$, so
+\[
+  \text{Gain} = 1.0000 - 0.3797 = 0.6203
+\]
+Split information: branches of 4, 8 and 8, so
+$-\tfrac15\log_2\tfrac15 - 2 \cdot \tfrac25\log_2\tfrac25 = 1.5219$.
+Gain ratio $= 0.6203 / 1.5219 = \mathbf{0.4076}$.
+
+\textbf{Customer ID} splits twenty ways, one row each. Every branch is pure,
+so the weighted average is $0$ and
+\[
+  \text{Gain} = 1.0000 - 0 = 1.0000
+\]
+the maximum possible. Split information: twenty equal branches, so
+$\log_2 20 = 4.3219$. Gain ratio $= 1.0000 / 4.3219 = \mathbf{0.2314}$.
+
+\textbf{The verdict reverses.} By information gain the ranking is Customer ID
+$(1.0000)$, Car Type $(0.6203)$, Gender $(0.0290)$. By gain ratio it is Car
+Type $(0.4076)$, Customer ID $(0.2314)$, Gender $(0.0290)$.
+
+This is the deck's stated conclusion, and now you can see exactly where the
+numbers come from: Customer ID's perfect gain is divided by a split
+information more than four times larger than Car Type's, and that is enough to
+drop it to second.
+\end{worked}
+
+\begin{watchout}
+\textbf{Gain ratio has a failure mode of its own.} If an attribute splits the
+data very unevenly --- say 19 rows one side and 1 the other --- its split
+information is close to zero, and dividing by a number close to zero makes the
+ratio explode. The attribute can win on a tiny gain simply because the
+denominator collapsed.
+
+C4.5's actual fix is a two-step rule: first discard any attribute whose gain
+is below the \emph{average} gain across all attributes, then take the best
+gain ratio among those that survive. The gain filter stops a near-zero
+denominator from promoting a worthless attribute.
+
+If you are asked to ``use gain ratio'' in an exam, compute the ratio. If you
+are asked why C4.5 does something more complicated, this is why.
+\end{watchout}
+
+\begin{keytake}
+SplitInformation is the entropy of the branch sizes --- the class labels never
+enter it. GainRatio = Gain / SplitInformation penalises attributes for being
+finely divided. Even branches: no penalty. $n$ singletons: divide by $\log_2 n$.
+\end{keytake}
+
+\section{Minimum description length}
+
+One last idea, which reframes everything in this unit.
+
+\begin{everyday}
+You need to send a friend the results of a thousand coin tosses. You could
+send all thousand outcomes. Or, if the coin was heavily biased, you could
+send a short rule --- ``heads every time'' --- plus a list of the forty
+positions where the rule was wrong.
+
+If the rule is good, the second message is far shorter. If the rule is bad,
+the exception list grows until it is longer than just sending the data.
+
+The best rule is the one that makes the \textbf{total message} shortest ---
+rule plus exceptions, counted together.
+\end{everyday}
+
+That is the \vocab{minimum description length} principle. Choose the
+hypothesis $h$ minimising
+\[
+  L(h) + L(D \mid h)
+\]
+where $L(h)$ is the bits needed to describe the model and $L(D \mid h)$ is the
+bits needed to describe the data \emph{given} the model --- in practice, to
+list its mistakes.
+
+The two terms pull in opposite directions, which is the entire point. A bigger
+tree always fits the training data better, so $L(D \mid h)$ falls. But a
+bigger tree costs more to write down, so $L(h)$ rises. The sum has a minimum
+somewhere in between, and MDL says: that is your tree.
+
+\housefig{figures/mdl.png}{MDL applied to the trees from the pruning section.
+The model cost falls as nodes are removed; the error cost rises. The total
+bottoms out at four nodes --- the same tree post-pruning chose.}
+
+\begin{worked}
+\textbf{MDL on the pruning example.}
+
+We need a price list. Taking it from the structure of the problem rather than
+by taste: describing a node means naming which of the three attributes it
+tests, $\log_2 3 = 1.585$ bits, plus about one bit of structure, so
+$2.585$ bits a node. Describing an error means saying which of the nine
+training rows is wrong, $\log_2 9 = 3.170$ bits, plus one bit for the
+corrected label, so $4.170$ bits an error.
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+nodes & errors & $L(h) + L(D|h)$ & total \\
+\midrule
+8 & 0 & $20.68 + 0$     & $20.68$ \\
+6 & 1 & $15.51 + 4.17$  & $19.68$ \\
+\textbf{4} & \textbf{2} & $\mathbf{10.34 + 8.34}$ & $\mathbf{18.68}$ \\
+1 & 4 & $2.59 + 16.68$  & $19.27$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The minimum is at four nodes --- \textbf{the same tree post-pruning selected},
+arrived at without ever looking at the validation set.
+
+That agreement is the point. Pruning and MDL are two routes to the same place:
+one measures a tree's worth on held-out data, the other on how compactly it
+can be written down. When a dataset is too small to spare a validation set,
+MDL gives you a principled way to choose anyway.
+\end{worked}
+
+\begin{watchout}
+\textbf{MDL moves the argument rather than ending it.}
+
+Everything above depended on the price list, and the price list was a
+modelling choice. Had I charged $3$ bits a node and $4$ an error, the
+single-leaf tree would have won on $19$ bits against the four-node tree's
+$20$ --- and that tree scores $0.2500$ on validation, the worst of the lot.
+
+So MDL does not hand you an objective answer. It converts ``how complex should
+my model be?'' into ``what are the relative costs of complexity and error?'',
+which is a better question --- sharper, and answerable from the problem ---
+but still a question you have to answer.
+
+Say this if you are asked to evaluate MDL. The principle is sound and the
+honesty about its free parameter is part of understanding it.
+\end{watchout}
+
+\section{Where this leaves trees}
+
+With these four fixes, trees become genuinely usable. C4.5 --- Quinlan's
+successor to ID3 --- is precisely ID3 plus threshold splits, plus gain ratio,
+plus post-pruning. CART is the same shape with Gini and a different pruning
+rule.
+
+What you now have:
+
+\begin{itemize}
+  \item \textbf{Readable.} The path to a leaf is a sentence. Nothing else in
+    this course matches it.
+  \item \textbf{Mixed data, no preparation.} Numbers and categories side by
+    side, no scaling, no one-hot encoding, missing values handled by sending
+    rows down both branches with weights.
+  \item \textbf{Fast}, at both training and prediction time.
+\end{itemize}
+
+And what remains wrong, because pruning treats the symptom rather than the
+cause:
+
+\begin{itemize}
+  \item \textbf{Unstable.} Change a few training rows and the root split can
+    change, and with it the entire tree below. Two trees grown from
+    overlapping samples of the same data can look nothing alike.
+  \item \textbf{Axis-parallel only.} The staircase problem from M10 has not
+    gone away.
+  \item \textbf{Still prone to overfitting}, even pruned. A single tree deep
+    enough to be accurate is usually deep enough to be fitting some noise.
+\end{itemize}
+
+That instability looks like a fatal flaw. It turns out to be an opportunity:
+if small changes in the data produce very different trees, then growing many
+trees on slightly different samples and averaging them should cancel out the
+variation while keeping the signal. That idea --- \vocab{ensembles} --- is
+where random forests come from, and it is M20 and M21.
+
+\begin{exam}
+\textbf{The six things worth drilling.}
+
+\textbf{1. The threshold procedure.} Sort, find class changes, take midpoints,
+score with ordinary information gain. Say that the optimum is \emph{guaranteed}
+to sit at a class change, so the rest can be skipped.
+
+\textbf{2. Both impurity formulas.} $H(S) = -\sum p\log_2 p$ with maximum $1$
+for two classes; $\text{Gini}(S) = 1 - \sum p^2$ with maximum $0.5$. Do not
+mix the two scales.
+
+\textbf{3. Pre- versus post-pruning.} Pre: stop early, cheap, vulnerable to
+the horizon effect (the XOR example). Post: grow fully then cut back using
+validation, more expensive, generally better.
+
+\textbf{4. SplitInformation is entropy applied to the branch sizes.} Say that
+explicitly --- it shows you understand why the correction works. Even split:
+$1$. $n$ singletons: $\log_2 n$.
+
+\textbf{5. The Customer ID numbers.} Gain $1.0000$, split information
+$\log_2 20 = 4.3219$, gain ratio $0.2314$, which loses to Car Type's $0.4076$.
+That one example answers ``why gain ratio?'' completely.
+
+\textbf{6. MDL in one line.} Minimise $L(h) + L(D|h)$ --- the cost of the
+model plus the cost of its mistakes. Add that the bit-costs are a modelling
+choice, and you have said something most answers will not.
+\end{exam}
+
+\end{document}

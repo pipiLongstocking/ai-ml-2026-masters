@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U7 — Masking-Based Autoregressive Models · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>UDL &middot; Unit U7<small>Masking-Based Autoregressive Models</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-wh" class="toc-link">1 &middot; The one trick</a>
+  <a href="#s-de" class="toc-link">2 &middot; Degrees and masks</a>
+  <a href="#s-ja" class="toc-link">3 &middot; Proof in the Jacobian</a>
+  <a href="#s-ch" class="toc-link">4 &middot; Break it on purpose</a>
+  <a href="#s-or" class="toc-link">5 &middot; Any ordering you like</a>
+  <a href="#s-sa" class="toc-link">6 &middot; Sampling is still slow</a>
+  <a href="#s-di" class="toc-link">7 &middot; Linear vs exponential</a>
+  <a href="#s-ho" class="toc-link">8 &middot; Mind the holes</a>
+  <a href="#s-ma" class="toc-link">9 &middot; Masks A and B</a>
+  <a href="#s-bl" class="toc-link">10 &middot; Find the blind spot</a>
+  <a href="#s-tw" class="toc-link">11 &middot; Close it</a>
+  <a href="#s-lo" class="toc-link">12 &middot; 256 numbers or 15</a>
+</nav>
+</aside>
+
+<main>
+
+<section id="s-wh" class="story">
+  <h2>1 &middot; One trick runs through this entire unit</h2>
+  <p>Unit 6 left us with an RNN that cannot be parallelised even in training.
+  Every model here fixes that the same way: <strong>multiply the weights by a
+  fixed 0/1 mask</strong>. Click through what that buys and what it does not.</p>
+  <div id="d-wh" class="demo"></div>
+</section>
+
+<section id="s-de" class="story">
+  <h2>2 &middot; Give every unit a degree, then compare integers</h2>
+  <p>Input \(x_j\) gets degree \(j\); hidden unit \(k\) gets \(m(k)\); output
+  \(\hat{x}_i\) gets degree \(i\). Connect when \(m(k)\ge j\) and when
+  \(i>m(k)\). Drag the degrees and watch the wiring change.</p>
+  <div id="d-de" class="demo"></div>
+</section>
+
+<section id="s-ja" class="story">
+  <h2>3 &middot; The proof is visible in the Jacobian</h2>
+  <p>Do not take the masks on trust. Form
+  \(J=(W^2\odot M^2)(W^1\odot M^1)\) and look at it. Reroll the weights as
+  often as you like.</p>
+  <div id="d-ja" class="demo"></div>
+</section>
+
+<section id="s-ch" class="story">
+  <h2>4 &middot; Change one character and the model cheats</h2>
+  <p>The output rule is \(i > m(k)\). Flip it to \(i \ge m(k)\) and watch the
+  diagonal come alive.</p>
+  <div id="d-ch" class="demo"></div>
+  <p class="aside">A nonzero diagonal means \(\hat{x}_i\) can see \(x_i\). The
+  model predicts each variable from itself, the training loss collapses, and
+  nothing whatsoever is learned. PixelCNN's mask A is this same guard.</p>
+</section>
+
+<section id="s-or" class="story">
+  <h2>5 &middot; Any ordering works, and the weights do not care</h2>
+  <p>The chain rule is exact under any permutation. Only the masks change.
+  Pick an ordering and check that the model is still autoregressive
+  <em>with respect to that ordering</em>.</p>
+  <div id="d-or" class="demo"></div>
+</section>
+
+<section id="s-sa" class="story">
+  <h2>6 &middot; But sampling is still D passes</h2>
+  <p>Step through MADE's sampling loop and count what each pass actually
+  uses.</p>
+  <div id="d-sa" class="demo"></div>
+</section>
+
+<section id="s-di" class="story">
+  <h2>7 &middot; Linear reach, or exponential</h2>
+  <p>A plain causal convolution adds \(k-1\) per layer. Dilations
+  \(1,2,4,\dots\) double. Drag the depth.</p>
+  <div id="d-di" class="demo"></div>
+</section>
+
+<section id="s-ho" class="story">
+  <h2>8 &middot; Drop the dilation-1 layer and holes appear</h2>
+  <p>Choose which dilations the stack uses, and watch the reachable set
+  measured directly rather than taken from a formula.</p>
+  <div id="d-ho" class="demo"></div>
+</section>
+
+<section id="s-ma" class="story">
+  <h2>9 &middot; Two masks, one tap apart</h2>
+  <p>Raster order says what counts as "before". Switch between mask A and mask
+  B and change the kernel size.</p>
+  <div id="d-ma" class="demo"></div>
+</section>
+
+<section id="s-bl" class="story">
+  <h2>10 &middot; Find the blind spot yourself</h2>
+  <p>This panel walks backwards through a stack of masked convolutions and
+  marks every pixel that can reach the prediction. Drag the depth.</p>
+  <div id="d-bl" class="demo"></div>
+  <p class="aside">Watch the leaked count as you drag: it stays at zero. The
+  model is perfectly causal. The failure is that it is blind to part of its
+  own past.</p>
+</section>
+
+<section id="s-tw" class="story">
+  <h2>11 &middot; Two streams close it</h2>
+  <p>Same measurement, now for Gated PixelCNN's vertical and horizontal
+  stacks. Compare the two side by side.</p>
+  <div id="d-tw" class="demo"></div>
+</section>
+
+<section id="s-lo" class="story">
+  <h2>12 &middot; 256 numbers, or 15</h2>
+  <p>Fit a discretised mixture of logistics to an intensity histogram and see
+  what it costs.</p>
+  <div id="d-lo" class="demo"></div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-wh",t:"One trick runs through this entire unit"},
+ {id:"s-de",t:"Give every unit a degree, then compare integers"},
+ {id:"s-ja",t:"The proof is visible in the Jacobian"},
+ {id:"s-ch",t:"Change one character and the model cheats"},
+ {id:"s-or",t:"Any ordering works, and the weights do not care"},
+ {id:"s-sa",t:"But sampling is still D passes"},
+ {id:"s-di",t:"Linear reach, or exponential"},
+ {id:"s-ho",t:"Drop the dilation-1 layer and holes appear"},
+ {id:"s-ma",t:"Two masks, one tap apart"},
+ {id:"s-bl",t:"Find the blind spot yourself"},
+ {id:"s-tw",t:"Two streams close it"},
+ {id:"s-lo",t:"256 numbers, or 15"}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||240;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function rng(seed){let s=seed>>>0||1;return function(){s^=s<<13;s>>>=0;s^=s>>17;
+  s^=s<<5;s>>>=0;return (s>>>0)/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function mm(A,B){const n=A.length,m=B[0].length,K=B.length,C=[];
+  for(let i=0;i<n;i++){const r=new Array(m).fill(0);
+    for(let k=0;k<K;k++){const a=A[i][k];if(!a)continue;
+      for(let j=0;j<m;j++)r[j]+=a*B[k][j];}C.push(r);}return C;}
+
+/* ===== 1. the one trick ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-wh');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const ITEMS=[
+   ['What masking BUYS',
+    'Training: ONE forward pass computes every conditional p(x_j | x_<j).\n'+
+    'The true x is known, so every prefix is already in hand. All D\n'+
+    'conditionals are evaluated at once, and the loss is their sum.\n\n'+
+    'An RNN cannot do this: h_j needs h_{j-1}, so even in training the\n'+
+    'forward pass is D sequential steps.'],
+   ['What masking COSTS',
+    'Nothing in expressivity. The chain-rule factorisation is unchanged\n'+
+    'and still exact. You only forbid some WIRES, not some distributions.\n\n'+
+    'The mask is a fixed 0/1 matrix multiplied elementwise into the\n'+
+    'weights. The architecture, the optimiser and the loss are untouched.'],
+   ['What masking does NOT fix',
+    'SAMPLING. Still D sequential forward passes.\n\n'+
+    'x_j is an INPUT to the computation of p(x_{j+1} | x_<=j), so pass\n'+
+    'j+1 cannot start until pass j has finished. No amount of masking\n'+
+    'changes that -- it is a property of the factorisation itself.\n\n'+
+    '11 minutes for 16 images of 32x32 on a Tesla K40.'],
+   ['The three families',
+    'masked MLP          MADE\n'+
+    'masked convolution  1D masked conv, WaveNet, PixelCNN and variants\n'+
+    'masked attention    PixelSNAIL\n\n'+
+    'All three also SHARE PARAMETERS across positions, which is the\n'+
+    'other half of why they work: one kernel, used everywhere, is a\n'+
+    'statement about the data that happens to be true.']];
+  let sel=0;
+  function show(){
+    let s='';
+    ITEMS.forEach((o,i)=>{ s += (i===sel?'  >> ':'     ')+o[0]+'\n'; });
+    s+='\n'+'-'.repeat(66)+'\n\n'+ITEMS[sel][1];
+    out.textContent=s;
+  }
+  ITEMS.forEach((o,i)=>mkbtn(row,o[0],()=>{sel=i;show();}));
+  show();
+});
+
+/* ===== 2. degrees and masks ===== */
+const D7=5, H7=6;
+window.__demos.push(function(){
+  const host=document.querySelector('#d-de');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('degrees',{w:620,h:230});
+  const getS=makeSlider(host,{id:'de-s',label:'reroll hidden degrees',
+    min:0,max:40,step:1,value:7},()=>{draw.redraw();show();});
+  host.appendChild(c);host.appendChild(out);
+  function degs(){const r=rng(Math.round(getS())+1),m=[];
+    for(let k=0;k<H7;k++)m.push(1+Math.floor(r()*(D7-1)));return m;}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const m=degs();
+    const yI=[],yH=[],yO=[];
+    for(let j=0;j<D7;j++)yI.push(34+j*38);
+    for(let k=0;k<H7;k++)yH.push(24+k*34);
+    for(let i=0;i<D7;i++)yO.push(34+i*38);
+    const xi=70,xh=w/2,xo=w-70;
+    g.strokeStyle='#2a3a5c';g.lineWidth=0.8;
+    for(let k=0;k<H7;k++)for(let j=0;j<D7;j++)
+      if(m[k]>=j+1){g.beginPath();g.moveTo(xi+14,yI[j]);g.lineTo(xh-16,yH[k]);g.stroke();}
+    g.strokeStyle='#38f0d8';g.lineWidth=1;
+    for(let i=0;i<D7;i++)for(let k=0;k<H7;k++)
+      if(i+1>m[k]){g.beginPath();g.moveTo(xh+16,yH[k]);g.lineTo(xo-14,yO[i]);g.stroke();}
+    g.textAlign='center';
+    for(let j=0;j<D7;j++){g.fillStyle='#9b8cff';g.beginPath();g.arc(xi,yI[j],13,0,7);g.fill();
+      g.fillStyle='#0f1629';g.font='bold 11px system-ui';g.fillText('x'+(j+1),xi,yI[j]+4);}
+    for(let k=0;k<H7;k++){g.fillStyle='#ffb454';g.beginPath();g.arc(xh,yH[k],14,0,7);g.fill();
+      g.fillStyle='#0f1629';g.font='bold 10px system-ui';g.fillText('m='+m[k],xh,yH[k]+4);}
+    for(let i=0;i<D7;i++){g.fillStyle='#38f0d8';g.beginPath();g.arc(xo,yO[i],13,0,7);g.fill();
+      g.fillStyle='#0f1629';g.font='bold 10px system-ui';g.fillText('x̂'+(i+1),xo,yO[i]+4);}
+    g.textAlign='left';
+    g.fillStyle='#93a4c8';g.font='10px system-ui';g.fillText('m(k) ≥ j',xi+36,16);
+    g.fillStyle='#38f0d8';g.fillText('i > m(k)',xh+40,16);
+  });
+  function show(){
+    const m=degs();
+    let s='hidden degrees  m = ['+m.join(', ')+']\n\n';
+    s+='M1[k][j] = 1 if m(k) >= j      (hidden k may read x_j)\n\n     ';
+    for(let j=0;j<D7;j++)s+=' x'+(j+1);
+    s+='\n';
+    for(let k=0;k<H7;k++){s+='m='+m[k]+' ';
+      for(let j=0;j<D7;j++)s+='  '+(m[k]>=j+1?'1':'0');s+='\n';}
+    s+='\nM2[i][k] = 1 if i > m(k)       (output i may read hidden k)\n\n      ';
+    for(let k=0;k<H7;k++)s+=' '+m[k];
+    s+='\n';
+    for(let i=0;i<D7;i++){s+='x̂'+(i+1)+'   ';
+      for(let k=0;k<H7;k++)s+=' '+(i+1>m[k]?'1':'0');s+='\n';}
+    const row0=[];for(let k=0;k<H7;k++)row0.push(1>m[k]?1:0);
+    s+='\nNOTE the first output row is all zeros. That is CORRECT:\n';
+    s+='p(x1) is unconditional, so x̂1 should read nothing at all.\n\n';
+    const dead=[];
+    for(let k=0;k<H7;k++){let used=false;
+      for(let i=0;i<D7;i++)if(i+1>m[k])used=true;if(!used)dead.push(k);}
+    s+='hidden units that feed no output: '+(dead.length?dead.join(', '):'none');
+    if(m.some(v=>v>=D7)) s+='\n(a degree of D or more would guarantee one -- hence m in [1, D-1])';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 3. the Jacobian ===== */
+function madeJ(seedW,m,strict){
+  const r=rng(seedW),W1=[],W2=[];
+  for(let k=0;k<H7;k++){const row=[];
+    for(let j=0;j<D7;j++)row.push(gauss(r)*(m[k]>=j+1?1:0));W1.push(row);}
+  for(let i=0;i<D7;i++){const row=[];
+    for(let k=0;k<H7;k++){const ok = strict ? (i+1>m[k]) : (i+1>=m[k]);
+      row.push(gauss(r)*(ok?1:0));}W2.push(row);}
+  return mm(W2,W1);
+}
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ja');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('jacobian',{w:620,h:200});
+  host.appendChild(c);host.appendChild(out);
+  let seed=3;
+  function M(){const r=rng(11),m=[];
+    for(let k=0;k<H7;k++)m.push(1+Math.floor(r()*(D7-1)));return m;}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const J=madeJ(seed,M(),true);
+    const cell=30,x0=w/2-D7*cell/2,y0=22;
+    let mx=0;J.forEach(r=>r.forEach(v=>mx=Math.max(mx,Math.abs(v))));
+    for(let i=0;i<D7;i++)for(let j=0;j<D7;j++){
+      const v=Math.abs(J[i][j]);
+      g.fillStyle = v>1e-12 ? 'rgba(56,240,216,'+(0.18+0.6*v/mx)+')' : '#141c2e';
+      g.fillRect(x0+j*cell,y0+i*cell,cell-2,cell-2);
+      g.fillStyle = v>1e-12?'#0f1629':'#3d4a66';
+      g.font='9px system-ui';g.textAlign='center';
+      g.fillText(v>1e-12?v.toFixed(2):'0',x0+j*cell+cell/2-1,y0+i*cell+cell/2+3);
+    }
+    g.textAlign='left';
+    g.strokeStyle='#ff6ec7';g.lineWidth=2;g.beginPath();
+    g.moveTo(x0,y0);g.lineTo(x0+D7*cell-2,y0+D7*cell-2);g.stroke();
+    g.fillStyle='#93a4c8';g.font='10px system-ui';
+    g.fillText('inputs x_j  →',x0,y0-8);
+    g.fillText('outputs',x0-62,y0+36);g.fillText('x̂_i  ↓',x0-62,y0+50);
+    g.fillStyle='#ff6ec7';g.font='10px system-ui';
+    g.fillText('the diagonal and everything above it: exactly zero',
+               x0,y0+D7*cell+18);
+  });
+  mkbtn(row,'reroll the weights',()=>{seed=(seed*7+5)%9973;draw.redraw();show();});
+  function show(){
+    const m=M(),J=madeJ(seed,m,true);
+    let up=0,lo=0;
+    for(let i=0;i<D7;i++)for(let j=0;j<D7;j++){
+      const v=Math.abs(J[i][j]);
+      if(j>=i) up=Math.max(up,v); else lo=Math.max(lo,v);}
+    let s='J = (W2 ⊙ M2)(W1 ⊙ M1),   J[i][j] = ∂x̂_i / ∂x_j\n\n';
+    for(let i=0;i<D7;i++){s+='  ';
+      for(let j=0;j<D7;j++)s+=pad(J[i][j].toFixed(4),10);s+='\n';}
+    s+='\n  max |J| on and above the diagonal   '+up.toFixed(12)+'\n';
+    s+='  max |J| strictly below              '+lo.toFixed(6)+'\n\n';
+    s+='STRICTLY LOWER TRIANGULAR, for every reroll.\n\n';
+    s+='Output i depends on inputs j < i and on nothing else. That IS\n';
+    s+='the autoregressive property -- not argued for, but visible.\n\n';
+    s+='And nothing about the forward pass changed: one pass still\n';
+    s+='produces all '+D7+' outputs, and so all '+D7+' conditionals, at once.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 4. break it ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ch');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  host.appendChild(out);
+  let strict=true;
+  function M(){const r=rng(11),m=[];
+    for(let k=0;k<H7;k++)m.push(1+Math.floor(r()*(D7-1)));return m;}
+  function show(){
+    const m=M(),J=madeJ(3,m,strict);
+    const diag=[];for(let i=0;i<D7;i++)diag.push(J[i][i]);
+    let s='output rule:   i '+(strict?'>':'>=')+' m(k)'
+          +(strict?'      (the correct one)':'     (BROKEN)')+'\n\n';
+    s+='the Jacobian\'s diagonal, ∂x̂_i / ∂x_i :\n\n   ';
+    diag.forEach(v=>s+=pad(v.toFixed(4),10));
+    s+='\n\n  max |diagonal|  '+Math.max(...diag.map(Math.abs)).toFixed(6)+'\n\n';
+    if(strict){
+      s+='ZERO, every entry. No output can see its own input.\n\n';
+      s+='Press the other button.';
+    }else{
+      const n=diag.filter(v=>Math.abs(v)>1e-12).length;
+      s+=n+' of '+D7+' outputs can now SEE THEIR OWN INPUT.\n\n';
+      s+='x̂_i is a function of x_i. During training the model would\n';
+      s+='simply copy the input to the output, drive the loss to zero,\n';
+      s+='and learn nothing about the data at all. Its samples would be\n';
+      s+='noise and its held-out likelihood meaningless.\n\n';
+      s+='ONE CHARACTER. > versus >=.\n\n';
+      s+='PixelCNN\'s mask A is the same guard in a different costume:\n';
+      s+='it zeroes the centre tap, which in the first layer sits\n';
+      s+='directly on the pixel being predicted.';
+    }
+    out.textContent=s;
+  }
+  mkbtn(row,'i > m(k)   correct',()=>{strict=true;show();});
+  mkbtn(row,'i ≥ m(k)   broken',()=>{strict=false;show();});
+  show();
+});
+
+/* ===== 5. orderings ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-or');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  host.appendChild(out);
+  const ORD=[['natural',[0,1,2,3,4]],['reverse',[4,3,2,1,0]],
+             ['even then odd',[0,2,4,1,3]],['random',[2,0,4,1,3]]];
+  let sel=0;
+  function show(){
+    const perm=ORD[sel][1];
+    const deg=new Array(D7);perm.forEach((p,r)=>{deg[p]=r+1;});
+    const r2=rng(11),m=[];
+    for(let k=0;k<H7;k++)m.push(1+Math.floor(r2()*(D7-1)));
+    // build with this ordering's degrees
+    const rr=rng(3),W1=[],W2=[];
+    for(let k=0;k<H7;k++){const rw=[];
+      for(let j=0;j<D7;j++)rw.push(gauss(rr)*(m[k]>=deg[j]?1:0));W1.push(rw);}
+    for(let i=0;i<D7;i++){const rw=[];
+      for(let k=0;k<H7;k++)rw.push(gauss(rr)*(deg[i]>m[k]?1:0));W2.push(rw);}
+    const J=mm(W2,W1);
+    let ok=true,viol=0;
+    for(let i=0;i<D7;i++)for(let j=0;j<D7;j++)
+      if(Math.abs(J[i][j])>1e-12 && deg[j]>=deg[i]){ok=false;viol++;}
+    let s='ordering: '+ORD[sel][0]+'\n\n';
+    s+='  variable   x1  x2  x3  x4  x5\n  degree    ';
+    for(let j=0;j<D7;j++)s+=pad(deg[j],4);
+    s+='\n\n  generation order:  ';
+    perm.forEach(p=>{s+='x'+(p+1)+' ';});
+    s+='\n\n  |J| (rows = outputs, cols = inputs):\n\n';
+    for(let i=0;i<D7;i++){s+='   ';
+      for(let j=0;j<D7;j++)s+=pad(Math.abs(J[i][j])<1e-12?'.':Math.abs(J[i][j]).toFixed(2),8);
+      s+='\n';}
+    s+='\n  violations of THIS ordering: '+viol+'\n\n';
+    s+=(ok?'VALID autoregressive model.':'INVALID.')+'\n\n';
+    s+='Every ordering gives a valid model, because the chain rule is\n';
+    s+='exact under any permutation. Only the MASKS changed here --\n';
+    s+='the weights were drawn from the same seed every time.\n\n';
+    s+='That is why MADE can resample masks each minibatch and train\n';
+    s+='an ENSEMBLE of orderings on one set of weights, for free.\n\n';
+    s+='The slides: all orderings reach roughly the same NLL, but the\n';
+    s+='SAMPLES differ -- the ordering changes which dependencies are\n';
+    s+='easy to learn, not which are representable.';
+    out.textContent=s;
+  }
+  ORD.forEach((o,i)=>mkbtn(row,o[0],()=>{sel=i;show();}));
+  show();
+});
+
+/* ===== 6. sampling is still slow ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sa');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('sampling',{w:620,h:170});
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const getD=makeSlider(host,{id:'sa-d',label:'dimensions D',
+    min:4,max:16,step:1,value:8},()=>{step=0;draw.redraw();show();});
+  host.appendChild(c);host.appendChild(out);
+  let step=0;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const D=Math.round(getD());
+    const bw=(w-80)/D, y=56;
+    g.fillStyle='#93a4c8';g.font='10px system-ui';
+    g.fillText('the vector x after '+step+' pass'+(step===1?'':'es')+':',40,30);
+    for(let j=0;j<D;j++){
+      const x=40+j*bw, done=j<step;
+      g.fillStyle = done ? 'rgba(98,232,138,0.26)' : 'rgba(91,106,140,0.14)';
+      g.fillRect(x,y,bw-5,34);
+      g.strokeStyle = done?'#62e88a':'#2a3a5c';g.lineWidth=1.2;
+      g.strokeRect(x,y,bw-5,34);
+      g.fillStyle = done?'#e8eeff':'#5b6a8c';
+      g.font='10px system-ui';g.textAlign='center';
+      g.fillText(done?'x'+(j+1):'?',x+(bw-5)/2,y+21);
+      g.textAlign='left';
+    }
+    if(step<D){
+      const x=40+step*bw;
+      g.strokeStyle='#ffb454';g.lineWidth=1.6;
+      g.beginPath();g.moveTo(x+(bw-5)/2,y+44);g.lineTo(x+(bw-5)/2,y+56);g.stroke();
+      g.fillStyle='#ffb454';g.font='10px system-ui';g.textAlign='center';
+      g.fillText('pass '+(step+1)+' uses output '+(step+1)+' only',
+                 Math.min(Math.max(x+(bw-5)/2,110),w-110),y+70);
+      g.textAlign='left';
+    }
+  });
+  mkbtn(row,'run one pass',()=>{step=Math.min(step+1,Math.round(getD()));
+    draw.redraw();show();});
+  mkbtn(row,'reset',()=>{step=0;draw.redraw();show();});
+  function show(){
+    const D=Math.round(getD());
+    let s='MADE sampling\n\n';
+    s+='  1. random x, i = 1\n';
+    s+='  2. feed x through the network, take p = x̂_i\n';
+    s+='  3. x_i ~ Bernoulli(p)\n';
+    s+='  4. i = i + 1, repeat until i > D\n\n';
+    s+='  passes run        '+step+' of '+D+'\n';
+    s+='  outputs computed  '+(step*D)+'\n';
+    s+='  outputs USED      '+step+'\n';
+    s+='  outputs discarded '+(step*D-step)+'\n\n';
+    if(step>0){
+      const waste=100*(1-1/D);
+      s+='  '+waste.toFixed(1)+'% of everything computed is thrown away.\n\n';
+    }
+    s+='Each pass runs the WHOLE network and uses exactly ONE of its D\n';
+    s+='outputs. The rest were conditioned on a prefix that is still\n';
+    s+='garbage, so they are worthless and must be recomputed.\n\n';
+    s+='MASKING MADE TRAINING PARALLEL. IT DID NOT TOUCH SAMPLING.\n\n';
+    s+='  binary MNIST       784 passes\n';
+    s+='  32x32 colour      3072 passes\n';
+    s+='  16 images of 32x32: 49,152 passes = 11 min on a Tesla K40';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 7. linear vs exponential ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-di');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('dilation',{w:620,h:210});
+  const getL=makeSlider(host,{id:'di-l',label:'layers L',
+    min:1,max:14,step:1,value:4},()=>{draw.redraw();show();});
+  const getK=makeSlider(host,{id:'di-k',label:'kernel width k',
+    min:2,max:7,step:1,value:3},()=>{draw.redraw();show();});
+  host.appendChild(c);host.appendChild(out);
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const L=Math.round(getL()),k=Math.round(getK());
+    const base=h-28,x0=46,W=w-80;
+    const mxL=14;
+    const fp=l=>l*(k-1)+1, fd=l=>(k-1)*(Math.pow(2,l)-1)+1;
+    const top=fd(mxL);
+    const Y=v=>base-(Math.log(v)/Math.log(top))*(h-56);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(x0,base);g.lineTo(x0+W,base);g.stroke();
+    [[fp,'#ff6b81'],[fd,'#62e88a']].forEach(([f,col])=>{
+      g.strokeStyle=col;g.lineWidth=2;g.beginPath();
+      for(let l=1;l<=mxL;l++){const X=x0+(l-1)/(mxL-1)*W;
+        l===1?g.moveTo(X,Y(f(l))):g.lineTo(X,Y(f(l)));}
+      g.stroke();
+      const X=x0+(L-1)/(mxL-1)*W;
+      g.fillStyle=col;g.beginPath();g.arc(X,Y(f(L)),4.5,0,7);g.fill();
+    });
+    g.fillStyle='#ff6b81';g.font='10px system-ui';g.fillText('plain causal',x0+6,base-10);
+    g.fillStyle='#62e88a';g.fillText('dilated 1,2,4,...',x0+6,20);
+    g.fillStyle='#93a4c8';g.font='9px system-ui';
+    g.fillText('L = '+L,x0+(L-1)/(mxL-1)*W-10,base+14);
+  });
+  function show(){
+    const L=Math.round(getL()),k=Math.round(getK());
+    const p=L*(k-1)+1, d=(k-1)*(Math.pow(2,L)-1)+1;
+    let s='kernel width k = '+k+',  layers L = '+L+'\n\n';
+    s+='  plain causal     1 + L(k-1)         = '+p+'\n';
+    s+='  dilated 1,2,4..  1 + (k-1)(2^L - 1) = '+d+'\n';
+    s+='  ratio                                 '+(d/p).toFixed(1)+'x\n\n';
+    const need=16000;
+    const Lp=Math.ceil((need-1)/(k-1));
+    const Ld=Math.ceil(Math.log2((need-1)/(k-1)+1));
+    s+='to cover one second of 16 kHz audio ('+need.toLocaleString()+' samples):\n';
+    s+='  plain causal needs   '+pad(Lp,6)+' layers\n';
+    s+='  dilated causal needs '+pad(Ld,6)+' layers\n';
+    s+='  a factor of          '+pad((Lp/Ld).toFixed(0),6)+'\n\n';
+    s+='THAT RATIO IS WHY WAVENET EXISTS.\n\n';
+    s+='Dilations 1, 2, 4, 8 are the BINARY PLACE VALUES. A dilation-d\n';
+    s+='layer bridges a gap of d, and the layers below have already\n';
+    s+='filled in everything finer -- so between them they reach any\n';
+    s+='offset in range, exactly as the bits of a binary number can\n';
+    s+='express any integer.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 8. holes ===== */
+function reach1d(dils,k,N){
+  let reach=new Array(N).fill(false);reach[N-1]=true;
+  for(let q=dils.length-1;q>=0;q--){
+    const d=dils[q],nw=new Array(N).fill(false);
+    for(let i=0;i<N;i++)if(reach[i])
+      for(let t=0;t<k;t++){const j=i-t*d;if(j>=0)nw[j]=true;}
+    reach=nw;
+  }
+  return reach;
+}
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ho');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('holes',{w:620,h:150});
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  host.appendChild(c);host.appendChild(out);
+  const SETS=[['1, 2, 4, 8',[1,2,4,8]],['2, 4, 8  (no d=1)',[2,4,8]],
+              ['1, 1, 1, 1  (plain)',[1,1,1,1]],['1, 3, 9',[1,3,9]]];
+  let sel=0;const N=80,k=3;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const r=reach1d(SETS[sel][1],k,N);
+    let mn=N,mx=0;for(let i=0;i<N;i++)if(r[i]){mn=Math.min(mn,i);mx=Math.max(mx,i);}
+    const x0=24,W=w-48,dx=W/N,y=64;
+    for(let i=0;i<N;i++){
+      const inSpan=i>=mn&&i<=mx;
+      g.fillStyle = r[i] ? '#38f0d8' : (inSpan ? '#ff6b81' : '#1d2740');
+      g.beginPath();g.arc(x0+i*dx+dx/2,y,Math.max(dx*0.33,1.6),0,7);g.fill();
+    }
+    g.fillStyle='#93a4c8';g.font='10px system-ui';
+    g.fillText('input positions →',x0,28);
+    g.fillStyle='#38f0d8';g.fillText('reached',x0+140,28);
+    g.fillStyle='#ff6b81';g.fillText('HOLE (inside the span, unreachable)',x0+210,28);
+    g.fillStyle='#ffb454';g.font='10px system-ui';
+    g.fillText('output here ↑',x0+W-80,y+26);
+  });
+  SETS.forEach((o,i)=>mkbtn(row,o[0],()=>{sel=i;draw.redraw();show();}));
+  function show(){
+    const r=reach1d(SETS[sel][1],k,N);
+    let mn=N,mx=0,cnt=0;
+    for(let i=0;i<N;i++)if(r[i]){mn=Math.min(mn,i);mx=Math.max(mx,i);cnt++;}
+    let holes=0;for(let i=mn;i<=mx;i++)if(!r[i])holes++;
+    const L=SETS[sel][1].length;
+    let s='dilations  ['+SETS[sel][1].join(', ')+']   kernel k = '+k+'\n\n';
+    s+='  layers              '+L+'\n';
+    s+='  inputs reached      '+cnt+'\n';
+    s+='  span covered        '+(mx-mn+1)+'\n';
+    s+='  HOLES in the span   '+holes+'\n\n';
+    if(holes===0){
+      s+='Contiguous: every position inside the span is reachable.\n';
+      if(SETS[sel][1][0]===1 && SETS[sel][1].length>1 && SETS[sel][1][1]===2)
+        s+='\nThe dilations double from 1, so they are the binary place\nvalues and bridge every offset in range.';
+    }else{
+      s+=holes+' POSITIONS INSIDE THE RECEPTIVE FIELD ARE INVISIBLE.\n\n';
+      s+='The network nominally spans '+(mx-mn+1)+' inputs but genuinely sees\n';
+      s+='only '+cnt+' of them. Without a dilation-1 layer, the odd offsets\n';
+      s+='can never be bridged -- there is no place value of 1.\n\n';
+      s+='This is why a dilated stack starts at d = 1, and why WaveNet\n';
+      s+='uses MULTIPLE STACKS of 1,2,4,... rather than one deep one:\n';
+      s+='each stack re-covers the fine offsets at its own level.';
+    }
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 9. masks A and B ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ma');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('maskab',{w:620,h:230});
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const getK=makeSlider(host,{id:'ma-k',label:'kernel size k (odd)',
+    min:3,max:9,step:2,value:5},()=>{draw.redraw();show();});
+  host.appendChild(c);host.appendChild(out);
+  let kind='B';
+  function mask(k,kd){const c2=(k-1)/2,M=[];
+    for(let i=0;i<k;i++){const r=[];
+      for(let j=0;j<k;j++){
+        let v=1;
+        if(i>c2||(i===c2&&j>c2))v=0;
+        if(kd==='A'&&i===c2&&j===c2)v=0;
+        r.push(v);}M.push(r);}
+    return M;}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const k=Math.round(getK()),c2=(k-1)/2;
+    const cell=Math.min(30,(h-60)/k);
+    const M=mask(k,kind);
+    const x0=w/2-k*cell/2,y0=30;
+    for(let i=0;i<k;i++)for(let j=0;j<k;j++){
+      const ctr=(i===c2&&j===c2);
+      g.fillStyle = M[i][j] ? 'rgba(56,240,216,0.72)' : '#1d2740';
+      if(kind==='A'&&ctr) g.fillStyle='rgba(255,107,129,0.75)';
+      g.fillRect(x0+j*cell,y0+i*cell,cell-2,cell-2);
+      g.fillStyle = M[i][j]?'#0f1629':(kind==='A'&&ctr?'#0f1629':'#4a5876');
+      g.font='10px system-ui';g.textAlign='center';
+      g.fillText(M[i][j]?'1':'0',x0+j*cell+cell/2-1,y0+i*cell+cell/2+3);
+      if(ctr){g.strokeStyle='#ffb454';g.lineWidth=1.6;
+        g.strokeRect(x0+j*cell,y0+i*cell,cell-2,cell-2);}
+    }
+    g.textAlign='left';
+    g.fillStyle='#ffb454';g.font='10px system-ui';
+    g.fillText('the amber box is the centre tap',x0,y0+k*cell+20);
+    g.fillStyle='#93a4c8';
+    g.fillText('mask '+kind+'  —  '+(kind==='A'?'first layer only':'all later layers'),
+               x0,18);
+  });
+  mkbtn(row,'mask B  (later layers)',()=>{kind='B';draw.redraw();show();});
+  mkbtn(row,'mask A  (first layer)',()=>{kind='A';draw.redraw();show();});
+  function show(){
+    const k=Math.round(getK());
+    const A=mask(k,'A'),B=mask(k,'B');
+    const on=m=>m.reduce((a,r)=>a+r.reduce((x,y)=>x+y,0),0);
+    let diff=0;
+    for(let i=0;i<k;i++)for(let j=0;j<k;j++)if(A[i][j]!==B[i][j])diff++;
+    let s='kernel '+k+'x'+k+'\n\n';
+    s+='  taps in a full kernel   '+(k*k)+'\n';
+    s+='  mask B keeps            '+on(B)+'\n';
+    s+='  mask A keeps            '+on(A)+'\n';
+    s+='  they differ in          '+diff+' tap\n\n';
+    s+='AND THAT ONE TAP IS THE WHOLE ARGUMENT.\n\n';
+    s+='In the FIRST layer the centre tap sits directly on the pixel\n';
+    s+='being predicted. Keeping it would let the model read the answer\n';
+    s+='-- exactly the cheat that MADE\'s strict > forbids.\n\n';
+    s+='In LATER layers that position no longer holds the pixel. It\n';
+    s+='holds a summary of EARLIER pixels computed by the layer below,\n';
+    s+='so mask B keeps it -- and should, since discarding it would\n';
+    s+='throw away the network\'s own accumulated context.\n\n';
+    s+='Raster order decides what counts as "after": rows below the\n';
+    s+='centre row, and columns right of centre on the centre row.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 10 + 11. the blind spot and the fix ===== */
+function causalSet(N){const cy=N>>1,cx=N>>1,t=[];
+  for(let y=0;y<N;y++){const r=[];
+    for(let x=0;x<N;x++)r.push(y<cy||(y===cy&&x<cx));t.push(r);}return t;}
+function singleReach(L,k,N){
+  const c=(k-1)/2,cy=N>>1,cx=N>>1;
+  let R=[];for(let y=0;y<N;y++)R.push(new Array(N).fill(false));
+  R[cy][cx]=true;
+  for(let layer=0;layer<L;layer++){
+    const first=(layer===L-1);
+    const nw=[];for(let y=0;y<N;y++)nw.push(new Array(N).fill(false));
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!R[y][x])continue;
+      for(let di=-c;di<=0;di++)for(let dj=-c;dj<=c;dj++){
+        if(di===0&&dj>0)continue;
+        if(first&&di===0&&dj===0)continue;
+        const yy=y+di,xx=x+dj;
+        if(yy>=0&&yy<N&&xx>=0&&xx<N)nw[yy][xx]=true;}}
+    R=nw;
+  }
+  return R;
+}
+function twoReach(L,k,N){
+  const c=(k-1)/2,cy=N>>1,cx=N>>1;
+  const R=[];for(let y=0;y<N;y++)R.push(new Array(N).fill(false));
+  for(let x=Math.max(cx-L*c,0);x<cx;x++)R[cy][x]=true;
+  for(let y=Math.max(cy-L*c,0);y<cy;y++)
+    for(let x=Math.max(cx-L*c,0);x<Math.min(cx+L*c+1,N);x++)R[y][x]=true;
+  return R;
+}
+function stats(R,N){
+  const T=causalSet(N);
+  let mnY=N,mxY=-1,mnX=N,mxX=-1,cnt=0,leak=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(R[y][x]){
+    cnt++;mnY=Math.min(mnY,y);mxY=Math.max(mxY,y);
+    mnX=Math.min(mnX,x);mxX=Math.max(mxX,x);
+    if(!T[y][x])leak++;}
+  let blind=0;
+  for(let y=mnY;y<=mxY;y++)for(let x=mnX;x<=mxX;x++)
+    if(T[y][x]&&!R[y][x])blind++;
+  return {cnt:cnt,blind:blind,leak:leak};
+}
+function paintGrid(g,R,N,x0,y0,cell,label,col){
+  const T=causalSet(N),cy=N>>1,cx=N>>1;
+  let mnY=N,mxY=-1,mnX=N,mxX=-1;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(R[y][x]){
+    mnY=Math.min(mnY,y);mxY=Math.max(mxY,y);
+    mnX=Math.min(mnX,x);mxX=Math.max(mxX,x);}
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    let c;
+    if(y===cy&&x===cx)c='#ff3b5c';
+    else if(!T[y][x])c='#0f1629';
+    else if(R[y][x])c='#2b5ca0';
+    else if(y>=mnY&&y<=mxY&&x>=mnX&&x<=mxX)c='#f0c23c';
+    else c='#1a2235';
+    g.fillStyle=c;g.fillRect(x0+x*cell,y0+y*cell,cell-0.6,cell-0.6);
+  }
+  g.fillStyle=col;g.font='bold 10px system-ui';g.fillText(label,x0,y0-6);
+}
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bl');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('blindspot',{w:620,h:260});
+  const getL=makeSlider(host,{id:'bl-l',label:'layers L',
+    min:1,max:9,step:1,value:4},()=>{draw.redraw();show();});
+  const getK=makeSlider(host,{id:'bl-k',label:'kernel size k',
+    min:3,max:7,step:2,value:5},()=>{draw.redraw();show();});
+  host.appendChild(c);host.appendChild(out);
+  const N=41;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const L=Math.round(getL()),k=Math.round(getK());
+    const R=singleReach(L,k,N);
+    const cell=Math.min((h-46)/((N>>1)+1),(w-180)/N);
+    paintGrid(g,R,N,30,30,cell,'reachable set, '+L+' layers of '+k+'x'+k,'#93a4c8');
+    const lx=30+N*cell+18;
+    [['#2b5ca0','seen'],['#f0c23c','BLIND (causal, in range)'],
+     ['#ff3b5c','the pixel predicted'],['#0f1629','still in the future']]
+      .forEach(([col,lab],i)=>{
+        g.fillStyle=col;g.fillRect(lx,34+i*20,11,11);
+        g.fillStyle='#93a4c8';g.font='9px system-ui';
+        g.fillText(lab,lx+16,43+i*20);});
+  });
+  function show(){
+    const k=Math.round(getK());
+    let s='kernel '+k+'x'+k+',  walking backwards through the stack\n\n';
+    s+='  layers   reached   BLIND   future leaked\n';
+    for(let L=1;L<=9;L++){
+      const st=stats(singleReach(L,k,N),N);
+      const here = L===Math.round(getL()) ? ' <-' : '';
+      s+='  '+pad(L,6)+pad(st.cnt,10)+pad(st.blind,8)+pad(st.leak,15)+here+'\n';
+    }
+    s+='\nTHE LEAKED COLUMN IS ZERO EVERYWHERE.\n\n';
+    s+='The model is perfectly causal and the likelihood it computes is\n';
+    s+='valid. The failure is the opposite: it is blind to part of its\n';
+    s+='OWN PAST -- a wedge of pixels above and to the right, earlier in\n';
+    s+='raster order, inside the receptive field, permanently unseen.\n\n';
+    const c2=(k-1)/2;
+    s+='Why: a mask-B kernel reaches up and left but STOPS AT THE CENTRE\n';
+    s+='on its own row. Compose that with itself and the reachable set\n';
+    s+='is bounded by a line of slope -1 rising to the right.\n\n';
+    if(k===5) s+='At k=5 the blind count is exactly L(L-1): 0, 2, 6, 12, 20, 30 ...\n\n';
+    s+='AND IT GROWS WITH DEPTH. More layers never close it.';
+    out.textContent=s;
+  }
+  show();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-tw');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('twostream',{w:620,h:230});
+  const getL=makeSlider(host,{id:'tw-l',label:'layers L',
+    min:1,max:9,step:1,value:6},()=>{draw.redraw();show();});
+  host.appendChild(c);host.appendChild(out);
+  const N=41,k=5;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const L=Math.round(getL());
+    const A=singleReach(L,k,N),B=twoReach(L,k,N);
+    const cell=Math.min((h-56)/((N>>1)+1),(w-80)/(2*N+6));
+    paintGrid(g,A,N,24,34,cell,'single stack','#ff6b81');
+    paintGrid(g,B,N,24+(N+6)*cell,34,cell,'two streams (gated)','#62e88a');
+  });
+  function show(){
+    const L=Math.round(getL());
+    const a=stats(singleReach(L,k,N),N),b=stats(twoReach(L,k,N),N);
+    let s='kernel 5x5,  L = '+L+'\n\n';
+    s+='                    single stack    two streams\n';
+    s+='  pixels reached  '+pad(a.cnt,14)+pad(b.cnt,15)+'\n';
+    s+='  BLIND spots     '+pad(a.blind,14)+pad(b.blind,15)+'\n';
+    s+='  future leaked   '+pad(a.leak,14)+pad(b.leak,15)+'\n\n';
+    s+='  pixels recovered by the second stream: '+(a.blind)+'\n\n';
+    s+='ZERO BLIND SPOTS AT EVERY DEPTH, AND STILL NOTHING LEAKED.\n\n';
+    s+='  VERTICAL stack    every row strictly above, via a conv that\n';
+    s+='                    is padded and shifted down one row\n';
+    s+='  HORIZONTAL stack  the current row to the left -- a 1D masked\n';
+    s+='                    conv, which we already know how to build\n\n';
+    s+='The horizontal stack READS the vertical stack. The reverse\n';
+    s+='connection is never made: it would create a cycle and break\n';
+    s+='causality.\n\n';
+    s+='Between them the two streams cover exactly the causal set --\n';
+    s+='which is the whole point of the redesign.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 12. logistics ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-lo');if(!host)return;
+  const out=document.createElement('pre');out.className='readout';
+  const c=cv('logistics',{w:620,h:210});
+  const getK=makeSlider(host,{id:'lo-k',label:'mixture components K',
+    min:1,max:10,step:1,value:2},()=>{draw.redraw();show();});
+  host.appendChild(c);host.appendChild(out);
+  // a target histogram over 256 levels
+  const TGT=(function(){const v=[];let t=0;
+    for(let i=0;i<256;i++){const a=Math.exp(-0.5*Math.pow((i-104)/10,2))
+      +0.55*Math.exp(-0.5*Math.pow((i-158)/17,2))
+      +0.18*Math.exp(-0.5*Math.pow((i-205)/9,2));v.push(a);t+=a;}
+    return v.map(x=>x/t);})();
+  function fit(K){
+    // weighted EM on the histogram -- fit Gaussians, then convert the
+    // scale, since a logistic's SD is s*pi/sqrt(3).
+    const mu=[],sd=[],w=[];
+    for(let k=0;k<K;k++){
+      mu.push(40+(k+0.5)*(215-40)/K);
+      sd.push(Math.max((215-40)/(2.2*K),4));
+      w.push(1/K);
+    }
+    for(let it=0;it<160;it++){
+      const Nk=new Array(K).fill(0),S1=new Array(K).fill(0),S2=new Array(K).fill(0);
+      for(let i=0;i<256;i++){
+        const t=TGT[i]; if(t<=0) continue;
+        const p=[];let tot=0;
+        for(let k=0;k<K;k++){
+          const v=w[k]*Math.exp(-0.5*Math.pow((i-mu[k])/sd[k],2))
+                  /(sd[k]*Math.sqrt(2*Math.PI));
+          p.push(v);tot+=v;
+        }
+        if(tot<=0) continue;
+        for(let k=0;k<K;k++){
+          const r=t*p[k]/tot;
+          Nk[k]+=r;S1[k]+=r*i;S2[k]+=r*i*i;
+        }
+      }
+      const tw=Nk.reduce((a,b)=>a+b,0)||1;
+      for(let k=0;k<K;k++){
+        if(Nk[k]<1e-9){w[k]=1e-9;continue;}
+        w[k]=Nk[k]/tw;
+        mu[k]=S1[k]/Nk[k];
+        sd[k]=Math.sqrt(Math.max(S2[k]/Nk[k]-mu[k]*mu[k],1.0));
+      }
+    }
+    // sort by location so the table reads left to right
+    const idx=mu.map((v,k)=>k).sort((a,b)=>mu[a]-mu[b]);
+    return {mu:idx.map(k=>mu[k]),
+            s:idx.map(k=>Math.max(sd[k]*Math.sqrt(3)/Math.PI,0.8)),
+            w:idx.map(k=>w[k])};
+  }
+  function pmf(m){
+    const sig=z=>1/(1+Math.exp(-z));
+    const p=[];
+    for(let v=0;v<256;v++){let t=0;
+      for(let k=0;k<m.mu.length;k++)
+        t+=m.w[k]*(sig((v+0.5-m.mu[k])/m.s[k])-sig((v-0.5-m.mu[k])/m.s[k]));
+      p.push(Math.max(t,1e-12));}
+    const tot=p.reduce((a,b)=>a+b,0);
+    return p.map(x=>x/tot);
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);const K=Math.round(getK()),m=fit(K),P=pmf(m);
+    const base=h-28,x0=36,W=w-70;
+    const mx=Math.max(...TGT,...P);
+    g.strokeStyle='#2a3a5c';g.beginPath();g.moveTo(x0,base);g.lineTo(x0+W,base);g.stroke();
+    for(let i=0;i<256;i++){
+      g.fillStyle='rgba(91,106,140,0.55)';
+      const bh=TGT[i]/mx*(h-54);
+      g.fillRect(x0+i*W/256,base-bh,W/256,bh);
+    }
+    g.strokeStyle='#ff6ec7';g.lineWidth=2;g.beginPath();
+    for(let i=0;i<256;i++){const X=x0+i*W/256,Y=base-P[i]/mx*(h-54);
+      i?g.lineTo(X,Y):g.moveTo(X,Y);}g.stroke();
+    g.fillStyle='#93a4c8';g.font='10px system-ui';
+    g.fillText('the data: a 256-bin histogram',x0+4,18);
+    g.fillStyle='#ff6ec7';
+    g.fillText(K+'-component mixture of logistics',x0+4,32);
+    g.fillStyle='#5b6a8c';g.font='9px system-ui';
+    g.fillText('0',x0,base+14);g.fillText('255',x0+W-12,base+14);
+  });
+  function show(){
+    const K=Math.round(getK()),m=fit(K),P=pmf(m);
+    let kl=0;
+    for(let i=0;i<256;i++) if(TGT[i]>0) kl+=TGT[i]*Math.log(TGT[i]/P[i]);
+    const np=3*K;
+    let s='K = '+K+'\n\n';
+    s+='  256-way softmax           256 numbers per channel\n';
+    s+='  mixture of '+pad(K,2)+' logistics  '+pad(np,4)+' numbers  (pi, mu, s each)\n';
+    s+='  ratio                     '+(256/np).toFixed(1)+'x fewer\n\n';
+    s+='  KL(data || model)         '+kl.toFixed(5)+' nats\n\n';
+    s+='  component    weight      mu       s\n';
+    for(let k=0;k<K;k++)
+      s+='  '+pad(k+1,8)+pad(m.w[k].toFixed(4),11)+pad(m.mu[k].toFixed(1),9)
+        +pad(m.s[k].toFixed(2),8)+'\n';
+    s+='\nP(v) = sum_k pi_k [ sigma((v+0.5-mu_k)/s_k) - sigma((v-0.5-mu_k)/s_k) ]\n\n';
+    s+='\nThe data has three bumps, at 104, 158 and 205. Check whether\n';
+    s+='the fit above found them.\n\n';
+    if(K===1) s+='One component cannot: it sits at the weighted middle and\n'
+               +'the KL stays high. Drag K up and watch it fall.\n\n';
+    s+='A SOFTMAX WOULD NEED 256 FREE NUMBERS HERE, and it would have\n';
+    s+='to LEARN that 127 and 128 are similar -- to a softmax they are\n';
+    s+='two unrelated labels out of 256.\n\n';
+    s+='The logistic knows it by construction: the likelihood of a value\n';
+    s+='is a DIFFERENCE OF TWO SIGMOIDS at neighbouring points, so near\n';
+    s+='intensities automatically get near probabilities.\n\n';
+    s+='And the logistic rather than the Gaussian because its CDF is\n';
+    s+='closed-form, which turns discretisation into a subtraction.\n';
+    s+='Pixel values are INTEGERS, and a continuous density evaluated\n';
+    s+='at an integer is not a probability.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

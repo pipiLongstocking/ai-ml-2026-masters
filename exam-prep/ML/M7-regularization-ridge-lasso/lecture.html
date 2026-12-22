@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M7 — Regularization: Ridge, Lasso and Choosing Lambda</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML &middot; Unit M7<small>Regularization</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-why">1 · The fourth way</a>
+  <a href="#s-cost">2 · The cost grows one term</a>
+  <a href="#s-ridge">3 · Ridge (L2)</a>
+  <a href="#s-lasso">4 · Lasso (L1)</a>
+  <a href="#s-geom">5 · The geometry</a>
+  <a href="#s-deck">6 · The deck's exercise, worked</a>
+  <a href="#s-enet">7 · Elastic net and choosing λ</a>
+  <a href="#s-ex">8 · Exam checklist</a>
+  </nav>
+</aside>
+
+
+<section id="s-why"><h2>1 · The fourth way</h2>
+<p>M6 left you three ways to handle overfitting and a door marked <i>regularization</i>. The slide that opens this session is almost bare — one word, and a footnote that this notion is common to both Linear Regression in Module 3 and Logistic Regression in Module 4.</p>
+<p>That footnote is worth more than it looks. Everything in this unit comes back unchanged in M8.</p>
+<div id="d-why"></div></section>
+
+<section id="s-cost"><h2>2 · The cost grows one term</h2>
+<p>Every method here is M4's cost plus a <b>penalty</b> on the size of the weights:</p>
+<p style="text-align:center">\[ J(\boldsymbol\theta) = \underbrace{\frac{1}{2n}\sum_{i}\bigl(h_{\boldsymbol\theta}(x^{(i)})-y^{(i)}\bigr)^2}_{\text{fit the data}} + \underbrace{\lambda\,\Omega(\boldsymbol\theta)}_{\text{stay small}} \]</p>
+<div id="d-cost"></div></section>
+
+<section id="s-ridge"><h2>3 · Ridge regression (L2, Tikhonov)</h2>
+<p>Measure size by the sum of squares. The update rewrites into a form that tells the whole story in one line.</p>
+<p style="text-align:center">\[ \theta_j \leftarrow \underbrace{\theta_j(1-\alpha\lambda)}_{\text{shrink}} - \underbrace{\frac{\alpha}{n}\sum_i\bigl(h_{\boldsymbol\theta}(x^{(i)})-y^{(i)}\bigr)x_j^{(i)}}_{\text{the ordinary step}} \]</p>
+<div id="d-ridge"></div></section>
+
+<section id="s-lasso"><h2>4 · Lasso regression (L1)</h2>
+<p>Measure size by the sum of absolute values. The word that matters in <i>Least Absolute Shrinkage and Selection Operator</i> is <b>Selection</b>.</p>
+<p style="text-align:center">\[ \theta_j \leftarrow \theta_j - \alpha\lambda\operatorname{sign}(\theta_j) - \frac{\alpha}{n}\sum_i\bigl(h_{\boldsymbol\theta}(x^{(i)})-y^{(i)}\bigr)x_j^{(i)} \]</p>
+<div id="d-lasso"></div></section>
+
+<section id="s-geom"><h2>5 · The geometry</h2>
+<p>There is a second way to write both methods — as a <b>budget</b> rather than a penalty — and drawn in two dimensions it explains everything at once.</p>
+<div id="d-geom"></div></section>
+
+<section id="s-deck"><h2>6 · The deck's exercise, worked</h2>
+<p>The slides set a specific numerical exercise and ask you to <i>interpret the results</i>. Work it honestly and the interpretation is not the one you expect.</p>
+<div id="d-deck"></div></section>
+
+<section id="s-enet"><h2>7 · Elastic net, and choosing λ</h2>
+<p>Use both penalties at once, with a dial. Then face the question the whole method turns on: what value of λ?</p>
+<div id="d-enet"></div></section>
+
+<section id="s-ex"><h2>8 · Exam checklist</h2>
+<p>The four formulas, the CHD numbers, and the five answers that reliably lose marks.</p>
+<div id="d-ex"></div></section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-why",k:"Motive",t:"The fourth way",
+  s:"Don't take the freedom away \u2014 charge rent for it."},
+ {id:"s-cost",k:"Core",t:"The cost grows one term",
+  s:"Fit the data, stay small. Two quantities now compete."},
+ {id:"s-ridge",k:"Key",t:"Ridge (L2)",
+  s:"Multiply the weight down by a fixed fraction, every iteration."},
+ {id:"s-lasso",k:"Key",t:"Lasso (L1)",
+  s:"Subtract a fixed amount \u2014 so small weights reach exactly zero."},
+ {id:"s-geom",k:"Insight",t:"The geometry",
+  s:"A circle has no corners. A diamond does, and they sit on the axes."},
+ {id:"s-deck",k:"Worked",t:"The deck's exercise",
+  s:"Two iterations, and it diverges. That IS the interpretation."},
+ {id:"s-enet",k:"Practice",t:"Elastic net and \u03bb",
+  s:"Mix the two, then choose \u03bb on data you did not fit."},
+ {id:"s-ex",k:"Revision",t:"Exam checklist",
+  s:"Four formulas, the CHD numbers, five traps."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function wrap(s,n){return s.replace(new RegExp('(.{1,'+n+'})(\\s|$)','g'),'$1\n  ');}
+function f(v,d){const x=Math.round(v*Math.pow(10,d))/Math.pow(10,d);
+  return (Object.is(x,-0)?0:x).toFixed(d);}
+function com(v){return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+const INK='#e8eeff', DIM='#93a4c8', LINE='#2a3a5c', TEAL='#38f0d8',
+      PINK='#ff6b81', AMB='#ffb454', VIO='#9b8cff', GRN='#62e88a';
+
+/* the CHD data the deck uses, carried over from M5 */
+const CHD=[[35,80,1.81],[25,80,1.22],[30,100,1.71]];
+function chdSums(w){let a=0,b=0,c=0;
+  for(const p of CHD){const e=w[0]+w[1]*p[0]+w[2]*p[1]-p[2];a+=e;b+=e*p[0];c+=e*p[1];}
+  return [a,b,c];}
+function chdCost(w){let s=0;for(const p of CHD){const e=w[0]+w[1]*p[0]+w[2]*p[1]-p[2];s+=e*e;}
+  return s/6;}
+function chdStep(w,alpha,lam,kind){
+  const g=chdSums(w), k=alpha/3, out=[w[0]-k*g[0]];
+  for(let j=1;j<3;j++){
+    let base;
+    if(kind==='ridge') base=w[j]*(1-alpha*lam);
+    else if(kind==='lasso') base=w[j]-alpha*lam*Math.sign(w[j]);
+    else base=w[j];
+    let v=base-k*g[j];
+    if(kind==='prox'){                       /* soft threshold, after the step */
+      v=w[j]-k*g[j];
+      v=Math.sign(v)*Math.max(Math.abs(v)-alpha*lam,0);
+    }
+    out.push(v);
+  }
+  return out;
+}
+
+/* a small least-squares solver, used by the geometry and path demos */
+function solve(M){
+  const k=M.length;
+  for(let c=0;c<k;c++){
+    let p=c;for(let r=c;r<k;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+    const t=M[c];M[c]=M[p];M[p]=t;
+    if(Math.abs(M[c][c])<1e-14)M[c][c]=1e-14;
+    for(let r=0;r<k;r++)if(r!==c){const q=M[r][c]/M[c][c];
+      for(let z=c;z<=k;z++)M[r][z]-=q*M[c][z];}
+  }
+  const w=[];for(let i=0;i<k;i++)w.push(M[i][k]/M[i][i]);return w;
+}
+
+/* ===== 1. the fourth way ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-why');if(!host)return;
+  const c=cv('why',{w:640,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('four ways to close the same gap',w/2,20);
+    const W=[['1 more data','add evidence the\nmodel cannot argue\nwith',TEAL],
+             ['2 less complexity','fewer parameters\nto play with',GRN],
+             ['3 stop early','do not let it use\nall its flexibility',AMB],
+             ['4 REGULARIZE','keep the flexibility.\nCHARGE RENT for it.',VIO]];
+    W.forEach((q,i)=>{
+      const bw=(w-40)/4, x=20+i*bw;
+      const on=i===3;
+      g.strokeStyle=q[2];g.lineWidth=on?2.4:1.4;g.globalAlpha=on?1:0.65;
+      g.beginPath();g.roundRect(x+4,32,bw-10,116,8);g.stroke();g.globalAlpha=1;
+      g.fillStyle=q[2];g.font=on?'bold 10px system-ui':'bold 9.4px system-ui';
+      g.fillText(q[0],x+bw/2,52);
+      g.strokeStyle=LINE;g.lineWidth=1;
+      g.beginPath();g.moveTo(x+22,62);g.lineTo(x+bw-30,62);g.stroke();
+      g.fillStyle=on?INK:DIM;g.font='8.6px system-ui';
+      q[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,80+k*13));
+    });
+    g.fillStyle=DIM;g.font='italic 9px system-ui';
+    g.fillText('ways 1\u20133 take freedom away. way 4 leaves it and makes it expensive.',w/2,174);
+  });
+  let s='THE IDEA, IN ONE SENTENCE\n\n';
+  s+='  Add a term to the cost that makes large weights EXPENSIVE,\n';
+  s+='  so the model chooses simplicity on its own.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  WHY THAT IS DIFFERENT FROM EVERYTHING IN M6.\n\n';
+  s+='  Ways 1 and 2 work by TAKING SOMETHING AWAY \u2014 you add data the\n';
+  s+='  model cannot argue with, or you give it fewer parameters.\n\n';
+  s+='  Regularization leaves the model exactly as flexible as it was.\n';
+  s+='  The model is still free to use that flexibility; it just has\n';
+  s+='  to justify it against a fee. Weights that earn their keep\n';
+  s+='  survive. Weights that are only fitting noise cannot pay.\n\n';
+  s+='  >>> IT DOES NOT RESTRICT WHAT THE MODEL CAN REPRESENT.\n';
+  s+='      IT CHANGES WHAT THE MODEL PREFERS.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  A MONTHLY SUBSCRIPTION ON EVERY TOOL IN YOUR WORKSHOP.\n\n';
+  s+='  Each month the fee comes out whether you used the tool or not.\n';
+  s+='  The drill you use every week easily justifies its fee and\n';
+  s+='  stays. The specialised jig you bought for one job three years\n';
+  s+='  ago quietly gets cancelled.\n\n';
+  s+='  Nobody had to audit the workshop. Charging rent did the\n';
+  s+='  sorting, because only the tools that earn something can pay.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  WHY IT HAS DISPLACED THE OTHER THREE IN PRACTICE.\n\n';
+  s+='    way 1 needs data you may not have\n';
+  s+='    way 2 needs you to decide the architecture in advance\n';
+  s+='    way 3 depends on when you happened to stop\n\n';
+  s+='    way 4 needs none of that. It is a property of the\n';
+  s+='    OBJECTIVE, it costs one extra term, and it has a single\n';
+  s+='    dial you can tune.\n\n';
+  s+='  And the deck\u2019s footnote is not decoration: every formula in\n';
+  s+='  this unit transfers to logistic regression in M8 with the one\n';
+  s+='  change that h becomes the sigmoid. You will not relearn this.\n';
+  s+='  You will reuse it.';
+  out.textContent=s;
+});
+
+/* ===== 2. the cost grows one term ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cost');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('cost',{w:640,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getL=makeSlider(ctr,{id:'m7-l',label:'\u03bb \u2014 the price of a weight',
+    min:0,max:60,step:1,value:0},()=>render());
+  /* a one-weight problem: error is a parabola about w*=3 */
+  const wstar=3.0, curv=1.0;
+  const err=w=>curv*(w-wstar)*(w-wstar);
+  const pen=(w,lam)=>lam*0.01*w*w;
+  function best(lam){ /* d/dw [curv(w-ws)^2 + lam*.01 w^2] = 0 */
+    return curv*wstar/(curv+lam*0.01); }
+  function render(){
+    const lam=getL(), wb=best(lam);
+    let s='ONE WEIGHT, TWO FORCES\n\n';
+    s+='  The data wants this weight at '+f(wstar,2)+'.\n';
+    s+='  The penalty wants it at 0.\n';
+    s+='  The fitted value is wherever the SUM is smallest.\n\n';
+    s+='     \u03bb = '+pad(lam,3)+'      fitted w = '+f(wb,4)+'\n';
+    s+='                    error term   = '+f(err(wb),4)+'\n';
+    s+='                    penalty term = '+f(pen(wb,lam),4)+'\n';
+    s+='                    TOTAL        = '+f(err(wb)+pen(wb,lam),4)+'\n\n';
+    if(lam===0){
+      s+='  >>> \u03bb = 0 removes the penalty entirely. You are back to\n';
+      s+='      ordinary least squares, and w sits exactly where the\n';
+      s+='      data put it.\n\n';
+    } else if(lam<20){
+      s+='  >>> A modest price. The weight has moved towards zero but\n';
+      s+='      the data still mostly wins. This is the useful region.\n\n';
+    } else {
+      s+='  >>> A heavy price. The penalty is dominating and the weight\n';
+      s+='      is being crushed towards zero regardless of what the\n';
+      s+='      data says. Push \u03bb far enough and every weight goes to\n';
+      s+='      zero and the model predicts the same value for\n';
+      s+='      everything.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE GENERAL FORM\n\n';
+    s+='      J(\u03b8) = (1/2n) \u03a3 (h(x\u1d62) \u2212 y\u1d62)\u00b2  +  \u03bb \u00b7 \u03a9(\u03b8)\n';
+    s+='             \\________ fit the data ______/    \\_ stay small _/\n\n';
+    s+='  \u03a9 says HOW you measure the size of a weight vector.\n';
+    s+='  \u03bb says HOW MUCH that size matters next to fitting the data.\n\n';
+    s+='  The three methods in this unit are three choices of \u03a9:\n';
+    s+='     ridge        \u03a9 = (1/2) \u03a3 \u03b8\u2c7c\u00b2         the squares\n';
+    s+='     lasso        \u03a9 = \u03a3 |\u03b8\u2c7c|             the absolute values\n';
+    s+='     elastic net  a mix of the two, controlled by r\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> THE INTERCEPT \u03b8\u2080 IS NEVER PENALISED.\n\n';
+    s+='  Look carefully at the deck\u2019s own update equations: \u03b8\u2081 and \u03b8\u2082\n';
+    s+='  both get the shrink factor, \u03b8\u2080 does not. This is deliberate\n';
+    s+='  and universal.\n\n';
+    s+='  The intercept is not a measure of how much the model depends\n';
+    s+='  on a feature \u2014 it is where the whole fit sits on the y axis.\n';
+    s+='  Penalising it would mean preferring models whose predictions\n';
+    s+='  are near zero, which is a statement about your UNITS, not\n';
+    s+='  about complexity.\n\n';
+    s+='  Shift every price in your dataset up by a hundred and the\n';
+    s+='  intercept must move by a hundred too. Nothing about that is\n';
+    s+='  overfitting.\n\n';
+    s+='  >>> EXAM CHECK: if an update equation you are given puts a\n';
+    s+='      shrink factor on \u03b8\u2080, it is wrong.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const lam=getL(), wb=best(lam);
+    const X=v=>52+((v+0.6)/4.8)*(w-84), Y=v=>h-34-(v/11)*(h-58);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(48,h-34);g.lineTo(w-26,h-34);g.stroke();
+    g.beginPath();g.moveTo(48,12);g.lineTo(48,h-34);g.stroke();
+    g.save();g.beginPath();g.rect(48,10,w-74,h-46);g.clip();
+    const curves=[[v=>err(v),TEAL,'error'],[v=>pen(v,lam),VIO,'penalty'],
+                  [v=>err(v)+pen(v,lam),AMB,'total']];
+    curves.forEach(cu=>{
+      g.strokeStyle=cu[1];g.lineWidth=cu[1]===AMB?2.6:1.5;
+      g.globalAlpha=cu[1]===AMB?1:0.7;
+      g.beginPath();
+      for(let i=0;i<=200;i++){const v=-0.6+4.8*i/200;
+        i?g.lineTo(X(v),Y(cu[0](v))):g.moveTo(X(v),Y(cu[0](v)));}
+      g.stroke();g.globalAlpha=1;});
+    g.restore();
+    g.strokeStyle=DIM;g.lineWidth=1;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(X(wstar),12);g.lineTo(X(wstar),h-34);g.stroke();
+    g.setLineDash([]);
+    g.fillStyle=AMB;g.beginPath();g.arc(X(wb),Y(err(wb)+pen(wb,lam)),5.5,0,7);g.fill();
+    g.fillStyle=TEAL;g.font='bold 9px system-ui';g.textAlign='left';
+    g.fillText('\u2014 error (the data\u2019s wish)',56,24);
+    g.fillStyle=VIO;g.fillText('\u2014 penalty (the fee)',56,38);
+    g.fillStyle=AMB;g.fillText('\u2014 total \u2014 the minimum of THIS is the answer',56,52);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('the weight  \u03b8',w/2,h-16);
+    g.fillStyle=DIM;g.font='8.4px ui-monospace';
+    g.fillText('data wants '+f(wstar,1)+'   \u00b7   \u03bb = '+lam+'   \u00b7   fitted '+f(wb,3),w/2,h-3);
+  });
+  render();
+});
+
+/* ===== 3. ridge ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ridge');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('ridge',{w:640,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getF=makeSlider(ctr,{id:'m7-sf',label:'shrink factor  (1 \u2212 \u03b1\u03bb)',
+    min:0.50,max:1.00,step:0.01,value:0.90},()=>render());
+  function trail(w0,fac,pull,steps){
+    const a=[w0];let w=w0;
+    for(let i=0;i<steps;i++){w=w*fac+pull*(1-fac*0);w=w*1;
+      /* shrink then an ordinary step that pulls towards `target` */
+      a.push(w);}
+    return a;}
+  function run(w0,fac,target,steps,rate){
+    const a=[w0];let w=w0;
+    for(let i=0;i<steps;i++){w=w*fac; w=w+rate*(target-w); a.push(w);}
+    return a;}
+  function render(){
+    const fac=getF();
+    const strong=run(4.0,fac,4.0,26,0.55);
+    const weak  =run(4.0,fac,0.35,26,0.55);
+    let s='EVERY ITERATION NOW DOES TWO THINGS\n\n';
+    s+='   1. multiply the weight by (1 \u2212 \u03b1\u03bb) = '+f(fac,2)+'\n';
+    s+='      \u2014 shrink it towards zero by a fixed FRACTION,\n';
+    s+='        regardless of what the data wants\n';
+    s+='   2. take the ordinary gradient step\n';
+    s+='      \u2014 pull it back towards whatever fits the data\n\n';
+    s+='  Two weights, both starting at 4.0. One the data genuinely\n';
+    s+='  needs (it keeps pulling back to 4.0). One that was only\n';
+    s+='  fitting noise (the data barely pulls at all).\n\n';
+    s+='     iteration   needed weight   noise weight\n';
+    [0,1,2,5,10,25].forEach(i=>{
+      s+='        '+pad(i,3)+'        '+pad(f(strong[i],4),10)+'     '+
+         pad(f(weak[i],4),10)+'\n';});
+    s+='\n  >>> The shrink factor is the SAME for both. The DATA decides\n';
+    s+='      which one can afford it. A weight the data needs gets\n';
+    s+='      pulled back harder than the shrinkage pushes it down and\n';
+    s+='      survives at a somewhat smaller value. A weight that is\n';
+    s+='      only fitting noise gets a feeble pull back, loses the\n';
+    s+='      tug of war, and decays towards zero.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE COST AND THE DERIVATION\n\n';
+    s+='      J = (1/2n) \u03a3 (h \u2212 y)\u00b2  +  (\u03bb/2) \u03a3_{j\u22651} \u03b8\u2c7c\u00b2\n\n';
+    s+='  Note the sum starts at j = 1 \u2014 the intercept sits outside\n';
+    s+='  it. Differentiating is easy because the two terms are\n';
+    s+='  independent:\n\n';
+    s+='      \u2202J/\u2202\u03b8\u2080 = (1/n) \u03a3 (h \u2212 y)\n';
+    s+='      \u2202J/\u2202\u03b8\u2c7c = (1/n) \u03a3 (h \u2212 y) x\u2c7c  +  \u03bb \u03b8\u2c7c\n\n';
+    s+='  Substitute into M5\u2019s rule \u03b8\u2c7c \u2190 \u03b8\u2c7c \u2212 \u03b1 \u2202J/\u2202\u03b8\u2c7c and collect:\n\n';
+    s+='      \u03b8\u2c7c \u2190 \u03b8\u2c7c(1 \u2212 \u03b1\u03bb)  \u2212  (\u03b1/n) \u03a3 (h \u2212 y) x\u2c7c\n';
+    s+='           \\__ shrink __/     \\__ the ordinary step __/\n\n';
+    s+='  This rewritten form is exactly what the deck shows.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  ALSO CALLED TIKHONOV REGULARIZATION, after the mathematician\n';
+    s+='  who introduced it for a quite different problem (solving\n';
+    s+='  ill-posed integral equations) decades before anyone was\n';
+    s+='  fitting models to data. Which name you meet depends on which\n';
+    s+='  textbook you are holding.\n\n';
+    s+='  >>> A TRAP THAT IS EASY TO HIT. For the method to shrink at\n';
+    s+='  all, (1 \u2212 \u03b1\u03bb) must sit strictly between 0 and 1, so\n\n';
+    s+='          \u03b1 \u00b7 \u03bb  <  1\n\n';
+    s+='  At \u03b1 = 0.02 that caps \u03bb below 50. Push past it and the\n';
+    s+='  factor goes NEGATIVE: the weight flips sign every single\n';
+    s+='  iteration and grows without bound. It looks like a bug in\n';
+    s+='  the penalty. It is arithmetic. Drag the slider to 0.50 and\n';
+    s+='  watch how much faster the decay gets \u2014 then imagine it\n';
+    s+='  passing zero.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const fac=getF();
+    const strong=run(4.0,fac,4.0,26,0.55), weak=run(4.0,fac,0.35,26,0.55);
+    const X=i=>54+(i/26)*(w-86), Y=v=>h-34-(v/4.6)*(h-56);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(50,Y(0));g.lineTo(w-26,Y(0));g.stroke();
+    g.beginPath();g.moveTo(50,12);g.lineTo(50,h-34);g.stroke();
+    [[strong,TEAL,'a weight the data NEEDS'],[weak,PINK,'a weight fitting NOISE']]
+      .forEach((S,k)=>{
+        g.strokeStyle=S[1];g.lineWidth=2.2;g.beginPath();
+        S[0].forEach((v,i)=>{i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v));});
+        g.stroke();
+        g.fillStyle=S[1];g.font='bold 9.4px system-ui';g.textAlign='left';
+        g.fillText(S[2]+'   \u2192 '+f(S[0][26],3),58,26+k*15);
+      });
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('gradient-descent iteration',w/2,h-16);
+    g.fillStyle=DIM;g.font='8.4px ui-monospace';
+    g.fillText('shrink factor '+f(fac,2)+'  \u00b7  same fee for both  \u00b7  only one can pay it',w/2,h-3);
+  });
+  render();
+});
+
+/* ===== 4. lasso ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-lasso');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('lasso',{w:640,h:230});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getW=makeSlider(ctr,{id:'m7-w0',label:'the weight we start from',
+    min:0.02,max:4.00,step:0.02,value:0.60},()=>render());
+  const AL=0.40;   /* alpha*lambda, the fixed subtraction */
+  const FAC=0.90;  /* 1 - alpha*lambda, the ridge factor */
+  function render(){
+    const w0=getW();
+    const R=[w0], L=[w0], P=[w0];
+    for(let i=0;i<9;i++){
+      R.push(R[R.length-1]*FAC);
+      const lv=L[L.length-1];
+      L.push(lv-AL*Math.sign(lv));
+      const pv=P[P.length-1];
+      P.push(Math.sign(pv)*Math.max(Math.abs(pv)-AL,0));
+    }
+    let s='SHRINK STEP ONLY \u2014 no data pulling back, so you can see what\n';
+    s+='the two penalties do on their own.\n\n';
+    s+='  starting weight = '+f(w0,2)+'     \u03b1\u03bb = '+f(AL,2)+'     (1\u2212\u03b1\u03bb) = '+f(FAC,2)+'\n\n';
+    s+='   step    RIDGE (\u00d7'+f(FAC,2)+')     LASSO (\u2212'+f(AL,2)+')    LASSO, clamped\n';
+    [0,1,2,3,4,6,9].forEach(i=>{
+      s+='    '+pad(i,2)+'     '+pad(f(R[i],5),11)+'   '+pad(f(L[i],5),12)+'   '+
+         pad(f(P[i],5),12)+'\n';});
+    s+='\n';
+    if(w0>AL*1.5){
+      s+='  >>> At this starting value lasso marches steadily down and\n';
+      s+='      WILL reach zero in about '+Math.ceil(w0/AL)+' steps. Ridge halves and\n';
+      s+='      halves and never gets there.\n\n';
+    } else {
+      s+='  >>> THE WEIGHT IS SMALLER THAN THE SHRINK STEP ('+f(w0,2)+' < '+f(AL,2)+').\n';
+      s+='      The naive lasso update does not approach zero \u2014 it\n';
+      s+='      LEAPS OVER it to '+f(L[1],3)+' and oscillates for ever.\n';
+      s+='      The clamped column is the fix. See below.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  PROPORTIONAL VERSUS FIXED IS THE ENTIRE DIFFERENCE.\n\n';
+    s+='     ridge   multiply by (1 \u2212 \u03b1\u03bb)    a PROPORTION\n';
+    s+='     lasso   subtract \u03b1\u03bb              a FIXED AMOUNT\n\n';
+    s+='     on a weight of 4.00:  ridge \u2192 3.60     lasso \u2192 3.60\n';
+    s+='     on a weight of 0.04:  ridge \u2192 0.036    lasso \u2192 \u22120.36\n\n';
+    s+='  A proportional cut of a small number is a small number;\n';
+    s+='  halve something for ever and you never reach zero.\n';
+    s+='  Subtracting a fixed amount from a small number crosses zero\n';
+    s+='  immediately.\n\n';
+    s+='  >>> THAT IS WHY L1 PRODUCES EXACT ZEROS AND L2 DOES NOT.\n';
+    s+='      Not a deep property of norms. Just arithmetic.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHY EXACT ZEROS ARE WORTH HAVING.\n\n';
+    s+='  A weight of exactly zero means the model does not use that\n';
+    s+='  feature AT ALL. Not "uses it a little" \u2014 does not use it.\n\n';
+    s+='  So lasso does not merely shrink a model, it SELECTS\n';
+    s+='  FEATURES, and hands you back a short list of the ones that\n';
+    s+='  mattered. The deck puts it directly: "L1 regularization has\n';
+    s+='  the ability to set some coefficients to 0 exactly leading to\n';
+    s+='  a sparse model", and "L1 regularization helps in feature\n';
+    s+='  selection by eliminating the features that are not\n';
+    s+='  important".\n\n';
+    s+='  That is worth a great deal beyond accuracy. A model using 6\n';
+    s+='  features out of 400 can be read, explained, argued about,\n';
+    s+='  and deployed without collecting the other 394 every time you\n';
+    s+='  want a prediction.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE DECK\u2019S AWKWARD THIRD BULLET:\n';
+    s+='  "L1 cannot be used efficiently in gradient-based approaches\n';
+    s+='   since it is not-differentiable unlike L2."\n\n';
+    s+='  The absolute value has a sharp point at zero \u2014 approach from\n';
+    s+='  the right and the slope is +1, from the left it is \u22121, and\n';
+    s+='  at zero itself there is no single answer. Gradient descent\n';
+    s+='  assumes a slope exists everywhere.\n\n';
+    s+='  Real libraries replace the naive step with SOFT THRESHOLDING,\n';
+    s+='  which clamps at zero instead of crossing it:\n\n';
+    s+='      |w| > t  \u2192  sign(w) \u00b7 (|w| \u2212 t)\n';
+    s+='      |w| \u2264 t  \u2192  exactly 0\n\n';
+    s+='  That is the third column above, and it is TODO 3 in today\u2019s\n';
+    s+='  lab. Set the slider below 0.40 to watch the naive version\n';
+    s+='  fail and the clamped one succeed.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const w0=getW();
+    const R=[w0],L=[w0],P=[w0];
+    for(let i=0;i<9;i++){
+      R.push(R[R.length-1]*FAC);
+      const lv=L[L.length-1];L.push(lv-AL*Math.sign(lv));
+      const pv=P[P.length-1];P.push(Math.sign(pv)*Math.max(Math.abs(pv)-AL,0));}
+    const lo=Math.min(-0.6,Math.min.apply(null,L)-0.2), hi=Math.max(w0*1.15,0.6);
+    const X=i=>58+(i/9)*(w-92), Y=v=>h-38-((v-lo)/(hi-lo))*(h-62);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(54,h-38);g.lineTo(w-28,h-38);g.stroke();
+    g.strokeStyle=INK;g.lineWidth=1.3;
+    g.beginPath();g.moveTo(54,Y(0));g.lineTo(w-28,Y(0));g.stroke();
+    [[R,TEAL,'ridge \u00d7'+f(FAC,2)],[L,PINK,'lasso \u2212'+f(AL,2)],[P,GRN,'clamped']]
+      .forEach((S,k)=>{
+        g.strokeStyle=S[1];g.lineWidth=2.1;g.beginPath();
+        S[0].forEach((v,i)=>{i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v));});
+        g.stroke();
+        S[0].forEach((v,i)=>{g.fillStyle=S[1];
+          g.beginPath();g.arc(X(i),Y(v),2.8,0,7);g.fill();});
+        g.fillStyle=S[1];g.font='bold 9px system-ui';g.textAlign='left';
+        g.fillText(S[2],60,24+k*14);
+      });
+    g.fillStyle=DIM;g.font='8.4px ui-monospace';g.textAlign='right';
+    g.fillText('zero',52,Y(0)+3);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('shrink step (no data pulling back)',w/2,h-20);
+    g.fillStyle=w0<AL?PINK:DIM;g.font='italic 8.4px system-ui';
+    g.fillText(w0<AL?'the start is SMALLER than \u03b1\u03bb \u2014 watch the pink line cross zero and bounce'
+                    :'drag the start below \u03b1\u03bb = '+f(AL,2)+' to break the naive update',w/2,h-5);
+  });
+  render();
+});
+
+/* ===== 5. the geometry ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-geom');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('geom',{w:640,h:300});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getB=makeSlider(ctr,{id:'m7-b',label:'the budget  c  (smaller = stronger penalty)',
+    min:0.25,max:2.40,step:0.05,value:1.00},()=>render());
+  const WS=[1.90,0.30], A=[[1.0,0.30],[0.30,1.0]];
+  function J(a,b){const d0=a-WS[0],d1=b-WS[1];
+    return A[0][0]*d0*d0+2*A[0][1]*d0*d1+A[1][1]*d1*d1;}
+  function touchL2(r){let best=1e18,bw=null;
+    for(let i=0;i<2400;i++){const t=i/2400*2*Math.PI;
+      const p=[r*Math.cos(t),r*Math.sin(t)],v=J(p[0],p[1]);
+      if(v<best){best=v;bw=p;}}return bw;}
+  function touchL1(r){let best=1e18,bw=null;
+    for(let i=0;i<=2400;i++){const s=-1+2*i/2400;
+      for(const sg of [1,-1]){const p=[s*r,sg*(r-Math.abs(s*r))],v=J(p[0],p[1]);
+        if(v<best){best=v;bw=p;}}}return bw;}
+  function render(){
+    const r=getB(), l2=touchL2(r*0.86), l1=touchL1(r*1.02);
+    let s='THE SAME TWO METHODS, WRITTEN AS A BUDGET\n\n';
+    s+='  Instead of adding a penalty, minimise the original error\n';
+    s+='  SUBJECT TO a cap on the weights:\n\n';
+    s+='     ridge:  min J_error(\u03b8)   subject to   \u03a3 \u03b8\u2c7c\u00b2  \u2264 c\n';
+    s+='     lasso:  min J_error(\u03b8)   subject to   \u03a3 |\u03b8\u2c7c| \u2264 c\n\n';
+    s+='  These are EQUIVALENT to the penalised forms \u2014 for every \u03bb\n';
+    s+='  there is a c that gives the identical answer. But drawn in\n';
+    s+='  two dimensions they look completely different, and that\n';
+    s+='  picture explains everything.\n\n';
+    s+='     budget c = '+f(r,2)+'\n\n';
+    s+='        RIDGE  touches at  ('+f(l2[0],3)+', '+f(l2[1],3)+')\n';
+    s+='        LASSO  touches at  ('+f(l1[0],3)+', '+f(l1[1],3)+')\n\n';
+    if(Math.abs(l1[1])<1e-6){
+      s+='  >>> LASSO HAS LANDED ON A CORNER. w\u2082 is EXACTLY zero \u2014 not\n';
+      s+='      small, not negligible, zero. The model has dropped that\n';
+      s+='      feature. Ridge, at the same budget, keeps both.\n\n';
+    } else {
+      s+='  >>> At this budget the contour meets an EDGE of the diamond\n';
+      s+='      rather than a corner, so lasso keeps both weights too.\n';
+      s+='      Corners are very often hit, not always. Tighten the\n';
+      s+='      budget and watch it snap onto the axis.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHY THE SHAPES DIFFER, AND WHY IT MATTERS.\n\n';
+    s+='  The error function\u2019s contours are ellipses centred on the\n';
+    s+='  unregularized least-squares answer. The budget is a region\n';
+    s+='  around the origin. The regularized solution is where the\n';
+    s+='  smallest ellipse you can draw first TOUCHES that region.\n\n';
+    s+='  For ridge the region is a CIRCLE. A circle is smooth\n';
+    s+='  everywhere, so the ellipse touches it at some general point\n';
+    s+='  \u2014 a point with both coordinates non-zero.\n\n';
+    s+='  For lasso the region is a DIAMOND, and a diamond has\n';
+    s+='  CORNERS, and those corners sit exactly on the axes. A corner\n';
+    s+='  sticks out, so it is very often the first thing the\n';
+    s+='  expanding ellipse meets \u2014 and at a corner, one of the\n';
+    s+='  coordinates is exactly zero.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  POUR WATER INTO A ROUND BOWL and the surface meets the wall\n';
+    s+='  in a smooth curve; there is no special place for it to\n';
+    s+='  settle. Pour it into a square tray tilted slightly and it\n';
+    s+='  collects in a CORNER. The corner is special because it\n';
+    s+='  sticks out further than anything near it.\n\n';
+    s+='  The axes of the diamond are exactly that corner, and "in the\n';
+    s+='  corner" is another way of saying "this coefficient is zero".\n\n';
+    s+='  >>> SPARSITY IS NOT A STATISTICAL SUBTLETY. It is the shape\n';
+    s+='      of the budget, and nothing more.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=getB();
+    [[0,'L2 \u2014 ridge',TEAL,touchL2(r*0.86)],[1,'L1 \u2014 lasso',PINK,touchL1(r*1.02)]]
+      .forEach(P=>{
+        const ox=P[0]?w*0.52:w*0.02, pw=w*0.46;
+        const X=v=>ox+((v+1.1)/4.2)*pw, Y=v=>h-48-((v+1.5)/3.8)*(h-76);
+        g.save();g.beginPath();g.rect(ox,16,pw,h-66);g.clip();
+        for(const lv of [0.1,0.4,0.9,1.6,2.6,3.9,5.5]){
+          g.strokeStyle='rgba(147,164,200,0.5)';g.lineWidth=0.9;g.beginPath();
+          for(let i=0;i<=160;i++){const t=i/160*2*Math.PI;
+            const rr=Math.sqrt(lv);
+            const a=WS[0]+rr*Math.cos(t)*1.0, b=WS[1]+rr*Math.sin(t)*0.92;
+            i?g.lineTo(X(a),Y(b)):g.moveTo(X(a),Y(b));}
+          g.closePath();g.stroke();}
+        g.fillStyle=P[2];g.globalAlpha=0.17;g.beginPath();
+        if(P[0]===0){const rr=r*0.86;
+          for(let i=0;i<=120;i++){const t=i/120*2*Math.PI;
+            const a=rr*Math.cos(t),b=rr*Math.sin(t);
+            i?g.lineTo(X(a),Y(b)):g.moveTo(X(a),Y(b));}
+        } else {const rr=r*1.02;
+          g.moveTo(X(rr),Y(0));g.lineTo(X(0),Y(rr));
+          g.lineTo(X(-rr),Y(0));g.lineTo(X(0),Y(-rr));}
+        g.closePath();g.fill();g.globalAlpha=1;
+        g.strokeStyle=P[2];g.lineWidth=2.1;g.stroke();
+        g.restore();
+        g.strokeStyle=INK;g.lineWidth=0.9;
+        g.beginPath();g.moveTo(ox,Y(0));g.lineTo(ox+pw,Y(0));g.stroke();
+        g.beginPath();g.moveTo(X(0),16);g.lineTo(X(0),h-50);g.stroke();
+        g.fillStyle=AMB;g.font='18px system-ui';g.textAlign='center';
+        g.fillText('\u2605',X(WS[0]),Y(WS[1])+6);
+        g.fillStyle=P[2];g.beginPath();g.arc(X(P[3][0]),Y(P[3][1]),6,0,7);g.fill();
+        g.fillStyle=P[2];g.font='bold 10.4px system-ui';g.textAlign='left';
+        g.fillText(P[1],ox+8,30);
+        g.fillStyle=INK;g.font='9.2px ui-monospace';
+        g.fillText('w = ('+f(P[3][0],2)+', '+f(P[3][1],2)+')'+
+                   (Math.abs(P[3][1])<1e-6?'   \u2190 EXACT ZERO':''),ox+8,h-34);
+      });
+    g.fillStyle=AMB;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('\u2605 = the unregularized minimum   \u00b7   the contours are the error',w/2,h-18);
+    g.fillStyle=DIM;g.font='italic 8.4px system-ui';
+    g.fillText('a circle has no corners. a diamond has four, and they sit on the axes.',w/2,h-5);
+  });
+  render();
+});
+
+/* ===== 6. the deck's exercise ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-deck');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('deck',{w:640,h:240});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getA=makeSlider(ctr,{id:'m7-a',label:'learning rate \u03b1   (the deck says 0.02)',
+    min:-4.1,max:-1.5,step:0.05,value:-1.70},()=>render());
+  function alpha(){return Math.pow(10,getA());}
+  function series(kind,a,lam,n){
+    const h=[[5.0,-0.03,-0.03]];
+    for(let i=0;i<n;i++){
+      const nw=chdStep(h[h.length-1],a,lam,kind);
+      if(!nw.every(isFinite)||Math.max.apply(null,nw.map(Math.abs))>1e13)break;
+      h.push(nw);}
+    return h;}
+  function render(){
+    const a=alpha(), lam=5;
+    let s='THE SLIDE\u2019S EXERCISE\n\n';
+    s+='  "Apply a regularization on the same problem with\n';
+    s+='   regularization constant 5 and apply GD for 2 iterations &\n';
+    s+='   interpret the results. Try both ridge regression as well as\n';
+    s+='   lasso regression."\n\n';
+    s+='     BMI  DP    risk\n';
+    CHD.forEach(p=>{s+='      '+pad(p[0],2)+'  '+pad(p[1],3)+'   '+f(p[2],2)+'\n';});
+    s+='\n  start w = (5.00, \u22120.03, \u22120.03)    \u03bb = 5\n';
+    s+='  \u03b1 = '+(a>=0.001?f(a,4):a.toExponential(1))+
+       '     shrink factor (1\u2212\u03b1\u03bb) = '+f(1-a*lam,4)+'\n';
+    s+='  \u03b1/n = '+a/3+'\n\n';
+    const g0=chdSums([5.0,-0.03,-0.03]);
+    s+='  the three sums at the start (unchanged from M5):\n';
+    s+='     \u03a3e        = '+f(g0[0],4)+'\n';
+    s+='     \u03a3e\u00b7BMI    = '+f(g0[1],4)+'\n';
+    s+='     \u03a3e\u00b7DP     = '+f(g0[2],4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  AFTER ONE ITERATION\n';
+    s+='                 w\u2080          w\u2081          w\u2082\n';
+    const one={};
+    ['plain','ridge','lasso'].forEach(k=>{
+      const w=chdStep([5.0,-0.03,-0.03],a,lam,k);one[k]=w;
+      s+='     '+pad(k,6)+'  '+pad(f(w[0],6),10)+'  '+pad(f(w[1],6),10)+'  '+
+         pad(f(w[2],6),10)+'\n';});
+    s+='\n  AFTER TWO ITERATIONS \u2014 what the exercise actually asks for\n';
+    s+='                 w\u2080          w\u2081          w\u2082         cost\n';
+    let diverged=false;
+    ['plain','ridge','lasso'].forEach(k=>{
+      const h=series(k,a,lam,2), w=h[h.length-1], J=chdCost(w);
+      if(J>1000)diverged=true;
+      s+='     '+pad(k,6)+'  '+pad(f(w[0],4),10)+'  '+pad(f(w[1],4),10)+'  '+
+         pad(f(w[2],4),10)+'  '+pad(J>99999?J.toExponential(2):f(J,4),12)+'\n';});
+    s+='\n';
+    if(diverged){
+      s+='  >>> THE INTERPRETATION THE EXERCISE ASKS FOR.\n\n';
+      s+='  THIS RUN DIVERGES, and regularization has nothing to do\n';
+      s+='  with it. All three explode together. The cause is M5\u2019s\n';
+      s+='  lesson, exactly: \u03b1 is far too large for unscaled features\n';
+      s+='  where DP reaches 100, because DP\u00b2 = 10,000 enters the\n';
+      s+='  curvature. M5\u2019s lab measured the largest workable \u03b1 on\n';
+      s+='  this very data at about 2\u00d710\u207b\u2074.\n\n';
+      s+='  The first iteration \u2014 all the slide displays \u2014 looks\n';
+      s+='  perfectly reasonable. The second one leaves the planet.\n';
+      s+='  THAT IS WHY IT ASKED FOR TWO.\n\n';
+      s+='  >>> This is not a reason to distrust the exercise. It is\n';
+      s+='  the exercise doing its job. If you work it and report "the\n';
+      s+='  weights grow explosively, so the learning rate is too large\n';
+      s+='  for these unscaled features", you have given the right\n';
+      s+='  answer and connected M5 to M7 the way the course intends.\n';
+      s+='  Reporting a tidy converging table would mean you had not\n';
+      s+='  actually computed it.\n\n';
+      s+='  Drag \u03b1 down to about 2e-4 and watch it behave.\n\n';
+    } else {
+      s+='  >>> NOW IT DESCENDS, and the methods separate.\n\n';
+      const long={}, KINDS=['plain','ridge','lasso','prox'];
+      KINDS.forEach(k=>{const h=series(k,a,lam,400);long[k]=h[h.length-1];});
+      const NM={plain:'plain',ridge:'ridge',lasso:'lasso',prox:'lasso*'};
+      s+='  After 400 iterations at this \u03b1:\n';
+      s+='                  w\u2080          w\u2081          w\u2082\n';
+      KINDS.forEach(k=>{
+        s+='     '+pad(NM[k],6)+'  '+pad(f(long[k][0],5),10)+'  '+pad(f(long[k][1],5),10)+
+           '  '+pad(f(long[k][2],5),10)+'\n';});
+      s+='\n     lasso* = the SOFT-THRESHOLDED version\n\n';
+      s+='  >>> LASSO HAS DRIVEN w\u2081 TO ZERO. It concluded that with\n';
+      s+='      \u03bb = 5, BMI does not earn its keep once diastolic\n';
+      s+='      pressure is in the model, and dropped it. Ridge kept\n';
+      s+='      it at '+f(long['ridge'][1],5)+' \u2014 shrunk, but alive.\n\n';
+      s+='      Three patients is far too few to BELIEVE that\n';
+      s+='      conclusion. But the MECHANISM is exactly what\n';
+      s+='      sections 3 and 4 promised, in the deck\u2019s own data.\n\n';
+      s+='  >>> NOW LOOK AT WHICH LASSO ROW ACTUALLY REACHES ZERO.\n\n';
+      s+='      the deck\u2019s own update:  w\u2081 = '+long['lasso'][1].toExponential(3)+'\n';
+      s+='      soft-thresholded:       w\u2081 = '+(long['prox'][1]===0?'0 EXACTLY':long['prox'][1].toExponential(3))+'\n\n';
+      /* measure the oscillation band of the naive update */
+      const hb=series('lasso',a,lam,400);
+      let mn=1e9,mxv=-1e9;
+      for(let i=300;i<hb.length;i++){const v=hb[i][1];if(v<mn)mn=v;if(v>mxv)mxv=v;}
+      s+='      The naive update NEVER SETTLES. Over the last hundred\n';
+      s+='      iterations w\u2081 wanders between '+f(mn,6)+' and\n';
+      s+='      '+f(mxv,6)+' \u2014 a band '+f(mxv-mn,6)+' wide, against a\n';
+      s+='      fixed shrink step of \u03b1\u03bb = '+f(a*lam,6)+' per iteration.\n';
+      s+='      The band is always of that order, because that is the\n';
+      s+='      size of the jump that carries it over zero.\n\n';
+      s+='      Each step subtracts a fixed \u03b1\u03bb in the direction of\n';
+      s+='      the weight\u2019s sign; the weight is smaller than that, so\n';
+      s+='      it crosses zero and is thrown back. For ever.\n\n';
+      s+='      It PRINTS as 0.00000 only because iteration 400 caught\n';
+      s+='      it mid-crossing. Stop at 399 and you get '+f(hb[399][1],6)+'.\n\n';
+      s+='  >>> SO THE DECK\u2019S OWN EQUATION CANNOT GIVE YOU SPARSITY.\n';
+      s+='      Only the clamped version can \u2014 and that is the whole\n';
+      s+='      reason real libraries implement L1 with soft\n';
+      s+='      thresholding or coordinate descent rather than plain\n';
+      s+='      gradient descent. It is the practical content of the\n';
+      s+='      deck\u2019s own bullet about non-differentiability.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  TWO DETAILS WORTH NOTICING IN ITERATION 1.\n\n';
+    s+='  1. RIDGE\u2019S WEIGHTS CAME OUT LARGER THAN PLAIN\u2019S, by exactly\n';
+    s+='     0.003 = 0.1 \u00d7 0.03. Shrinking a NEGATIVE weight towards\n';
+    s+='     zero moves it UP. "Shrink" always means "towards zero",\n';
+    s+='     never "downwards".\n\n';
+    s+='  2. LASSO\u2019S FIXED STEP IS \u03b1\u03bb = '+f(a*lam,4)+', and the weight was\n';
+    s+='     only \u22120.03. It did not approach zero; it leapt over it.\n';
+    s+='     That is the non-differentiability the deck warned about,\n';
+    s+='     visible on the first iteration of its own exercise.\n\n';
+    s+='  Finally: the intercept w\u2080 is IDENTICAL in all three methods,\n';
+    s+='  because it is never penalised. Check that in the table.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const a=alpha(), lam=5, N=40;
+    const S={plain:series('plain',a,lam,N),ridge:series('ridge',a,lam,N),
+             lasso:series('lasso',a,lam,N)};
+    let hi=1e-6, lo=1e18;
+    Object.values(S).forEach(h2=>h2.forEach(w=>{const J=Math.max(chdCost(w),1e-6);
+      if(J>hi)hi=J; if(J<lo)lo=J;}));
+    const lg=v=>Math.log10(Math.max(v,1e-6));
+    const X=i=>58+(i/N)*(w-92), Y=v=>h-40-((lg(v)-lg(lo))/Math.max(lg(hi)-lg(lo),1e-9))*(h-66);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(54,h-40);g.lineTo(w-28,h-40);g.stroke();
+    g.beginPath();g.moveTo(54,14);g.lineTo(54,h-40);g.stroke();
+    [['plain',DIM],['ridge',TEAL],['lasso',PINK]].forEach((P,k)=>{
+      const h2=S[P[0]];
+      g.strokeStyle=P[1];g.lineWidth=2.0;g.beginPath();
+      h2.forEach((wv,i)=>{const J=chdCost(wv);
+        i?g.lineTo(X(i),Y(J)):g.moveTo(X(i),Y(J));});
+      g.stroke();
+      g.fillStyle=P[1];g.font='bold 9.2px system-ui';g.textAlign='left';
+      g.fillText(P[0],60,26+k*14);
+    });
+    const blew=Object.values(S).some(h2=>h2.length<N+1||chdCost(h2[h2.length-1])>1e4);
+    g.fillStyle=blew?PINK:GRN;g.font='bold 10px system-ui';g.textAlign='right';
+    g.fillText(blew?'DIVERGING':'converging',w-32,28);
+    g.fillStyle=INK;g.font='9px ui-monospace';
+    g.fillText('\u03b1 = '+(a>=0.001?f(a,4):a.toExponential(1)),w-32,44);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('gradient-descent iteration   \u00b7   cost on a log scale',w/2,h-22);
+    g.fillStyle=DIM;g.font='italic 8.4px system-ui';
+    g.fillText('the deck specifies \u03b1 = 0.02. drag down to about 2e-4 and it behaves.',w/2,h-7);
+  });
+  render();
+});
+
+/* ===== 7. elastic net and lambda ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-enet');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('enet',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getR=makeSlider(ctr,{id:'m7-r',label:'mix ratio r   (0 = ridge, 1 = lasso)',
+    min:0,max:1,step:0.05,value:0},()=>render());
+  /* a small fixed dataset: 6 features, 3 real, 1 near-copy, 2 noise */
+  let sd=4242; const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};
+  const gs=()=>(rnd()+rnd()+rnd()+rnd()+rnd()+rnd()-3)*0.6;
+  const N=50, D=6, XD=[], YD=[];
+  for(let i=0;i<N;i++){
+    const r0=gs(),r1=gs(),r2=gs(),r4=gs(),r5=gs();
+    const r3=r0*0.93+gs()*0.18;
+    const row=[r0,r1,r2,r3,r4,r5];
+    XD.push(row);
+    YD.push(2.6*r0-1.9*r1+1.3*r2+gs()*0.30);
+  }
+  const MX=[],MY=(()=>{let m=0;YD.forEach(v=>m+=v);return m/N;})();
+  for(let j=0;j<D;j++){let m=0;for(let i=0;i<N;i++)m+=XD[i][j];MX.push(m/N);}
+  const XC=XD.map(r=>r.map((v,j)=>v-MX[j])), YC=YD.map(v=>v-MY);
+  const LAM=0.55;
+  function enet(r,iters,lr){
+    let wv=new Array(D).fill(0);
+    for(let t=0;t<iters;t++){
+      const pr=XC.map(row=>row.reduce((a,v,j)=>a+v*wv[j],0));
+      const gd=new Array(D).fill(0);
+      for(let i=0;i<N;i++){const e=pr[i]-YC[i];
+        for(let j=0;j<D;j++)gd[j]+=e*XC[i][j];}
+      for(let j=0;j<D;j++){
+        wv[j]=wv[j]-lr*(gd[j]/N+(1-r)*LAM*wv[j]);
+        const t2=lr*r*LAM;
+        wv[j]=Math.sign(wv[j])*Math.max(Math.abs(wv[j])-t2,0);
+      }
+    }
+    return wv;
+  }
+  const CACHE={};
+  function W(r){const k=r.toFixed(2);if(!CACHE[k])CACHE[k]=enet(r,2500,0.03);return CACHE[k];}
+  function render(){
+    const r=getR(), wv=W(r);
+    const alive=wv.filter(v=>Math.abs(v)>1e-9).length;
+    let s='ELASTIC NET \u2014 USE BOTH PENALTIES AT ONCE\n\n';
+    s+='   J = (1/2n)\u03a3(h\u2212y)\u00b2 + r\u03bb\u03a3|\u03b8\u2c7c| + ((1\u2212r)\u03bb/2)\u03a3\u03b8\u2c7c\u00b2\n\n';
+    s+='  The deck names the dial directly: "control the\n';
+    s+='  regularization using the Mix Ratio r", with r = 0\n';
+    s+='  equivalent to Ridge and r = 1 equivalent to Lasso.\n\n';
+    s+='  In scikit-learn: ElasticNet(alpha=0.1, l1_ratio=0.5),\n';
+    s+='  where alpha is our \u03bb and l1_ratio is our r.\n';
+    s+='  >>> A NAMING COLLISION WORTH REMEMBERING: "alpha" in that\n';
+    s+='      library is NOT the learning rate.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  SIX FEATURES. x\u2080 x\u2081 x\u2082 are real; x\u2083 is a near-copy of x\u2080;\n';
+    s+='  x\u2084 x\u2085 are pure noise.    \u03bb = '+f(LAM,2)+'    r = '+f(r,2)+'\n\n';
+    s+='     feature     weight\n';
+    const NAMES=['x0 (real, 2.6)','x1 (real, -1.9)','x2 (real, 1.3)',
+                 'x3 (copy of x0)','x4 (noise)','x5 (noise)'];
+    wv.forEach((v,j)=>{
+      s+='     '+pad(NAMES[j],16)+'  '+pad(f(v,4),9)+
+         (Math.abs(v)<1e-9?'   \u2190 OFF':'')+'\n';});
+    s+='\n     features still alive: '+alive+' of 6\n\n';
+    const ratio=Math.abs(wv[3])>1e-9?wv[0]/wv[3]:null;
+    s+='  THE CORRELATED PAIR  x\u2080 and x\u2083  (93% the same column):\n';
+    if(ratio===null){
+      s+='     x\u2080 = '+f(wv[0],4)+'   x\u2083 = 0   \u2014 one twin has been dropped\n';
+      s+='     entirely. WHICH one gets dropped is decided by noise.\n\n';
+    } else {
+      s+='     x\u2080 = '+f(wv[0],4)+'   x\u2083 = '+f(wv[3],4)+'   ratio '+f(ratio,2)+'\n\n';
+    }
+    if(r<0.15){
+      s+='  >>> PURE RIDGE. Every feature is alive, including the two\n';
+      s+='      that are pure noise. And the correlated pair is split\n';
+      s+='      almost EVENLY, because squares strictly prefer an even\n';
+      s+='      split: 0.5\u00b2 + 0.5\u00b2 = 0.5 is smaller than 1\u00b2 + 0\u00b2 = 1.\n';
+      s+='      That split is STABLE \u2014 refit on a different sample and\n';
+      s+='      you get roughly the same answer.\n\n';
+    } else if(r>0.85){
+      s+='  >>> PURE LASSO. The noise features are gone \u2014 good. But L1\n';
+      s+='      is INDIFFERENT between (1.0, 0) and (0.5, 0.5), since\n';
+      s+='      both have the same absolute sum. So which of the\n';
+      s+='      correlated twins it favours is decided by noise, and\n';
+      s+='      can flip when you resample.\n\n';
+    } else {
+      s+='  >>> A MIX. The L1 part is still zeroing the useless\n';
+      s+='      features; the L2 part is keeping the correlated\n';
+      s+='      survivors sharing credit sensibly instead of\n';
+      s+='      flickering between them. That combination is the whole\n';
+      s+='      reason elastic net exists.\n\n';
+    }
+    s+='  The deck\u2019s guidance is one line: "Elastic net \u2013 Prefer in\n';
+    s+='  Highly correlated features." That is what it is pointing at.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  CHOOSING \u03bb \u2014 ONE DIAL, AND THE WHOLE METHOD TURNS ON IT.\n\n';
+    s+='  \u03bb is a HYPERPARAMETER: not learned from the data by the\n';
+    s+='  fitting procedure, but chosen by you, from outside it.\n\n';
+    s+='  >>> YOU CANNOT CHOOSE IT BY MINIMISING TRAINING ERROR.\n';
+    s+='      Training error is lowest at \u03bb = 0, ALWAYS, because that\n';
+    s+='      is the quantity least squares minimises and the penalty\n';
+    s+='      can only move you away from its minimum. Pick \u03bb this way\n';
+    s+='      and you will always pick zero, defeating the method.\n\n';
+    s+='  THE PROCEDURE is M6\u2019s U-curve with \u03bb on the axis:\n\n';
+    s+='    1. a grid of candidates, spread LOGARITHMICALLY \u2014\n';
+    s+='       0.001, 0.01, 0.1, 1, 10, 100. The useful range spans\n';
+    s+='       orders of magnitude, so a linear grid wastes its points\n';
+    s+='    2. fit at each \u03bb on the training set\n';
+    s+='    3. score each on a HELD-OUT VALIDATION set \u2014 never the\n';
+    s+='       training set, and never the test set you will report on\n';
+    s+='    4. take the \u03bb with the lowest validation error\n';
+    s+='    5. refit on all the data at that \u03bb, then report on test\n\n';
+    s+='  >>> AND SCALE YOUR FEATURES FIRST. This matters more here\n';
+    s+='  than anywhere so far. The penalty charges rent on \u03b8\u2c7c, but the\n';
+    s+='  size of \u03b8\u2c7c depends on the UNITS of x\u2c7c \u2014 measure a distance in\n';
+    s+='  metres instead of kilometres and its weight must become a\n';
+    s+='  thousand times smaller to make the same prediction. A single\n';
+    s+='  \u03bb then charges two features wildly different rents for\n';
+    s+='  identical behaviour. M3\u2019s standardisation step, which looked\n';
+    s+='  like housekeeping, is now load-bearing.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=getR();
+    const RS=[];for(let i=0;i<=20;i++)RS.push(i/20);
+    const COLS=[TEAL,PINK,GRN,VIO,DIM,DIM];
+    const half=w*0.50;
+    let mx=0.1;RS.forEach(rr=>W(rr).forEach(v=>{if(Math.abs(v)>mx)mx=Math.abs(v);}));
+    const X=v=>44+v*(half-70), Y=v=>h*0.52-(v/mx)*(h*0.34);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(40,h-44);g.lineTo(half-22,h-44);g.stroke();
+    g.strokeStyle=INK;g.lineWidth=1;
+    g.beginPath();g.moveTo(40,Y(0));g.lineTo(half-22,Y(0));g.stroke();
+    for(let j=0;j<6;j++){
+      g.strokeStyle=COLS[j];g.lineWidth=j<4?2.0:1.1;g.globalAlpha=j<4?1:0.55;
+      g.beginPath();
+      RS.forEach((rr,i)=>{const v=W(rr)[j];i?g.lineTo(X(rr),Y(v)):g.moveTo(X(rr),Y(v));});
+      g.stroke();g.globalAlpha=1;}
+    g.strokeStyle=AMB;g.lineWidth=1.4;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(X(r),16);g.lineTo(X(r),h-44);g.stroke();g.setLineDash([]);
+    g.fillStyle=INK;g.font='bold 9.6px system-ui';g.textAlign='left';
+    g.fillText('coefficient vs mix ratio',42,26);
+    g.fillStyle=DIM;g.font='8.4px system-ui';g.textAlign='center';
+    g.fillText('r = 0  (ridge)',X(0)+28,h-30);
+    g.fillText('r = 1  (lasso)',X(1)-28,h-30);
+    /* right: bars for the current r */
+    const bx=w*0.56, BW=w-bx-26, wv=W(r);
+    const NM=['x0','x1','x2','x3','x4','x5'];
+    const bw2=BW/6;
+    const mx2=Math.max.apply(null,wv.map(Math.abs))*1.25||1;
+    const Y2=v=>h*0.50-(v/mx2)*(h*0.30);
+    g.strokeStyle=INK;g.lineWidth=1;
+    g.beginPath();g.moveTo(bx,Y2(0));g.lineTo(bx+BW,Y2(0));g.stroke();
+    wv.forEach((v,j)=>{
+      const cx=bx+(j+0.5)*bw2, off=Math.abs(v)<1e-9;
+      g.fillStyle=off?LINE:COLS[j];
+      const y0=Y2(0),y1=Y2(v);
+      g.fillRect(cx-bw2*0.30,Math.min(y0,y1),bw2*0.60,Math.abs(y1-y0)||2);
+      g.fillStyle=off?PINK:DIM;g.font=off?'bold 8px system-ui':'8px ui-monospace';
+      g.textAlign='center';
+      g.fillText(off?'OFF':f(v,2),cx,y1+(v>=0?-5:13));
+      g.fillStyle=DIM;g.font='8.4px ui-monospace';
+      g.fillText(NM[j],cx,h-30);});
+    g.fillStyle=INK;g.font='bold 9.6px system-ui';g.textAlign='left';
+    g.fillText('the fit at r = '+f(r,2),bx,26);
+    g.fillStyle=DIM;g.font='italic 8.4px system-ui';g.textAlign='center';
+    g.fillText('x3 is a near-copy of x0  \u00b7  x4 and x5 are pure noise',w/2,h-14);
+    g.fillText('watch the noise features switch off as r rises',w/2,h-2);
+  });
+  render();
+});
+
+/* ===== 8. exam checklist ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('exam',{w:640,h:175});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 12px system-ui';
+    g.fillText('M7 in one picture',w/2,20);
+    const B=[['the cost','error + \u03bb\u00b7\u03a9(\u03b8)\n\u03b8\u2080 never penalised',TEAL],
+             ['L2 ridge','\u00d7 (1 \u2212 \u03b1\u03bb)\nproportional\nnever reaches 0',GRN],
+             ['L1 lasso','\u2212 \u03b1\u03bb\u00b7sign(\u03b8)\nfixed\nreaches 0 exactly',AMB],
+             ['choosing \u03bb','log grid \u00b7 validation\nnever training error\nSCALE FIRST',VIO]];
+    B.forEach((b,i)=>{
+      const bw=(w-50)/4-8, x=25+i*((w-50)/4);
+      g.strokeStyle=b[2];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(x,34,bw,102,7);g.stroke();
+      g.fillStyle=b[2];g.font='bold 10px ui-monospace';g.fillText(b[0],x+bw/2,54);
+      g.fillStyle=DIM;g.font='8.2px system-ui';
+      b[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,72+k*11));
+    });
+    g.fillStyle=DIM;g.font='italic 9.2px system-ui';
+    g.fillText('a circle has no corners. a diamond does, and they sit on the axes.',w/2,h-8);
+  });
+  let s='WRITE FROM MEMORY:\n\n';
+  s+='  ridge cost   J = (1/2n)\u03a3(h\u2212y)\u00b2 + (\u03bb/2)\u03a3_{j\u22651} \u03b8\u2c7c\u00b2\n';
+  s+='  lasso cost   J = (1/2n)\u03a3(h\u2212y)\u00b2 + \u03bb\u03a3_{j\u22651} |\u03b8\u2c7c|\n\n';
+  s+='  ridge update \u03b8\u2c7c \u2190 \u03b8\u2c7c(1 \u2212 \u03b1\u03bb) \u2212 (\u03b1/n)\u03a3(h\u2212y)x\u2c7c\n';
+  s+='  lasso update \u03b8\u2c7c \u2190 \u03b8\u2c7c \u2212 \u03b1\u03bb\u00b7sign(\u03b8\u2c7c) \u2212 (\u03b1/n)\u03a3(h\u2212y)x\u2c7c\n\n';
+  s+='  elastic net mixes them by r:  r = 0 ridge,  r = 1 lasso\n';
+  s+='  \u03b8\u2080 is excluded from every penalty\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='NUMBERS FROM THE CHD EXERCISE  (\u03b1 = 0.02, \u03bb = 5):\n\n';
+  s+='  shrink factor (1\u2212\u03b1\u03bb) = 0.9      \u03b1/n = 0.006667\n';
+  s+='  sums at the start: \u22120.2400, \u221211.6500, \u221231.4000\n\n';
+  s+='  after iteration 1:\n';
+  s+='     plain   5.0016   0.047667   0.179333\n';
+  s+='     ridge   5.0016   0.050667   0.182333\n';
+  s+='     lasso   5.0016   0.147667   0.279333\n\n';
+  s+='  By iteration 2 every method has diverged, because \u03b1 is about\n';
+  s+='  a hundred times too large for these unscaled features.\n\n';
+  s+='  At \u03b1 = 2e-4 instead, after 400 iterations:\n';
+  s+='     plain    w\u2081 = \u22120.02036\n';
+  s+='     ridge    w\u2081 = \u22120.01879    shrunk, but alive\n';
+  s+='     lasso    w\u2081 = +0.0000014  looks like zero, is NOT\n';
+  s+='     lasso*   w\u2081 =  0 exactly  (soft-thresholded)\n\n';
+  s+='  The deck\u2019s own L1 update oscillates in a band 2\u03b1\u03bb wide about\n';
+  s+='  zero and never lands on it. Only the clamped form does.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='THE FIVE ANSWERS THAT LOSE MARKS:\n\n';
+  s+='  >>> "Regularization reduces the number of parameters."\n';
+  s+='      It does not. The model has exactly as many parameters as\n';
+  s+='      before; the penalty changes which VALUES of them the cost\n';
+  s+='      prefers. Lasso can drive some to zero, which is not the\n';
+  s+='      same as removing them from the model.\n\n';
+  s+='  >>> "Penalise \u03b8\u2080 along with the rest." Never. Check any\n';
+  s+='      update equation you are given \u2014 if the intercept carries\n';
+  s+='      a shrink factor, it is wrong.\n\n';
+  s+='  >>> "Ridge can set coefficients to zero." Not EXACTLY zero.\n';
+  s+='      It approaches zero asymptotically; only L1 arrives.\n\n';
+  s+='  >>> "Choose \u03bb to minimise the training error." That always\n';
+  s+='      gives \u03bb = 0. Validation data, every time.\n\n';
+  s+='  >>> Forgetting to standardise. Without it, \u03bb means something\n';
+  s+='      different for each feature and the method is incoherent.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='LIKELY QUESTIONS:\n\n';
+  s+='  "Derive the ridge gradient update and explain the shrink\n';
+  s+='   factor."\n';
+  s+='    Differentiate both terms, substitute into the GD rule,\n';
+  s+='    collect \u03b8\u2c7c, then say in one sentence what (1 \u2212 \u03b1\u03bb) does: a\n';
+  s+='    fixed proportional pull towards zero each iteration, against\n';
+  s+='    which the data\u2019s pull competes.\n\n';
+  s+='  "Why does L1 produce sparsity and L2 not?"\n';
+  s+='    Give BOTH answers. Algebraic: proportional shrinkage never\n';
+  s+='    reaches zero, fixed subtraction does. Geometric: the L1\n';
+  s+='    budget is a diamond whose corners lie on the axes, and a\n';
+  s+='    corner is what the expanding error contour meets first.\n\n';
+  s+='  "One iteration of regularized GD on the following data."\n';
+  s+='    Compute the three sums, shrink the non-intercept weights,\n';
+  s+='    then take the ordinary step. Show the shrink and the\n';
+  s+='    gradient step as SEPARATE LINES \u2014 easier to mark and easier\n';
+  s+='    to get right.\n\n';
+  s+='  "When would you use elastic net?"\n';
+  s+='    Correlated features plus many irrelevant ones. Say why: L1\n';
+  s+='    alone picks arbitrarily among correlated twins, L2 alone\n';
+  s+='    never drops the useless ones.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='ONE LINE TO CARRY FORWARD:\n\n';
+  s+='  The deck\u2019s footnote was not decoration. Every formula here \u2014\n';
+  s+='  both penalties, both updates, the excluded intercept, the\n';
+  s+='  choice of \u03bb on validation data, the need to standardise \u2014\n';
+  s+='  transfers to LOGISTIC REGRESSION in M8 with the single change\n';
+  s+='  that h becomes the sigmoid. You will not relearn this.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M4 — Linear Regression: Hypothesis, Cost and Least Squares</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML &middot; Unit M4<small>Linear Regression I</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-ilh">1 · Why prediction is possible</a>
+  <a href="#s-setup">2 · The formal setup</a>
+  <a href="#s-cost">3 · What makes one line better</a>
+  <a href="#s-lsq">4 · Least squares</a>
+  <a href="#s-convex">5 · Convexity</a>
+  <a href="#s-closed">6 · The closed form, worked</a>
+  <a href="#s-normal">7 · The normal equation</a>
+  <a href="#s-ex">8 · Exam checklist</a>
+  </nav>
+</aside>
+
+
+<section id="s-ilh"><h2>1 · Why prediction is possible</h2>
+<p>Before any algorithm, a claim has to be true. The deck calls it the <b>inductive learning hypothesis</b>: <i>any hypothesis found to approximate the target function well over a sufficiently large set of training examples will also approximate the target function well over other unobserved examples.</i></p>
+<p>That is not a theorem. It is an <b>assumption</b> — and the whole field rests on it. You already met its failure mode in M3, under the name sampling bias.</p>
+<div id="d-ilh"></div></section>
+
+<section id="s-setup"><h2>2 · The formal setup</h2>
+<p>Given \((x_1,y_1), (x_2,y_2), \dots, (x_n,y_n)\), learn a function \(f(x)\) to predict \(y\) given \(x\), where \(y\) is real-valued. The deck's goal: <i>previously unseen records should be assigned a value as accurately as possible.</i></p>
+<p>The hypothesis is \(h_\theta(x) = \theta_0 + \theta_1 x\). The \(\theta\)s are the <b>parameters</b>; \(h(\cdot)\) is the <b>model</b>. The deck writes the question this whole unit answers right on the slide: <b>how to choose the \(\theta\)s?</b></p>
+<div id="d-setup"></div></section>
+
+<section id="s-cost"><h2>3 · What makes one line better</h2>
+<p>There is no way to argue in the abstract about which pricing rule is right. The only honest test is to run each rule on cars whose prices you know, and see whose guesses are least wrong. A <b>cost function</b> is that test, written down precisely.</p>
+<p>Below is the deck's own car data and its three candidate lines. Drag the slope and watch the cost. The shape you get is the reason an algorithm can <i>find</i> the answer rather than guess it.</p>
+<div id="d-cost"></div></section>
+
+<section id="s-lsq"><h2>4 · Least squares</h2>
+<p>The deck builds intuition with absolute error and then switches to squared error for the real method:</p>
+<p style="text-align:center">\[ J(\theta_0, \theta_1) = \frac{1}{2n}\sum_{i=1}^{n}\bigl(h_\theta(x_i) - y_i\bigr)^2 \]</p>
+<p>Every symbol is doing a job, and the name is literal — the thing being minimised really is a sum of squares. Click each piece below to see what it contributes.</p>
+<div id="d-lsq"></div></section>
+
+<section id="s-convex"><h2>5 · Convexity</h2>
+<p>Setting a derivative to zero only tells you the surface is <i>flat</i> there. It could be a minimum, a maximum or a saddle — and if the function has several dips, it does not tell you which one you found.</p>
+<p>So the deck defines <b>convex</b>: a function is convex if the line segment between any two points on its graph lies above or on the graph. Drag the two points below and test it yourself.</p>
+<div id="d-convex"></div></section>
+
+<section id="s-closed"><h2>6 · The closed form, worked</h2>
+<p>Two ways to reach the bottom of a valley: walk downhill feeling the slope (M5), or — if you have the valley's equation — solve for the lowest point and simply be there. Least squares gives you the equation.</p>
+<p>Step through the deck's own house data below, one line of arithmetic at a time.</p>
+<div id="d-closed"></div></section>
+
+<section id="s-normal"><h2>7 · The normal equation</h2>
+<p>With several inputs there are too many partial derivatives to solve one at a time, so the deck moves to matrices. Stack the data into \(X\) with a leading column of ones, stack the targets into \(y\), and the answer is \(\theta = (X^\top X)^{-1}X^\top y\).</p>
+<p>It fails in exactly two situations, and both are predictable in advance. Below, break it deliberately and watch what breaking looks like.</p>
+<div id="d-normal"></div></section>
+
+<section id="s-ex"><h2>8 · Exam checklist</h2>
+<p>The formulas to write from memory, the numbers from the worked fits, and the four answers that reliably lose marks.</p>
+<div id="d-ex"></div></section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-ilh",k:"Premise",t:"Why prediction is possible",
+  s:"One assumption holds the whole field up — and M3 already showed you how it fails."},
+ {id:"s-setup",k:"Setup",t:"The formal setup",
+  s:"Hypothesis, parameters, model. Simple and multiple regression."},
+ {id:"s-cost",k:"Core",t:"What makes one line better",
+  s:"Drag the slope across the deck's four cars and watch the cost trace a bowl."},
+ {id:"s-lsq",k:"Core",t:"Least squares",
+  s:"Every symbol in J, and why squaring is a choice with consequences."},
+ {id:"s-convex",k:"Key",t:"Convexity",
+  s:"The chord test, and why it means one answer instead of many."},
+ {id:"s-closed",k:"Worked",t:"The closed form",
+  s:"The deck's house data fitted by hand, one line of arithmetic at a time."},
+ {id:"s-normal",k:"General",t:"The normal equation",
+  s:"Any number of features — and the two ways it breaks."},
+ {id:"s-ex",k:"Revision",t:"Exam checklist",
+  s:"The formulas, the numbers, and the four answers that lose marks."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function wrap(s,n){return s.replace(new RegExp('(.{1,'+n+'})(\\s|$)','g'),'$1\n  ');}
+function f(v,d){return (Math.round(v*Math.pow(10,d))/Math.pow(10,d)).toFixed(d);}
+const INK='#e8eeff', DIM='#93a4c8', LINE='#2a3a5c', TEAL='#38f0d8',
+      PINK='#ff6b81', AMB='#ffb454', VIO='#9b8cff', GRN='#62e88a';
+const CARX=[9.80,9.12,9.50,10.00], CARY=[10.48,1.75,6.95,2.51];
+const HX=[2104,1416,1534,852], HY=[460,232,315,178];
+
+/* ===== 1. the inductive learning hypothesis ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ilh');if(!host)return;
+  const T=[{n:'classification',fx:'DISCRETE',ex:'is this email spam?',c:TEAL,
+            d:'F(X) takes one of a finite set of values. The answer is a LABEL.'},
+           {n:'regression',fx:'CONTINUOUS',ex:'what will this house sell for?',c:GRN,
+            d:'F(X) is a real number. This unit, and the next four.'},
+           {n:'probability estimation',fx:'P(X)',ex:'how likely is this customer to default?',c:VIO,
+            d:'F(X) is a number in [0,1] that must BEHAVE like a probability. Easy to skip, and worth noticing: this is not the same as classification. A classifier hands you a label; an estimator hands you a calibrated number. M8 is where the distinction starts to pay, and M9 is where it changes how you evaluate a model.'}];
+  let cur=1;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('ilh',{w:640,h:184});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    const t=T[cur];
+    let s='INDUCTIVE LEARNING, as the deck frames it:\n\n';
+    s+='  Given examples of a function (X, F(X)),\n';
+    s+='  predict F(X) for new examples X.\n\n';
+    s+='  THIS CASE:  '+t.n.toUpperCase()+'\n';
+    s+='    F(X) is   '+t.fx+'\n';
+    s+='    example   '+t.ex+'\n\n';
+    s+='  '+wrap(t.d,58)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE INDUCTIVE LEARNING HYPOTHESIS, in full:\n\n';
+    s+='    "Any hypothesis found to approximate the target function\n';
+    s+='     well over a sufficiently large set of training examples\n';
+    s+='     will also approximate the target function well over\n';
+    s+='     other unobserved examples."\n\n';
+    s+='  THIS IS NOT A THEOREM. It is an ASSUMPTION -- and it is the\n';
+    s+='  assumption the entire field rests on. It says the future\n';
+    s+='  resembles the past in the particular respect you are\n';
+    s+='  measuring. If that is false, nothing in this course works,\n';
+    s+='  and no amount of data or cleverness repairs it.\n\n';
+    s+='  >>> YOU ALREADY MET ITS FAILURE MODE, under another name.\n';
+    s+='  SAMPLING BIAS (M3) is exactly the situation where the\n';
+    s+='  training examples do not represent the unobserved ones --\n';
+    s+='  which is to say, the situation where this hypothesis is\n';
+    s+='  FALSE.\n\n';
+    s+='  And that is finally WHY more data does not fix bias. You\n';
+    s+='  are not short of examples. You are short of the assumption.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  SHOULD I USE ML ON THIS PROBLEM?  The deck asks three\n';
+    s+='  questions first, and they are a genuinely good filter:\n\n';
+    s+='  1. IS THERE A PATTERN TO DETECT?\n';
+    s+='     If the thing is random, no method finds structure in it\n';
+    s+='     -- and several will cheerfully report that they did.\n';
+    s+='     You met this as M1’s gate.\n\n';
+    s+='  2. CAN I SOLVE IT ANALYTICALLY?\n';
+    s+='     If a physical law or a business rule already gives the\n';
+    s+='     answer exactly, use it. A learned approximation to a\n';
+    s+='     known equation is strictly worse than the equation.\n\n';
+    s+='  3. DO I HAVE DATA?\n';
+    s+='     Not "is there data somewhere". Do you have it,\n';
+    s+='     labelled, in a form you can use.\n\n';
+    s+='  Then: gather and organise · preprocess, clean, visualise ·\n';
+    s+='  choose a model, loss and regularization · optimise ·\n';
+    s+='  hyperparameter search · analyse performance and mistakes,\n';
+    s+='  and ITERATE BACK. The loop again.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  T.forEach((t,i)=>mkbtn(bar,t.n,()=>{cur=i;render();}));
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 11.4px system-ui';
+    g.fillText('inductive learning: three tasks, told apart by what F(X) is',w/2,18);
+    T.forEach((t,i)=>{
+      const bw=(w-50)/3, x=25+i*bw, on=i===cur;
+      g.strokeStyle=on?t.c:LINE;g.lineWidth=on?2:1;
+      g.beginPath();g.roundRect(x+4,32,bw-12,80,7);g.stroke();
+      if(on){g.fillStyle='rgba(98,232,138,.08)';g.fill();}
+      g.fillStyle=on?t.c:DIM;g.font='bold 9.6px system-ui';
+      g.fillText(t.n,x+bw/2,52);
+      g.fillStyle=DIM;g.font='8.4px system-ui';
+      g.fillText('F(X) is',x+bw/2,70);
+      g.fillStyle=on?t.c:DIM;g.font='bold 11px ui-monospace';
+      g.fillText(t.fx,x+bw/2,88);
+      g.fillStyle=DIM;g.font='7.8px system-ui';
+      g.fillText(t.ex.length>30?t.ex.slice(0,28)+'…':t.ex,x+bw/2,104);
+    });
+    g.fillStyle=PINK;g.font='bold 9.6px system-ui';
+    g.fillText('all three depend on ONE assumption: that the future resembles the past',w/2,138);
+    g.fillStyle=DIM;g.font='italic 9px system-ui';
+    g.fillText('when it does not, that is sampling bias — and more data cannot help',w/2,158);
+    g.fillText('is there a pattern?  ·  can I solve it analytically?  ·  do I have data?',w/2,176);
+  });
+  render();
+});
+
+/* ===== 2. the setup ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-setup');if(!host)return;
+  let mode=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('setup',{w:640,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  [['simple regression',0],['multiple regression',1]]
+    .forEach(b=>mkbtn(bar,b[0],()=>{mode=b[1];render();}));
+  function render(){
+    let s='SUPERVISED LEARNING: REGRESSION\n\n';
+    s+='  Given (x1, y1), (x2, y2), ..., (xn, yn)\n';
+    s+='  Learn a function f(x) to predict y given x\n';
+    s+='    -- y is real-valued\n\n';
+    s+='  GOAL: previously UNSEEN records should be assigned a value\n';
+    s+='  as accurately as possible.\n\n';
+    s+='  >>> Note what the goal is about: UNSEEN records. Not the\n';
+    s+='  ones you have. A function that reproduces your training\n';
+    s+='  data perfectly and fails on everything else has met the\n';
+    s+='  letter of the first sentence and missed the entire point\n';
+    s+='  of the second. M6 gives that failure its name.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(mode===0){
+      s+='  SIMPLE LINEAR REGRESSION -- one input.\n\n';
+      s+='    h(x) = t0 + t1 * x\n\n';
+      s+='  The deck’s example: education -> income.\n\n';
+      s+='    t0, t1   the PARAMETERS\n';
+      s+='    h(.)     the MODEL\n\n';
+      s+='  And the deck’s question, written on the slide:\n\n';
+      s+='      HOW TO CHOOSE THE THETAS?\n\n';
+      s+='  That question is the whole of this unit.\n\n';
+    } else {
+      s+='  MULTIPLE LINEAR REGRESSION -- several inputs.\n\n';
+      s+='    h(x) = t0 + t1*x1 + t2*x2 + t3*x3 + t4*x4\n\n';
+      s+='  The deck’s example: predict income from\n';
+      s+='    x1  education\n';
+      s+='    x2  soft skills\n';
+      s+='    x3  experience\n';
+      s+='    x4  age\n\n';
+      s+='  Nothing conceptual changes. One parameter per input,\n';
+      s+='  plus the intercept. What changes is that you can no\n';
+      s+='  longer solve the partial derivatives one at a time by\n';
+      s+='  hand -- which is why section 7 moves to matrices.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  "LINEAR" MEANS LINEAR IN THE PARAMETERS, NOT IN x.\n\n';
+    s+='  t0 + t1*x + t2*x^2  is STILL a linear model, because it is\n';
+    s+='  a weighted sum of fixed functions of x. That single\n';
+    s+='  observation is what makes M6’s basis functions possible --\n';
+    s+='  you can fit curves with linear machinery.\n\n';
+    s+='  What would stop it being linear is a parameter INSIDE a\n';
+    s+='  nonlinear function, such as  t1 * x^(t2).\n\n';
+    s+='  Students lose marks here routinely. The test is: if you\n';
+    s+='  fix the inputs, is the prediction a weighted SUM of the\n';
+    s+='  parameters? If yes, it is linear.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    /* the pipeline */
+    const Y=46;
+    [['Training set',TEAL,70,112],['Learning algorithm',AMB,205,130],['h',GRN,355,56]]
+     .forEach(b=>{
+      g.strokeStyle=b[1];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(b[2]-b[3]/2,Y-18,b[3],36,6);g.stroke();
+      g.fillStyle=b[1];g.font='bold '+(b[0]==='h'?'15':'9.6')+'px system-ui';
+      g.fillText(b[0],b[2],Y+(b[0]==='h'?5:4));});
+    [[126,140],[270,327]].forEach(p=>{
+      g.strokeStyle=DIM;g.lineWidth=1.2;
+      g.beginPath();g.moveTo(p[0],Y);g.lineTo(p[1],Y);g.stroke();
+      g.beginPath();g.moveTo(p[1],Y);g.lineTo(p[1]-5,Y-3);g.lineTo(p[1]-5,Y+3);
+      g.closePath();g.fillStyle=DIM;g.fill();});
+    g.fillStyle=DIM;g.font='8.4px system-ui';
+    g.fillText('(x₁,y₁) … (xₙ,yₙ)',70,Y+30);
+    [['size of house',Y-16],['estimated price',Y+18]].forEach(b=>{
+      g.strokeStyle=LINE;g.lineWidth=1;
+      g.beginPath();g.roundRect(452,b[1]-11,118,22,4);g.stroke();
+      g.fillStyle=INK;g.font='8.4px system-ui';g.fillText(b[0],511,b[1]+3);});
+    g.strokeStyle=DIM;g.lineWidth=1;
+    g.beginPath();g.moveTo(450,Y-16);g.lineTo(385,Y-6);g.stroke();
+    g.beginPath();g.moveTo(385,Y+6);g.lineTo(450,Y+18);g.stroke();
+    /* the equation */
+    g.fillStyle=INK;g.font='bold 15px ui-monospace';
+    g.fillText(mode===0?'h(x) = θ₀ + θ₁x'
+                       :'h(x) = θ₀ + θ₁x₁ + θ₂x₂ + θ₃x₃ + θ₄x₄',w/2,118);
+    g.fillStyle=DIM;g.font='9.2px system-ui';
+    g.fillText('θ₀, θ₁, … are the PARAMETERS    ·    h(·) is the MODEL',w/2,142);
+    g.fillStyle=PINK;g.font='bold 11px system-ui';
+    g.fillText('the whole of this unit is one question: HOW TO CHOOSE THE θ’s?',w/2,172);
+    g.fillStyle=DIM;g.font='italic 8.8px system-ui';
+    g.fillText(mode===0?'simple: education → income'
+                       :'multiple: education, soft skills, experience, age → income',w/2,192);
+  });
+  render();
+});
+
+/* ===== 3. the cost bowl ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cost');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const c=cv('bowl',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getW=makeSlider(ctr,{id:'m4-w',label:'the weight on mileage (intercept fixed at 1)',
+    min:-0.05,max:1.15,step:0.01,value:0.05},()=>render());
+  function sae(w){let s=0;for(let i=0;i<4;i++)s+=Math.abs(1+w*CARX[i]-CARY[i]);return s;}
+  function sse(w){let s=0;for(let i=0;i<4;i++){const e=1+w*CARX[i]-CARY[i];s+=e*e;}return s;}
+  const BEST=0.46383;
+  function render(){
+    const w=getW();
+    let s='CANDIDATE:  price = 1 + '+f(w,2)+' x mileage\n\n';
+    s+='  car   mileage   price    predicted   |error|\n';
+    for(let i=0;i<4;i++){
+      const p=1+w*CARX[i];
+      s+='  '+(i+1)+'     '+pad(f(CARX[i],2),7)+pad(f(CARY[i],2),9)+
+         pad(f(p,3),12)+pad(f(Math.abs(p-CARY[i]),3),10)+'\n';
+    }
+    s+='                              sum of |error| = '+f(sae(w),3)+'\n';
+    s+='                              least-squares J = '+f(sse(w)/8,3)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE DECK’S THREE CANDIDATES, worked out in full:\n\n';
+    [0.05,0.25,0.75].forEach(k=>{
+      s+='    1 + '+f(k,2)+' m    predictions ';
+      s+=CARX.map(x=>f(1+k*x,3)).join(', ')+'\n';
+      s+='                 |errors|    ';
+      s+=CARX.map((x,i)=>f(Math.abs(1+k*x-CARY[i]),3)).join(', ')+'\n';
+      s+='                 SUM = '+f(sae(k),3)+'\n\n';
+    });
+    s+='  15.769, then 13.125, then 15.385.\n\n';
+    s+='  Too shallow a slope is bad. Too steep a slope is bad.\n';
+    s+='  Something in between is best. The cost, read as a function\n';
+    s+='  of the slope, GOES DOWN AND THEN COMES BACK UP -- and that\n';
+    s+='  shape is the entire reason an algorithm can FIND the answer\n';
+    s+='  rather than guess at it.\n\n';
+    s+='  ON THE DECK’S OWN FIGURES: the slide reports 15.3, 12.4 and\n';
+    s+='  15.7. Two of those match the arithmetic above closely (the\n';
+    s+='  0.75 line at 15.385, the 0.05 line at 15.769); the middle\n';
+    s+='  one differs by about 0.7 from 13.125. Recompute it yourself\n';
+    s+='  -- four subtractions -- and you will see the SHAPE is\n';
+    s+='  identical either way. The lesson is in the shape, not in\n';
+    s+='  the third decimal.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE ACTUAL BEST SLOPE (intercept held at 1, squared error\n';
+    s+='  minimised) is '+f(BEST,4)+' -- sitting between the two middle\n';
+    s+='  candidates, exactly where the shape predicts.\n\n';
+    const d=Math.abs(w-BEST);
+    if(d<0.03)s+='  >>> You are AT the bottom. J = '+f(sse(w)/8,3)+', and nothing\n      moves it lower.\n';
+    else s+='  >>> You are '+f(d,2)+' away from it, and J is '+
+            f(sse(w)/8-sse(BEST)/8,3)+' higher than it\n      needs to be. Drag towards '+f(BEST,2)+'.\n';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,wd,h)=>{
+    g.clearRect(0,0,wd,h);
+    const w=getW(), half=wd*0.47;
+    /* left: the data and the line */
+    const X=v=>36+((v-8.85)/1.55)*(half-56), Y=v=>h-42-(v/11.6)*(h-72);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(32,h-42);g.lineTo(half-12,h-42);g.stroke();
+    g.beginPath();g.moveTo(32,16);g.lineTo(32,h-42);g.stroke();
+    [[0.05,TEAL],[0.25,GRN],[0.75,VIO]].forEach(k=>{
+      g.strokeStyle=k[1];g.lineWidth=1.1;g.globalAlpha=.55;
+      g.beginPath();g.moveTo(X(8.85),Y(1+k[0]*8.85));g.lineTo(X(10.4),Y(1+k[0]*10.4));
+      g.stroke();g.globalAlpha=1;});
+    g.strokeStyle=AMB;g.lineWidth=2.4;
+    g.beginPath();g.moveTo(X(8.85),Y(1+w*8.85));g.lineTo(X(10.4),Y(1+w*10.4));g.stroke();
+    for(let i=0;i<4;i++){
+      const p=1+w*CARX[i];
+      g.strokeStyle=PINK;g.lineWidth=1.4;
+      g.beginPath();g.moveTo(X(CARX[i]),Y(CARY[i]));g.lineTo(X(CARX[i]),Y(p));g.stroke();
+      g.fillStyle=INK;g.beginPath();g.arc(X(CARX[i]),Y(CARY[i]),4.4,0,7);g.fill();}
+    g.fillStyle=INK;g.font='bold 9.4px system-ui';g.textAlign='left';
+    g.fillText('price = 1 + '+f(w,2)+' × mileage',38,24);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('mileage (kmpl)',(32+half)/2,h-26);
+    /* right: the bowl */
+    const bx=wd*0.55, BW=wd-bx-20;
+    const XB=v=>bx+((v+0.05)/1.20)*BW, YB=v=>h-42-(v/26)*(h-72);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(bx,h-42);g.lineTo(bx+BW,h-42);g.stroke();
+    g.beginPath();g.moveTo(bx,16);g.lineTo(bx,h-42);g.stroke();
+    g.strokeStyle=AMB;g.lineWidth=2;g.beginPath();
+    for(let i=0;i<=120;i++){const t=-0.05+i*0.01;
+      i?g.lineTo(XB(t),YB(sae(t))):g.moveTo(XB(t),YB(sae(t)));}
+    g.stroke();
+    [[0.05,TEAL],[0.25,GRN],[0.75,VIO]].forEach(k=>{
+      g.fillStyle=k[1];g.beginPath();g.arc(XB(k[0]),YB(sae(k[0])),4.6,0,7);g.fill();});
+    g.strokeStyle=PINK;g.lineWidth=1.2;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(XB(BEST),16);g.lineTo(XB(BEST),h-42);g.stroke();
+    g.setLineDash([]);
+    g.fillStyle=INK;g.beginPath();g.arc(XB(w),YB(sae(w)),6,0,7);g.fill();
+    g.fillStyle=INK;g.font='bold 9.4px system-ui';g.textAlign='left';
+    g.fillText('cost vs the slope',bx+6,24);
+    g.fillStyle=PINK;g.font='8.4px system-ui';
+    g.fillText('best 0.46',XB(BEST)+4,h-50);
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('the weight on mileage',bx+BW/2,h-26);
+    g.fillStyle=DIM;g.font='italic 8.6px system-ui';
+    g.fillText('one bottom — that is what makes it findable',bx+BW/2,h-8);
+  });
+  render();
+});
+
+/* ===== 4. least squares, symbol by symbol ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-lsq');if(!host)return;
+  const P=[
+   {n:'h(xᵢ) − yᵢ',t:'the RESIDUAL',c:TEAL,
+    d:'What the model said minus what actually happened, for example i. Positive means the model OVER-predicted. This is the only part that touches the data; everything else is bookkeeping.'},
+   {n:'( … )²',t:'the SQUARE',c:AMB,
+    d:'Two jobs at once. It makes the SIGN irrelevant, so over-predicting by 5 costs the same as under-predicting by 5. And it punishes large errors DISPROPORTIONATELY: being wrong by 10 costs four times as much as being wrong by 5, not twice. That second property is a choice with consequences -- see below.'},
+   {n:'Σ',t:'the SUM',c:GRN,
+    d:'Adds the cost over every training example, so the fit must be good OVERALL rather than good somewhere. A line that nails three points and misses the fourth badly scores worse than one that is slightly off everywhere.'},
+   {n:'1/n',t:'the AVERAGE',c:VIO,
+    d:'Divides by the number of examples, so the number does not grow simply because you collected more data. Without it you could not compare the cost on 100 rows with the cost on 10,000.'},
+   {n:'1/2',t:'the CONVENIENCE',c:PINK,
+    d:'Pure convenience. When you differentiate the square a factor of 2 falls out and cancels this. It does NOT change WHERE the minimum is -- only what number sits at the bottom -- and the location is the only thing we want. If a textbook omits it, nothing of substance differs.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('lsqparts',{w:640,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    const p=P[cur];
+    let s='J(θ₀, θ₁) = (1 / 2n) · Σ ( h(xᵢ) − yᵢ )²\n\n';
+    s+='  THIS PIECE:  '+p.n+'   —   '+p.t+'\n\n  '+wrap(p.d,58)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  SQUARING IS A CHOICE, NOT A LAW, and it has a consequence\n';
+    s+='  you must be able to state: LEAST SQUARES IS SENSITIVE TO\n';
+    s+='  OUTLIERS. A single point far from the line contributes its\n';
+    s+='  distance SQUARED, so one bad reading can drag the whole fit\n';
+    s+='  towards itself.\n\n';
+    s+='  That is the same arithmetic you met in M3 when the 3-sigma\n';
+    s+='  rule broke. And it is one reason the outlier work in M3\n';
+    s+='  happens BEFORE this unit, not after it.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE NAME IS LITERAL. On the deck’s house data:\n\n';
+    const t0=-42.78334,t1=0.2296198; let sse=0;
+    s+='      x        y      h(x)     residual    squared\n';
+    for(let i=0;i<4;i++){
+      const pr=t0+t1*HX[i], r=HY[i]-pr; sse+=r*r;
+      s+='  '+pad(HX[i],7)+pad(f(HY[i],1),8)+pad(f(pr,2),10)+
+         pad((r>=0?'+':'')+f(r,2),11)+pad(f(r*r,1),12)+'\n';
+    }
+    s+='\n                                  SSE = '+f(sse,1)+'\n';
+    s+='                                  MSE = '+f(sse/4,1)+'\n';
+    s+='                                 RMSE = '+f(Math.sqrt(sse/4),1)+'\n\n';
+    s+='  Those four squared numbers ARE four actual squares, drawn\n';
+    s+='  on the figure in the companion. Least squares makes the sum\n';
+    s+='  of their AREAS as small as possible. The name is not a\n';
+    s+='  metaphor.\n\n';
+    s+='  RMSE = '+f(Math.sqrt(sse/4),1)+' is in the units of y -- thousands of\n';
+    s+='  dollars -- so this model is typically off by about $30,000.\n';
+    s+='  That readability is why RMSE is usually reported rather\n';
+    s+='  than MSE, whose units are dollars SQUARED and mean nothing\n';
+    s+='  to anyone.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  P.forEach((p,i)=>mkbtn(bar,p.t.replace('the ','').toLowerCase(),()=>{cur=i;render();}));
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    /* the formula, with the live piece lit */
+    const parts=[['J(θ₀, θ₁)  =  ',null],['1',4],['/',null],['2',4],['n',3],
+                 ['  ·  ',null],['Σ',2],['  (  ',null],['h(xᵢ) − yᵢ',0],
+                 ['  )',null],['²',1]];
+    g.font='bold 18px ui-monospace';
+    let tot=0;parts.forEach(p=>tot+=g.measureText(p[0]).width);
+    let x=(w-tot)/2;
+    g.textAlign='left';
+    parts.forEach(p=>{
+      const on=p[1]===cur;
+      g.fillStyle=on?P[cur].c:(p[1]===null?DIM:INK);
+      g.font=(on?'bold 20px':'bold 18px')+' ui-monospace';
+      g.fillText(p[0],x,44);
+      if(on){g.strokeStyle=P[cur].c;g.lineWidth=1.4;
+        g.beginPath();g.moveTo(x-1,52);g.lineTo(x+g.measureText(p[0]).width+1,52);g.stroke();}
+      x+=g.measureText(p[0]).width;});
+    g.textAlign='center';
+    g.fillStyle=P[cur].c;g.font='bold 10.6px system-ui';
+    g.fillText(P[cur].t,w/2,74);
+    /* the squares picture */
+    const t0=-42.78334,t1=0.2296198;
+    const XX=v=>70+((v-700)/1620)*(w-130), YY=v=>h-26-((v-100)/420)*(h-130);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(66,h-26);g.lineTo(w-50,h-26);g.stroke();
+    g.strokeStyle=TEAL;g.lineWidth=1.8;
+    g.beginPath();g.moveTo(XX(700),YY(t0+t1*700));g.lineTo(XX(2320),YY(t0+t1*2320));g.stroke();
+    const kx=(2320-700)/(520-100);
+    for(let i=0;i<4;i++){
+      const pr=t0+t1*HX[i], r=HY[i]-pr;
+      const x0=XX(HX[i]), x1=XX(HX[i]+Math.abs(r)*kx);
+      const y0=YY(Math.min(HY[i],pr)), y1=YY(Math.max(HY[i],pr));
+      g.fillStyle='rgba(255,107,129,.18)';g.fillRect(x0,y1,x1-x0,y0-y1);
+      g.strokeStyle=PINK;g.lineWidth=1;g.strokeRect(x0,y1,x1-x0,y0-y1);
+      g.fillStyle=INK;g.beginPath();g.arc(XX(HX[i]),YY(HY[i]),4,0,7);g.fill();}
+    g.fillStyle=DIM;g.font='italic 8.6px system-ui';
+    g.fillText('the four pink areas are what gets minimised — the name is literal',w/2,h-8);
+  });
+  render();
+});
+
+/* ===== 5. convexity ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-convex');if(!host)return;
+  const ctr=document.createElement('div');host.appendChild(ctr);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('chord',{w:640,h:230});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null, which=0;
+  const F=[{n:'convex',f:x=>0.55*x*x+0.4,c:GRN},
+           {n:'not convex',f:x=>0.30*Math.pow(x,4)-1.35*x*x+0.22*x+3.0,c:PINK}];
+  ['a CONVEX function','a NON-CONVEX function'].forEach((t,i)=>
+    mkbtn(bar,t,()=>{which=i;render();}));
+  const getA=makeSlider(ctr,{id:'m4-a',label:'first point',
+    min:-2.4,max:2.4,step:0.05,value:-1.9},()=>render());
+  const getB=makeSlider(ctr,{id:'m4-b',label:'second point',
+    min:-2.4,max:2.4,step:0.05,value:1.3},()=>render());
+  function render(){
+    const F0=F[which], a=Math.min(getA(),getB()), b=Math.max(getA(),getB());
+    let worst=0, wx=a;
+    for(let i=0;i<=200;i++){
+      const t=a+(b-a)*i/200;
+      const ch=F0.f(a)+(t-a)*(F0.f(b)-F0.f(a))/((b-a)||1e-9);
+      const gap=F0.f(t)-ch;
+      if(gap>worst){worst=gap;wx=t;}
+    }
+    let s='FUNCTION:  '+F0.n.toUpperCase()+'\n';
+    s+='CHORD from x = '+f(a,2)+' to x = '+f(b,2)+'\n\n';
+    s+='  the chord dips BELOW the curve by at most  '+f(Math.max(0,worst),4)+'\n';
+    if(worst<=1e-6){
+      s+='  (it does not dip below at all)\n\n';
+      s+='  >>> CONVEX HERE. The chord lies above or on the graph,\n';
+      s+='      for this pair and for every other pair you can pick.\n\n';
+    } else {
+      s+='  the worst dip is at x = '+f(wx,2)+'\n\n';
+      s+='  >>> NOT CONVEX. You have FOUND a counterexample. The\n';
+      s+='      definition says the segment between ANY two points\n';
+      s+='      must lie above or on the graph -- so one failing\n';
+      s+='      pair settles it.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE DEFINITION, as the deck states it:\n\n';
+    s+='    A real-valued function defined on an n-dimensional\n';
+    s+='    interval is called CONVEX if the line segment between\n';
+    s+='    any two points on the graph of the function lies ABOVE\n';
+    s+='    OR ON the graph.\n\n';
+    s+='  Note "any two points". To prove convexity you must check\n';
+    s+='  every pair; to DISPROVE it you need only find one pair\n';
+    s+='  that fails. Try to find one on each function above.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  WHY THIS IS THE PROPERTY THAT MATTERS.\n\n';
+    s+='  Setting a derivative to zero only tells you the surface is\n';
+    s+='  FLAT there. It could be a minimum, a maximum, or a saddle,\n';
+    s+='  and if the function has several dips it does not tell you\n';
+    s+='  which dip you have found.\n\n';
+    s+='  FOR A CONVEX FUNCTION, ANY LOCAL MINIMUM IS THE GLOBAL\n';
+    s+='  MINIMUM. Set the derivative to zero, solve, and you are\n';
+    s+='  finished -- there is nowhere better and no second\n';
+    s+='  candidate to check.\n\n';
+    s+='  The squared-error cost of a linear model IS convex. That\n';
+    s+='  is the single most important structural fact in this unit,\n';
+    s+='  and it is why linear regression has an exact answer while\n';
+    s+='  most later methods in this course do not.\n\n';
+    s+='  On the non-convex function: where gradient descent ends up\n';
+    s+='  depends on where it STARTED. Two honest runs of the same\n';
+    s+='  algorithm on the same data can return different models.\n';
+    s+='  Neural networks live here, and it is why their training is\n';
+    s+='  so much fussier than anything in this unit.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const F0=F[which], a=Math.min(getA(),getB()), b=Math.max(getA(),getB());
+    const X=v=>w/2+v*(w*0.175), Y=v=>h-28-(v/6.6)*(h-54);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(20,h-28);g.lineTo(w-20,h-28);g.stroke();
+    /* the dip region */
+    g.beginPath();
+    for(let i=0;i<=120;i++){const t=a+(b-a)*i/120;
+      i?g.lineTo(X(t),Y(F0.f(t))):g.moveTo(X(t),Y(F0.f(t)));}
+    for(let i=120;i>=0;i--){const t=a+(b-a)*i/120;
+      const ch=F0.f(a)+(t-a)*(F0.f(b)-F0.f(a))/((b-a)||1e-9);
+      g.lineTo(X(t),Y(ch));}
+    g.closePath();
+    g.fillStyle=which?'rgba(255,107,129,.18)':'rgba(98,232,138,.14)';g.fill();
+    /* the curve */
+    g.strokeStyle=F0.c;g.lineWidth=2.3;g.beginPath();
+    for(let i=0;i<=300;i++){const t=-2.5+5*i/300;
+      i?g.lineTo(X(t),Y(F0.f(t))):g.moveTo(X(t),Y(F0.f(t)));}
+    g.stroke();
+    /* the chord */
+    g.strokeStyle=TEAL;g.lineWidth=1.9;g.setLineDash([6,3]);
+    g.beginPath();g.moveTo(X(a),Y(F0.f(a)));g.lineTo(X(b),Y(F0.f(b)));g.stroke();
+    g.setLineDash([]);
+    [a,b].forEach(t=>{g.fillStyle=TEAL;g.beginPath();g.arc(X(t),Y(F0.f(t)),5.4,0,7);g.fill();});
+    /* minima */
+    if(which===0){
+      g.fillStyle=AMB;g.beginPath();g.arc(X(0),Y(F0.f(0)),6,0,7);g.fill();
+      g.fillStyle=AMB;g.font='bold 9px system-ui';g.textAlign='center';
+      g.fillText('the one minimum',X(0),Y(F0.f(0))+22);
+    } else {
+      [-1.48,1.44].forEach((m,k)=>{
+        g.fillStyle=k?AMB:GRN;g.beginPath();g.arc(X(m),Y(F0.f(m)),6,0,7);g.fill();
+        g.fillStyle=k?AMB:GRN;g.font='bold 9px system-ui';g.textAlign='center';
+        g.fillText(k?'a LOCAL minimum':'the global minimum',X(m),Y(F0.f(m))+22);});
+    }
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 10.4px system-ui';
+    g.fillText('drag both points — does the dashed chord ever go below the curve?',w/2,18);
+  });
+  render();
+});
+
+/* ===== 6. the closed form, stepped ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-closed');if(!host)return;
+  const xb=1476.5, yb=296.25;
+  const DX=HX.map(x=>x-xb), DY=HY.map(y=>y-yb);
+  const num=181565.5, den=790723.0, t1=num/den, t0=yb-t1*xb;
+  const S=[
+   {n:'1  the means',
+    b:'  xbar = (2104 + 1416 + 1534 + 852) / 4\n'+
+      '       = 5906 / 4\n'+
+      '       = 1476.5\n\n'+
+      '  ybar = (460 + 232 + 315 + 178) / 4\n'+
+      '       = 1185 / 4\n'+
+      '       = 296.25'},
+   {n:'2  the deviations',
+    b:'  x - xbar :   627.5,   -60.5,    57.5,  -624.5\n'+
+      '  y - ybar :  163.75,  -64.25,   18.75, -118.25\n\n'+
+      '  Notice they have the SAME SIGNS in all four rows. The\n'+
+      '  two variables move together, so we already know the\n'+
+      '  slope will come out positive -- before computing it.'},
+   {n:'3  the numerator',
+    b:'  sum (x-xbar)(y-ybar)\n'+
+      '    = (627.5)(163.75) + (-60.5)(-64.25)\n'+
+      '      + (57.5)(18.75) + (-624.5)(-118.25)\n'+
+      '    = 102753.125 + 3887.125 + 1078.125 + 73847.125\n'+
+      '    = 181565.5\n\n'+
+      '  WHAT IT ASKS: when x is above its average, is y also\n'+
+      '  above its average? Each term is positive when the two\n'+
+      '  move together, negative when they move oppositely.'},
+   {n:'4  the denominator',
+    b:'  sum (x-xbar)^2\n'+
+      '    = 627.5^2 + 60.5^2 + 57.5^2 + 624.5^2\n'+
+      '    = 393756.25 + 3660.25 + 3306.25 + 390000.25\n'+
+      '    = 790723.0\n\n'+
+      '  This is the SPREAD of x. It converts the agreement in\n'+
+      '  step 3 into a slope with the right units.'},
+   {n:'5  the slope',
+    b:'  t1 = 181565.5 / 790723.0\n'+
+      '     = 0.229620\n\n'+
+      '  In the units of the problem: each extra square foot\n'+
+      '  adds about $230 to the predicted price.'},
+   {n:'6  the intercept',
+    b:'  t0 = ybar - t1 * xbar\n'+
+      '     = 296.25 - (0.229620)(1476.5)\n'+
+      '     = 296.25 - 339.03\n'+
+      '     = -42.78\n\n'+
+      '  This formula says something rather elegant: the fitted\n'+
+      '  line ALWAYS passes through (xbar, ybar). Whatever slope\n'+
+      '  you end up with, the intercept adjusts so the line goes\n'+
+      '  through the centre of mass of the data.\n\n'+
+      '  Check it: h(1476.5) = -42.78 + 0.22962 x 1476.5 = 296.25.'},
+   {n:'7  check it',
+    b:'  THE FITTED MODEL:   h(x) = -42.78 + 0.2296 x\n\n'+
+      '      x       y      h(x)     residual\n'+
+      '   2104   460.0    440.34      +19.66\n'+
+      '   1416   232.0    282.36      -50.36\n'+
+      '   1534   315.0    309.45       +5.55\n'+
+      '    852   178.0    152.85      +25.15\n\n'+
+      '  SSE  = 386.7 + 2535.9 + 30.8 + 632.4 = 3585.8\n'+
+      '  MSE  = 896.4\n'+
+      '  RMSE = 29.9   -- typically off by about $30,000.\n\n'+
+      '  NOW INTERPRET THE INTERCEPT, because this is where\n'+
+      '  marks are lost. t0 = -42.78 says a house of ZERO square\n'+
+      '  feet is worth MINUS $42,780. That is nonsense, and it\n'+
+      '  is NOT a bug. The intercept is where the line crosses\n'+
+      '  x = 0, and x = 0 is far outside the data, which runs\n'+
+      '  852 to 2104.\n\n'+
+      '  A FITTED MODEL IS ONLY MEANINGFUL INSIDE THE RANGE IT\n'+
+      '  WAS FITTED ON. Extrapolating a linear fit beyond its\n'+
+      '  data is the most common way to produce a confident,\n'+
+      '  precise, worthless number.'}];
+  let cur=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('closed',{w:640,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  function render(){
+    let s='CLOSED FORM, SIMPLE REGRESSION\n\n';
+    s+='    t1 = sum((x-xbar)(y-ybar)) / sum((x-xbar)^2)\n';
+    s+='    t0 = ybar - t1 * xbar\n\n';
+    s+='  on the deck’s house data:\n';
+    s+='    (2104, 460)  (1416, 232)  (1534, 315)  (852, 178)\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='STEP '+S[cur].n.toUpperCase()+'\n\n'+S[cur].b+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE OTHER ROUTE TO THE SAME PLACE: gradient descent, which\n';
+    s+='  is M5. Side by side:\n\n';
+    s+='                      CLOSED FORM      GRADIENT DESCENT\n';
+    s+='    iterations        none, one calc   many, until converged\n';
+    s+='    learning rate     none to choose   must choose; badly\n';
+    s+='                                       chosen breaks it\n';
+    s+='    feature scaling   not needed       matters a great deal\n';
+    s+='    cost in d         ~O(d^3) for the  scales well in d\n';
+    s+='                      inverse\n';
+    s+='    X’X singular      fails            fine, it just steps\n';
+    s+='    other models      NO                YES, almost all\n\n';
+    s+='  That last row is the one that matters for the rest of the\n';
+    s+='  course. The closed form is better HERE, and here only.\n';
+    s+='  Gradient descent is slower and fussier for linear\n';
+    s+='  regression -- and it is the method that still works for\n';
+    s+='  logistic regression, neural networks and nearly everything\n';
+    s+='  else, because almost no other model has an inverse you can\n';
+    s+='  write down.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  S.forEach((s,i)=>mkbtn(bar,s.n.split(/\s+/)[0],()=>{cur=i;render();}));
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const X=v=>62+((v-700)/1620)*(w-100), Y=v=>h-34-((v-100)/420)*(h-64);
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(58,h-34);g.lineTo(w-28,h-34);g.stroke();
+    g.beginPath();g.moveTo(58,14);g.lineTo(58,h-34);g.stroke();
+    if(cur>=4){
+      g.strokeStyle=TEAL;g.lineWidth=2.2;
+      g.beginPath();g.moveTo(X(700),Y(t0+t1*700));g.lineTo(X(2320),Y(t0+t1*2320));g.stroke();}
+    if(cur>=6){
+      for(let i=0;i<4;i++){const pr=t0+t1*HX[i];
+        g.strokeStyle=PINK;g.lineWidth=1.5;
+        g.beginPath();g.moveTo(X(HX[i]),Y(HY[i]));g.lineTo(X(HX[i]),Y(pr));g.stroke();}}
+    if(cur>=1){
+      g.strokeStyle=AMB;g.lineWidth=1;g.setLineDash([4,3]);
+      g.beginPath();g.moveTo(X(xb),14);g.lineTo(X(xb),h-34);g.stroke();
+      g.beginPath();g.moveTo(58,Y(yb));g.lineTo(w-28,Y(yb));g.stroke();
+      g.setLineDash([]);
+      g.fillStyle=AMB;g.beginPath();g.arc(X(xb),Y(yb),6,0,7);g.fill();
+      g.fillStyle=AMB;g.font='bold 8.6px system-ui';g.textAlign='left';
+      g.fillText('(x̄, ȳ) = (1476.5, 296.25)',X(xb)+9,Y(yb)-9);}
+    for(let i=0;i<4;i++){
+      g.fillStyle=INK;g.beginPath();g.arc(X(HX[i]),Y(HY[i]),4.8,0,7);g.fill();}
+    g.fillStyle=INK;g.font='bold 9.6px system-ui';g.textAlign='left';
+    g.fillText('step '+S[cur].n,64,26);
+    if(cur>=5){g.fillStyle=TEAL;g.font='bold 10px ui-monospace';g.textAlign='right';
+      g.fillText('h(x) = −42.78 + 0.2296 x',w-32,26);}
+    g.fillStyle=DIM;g.font='8.6px system-ui';g.textAlign='center';
+    g.fillText('size in ft²',w/2,h-16);
+    g.save();g.translate(20,h/2);g.rotate(-Math.PI/2);
+    g.fillText('price ($1000s)',0,0);g.restore();
+  });
+  render();
+});
+
+/* ===== 7. the normal equation ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-normal');if(!host)return;
+  let mode=0;
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  const c=cv('normal',{w:640,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  ['the equation','worked on the houses','break it: redundant','break it: too few rows']
+    .forEach((t,i)=>mkbtn(bar,t,()=>{mode=i;render();}));
+  function render(){
+    let s='THE NORMAL EQUATION\n\n';
+    s+='    θ = (XᵀX)⁻¹ Xᵀ y\n\n';
+    if(mode===0){
+      s+='  Stack the training data into a matrix X: one ROW per\n';
+      s+='  example, one COLUMN per feature, with A LEADING COLUMN OF\n';
+      s+='  ONES so that t0 has something to multiply. Stack the\n';
+      s+='  targets into a column vector y.\n\n';
+      s+='  Then all n predictions at once are just  Xθ,  and\n\n';
+      s+='    J(θ) = (1/2n) (Xθ − y)ᵀ (Xθ − y)\n\n';
+      s+='  Setting the derivative with respect to θ to zero gives\n';
+      s+='  the boxed equation above.\n\n';
+      s+='  THE MATRIX FORM IS NOT A DIFFERENT METHOD. It is the same\n';
+      s+='  method written so that it works for ANY number of\n';
+      s+='  features without new algebra. With one feature it returns\n';
+      s+='  exactly the two scalar formulas from section 6.\n\n';
+    }
+    if(mode===1){
+      s+='  ON THE HOUSE DATA, with one feature plus the intercept:\n\n';
+      s+='        | 1  2104 |            | 460 |\n';
+      s+='    X = | 1  1416 |        y = | 232 |\n';
+      s+='        | 1  1534 |            | 315 |\n';
+      s+='        | 1   852 |            | 178 |\n\n';
+      s+='  XᵀX is 2x2. Its top-left entry is n = 4. Its two\n';
+      s+='  off-diagonal entries are both sum x = 5906. Its\n';
+      s+='  bottom-right is\n\n';
+      s+='    sum x² = 2104² + 1416² + 1534² + 852² = 9,510,932\n\n';
+      s+='        XᵀX = |    4      5906    |\n';
+      s+='              | 5906   9510932    |\n\n';
+      s+='  Xᵀy has entries sum y = 1185 and\n\n';
+      s+='    sum xy = 2104·460 + 1416·232 + 1534·315 + 852·178\n';
+      s+='           = 1,931,218\n\n';
+      s+='  THE DETERMINANT:\n';
+      s+='    4 x 9,510,932 − 5906²\n';
+      s+='      = 38,043,728 − 34,880,836\n';
+      s+='      = 3,162,892\n\n';
+      s+='  and reassuringly that is exactly 4 x sum (x−xbar)²\n';
+      s+='  = 4 x 790,723. The two routes are the same arithmetic.\n\n';
+      s+='  Carrying out the inverse and the multiplication returns\n';
+      s+='    t0 = −42.78    t1 = 0.2296\n';
+      s+='  -- the same answer as the scalar formulas, as it must be.\n\n';
+    }
+    if(mode===2){
+      s+='  BREAK 1: REDUNDANT FEATURES.\n\n';
+      s+='  Add the SAME size, measured in square metres. It carries\n';
+      s+='  no new information whatsoever.\n\n';
+      s+='  Now two columns are linearly dependent, the determinant\n';
+      s+='  is ZERO, and (XᵀX)⁻¹ does not exist.\n\n';
+      s+='  WHAT THAT MEANS IN PRACTICE -- two completely different\n';
+      s+='  parameter vectors:\n\n';
+      s+='    θ = (−42.783,  0.22962,   0.00000)\n';
+      s+='    θ = (−42.783,  0.00000,   2.47160)\n\n';
+      s+='  predictions from the FIRST:  440.34  282.36  309.45  152.85\n';
+      s+='  predictions from the SECOND: 440.34  282.36  309.45  152.85\n\n';
+      s+='  IDENTICAL. Identical cost. INFINITELY many answers, and\n';
+      s+='  no principled way to choose between them -- the two\n';
+      s+='  columns simply trade off against each other.\n\n';
+      s+='  You met this in M3 as "handle redundant features", with\n';
+      s+='  price in rupees and price in dollars. This is what it\n';
+      s+='  actually does to the mathematics.\n\n';
+    }
+    if(mode===3){
+      s+='  BREAK 2: MORE FEATURES THAN EXAMPLES.\n\n';
+      s+='  100 columns, 50 rows. Then XᵀX is 100x100 but its RANK\n';
+      s+='  is at most 50, so it is singular -- the same failure for\n';
+      s+='  a different reason.\n\n';
+      s+='  And this one is not a modelling mistake you could avoid\n';
+      s+='  by being careful. The problem is GENUINELY\n';
+      s+='  UNDERDETERMINED: there are more knobs than constraints.\n';
+      s+='  You can fit the 50 rows exactly in infinitely many ways.\n\n';
+      s+='  It is extremely common. A gene-expression dataset may\n';
+      s+='  have 20,000 features and 200 patients. Text data with a\n';
+      s+='  bag-of-words encoding (M3, M19) gets there instantly.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  BOTH FAILURES ARE CURED BY THE SAME THING, and it is M7’s\n';
+    s+='  subject: REGULARIZATION. It adds a small positive quantity\n';
+    s+='  to the diagonal of XᵀX, which makes it invertible again\n';
+    s+='  and -- not coincidentally -- picks the smallest of the\n';
+    s+='  infinitely many answers.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  TWO MORE THINGS THE EQUATION QUIETLY TELLS YOU.\n\n';
+    s+='  1. The inverse costs roughly O(d³) in the number of\n';
+    s+='     features. At d = 10 that is nothing. At d = 10,000 it\n';
+    s+='     is a wall, and gradient descent wins on speed alone.\n\n';
+    s+='  2. There is no learning rate, no number of iterations and\n';
+    s+='     no scaling to worry about. For a small, well-conditioned\n';
+    s+='     linear regression the closed form is simply better --\n';
+    s+='     and that is the last time in this course you will be\n';
+    s+='     able to say so.';
+    out.textContent=s;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 20px ui-monospace';
+    g.fillText('θ  =  (XᵀX)⁻¹ Xᵀ y',w/2,40);
+    const ok=mode<2;
+    const M=[['X',' n × (d+1)','one row per example,\nleading column of ones',TEAL],
+             ['XᵀX','(d+1) × (d+1)',ok?'invertible':'SINGULAR — no inverse',ok?GRN:PINK],
+             ['Xᵀy','(d+1) × 1','how each feature\ncorrelates with y',VIO],
+             ['θ','(d+1) × 1',ok?'one unique answer':'infinitely many answers',ok?GRN:PINK]];
+    M.forEach((m,i)=>{
+      const bw=(w-50)/4, x=25+i*bw;
+      g.strokeStyle=m[3];g.lineWidth=1.6;
+      g.beginPath();g.roundRect(x+5,60,bw-14,92,6);g.stroke();
+      g.fillStyle=m[3];g.font='bold 15px ui-monospace';
+      g.fillText(m[0],x+bw/2,84);
+      g.fillStyle=DIM;g.font='8.4px ui-monospace';
+      g.fillText(m[1],x+bw/2,100);
+      g.fillStyle=m[3];g.font='8.2px system-ui';
+      m[2].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,120+k*11));
+    });
+    g.fillStyle=ok?DIM:PINK;g.font='bold 9.6px system-ui';
+    g.fillText(ok?'with independent columns and enough rows, exactly one θ minimises J'
+                 :'when XᵀX is singular the method has nothing to return',w/2,178);
+    g.fillStyle=DIM;g.font='italic 8.8px system-ui';
+    g.fillText(ok?'':'— and M7’s regularization is what repairs it',w/2,194);
+  });
+  render();
+});
+
+/* ===== 8. exam checklist ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('exam',{w:640,h:160});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';g.fillStyle=INK;g.font='bold 12px system-ui';
+    g.fillText('M4 in one picture',w/2,20);
+    const B=[['hypothesis','h(x) = θ₀ + θ₁x\nlinear in the\nPARAMETERS',TEAL],
+             ['cost','J = (1/2n)Σ(h−y)²\nsquares: sign gone,\nbig errors punished',AMB],
+             ['convex','one bottom.\nany local min IS\nthe global min',GRN],
+             ['solve','θ = (XᵀX)⁻¹Xᵀy\nexact, one step,\nand it can fail',VIO]];
+    B.forEach((b,i)=>{
+      const bw=(w-50)/4-8, x=25+i*((w-50)/4);
+      g.strokeStyle=b[2];g.lineWidth=1.7;
+      g.beginPath();g.roundRect(x,34,bw,92,7);g.stroke();
+      g.fillStyle=b[2];g.font='bold 10px ui-monospace';
+      g.fillText(b[0],x+bw/2,54);
+      g.fillStyle=DIM;g.font='8.2px system-ui';
+      b[1].split('\n').forEach((ln,k)=>g.fillText(ln,x+bw/2,70+k*11));
+    });
+    g.fillStyle=DIM;g.font='italic 9.2px system-ui';
+    g.fillText('hypothesis → cost → minimise. every method in this course is a variation on these three moves.',w/2,h-8);
+  });
+  let s='FORMULAS TO WRITE FROM MEMORY:\n\n';
+  s+='  h(x)  = θ₀ + θ₁x        (simple)\n';
+  s+='        = θ₀ + θ₁x₁ + ... + θᵈxᵈ   (multiple)\n\n';
+  s+='  J(θ)  = (1/2n) Σ ( h(xᵢ) − yᵢ )²\n\n';
+  s+='  θ₁    = Σ(xᵢ−x̄)(yᵢ−ȳ) / Σ(xᵢ−x̄)²\n';
+  s+='  θ₀    = ȳ − θ₁ x̄\n\n';
+  s+='  θ     = (XᵀX)⁻¹ Xᵀ y        (normal equation)\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='NUMBERS FROM THE WORKED FITS:\n\n';
+  s+='  the house data (2104,460) (1416,232) (1534,315) (852,178)\n';
+  s+='    xbar = 1476.5     ybar = 296.25\n';
+  s+='    numerator = 181,565.5   denominator = 790,723\n';
+  s+='    θ₁ = 0.22962       θ₀ = −42.78\n';
+  s+='    SSE = 3585.8   MSE = 896.4   RMSE = 29.9\n';
+  s+='    sum x² = 9,510,932   sum xy = 1,931,218\n';
+  s+='    det(XᵀX) = 3,162,892 = 4 x 790,723\n\n';
+  s+='  the car data, sum of absolute errors\n';
+  s+='    slope 0.05 -> 15.769\n';
+  s+='    slope 0.25 -> 13.125\n';
+  s+='    slope 0.75 -> 15.385\n';
+  s+='    best slope -> 0.4638\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='THE FOUR ANSWERS THAT RELIABLY LOSE MARKS:\n\n';
+  s+='  >>> "θ₀ + θ₁x + θ₂x² is not linear." IT IS. Linear means\n';
+  s+='      linear IN THE PARAMETERS. The test: with the inputs\n';
+  s+='      fixed, is the prediction a weighted SUM of the θs?\n\n';
+  s+='  >>> Interpreting the intercept outside the data range. A\n';
+  s+='      zero-square-foot house at minus $42,780 is not a bug;\n';
+  s+='      it is a reminder that the model means nothing at x = 0.\n\n';
+  s+='  >>> "Least squares is used because it is more accurate."\n';
+  s+='      It is used because it is DIFFERENTIABLE and makes the\n';
+  s+='      cost CONVEX, which is what gives one exact answer. It\n';
+  s+='      is also more sensitive to outliers than absolute error.\n\n';
+  s+='  >>> Saying the closed form is always better. It is better\n';
+  s+='      HERE. It needs an invertible XᵀX, costs ~O(d³), and\n';
+  s+='      does not generalise to any other model in this course.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='ONE LINE TO CARRY FORWARD:\n\n';
+  s+='  Write a hypothesis, write a cost, minimise it. Linear\n';
+  s+='  regression is the one case where that last step has an\n';
+  s+='  answer you can write down -- which is exactly why it is the\n';
+  s+='  right place to learn the pattern.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

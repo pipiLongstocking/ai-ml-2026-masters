@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N5 Flashcards — Neural Networks, Units and XOR</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="The Unit" data-tag="01">
+    <div class="fc-front"><div class="fc-q">Write the two equations a neural unit computes, and name every piece.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\[z=\sum_{i=1}^{n}w_ix_i+b=\mathbf{w}\cdot\mathbf{x}+b\]<br>\[y=a=f(z)\]<br>\(\mathbf{w}\) weights &middot; \(b\) <strong>bias</strong> &middot; \(z\) weighted sum &middot; \(f\) <strong>non-linear activation</strong> &middot; \(a\) activation, which for a single unit is also the output \(y\).<br><br>The two forms of \(z\) are the same thing — the right-hand one just writes the sum as a dot product.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="unit" width="340" height="150"></canvas><div class="cap">weights, bias, squash</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="The Unit" data-tag="01">
+    <div class="fc-front"><div class="fc-q">What familiar model is a sigmoid unit <em>identical</em> to?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Binary logistic regression.</strong> Not "similar to" — the same equation.<br><br>\[y=\sigma(\mathbf{w}\cdot\mathbf{x}+b)\]<br>So a deep network is <em>layer after layer of logistic regression classifiers</em>. That is not a loose analogy; it is what the algebra says.<br><br>And logistic regression is a <strong>1-layer network</strong> — remember we don't count the input layer.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="The Unit" data-tag="01">
+    <div class="fc-front"><div class="fc-q">\(\mathbf{w}=[0.2,0.3,0.9]\), \(b=0.5\), \(\mathbf{x}=[0.5,0.6,0.1]\). Compute the sigmoid output.</div></div>
+    <div class="fc-back"><div class="fc-a">Products: \(0.2(0.5)=0.10\), \(0.3(0.6)=0.18\), \(0.9(0.1)=0.09\).<br>\[z=0.10+0.18+0.09+0.5=\mathbf{0.87}\]<br>\[y=\sigma(0.87)=\frac{1}{1+e^{-0.87}}=\frac{1}{1.419}=\mathbf{0.70}\]<br><br><strong>Read it:</strong> the three inputs contributed only 0.37 between them; the <em>bias alone</em> added 0.5. A large positive bias leans the unit towards 1 before it looks at anything — which is what a bias is for.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Activations" data-tag="02">
+    <div class="fc-front"><div class="fc-q">Write all three activation functions with their ranges.</div></div>
+    <div class="fc-back"><div class="fc-a">\[\sigma(z)=\frac{1}{1+e^{-z}}\qquad (0,1)\]<br>\[\tanh(z)=\frac{e^{z}-e^{-z}}{e^{z}+e^{-z}}\qquad (-1,1)\]<br>\[\mathrm{ReLU}(z)=\max(0,z)\qquad [0,\infty)\]<br><br>sigmoid → output layer, binary. tanh → hidden, centred on 0. <strong>ReLU → the default for hidden layers.</strong></div></div>
+  </article>
+
+  <article class="fc-card" data-group="Activations" data-tag="02">
+    <div class="fc-front"><div class="fc-q">What is the vanishing gradient problem, and why is ReLU immune?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">For large \(|z|\), sigmoid and tanh <strong>saturate</strong>: outputs sit at ~1 and <strong>derivatives sit at ~0</strong>. The learning signal gets multiplied by those near-zero derivatives layer after layer until it is too small to train with.<br><br>\(\sigma'(10)=\mathbf{0.000045}\). \(\tanh'(6)=0.000025\). But \(\mathrm{ReLU}'(z)=\mathbf{1}\) for every \(z>0\).<br><br>The slides' sentence: <em>rectifiers don't have this problem, since the derivative of ReLU for high values of z is 1 rather than very close to 0.</em></div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="saturation" width="340" height="150"></canvas><div class="cap">the derivatives, not the functions</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Activations" data-tag="02">
+    <div class="fc-front"><div class="fc-q">Fill in: \(\sigma'(0)\), \(\sigma'(4)\), \(\sigma'(10)\).</div></div>
+    <div class="fc-back"><div class="fc-a">\(\sigma'(z)=\sigma(z)\big(1-\sigma(z)\big)\)<br><br>\(\sigma'(0)=0.5\times0.5=\mathbf{0.25}\) &nbsp;— the maximum<br>\(\sigma'(4)=\mathbf{0.0177}\)<br>\(\sigma'(10)=\mathbf{0.000045}\)<br><br>From its best value to 1/5500th of it, over a span of ten. That collapse <em>is</em> the vanishing gradient problem.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perceptrons" data-tag="03">
+    <div class="fc-front"><div class="fc-q">What is a perceptron, and how does it differ from a neural unit?</div></div>
+    <div class="fc-back"><div class="fc-a">The simplest unit: <strong>binary output</strong> (0 or 1) and <strong>no non-linear activation function</strong> — just a threshold.<br>\[y=\begin{cases}0 & \mathbf{w}\cdot\mathbf{x}+b\le 0\\ 1 & \mathbf{w}\cdot\mathbf{x}+b>0\end{cases}\]<br>A modern unit keeps the weighted sum but replaces the hard threshold with a smooth \(f\) — which matters because the threshold is not differentiable, and you cannot run gradient descent through it.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perceptrons" data-tag="03">
+    <div class="fc-front"><div class="fc-q">Build AND and OR with perceptrons. What single thing distinguishes them?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>AND:</strong> \(\mathbf{w}=[1,1]\), \(b=-1\). Check \(x_1+x_2-1>0\):<br>\([0,0]\to-1\to 0\), \([0,1]\to 0\to 0\), \([1,0]\to 0\to 0\), \([1,1]\to 1\to \mathbf{1}\).<br><br><strong>OR:</strong> \(\mathbf{w}=[1,1]\), \(b=0\):<br>\([0,0]\to 0\), rest \(\to \mathbf{1}\).<br><br><strong>The weights are identical.</strong> Only the bias moved, from &minus;1 to 0, sliding the decision boundary across the square. The bias is not a detail.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Perceptrons" data-tag="03">
+    <div class="fc-front"><div class="fc-q">Why is a perceptron a linear classifier? Give the boundary equation.</div></div>
+    <div class="fc-back"><div class="fc-a">For two inputs, \(w_1x_1+w_2x_2+b=0\) is <strong>the equation of a line</strong>. In standard form:<br>\[x_2=\left(-\frac{w_1}{w_2}\right)x_1+\left(-\frac{b}{w_2}\right)\]<br>That line is the <strong>decision boundary</strong>: 0 on one side, 1 on the other.<br><br>With more than two inputs it becomes a <strong>hyperplane</strong>, but the idea is unchanged — the space is cut in two by something flat.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="The XOR Problem" data-tag="04">
+    <div class="fc-front"><div class="fc-q">State the XOR truth table and say precisely why no perceptron computes it.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\([0,0]\to0\), \([0,1]\to1\), \([1,0]\to1\), \([1,1]\to0\).<br><br>The two <strong>positive</strong> cases sit on one diagonal of the unit square; the two <strong>negative</strong> cases on the other. A perceptron offers only a straight line, and <strong>no straight line separates one diagonal from the other</strong>.<br><br><strong>XOR is not linearly separable.</strong> We could draw a boundary with a curve — but not with a single line. Minsky and Papert, 1969; the result stalled neural networks for close to two decades.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="xorsep" width="340" height="150"></canvas><div class="cap">AND and OR cut; XOR cannot be</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="The XOR Problem" data-tag="04">
+    <div class="fc-front"><div class="fc-q">Give the XOR network: all weights, biases and the activation.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">Two ReLU hidden units, one output unit, no output bias.<br>\[\mathbf{W}=\begin{bmatrix}1&1\\1&1\end{bmatrix}\quad \mathbf{b}=\begin{bmatrix}0\\-1\end{bmatrix}\quad \mathbf{U}=\begin{bmatrix}1&-2\end{bmatrix}\]<br>\[\mathbf{h}=\mathrm{ReLU}(\mathbf{Wx}+\mathbf{b})\qquad y=\mathbf{Uh}\]<br><br><strong>What each hidden unit is:</strong> \(h_1\) (bias 0) fires if <em>either</em> input is on — an OR detector. \(h_2\) (bias &minus;1) fires only if <em>both</em> are — an AND detector. The &minus;2 subtracts twice the AND from the OR. XOR is "or, but not both".</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="xornet" width="340" height="150"></canvas><div class="cap">two layers, six numbers</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="The XOR Problem" data-tag="04">
+    <div class="fc-front"><div class="fc-q">Run \([1,1]\) and \([0,1]\) through that network, fully.</div></div>
+    <div class="fc-back"><div class="fc-a">Both rows of \(\mathbf{W}\) are \([1,1]\), so each pre-bias value is just \(x_1+x_2\).<br><br><strong>\([1,1]\):</strong> pre-bias \([2,2]\) → add \(\mathbf{b}\) → \([2,1]\) → ReLU changes nothing → \(\mathbf{h}=[2,1]\).<br>\[y=(1)(2)+(-2)(1)=2-2=\mathbf{0}\ \checkmark\]<br><br><strong>\([0,1]\):</strong> pre-bias \([1,1]\) → \([1,0]\) → ReLU → \(\mathbf{h}=[1,0]\).<br>\[y=(1)(1)+(-2)(0)=\mathbf{1}\ \checkmark\]</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Representation" data-tag="05">
+    <div class="fc-front"><div class="fc-q">Give the four hidden representations \(\mathbf{h}\). What is remarkable about them?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\([0,0]\to[0,0]\) &nbsp; \([0,1]\to\mathbf{[1,0]}\) &nbsp; \([1,0]\to\mathbf{[1,0]}\) &nbsp; \([1,1]\to[2,1]\)<br><br>The two inputs \([0,1]\) and \([1,0]\) — the two cases where XOR is 1 — have been <strong>merged to the single point</strong> \(\mathbf{h}=[1,0]\). They began on opposite corners of the input square.<br><br><strong>The merger makes it easy to linearly separate</strong> the positive and negative cases. The hidden layer has moved the data into a space where the problem <em>is</em> linearly separable, so the output layer's one line suffices.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="merge" width="340" height="150"></canvas><div class="cap">two corners become one point</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Representation" data-tag="05">
+    <div class="fc-front"><div class="fc-q">What does "the hidden layer forms a useful representation" mean, and why is it the key idea?</div></div>
+    <div class="fc-back"><div class="fc-a">The hidden layer does not classify. It <strong>re-describes the input</strong> in a new space chosen so that the problem becomes easy — here, linearly separable.<br><br>In the XOR example the weights were <em>stipulated</em>. In real networks they are <strong>learned by backpropagation</strong>, which means <strong>the hidden layers learn to form useful representations on their own</strong>.<br><br>The slides call this <em>one of their key advantages</em>. It is the difference from Chapter 5's logistic regression, where features came from hand-built feature templates.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Representation" data-tag="05">
+    <div class="fc-front"><div class="fc-q">Why does stacking two <em>linear</em> layers with no activation gain nothing? Prove it on the XOR net.</div></div>
+    <div class="fc-back"><div class="fc-a">\(\mathbf{U}(\mathbf{Wx}+\mathbf{b})\) multiplies out to another linear function — one line, however many layers you stack.<br><br>Concretely, with \(g(z)=z\) the XOR network becomes<br>\[y=1(x_1{+}x_2)-2(x_1{+}x_2-1)=2-(x_1+x_2)\]<br>giving 2, 1, 1, 0. It happens to get <strong>3 of 4</strong> right — pure luck, since the middle two inputs have the same sum.<br><br>But that is what dooms it: any function of \((x_1{+}x_2)\) sees sums 0, 1, 1, 2, while XOR needs 0, 1, 1, <strong>0</strong>. The answer must go up <em>and back down</em>, and no linear function does that. <strong>Depth without non-linearity is worthless.</strong></div></div>
+  </article>
+
+  <article class="fc-card" data-group="Feedforward Nets" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Define a feedforward network. What else is it called, and why is that name misleading?</div></div>
+    <div class="fc-back"><div class="fc-a">A multilayer network in which the units are connected with <strong>no cycles</strong>: outputs pass from each layer to the next higher layer, and <strong>no outputs pass back</strong> to lower layers.<br><br>Also called a <strong>multi-layer perceptron (MLP)</strong>, for historical reasons — misleading because they are <em>not</em> composed of perceptrons any more; they use real activation functions, not hard thresholds.<br><br>Three kinds of node: <strong>input, hidden, output</strong>.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Feedforward Nets" data-tag="06">
+    <div class="fc-front"><div class="fc-q">How many layers does a network with one hidden layer have?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Two.</strong> One hidden layer plus one output layer.<br><br><strong>We do not count the input layer</strong> — it is just the data arriving, performing no computation. Logistic regression is therefore a <em>1-layer</em> network.<br><br>A standard way to turn a correct answer into a wrong one.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Feedforward Nets" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Write the two-layer network equations. What does \(W_{ji}\) index?</div></div>
+    <div class="fc-back"><div class="fc-a">\[\mathbf{h}=g(\mathbf{Wx}+\mathbf{b})\qquad \mathbf{z}=\mathbf{Uh}\qquad \mathbf{y}=\mathrm{softmax}(\mathbf{z})\]<br><br>\(W_{ji}\) is the weight from the <strong>\(i\)th input</strong> \(x_i\) to the <strong>\(j\)th hidden unit</strong> \(h_j\).<br><br><strong>Row first for the destination, column second for the source</strong> — the reverse of what most people guess.<br><br>Read the equations as a sentence: <em>build a representation \(\mathbf{h}\), then run ordinary logistic regression on it.</em></div></div>
+  </article>
+
+  <article class="fc-card" data-group="Feedforward Nets" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Give the multi-layer notation, and the forward pass for an \(n\)-layer net.</div></div>
+    <div class="fc-back"><div class="fc-a">Superscripts in square brackets are layer numbers, starting at <strong>0 for the input</strong>:<br>\[\mathbf{z}^{[i]}=\mathbf{W}^{[i]}\mathbf{a}^{[i-1]}+\mathbf{b}^{[i]}\]<br>\[\mathbf{a}^{[i]}=g^{[i]}\!\left(\mathbf{z}^{[i]}\right)\]<br>with \(\mathbf{a}^{[0]}=\mathbf{x}\) and the final \(\mathbf{a}^{[n]}=\hat{\mathbf{y}}\).<br><br>The whole forward pass is those two lines <strong>in a loop</strong> — every layer does exactly the same thing. \(g\) is ReLU or tanh for intermediate layers, softmax for the output.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Feedforward Nets" data-tag="06">
+    <div class="fc-front"><div class="fc-q">What is the "dummy node" trick for the bias?</div></div>
+    <div class="fc-back"><div class="fc-a">Add a node \(a_0=1\) to each layer, whose value is <strong>always 1</strong>. Its weight \(w_0\) then <em>is</em> the bias, and the formula shortens to \(\mathbf{z}=\mathbf{Wa}\) with no \(+\mathbf{b}\).<br><br><strong>Purely notational.</strong> Nothing has changed mathematically — the bias is still there, disguised as a weight on an input fixed at 1. The vector \(\mathbf{x}\) simply gains one extra entry.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Softmax" data-tag="07">
+    <div class="fc-front"><div class="fc-q">Write the softmax. When do you use it instead of a sigmoid?</div></div>
+    <div class="fc-back"><div class="fc-a">For a vector \(\mathbf{z}\) of dimensionality \(k\):<br>\[\mathrm{softmax}(z_i)=\frac{\exp(z_i)}{\sum_{j=1}^{k}\exp(z_j)}\]<br><br><strong>sigmoid</strong> → one output node, binary question; the output is the probability of the positive class.<br><strong>softmax</strong> → \(k\) output nodes, \(k\)-way question; the outputs form a <em>distribution</em> across classes.<br><br>Softmax with \(k=2\) reduces to the sigmoid — hence "a generalisation of sigmoid".</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Softmax" data-tag="07">
+    <div class="fc-front"><div class="fc-q">Compute softmax of \([0.6,\,1.1,\,-1.5,\,1.2,\,3.2,\,-1.1]\) and read the result.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">Exponentiate: \([1.822,\,3.004,\,0.223,\,3.320,\,24.533,\,0.333]\). Sum \(=33.235\). Divide:<br>\[[0.055,\;0.090,\;0.007,\;0.100,\;\mathbf{0.738},\;0.010]\]<br>Sums to 1.000.<br><br><strong>Read it:</strong> 3.2 is under three times 1.2, but gets 0.738 against 0.100 — more than <strong>seven times</strong> as much. Exponentiating <em>amplifies differences</em>. The softmax does not merely normalise, it <strong>sharpens</strong>. Note also that the negatives became small positives, never zero.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="softmax" width="340" height="150"></canvas><div class="cap">scores in, distribution out</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Training" data-tag="08">
+    <div class="fc-front"><div class="fc-q">Write the cross-entropy loss and the gradient descent update.</div></div>
+    <div class="fc-back"><div class="fc-a">\[L_{CE}(\hat{y},y)=-\big[\,y\log\hat{y}+(1-y)\log(1-\hat{y})\,\big]\]<br>\[w_j \leftarrow w_j-\eta\,\frac{\partial L}{\partial w_j}\]<br><br>\(\eta\) is the <strong>learning rate</strong>: how far to move per step. The <strong>minus</strong> sign is what makes it descent — you move <em>against</em> the gradient, because the gradient points uphill.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Training" data-tag="08">
+    <div class="fc-front"><div class="fc-q">Derive \(\partial L/\partial w_i\) by the chain rule. What does it collapse to?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\(w_i\) affects \(z\), which affects \(\hat{y}\), which affects \(L\) — three links, three factors:<br>\[\frac{\partial L}{\partial w_i}=\frac{\partial L}{\partial \hat{y}}\cdot\frac{\partial \hat{y}}{\partial z}\cdot\frac{\partial z}{\partial w_i}\]<br>For a sigmoid unit with cross-entropy loss these collapse to<br>\[\boxed{\ \frac{\partial L}{\partial w_i}=(\hat{y}-y)\,x_i\ }\]<br><strong>Error times input.</strong> Nothing else. The most quotable result in the lecture.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="chain" width="340" height="150"></canvas><div class="cap">forward to the loss, back to the weight</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Training" data-tag="08">
+    <div class="fc-front"><div class="fc-q">One update: \(\mathbf{w}=[0.2,0.3,0.9]\), \(\mathbf{x}=[0.5,0.6,0.1]\), \(\hat{y}=0.7047\), true \(y=0\), \(\eta=0.1\).</div></div>
+    <div class="fc-back"><div class="fc-a">Loss: \(-\log(1-0.7047)=\mathbf{1.2199}\).<br>Error: \(\hat{y}-y=0.7047\).<br>\[\frac{\partial L}{\partial \mathbf{w}}=0.7047\times[0.5,0.6,0.1]=[0.3524,\,0.4228,\,0.0705]\]<br>\[\mathbf{w}\leftarrow[0.1648,\;0.2577,\;0.8930]\]<br><br><strong>Read it:</strong> every weight fell — the unit said yes when the answer was no. But \(w_2\) fell most (0.0423) because \(x_2=0.6\) was largest, and \(w_3\) barely moved (0.0070) because \(x_3=0.1\) hardly contributed. <strong>Blame in proportion to contribution.</strong></div></div>
+  </article>
+
+  <article class="fc-card" data-group="Training" data-tag="08">
+    <div class="fc-front"><div class="fc-q">Describe the training loop in one pass. What does the chain-rule derivative <em>not</em> give you?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Forward:</strong> run \(\mathbf{x}\) through to get \(\hat{y}\). <strong>Compare</strong> \(\hat{y}\) with the true \(y\) to get a loss. <strong>Backward:</strong> compute the gradients and update every weight.<br><br><strong>What it does not give you:</strong> that derivative updates <strong>one weight layer — the last one</strong>. The loss is computed only at the very end of the network, but the weights you need to fix are at the start.<br><br>Getting the derivative with respect to <em>early</em> weights needs <strong>backward differentiation</strong> over a <strong>computation graph</strong> — the next lecture.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Training" data-tag="08">
+    <div class="fc-front"><div class="fc-q">Train a single sigmoid unit on XOR. What happens, and what is the correct diagnosis?</div></div>
+    <div class="fc-back"><div class="fc-a">The loss falls for a few epochs, then <strong>stops</strong> — epochs 150, 300 and 600 all read the same value. The outputs all hug 0.5, and it classifies 1 of 4 correctly, where answering 0 to everything would get 2.<br><br><strong>The diagnosis is NOT a bug, a bad learning rate, or too few epochs.</strong> Gradient descent worked perfectly and found the best single line available. The best single line for XOR is worthless.<br><br><strong>No amount of training fixes a model that cannot represent the answer.</strong> The fix is a hidden layer, not a better optimiser.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Applications" data-tag="09">
+    <div class="fc-front"><div class="fc-q">Two ways to feed a text classifier, and what the second one buys.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>1. Hand-built features</strong> — exactly as in logistic regression: binary features in, 0/1 out. Adding a hidden layer lets the network use <strong>non-linear interactions between features</strong>, which may or may not improve performance.<br><br><strong>2. Learned representations</strong> — use <strong>embeddings</strong> as the input instead. The slides call this <em>the real power of deep learning</em>: the ability to <strong>learn features from the data</strong> rather than engineer them by hand.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Applications" data-tag="09">
+    <div class="fc-front"><div class="fc-q">Embeddings as input assume a fixed text length. Name the fixes.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Pad and truncate:</strong> make the input the length of the longest review; <strong>pad with zero embeddings</strong> if shorter, <strong>truncate</strong> anything longer at test time.<br><br><strong>Make a single "sentence embedding"</strong> of the same dimensionality as a word, by combining all the word vectors:<br>&bull; take the <strong>mean</strong> of all word embeddings, or<br>&bull; take the <strong>element-wise max</strong> — for each dimension, the largest value across all words.<br><br>Crude, but they turn a variable-length text into one fixed-size vector, which is what the network requires.</div></div>
+  </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  /* the unit: inputs, weights, bias, sum, squash */
+  unit(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const ix=W*0.13, sx=W*0.47, fx=W*0.70, ox=W*0.90, cy=H*0.52;
+    ['x₁','x₂','x₃'].forEach((t,i)=>{
+      const y=H*0.26+i*H*0.24;
+      ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.arc(ix,y,11,0,7);ctx.stroke();
+      ctx.fillStyle='#38f0d8';ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle='#38f0d8';ctx.font='9px ui-monospace,monospace';ctx.textAlign='center';
+      ctx.fillText(t,ix,y+3);
+      ctx.strokeStyle='#415377';ctx.lineWidth=0.9;
+      ctx.beginPath();ctx.moveTo(ix+12,y);ctx.lineTo(sx-13,cy);ctx.stroke();
+      ctx.fillStyle='#8fa7d8';ctx.font='8px ui-monospace,monospace';
+      ctx.fillText('w'+(i+1),(ix+sx)/2-4,(y+cy)/2-3);
+    });
+    /* bias */
+    ctx.strokeStyle='#ffb454';ctx.lineWidth=1.1;
+    ctx.beginPath();ctx.arc(ix,H*0.90,9,0,7);ctx.stroke();
+    ctx.fillStyle='#ffb454';ctx.font='8px ui-monospace,monospace';ctx.textAlign='center';
+    ctx.fillText('+1',ix,H*0.90+3);
+    ctx.strokeStyle='#ffb454';ctx.beginPath();
+    ctx.moveTo(ix+10,H*0.88);ctx.lineTo(sx-12,cy+9);ctx.stroke();
+    ctx.fillText('b',(ix+sx)/2+6,H*0.80);
+    /* sum */
+    ctx.strokeStyle='#9b8cff';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(sx,cy,14,0,7);ctx.stroke();
+    ctx.fillStyle='#9b8cff';ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#9b8cff';ctx.font='13px ui-monospace,monospace';
+    ctx.fillText('Σ',sx,cy+5);
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.fillText('z',sx,cy-20);
+    /* activation */
+    ctx.strokeStyle='#ff6ec7';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.roundRect(fx-15,cy-14,30,28,6);ctx.stroke();
+    ctx.fillStyle='#ff6ec7';ctx.globalAlpha=.12;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#ff6ec7';ctx.font='bold 13px ui-monospace,monospace';
+    ctx.fillText('f',fx,cy+5);
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.fillText('non-linear',fx,cy+26);
+    /* arrows */
+    [[sx+15,fx-16],[fx+16,ox-11]].forEach(([a,b2])=>{
+      ctx.strokeStyle='#93a4c8';ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.moveTo(a,cy);ctx.lineTo(b2,cy);ctx.stroke();
+      ctx.fillStyle='#93a4c8';ctx.beginPath();
+      ctx.moveTo(b2+3,cy);ctx.lineTo(b2-3,cy-3);ctx.lineTo(b2-3,cy+3);ctx.closePath();ctx.fill();
+    });
+    ctx.strokeStyle='#62e88a';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(ox,cy,12,0,7);ctx.stroke();
+    ctx.fillStyle='#62e88a';ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#62e88a';ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('y',ox,cy+4);
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('z = w·x + b        y = f(z)',W/2,13);
+    ctx.textAlign='left';
+  },
+
+  /* the derivatives, not the functions */
+  saturation(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const L=34,R=W-52,T=26,B=H-24;
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+    const X=z=>L+(z/10)*(R-L), Y=d=>B-d*(B-T);
+    const curves=[
+      ['#38f0d8', z=>{const s=1/(1+Math.exp(-z));return s*(1-s);}, 'σ′'],
+      ['#9b8cff', z=>1-Math.tanh(z)**2, 'tanh′'],
+      ['#ffb454', ()=>1, 'ReLU′']];
+    curves.forEach(([c,f])=>{
+      ctx.strokeStyle=c;ctx.lineWidth=1.9;ctx.beginPath();
+      for(let z=0;z<=10;z+=0.1){const x=X(z),y=Y(f(z));z===0?ctx.moveTo(x,y):ctx.lineTo(x,y);}
+      ctx.stroke();
+    });
+    ctx.font='9px ui-monospace,monospace';ctx.textAlign='left';
+    curves.forEach(([c,f,lb],i)=>{
+      ctx.fillStyle=c;ctx.fillText(lb,R+5,Y(f(9.4))+3+(i===0?6:(i===1?14:0)));
+    });
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';ctx.textAlign='center';
+    ctx.fillText('z',((L+R)/2),B+14);
+    ctx.save();ctx.translate(12,(T+B)/2);ctx.rotate(-Math.PI/2);
+    ctx.fillText('derivative',0,0);ctx.restore();
+    ctx.fillStyle='#ff6b81';ctx.font='bold 8px system-ui,sans-serif';
+    ctx.fillText('σ′(10) = 0.000045',((L+R)/2)+42,B-8);
+    ctx.textAlign='left';
+  },
+
+  /* AND / OR separable, XOR not */
+  xorsep(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const TT={AND:[0,0,0,1],OR:[0,1,1,1],XOR:[0,1,1,0]};
+    const LN={AND:[-1,1.5],OR:[-1,0.5],XOR:null};
+    const P=[[0,0],[0,1],[1,0],[1,1]];
+    ctx.textAlign='center';
+    ['AND','OR','XOR'].forEach((nm,k)=>{
+      const cx=W*(0.19+k*0.31), cy=H*0.56, s=26;
+      const X=v=>cx-s/2+v*s, Y=v=>cy+s/2-v*s;
+      ctx.font='bold 10px system-ui,sans-serif';
+      ctx.fillStyle=nm==='XOR'?'#ff6b81':'#93a4c8';
+      ctx.fillText(nm,cx,16);
+      if(LN[nm]){
+        const [m,c]=LN[nm];
+        ctx.strokeStyle='#62e88a';ctx.lineWidth=1.6;ctx.beginPath();
+        ctx.moveTo(X(-0.45),Y(m*(-0.45)+c));ctx.lineTo(X(1.45),Y(m*1.45+c));ctx.stroke();
+      } else {
+        [[-1,0.5],[-1,1.5],[1,0.15]].forEach(([m,c])=>{
+          ctx.strokeStyle='#ff6b81';ctx.lineWidth=1;ctx.globalAlpha=.55;
+          ctx.setLineDash([3,3]);ctx.beginPath();
+          ctx.moveTo(X(-0.45),Y(m*(-0.45)+c));ctx.lineTo(X(1.45),Y(m*1.45+c));ctx.stroke();
+          ctx.setLineDash([]);ctx.globalAlpha=1;
+        });
+      }
+      P.forEach((p,i)=>{
+        const v=TT[nm][i];
+        ctx.fillStyle=v?'#62e88a':'#ff6b81';
+        ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),5.5,0,7);ctx.fill();
+        ctx.strokeStyle='#0b1220';ctx.lineWidth=1.2;ctx.stroke();
+      });
+      ctx.font='8px system-ui,sans-serif';
+      ctx.fillStyle=LN[nm]?'#62e88a':'#ff6b81';
+      ctx.fillText(LN[nm]?'one line works':'no line can',cx,H-16);
+    });
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('green = output 1    red = output 0',W/2,H-4);
+    ctx.textAlign='left';
+  },
+
+  /* the XOR network */
+  xornet(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const xs=[[W*0.14,H*0.34],[W*0.14,H*0.70]];
+    const hs=[[W*0.48,H*0.34],[W*0.48,H*0.70]];
+    const yp=[W*0.84,H*0.52];
+    ctx.textAlign='center';
+    xs.forEach((p,i)=>{
+      ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.arc(p[0],p[1],12,0,7);ctx.stroke();
+      ctx.fillStyle='#38f0d8';ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle='#38f0d8';ctx.font='9px ui-monospace,monospace';
+      ctx.fillText('x'+(i+1),p[0],p[1]+3);
+      hs.forEach(q=>{
+        ctx.strokeStyle='#415377';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(p[0]+13,p[1]);ctx.lineTo(q[0]-14,q[1]);ctx.stroke();
+      });
+    });
+    hs.forEach((p,i)=>{
+      ctx.strokeStyle='#9b8cff';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(p[0],p[1],13,0,7);ctx.stroke();
+      ctx.fillStyle='#9b8cff';ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle='#9b8cff';ctx.font='9px ui-monospace,monospace';
+      ctx.fillText('h'+(i+1),p[0],p[1]+3);
+      ctx.fillStyle='#ffb454';ctx.font='bold 8px ui-monospace,monospace';
+      ctx.fillText(i?'b = −1':'b = 0',p[0],p[1]-19);
+      ctx.fillStyle='#5b6a8c';ctx.font='7px system-ui,sans-serif';
+      ctx.fillText('ReLU',p[0],p[1]+24);
+      const c=i?'#ff6b81':'#62e88a';
+      ctx.strokeStyle=c;ctx.lineWidth=1.7;
+      ctx.beginPath();ctx.moveTo(p[0]+14,p[1]);ctx.lineTo(yp[0]-13,yp[1]+(i?6:-6));ctx.stroke();
+      ctx.fillStyle=c;ctx.font='bold 10px ui-monospace,monospace';
+      ctx.fillText(i?'−2':'+1',(p[0]+yp[0])/2,p[1]+(i?12:-9));
+    });
+    ctx.strokeStyle='#62e88a';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(yp[0],yp[1],13,0,7);ctx.stroke();
+    ctx.fillStyle='#62e88a';ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#62e88a';ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('y',yp[0],yp[1]+4);
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('all W weights = 1',W/2,12);
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.fillText('h₁ = OR detector      h₂ = AND detector',W/2,H-5);
+    ctx.textAlign='left';
+  },
+
+  /* input space -> hidden space, the merge */
+  merge(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.textAlign='center';ctx.font='bold 9px system-ui,sans-serif';
+    ctx.fillStyle='#ff6b81';ctx.fillText('input space x',W*0.25,14);
+    ctx.fillStyle='#62e88a';ctx.fillText('hidden space h',W*0.75,14);
+    /* left */
+    const cx=W*0.25, cy=H*0.56, s=30;
+    const X=v=>cx-s/2+v*s, Y=v=>cy+s/2-v*s;
+    [[-1,0.5],[-1,1.5],[1,0.15]].forEach(([m,c])=>{
+      ctx.strokeStyle='#ff6b81';ctx.lineWidth=0.9;ctx.globalAlpha=.5;
+      ctx.setLineDash([3,3]);ctx.beginPath();
+      ctx.moveTo(X(-0.5),Y(m*(-0.5)+c));ctx.lineTo(X(1.5),Y(m*1.5+c));ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;
+    });
+    [[0,0,0],[0,1,1],[1,0,1],[1,1,0]].forEach(([a,b,v])=>{
+      ctx.fillStyle=v?'#62e88a':'#ff6b81';
+      ctx.beginPath();ctx.arc(X(a),Y(b),6,0,7);ctx.fill();
+      ctx.strokeStyle='#0b1220';ctx.lineWidth=1.2;ctx.stroke();
+    });
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#ff6b81';
+    ctx.fillText('not separable',cx,H-16);
+    /* arrow */
+    ctx.strokeStyle='#9b8cff';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(W*0.44,cy);ctx.lineTo(W*0.54,cy);ctx.stroke();
+    ctx.fillStyle='#9b8cff';ctx.beginPath();
+    ctx.moveTo(W*0.565,cy);ctx.lineTo(W*0.535,cy-4);ctx.lineTo(W*0.535,cy+4);
+    ctx.closePath();ctx.fill();
+    ctx.font='7px system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+    ctx.fillText('hidden',W*0.50,cy-9);ctx.fillText('layer',W*0.50,cy-2);
+    /* right */
+    const rx=W*0.76, ry=H*0.56, rs=20;
+    const RX=v=>rx-rs+v*rs, RY=v=>ry+rs*0.7-v*rs;
+    ctx.strokeStyle='#62e88a';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(RX(-0.3),RY(0.5*(-0.3)-0.15));
+    ctx.lineTo(RX(2.6),RY(0.5*2.6-0.15));ctx.stroke();
+    [[0,0,0,'[0,0]'],[2,1,0,'[1,1]']].forEach(([a,b,v])=>{
+      ctx.fillStyle='#ff6b81';
+      ctx.beginPath();ctx.arc(RX(a),RY(b),6,0,7);ctx.fill();
+      ctx.strokeStyle='#0b1220';ctx.lineWidth=1.2;ctx.stroke();
+    });
+    ctx.fillStyle='#62e88a';
+    ctx.beginPath();ctx.arc(RX(1),RY(0),8.5,0,7);ctx.fill();
+    ctx.strokeStyle='#0b1220';ctx.lineWidth=1.3;ctx.stroke();
+    ctx.font='bold 7px system-ui,sans-serif';ctx.fillStyle='#0b1220';
+    ctx.fillText('2',RX(1),RY(0)+2.5);
+    ctx.font='7px ui-monospace,monospace';ctx.fillStyle='#62e88a';
+    ctx.fillText('[0,1] and [1,0]',RX(1),RY(0)-14);
+    ctx.font='8px system-ui,sans-serif';
+    ctx.fillText('one line is enough',rx,H-16);
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('two corners collapse to one point',W/2,H-4);
+    ctx.textAlign='left';
+  },
+
+  /* softmax: scores in, distribution out */
+  softmax(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const z=[0.6,1.1,-1.5,1.2,3.2,-1.1];
+    const e=z.map(Math.exp), S=e.reduce((a,b)=>a+b,0), p=e.map(v=>v/S);
+    ctx.textAlign='center';ctx.font='bold 9px system-ui,sans-serif';
+    ctx.fillStyle='#93a4c8';ctx.fillText('raw scores z',W*0.26,13);
+    ctx.fillStyle='#62e88a';ctx.fillText('after softmax',W*0.74,13);
+    const bw=W*0.36/6;
+    const mid=H*0.62;
+    z.forEach((v,i)=>{
+      const x=W*0.08+i*bw, h=Math.abs(v)/3.2*(H*0.30);
+      ctx.fillStyle=v<0?'#ff6b81':'#38f0d8';ctx.globalAlpha=.8;
+      ctx.beginPath();ctx.roundRect(x+2,v>0?mid-h:mid,bw-5,h,2);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='7px ui-monospace,monospace';ctx.fillStyle=v<0?'#ff6b81':'#38f0d8';
+      ctx.fillText(v.toFixed(1),x+bw/2,v>0?mid-h-3:mid+h+9);
+    });
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W*0.08,mid);ctx.lineTo(W*0.08+6*bw,mid);ctx.stroke();
+    const b2=H*0.80;
+    p.forEach((v,i)=>{
+      const x=W*0.56+i*bw, h=v/0.74*(H*0.52);
+      ctx.fillStyle='#62e88a';ctx.globalAlpha=.85;
+      ctx.beginPath();ctx.roundRect(x+2,b2-h,bw-5,h,2);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='7px ui-monospace,monospace';ctx.fillStyle='#62e88a';
+      if(v>0.3||i===0) ctx.fillText(v.toFixed(2),x+bw/2,b2-h-3);
+    });
+    ctx.strokeStyle='#2a3a5c';
+    ctx.beginPath();ctx.moveTo(W*0.56,b2);ctx.lineTo(W*0.56+6*bw,b2);ctx.stroke();
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#ffb454';
+    ctx.fillText('3.2 takes 74% — exponentiating SHARPENS',W/2,H-4);
+    ctx.textAlign='left';
+  },
+
+  /* the chain rule path */
+  chain(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const ns=[['w','#38f0d8'],['z','#9b8cff'],['ŷ','#62e88a'],['L','#ff6b81']];
+    const cy=H*0.42;
+    ctx.textAlign='center';
+    ns.forEach((n,i)=>{
+      const x=W*(0.14+i*0.24);
+      ctx.strokeStyle=n[1];ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(x,cy,14,0,7);ctx.stroke();
+      ctx.fillStyle=n[1];ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=n[1];ctx.font='bold 12px ui-monospace,monospace';
+      ctx.fillText(n[0],x,cy+4);
+      if(i<3){
+        const x2=W*(0.14+(i+1)*0.24);
+        ctx.strokeStyle='#415377';ctx.lineWidth=1.2;
+        ctx.beginPath();ctx.moveTo(x+15,cy);ctx.lineTo(x2-18,cy);ctx.stroke();
+        ctx.fillStyle='#415377';ctx.beginPath();
+        ctx.moveTo(x2-15,cy);ctx.lineTo(x2-19,cy-3.5);ctx.lineTo(x2-19,cy+3.5);
+        ctx.closePath();ctx.fill();
+      }
+    });
+    ctx.font='7px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.fillText('forward',W/2,cy-24);
+    /* backward arc */
+    ctx.strokeStyle='#ff6b81';ctx.lineWidth=1.6;
+    ctx.beginPath();
+    ctx.moveTo(W*0.86,cy+16);
+    ctx.quadraticCurveTo(W/2,cy+48,W*0.14,cy+16);
+    ctx.stroke();
+    ctx.fillStyle='#ff6b81';ctx.beginPath();
+    ctx.moveTo(W*0.125,cy+13);ctx.lineTo(W*0.175,cy+16);ctx.lineTo(W*0.155,cy+22);
+    ctx.closePath();ctx.fill();
+    ctx.font='bold 9px ui-monospace,monospace';ctx.fillStyle='#ff6b81';
+    ctx.fillText('∂L/∂w = (ŷ − y)·x',W/2,H-6);
+    ctx.textAlign='left';
+  },
+};
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

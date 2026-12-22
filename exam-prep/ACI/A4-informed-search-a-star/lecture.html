@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACI A4 — Informed Search, Heuristics and A* · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ACI &middot; Unit A4<small>Informed Search, Heuristics and A*</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-wh">1 · Why blind search had to end</a>
+  <a href="#s-gr">2 · Greedy best-first</a>
+  <a href="#s-as">3 · A*, and the one extra term</a>
+  <a href="#s-sp">4 · The spectrum from h=0 to h=h*</a>
+  <a href="#s-ad">5 · Admissibility</a>
+  <a href="#s-co">6 · Consistency</a>
+  <a href="#s-sl">7 · The arc the slide gets wrong</a>
+  <a href="#s-pa">8 · What a heuristic buys you</a>
+  </nav>
+</aside>
+
+<section id="s-wh"><h2>1 · Why blind search had to end</h2>
+<p>Unit A3 ended with a complaint. Breadth-first, depth-first, uniform-cost and iterative deepening are all slow, and they are slow for one reason: <b>none of them can tell whether one non-goal state is more promising than another</b>. Uniform-cost search will happily expand a city in completely the wrong direction simply because it happens to be nearby.</p>
+<p>The fix is a <b>heuristic function</b> — an estimate of how close a state is to the goal. Below, build an evaluation function out of its parts and watch which algorithm you have made.</p>
+<div id="d-wh"></div></section>
+
+<section id="s-gr"><h2>2 · Greedy best-first</h2>
+<p>Expand the node that <i>looks</i> closest to the goal. That is the whole idea, and the word doing the work is "looks". Greedy best-first throws away \(g(n)\) entirely — it does not care what it has already spent.</p>
+<p>Run it on the five-node graph from the slides, and watch it walk into the expensive edge.</p>
+<div id="d-gr"></div></section>
+
+<section id="s-as"><h2>3 · A*, and the one extra term</h2>
+<p>A* adds back the one thing greedy discards: \(f(n) = g(n) + h(n)\). The guiding idea is <b>avoid expanding paths that are already expensive</b>.</p>
+<p>Same graph. Change which term the queue sorts on and watch the returned path change.</p>
+<div id="d-as"></div></section>
+
+<section id="s-sp"><h2>4 · The spectrum from h=0 to h=h*</h2>
+<p>Two special cases bracket everything A* does. With \(h(n)=0\) everywhere, \(f(n)=g(n)\) — which is <b>exactly uniform-cost search</b>. With a perfect \(h=h^{*}\), A* walks straight down the optimal path expanding nothing else.</p>
+<p>Slide the heuristic between those two extremes on the real Romania map.</p>
+<div id="d-sp"></div></section>
+
+<section id="s-ad"><h2>5 · Admissibility</h2>
+<p>A heuristic is <b>admissible</b> if \(0 \le h(n) \le h^{*}(n)\) — it never overestimates the cost to reach the goal. It is always allowed to be too hopeful, never too pessimistic.</p>
+<p>Below you can break it deliberately. Push one heuristic value above its true cost and watch the path A* returns.</p>
+<div id="d-ad"></div></section>
+
+<section id="s-co"><h2>6 · Consistency</h2>
+<p>A heuristic is <b>consistent</b> if \(h(n) \le c(n,a,n') + h(n')\) on every arc. This is the <b>triangle inequality</b>: the estimate may not fall faster than the step that caused it to fall.</p>
+<p>Every consistent heuristic is admissible. The converse is false — and here is a heuristic that proves it.</p>
+<div id="d-co"></div></section>
+
+<section id="s-sl"><h2>7 · The arc the slide gets wrong</h2>
+<p>The lecture slide that works through the consistency table marks arc \(5 \to 1\) as inconsistent, writing the check as "190 ≤ 155". That drops the \(h(j)\) term from the rule stated one line below it on the same slide.</p>
+<p>Both calculations are below. Decide for yourself which one follows the definition.</p>
+<div id="d-sl"></div></section>
+
+<section id="s-pa"><h2>8 · What a heuristic buys you</h2>
+<p>Run A* on the full Romania map with \(h=0\) and with straight-line distance. Both return the same 418 km path. One does less than half the work.</p>
+<p>That is exactly what admissibility guarantees: the heuristic may reorder expansion as much as it likes, but it cannot change which path comes back.</p>
+<div id="d-pa"></div></section>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-wh",k:"Why",t:"Why blind search had to end",
+  s:"Uninformed search cannot tell one non-goal state from another. A heuristic is the fix, and f(n) is where you put it."},
+ {id:"s-gr",k:"Greedy",t:"Greedy best-first chases the smallest h",
+  s:"f(n) = h(n). Fast, and wrong for a reason you can watch happen on the slides' own graph."},
+ {id:"s-as",k:"A*",t:"A* adds back the one term greedy threw away",
+  s:"f(n) = g(n) + h(n). Same graph, same expansions, answers 75 apart."},
+ {id:"s-sp",k:"Spectrum",t:"From h = 0 to h = h*",
+  s:"h = 0 IS uniform-cost search. A perfect heuristic walks straight to the goal. A* is everything in between."},
+ {id:"s-ad",k:"Admissible",t:"Never overestimate",
+  s:"0 <= h(n) <= h*(n). Break it by one and watch the path A* returns get worse."},
+ {id:"s-co",k:"Consistent",t:"The triangle inequality, on every arc",
+  s:"h(n) <= c(n,a,n') + h(n'). Stronger than admissibility, and the implication runs one way only."},
+ {id:"s-sl",k:"Correction",t:"The arc the lecture slide gets wrong",
+  s:"A worked row drops the + h(j) term. Run the check both ways and see which follows the definition."},
+ {id:"s-pa",k:"Payoff",t:"Same answer, less than half the work",
+  s:"418 km either way. Speed is the heuristic's business; correctness is admissibility's."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+
+const G5={1:[[3,100],[4,100],[2,70]],2:[[5,245]],3:[[5,125]],4:[[5,50]],5:[]};
+const P5={1:[34,100],3:[260,34],4:[260,100],2:[260,166],5:[486,100]};
+
+const ROM={
+ 'Arad':[['Zerind',75],['Sibiu',140],['Timisoara',118]],
+ 'Zerind':[['Arad',75],['Oradea',71]],'Oradea':[['Zerind',71],['Sibiu',151]],
+ 'Sibiu':[['Arad',140],['Oradea',151],['Fagaras',99],['Rimnicu Vilcea',80]],
+ 'Timisoara':[['Arad',118],['Lugoj',111]],'Lugoj':[['Timisoara',111],['Mehadia',70]],
+ 'Mehadia':[['Lugoj',70],['Drobeta',75]],'Drobeta':[['Mehadia',75],['Craiova',120]],
+ 'Craiova':[['Drobeta',120],['Rimnicu Vilcea',146],['Pitesti',138]],
+ 'Rimnicu Vilcea':[['Sibiu',80],['Craiova',146],['Pitesti',97]],
+ 'Fagaras':[['Sibiu',99],['Bucharest',211]],
+ 'Pitesti':[['Rimnicu Vilcea',97],['Craiova',138],['Bucharest',101]],
+ 'Bucharest':[['Fagaras',211],['Pitesti',101],['Giurgiu',90]],
+ 'Giurgiu':[['Bucharest',90]]};
+const SLD={'Arad':366,'Bucharest':0,'Craiova':160,'Drobeta':242,'Fagaras':176,
+ 'Giurgiu':77,'Lugoj':244,'Mehadia':241,'Oradea':380,'Pitesti':100,
+ 'Rimnicu Vilcea':193,'Sibiu':253,'Timisoara':329,'Zerind':374};
+const RXY={'Arad':[36,78],'Zerind':[52,42],'Oradea':[76,18],'Sibiu':[150,96],
+ 'Timisoara':[42,142],'Lugoj':[94,160],'Mehadia':[100,196],'Drobeta':[92,224],
+ 'Craiova':[168,236],'Rimnicu Vilcea':[164,56],'Fagaras':[228,74],
+ 'Pitesti':[240,150],'Bucharest':[330,196],'Giurgiu':[322,236]};
+
+/* one search, two algorithms, exactly as in the companion */
+function bestFirst(graph,h,start,goal,useG){
+  let fr=[{f:h[start],g:0,s:start,p:[start]}];
+  const seen=new Set(); const ex=[]; let gen=1, maxq=1;
+  while(fr.length){
+    maxq=Math.max(maxq,fr.length);
+    fr.sort((a,b)=>a.f-b.f||a.g-b.g);
+    const n=fr.shift();
+    if(seen.has(n.s)) continue;
+    seen.add(n.s); ex.push(n);
+    if(n.s===goal) return {path:n.p,cost:n.g,ex,gen,maxq};
+    for(const [nx,c] of (graph[n.s]||[])){
+      gen++; const ng=n.g+c;
+      fr.push({f:useG?ng+h[nx]:h[nx], g:ng, s:nx, p:n.p.concat([nx])});
+    }
+  }
+  return {path:null,cost:null,ex,gen,maxq};
+}
+function trueCosts(graph,goal){
+  const d={}; d[goal]=0; let fr=[[0,goal]];
+  while(fr.length){
+    fr.sort((a,b)=>a[0]-b[0]); const [dd,s]=fr.shift();
+    if(dd>(d[s]!==undefined?d[s]:1e18)) continue;
+    for(const [n,c] of graph[s]) if(dd+c<(d[n]!==undefined?d[n]:1e18)){
+      d[n]=dd+c; fr.push([dd+c,n]); }
+  }
+  return d;
+}
+function drawG5(g,w,h,path,col,hv){
+  const S=w/560;
+  const P=k=>[P5[k][0]*S+10, P5[k][1]];
+  const pe=new Set(); if(path) for(let i=0;i<path.length-1;i++) pe.add(path[i]+'|'+path[i+1]);
+  for(const a of Object.keys(G5)) for(const [b,c] of G5[a]){
+    const p=P(a),q=P(b), hot=pe.has(a+'|'+b)||pe.has(b+'|'+a);
+    g.strokeStyle=hot?col:'#2a3a5c'; g.lineWidth=hot?3:1.2;
+    g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();
+    g.fillStyle=hot?col:'#5b6a8c'; g.font=(hot?'bold ':'')+'9.5px ui-monospace';
+    g.textAlign='center';
+    g.fillText(c,(p[0]+q[0])/2,(p[1]+q[1])/2-5);
+  }
+  for(const k of Object.keys(P5)){
+    const p=P(k), on=path&&path.indexOf(+k)>=0;
+    g.fillStyle=on?col:'#141c2e';
+    g.beginPath();g.arc(p[0],p[1],15,0,7);g.fill();
+    g.strokeStyle=on?col:'#2a3a5c';g.lineWidth=1.6;g.stroke();
+    g.fillStyle=on?'#0f1629':'#e8eeff';g.font='bold 13px ui-monospace';
+    g.textAlign='center';g.fillText(k,p[0],p[1]+5);
+    if(hv){g.fillStyle='#93a4c8';g.font='9px ui-monospace';
+      g.fillText('h='+hv[k],p[0],p[1]+30);}
+  }
+}
+
+/* ===== 1. building f(n) ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-wh');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('terms',{w:620,h:180});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let useG=false, useH=true;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=50,x1=w-50,mid=w/2,y=74;
+    g.strokeStyle='#2a3a5c';g.lineWidth=1.4;
+    g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();
+    [[x0,'#9b8cff','start'],[mid,'#e8eeff','n'],[x1,'#62e88a','goal']]
+      .forEach(([x,col,lab])=>{
+        g.fillStyle=col;g.beginPath();g.arc(x,y,7,0,7);g.fill();
+        g.fillStyle='#93a4c8';g.font='10px system-ui';g.textAlign='center';
+        g.fillText(lab,x,y-18);});
+    if(useG){ g.strokeStyle='#38f0d8';g.lineWidth=5;
+      g.beginPath();g.moveTo(x0,y+22);g.lineTo(mid,y+22);g.stroke();
+      g.fillStyle='#38f0d8';g.font='bold 10px ui-monospace';g.textAlign='center';
+      g.fillText('g(n)  known exactly',(x0+mid)/2,y+42);}
+    if(useH){ g.strokeStyle='#ffb454';g.lineWidth=5;g.setLineDash([7,5]);
+      g.beginPath();g.moveTo(mid,y+22);g.lineTo(x1,y+22);g.stroke();g.setLineDash([]);
+      g.fillStyle='#ffb454';g.font='bold 10px ui-monospace';g.textAlign='center';
+      g.fillText('h(n)  estimated',(mid+x1)/2,y+42);}
+    const expr = (useG&&useH)?'f(n) = g(n) + h(n)' : useG?'f(n) = g(n)'
+               : useH?'f(n) = h(n)' : 'f(n) = 0';
+    const name = (useG&&useH)?'A*' : useG?'uniform-cost search'
+               : useH?'greedy best-first' : 'no ordering at all';
+    const col  = (useG&&useH)?'#ff6ec7' : useG?'#38f0d8'
+               : useH?'#ffb454' : '#ff6b81';
+    g.fillStyle=col;g.font='bold 13px ui-monospace';g.textAlign='center';
+    g.fillText(expr,w/2,28);
+    g.fillStyle='#e8eeff';g.font='bold 11px system-ui';
+    g.fillText(name.toUpperCase(),w/2,h-16);
+  });
+  mkbtn(row,'toggle g(n)  — cost so far',()=>{useG=!useG;draw.redraw();show();});
+  mkbtn(row,'toggle h(n)  — estimate to go',()=>{useH=!useH;draw.redraw();show();});
+  function show(){
+    let s='A node is selected for expansion by an EVALUATION FUNCTION\n';
+    s+='f(n), built from two pieces:\n\n';
+    s+='   g(n)   the cost SO FAR to reach n          '+(useG?'ON ':'off')+'\n';
+    s+='   h(n)   the ESTIMATED cost from n to goal   '+(useH?'ON ':'off')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(useG&&useH){
+      s+='  f(n) = g(n) + h(n)   ->   A*\n\n';
+      s+='  The estimated TOTAL cost of a path through n. A* refuses to\n';
+      s+='  expand a path that is already expensive, however promising\n';
+      s+='  the rest of it looks.\n';
+    } else if(useG){
+      s+='  f(n) = g(n)   ->   UNIFORM-COST SEARCH\n\n';
+      s+='  No heuristic at all. This is A* with h = 0 everywhere, and\n';
+      s+='  it is exactly the algorithm from unit A3. Optimal, and slow.\n';
+    } else if(useH){
+      s+='  f(n) = h(n)   ->   GREEDY BEST-FIRST\n\n';
+      s+='  Expand whatever LOOKS closest. It has thrown away what it\n';
+      s+='  has already spent, so it cannot tell a cheap route from an\n';
+      s+='  expensive one that happens to end near the goal.\n';
+    } else {
+      s+='  f(n) = 0   ->   NO ORDERING AT ALL\n\n';
+      s+='  Every node ties. The queue degenerates and the search has\n';
+      s+='  no strategy left -- which is the point: the strategy IS the\n';
+      s+='  evaluation function.\n';
+    }
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='  '+padR('',20)+padR('uninformed',18)+'informed\n';
+    s+='  '+'-'.repeat(58)+'\n';
+    [['knowledge','the problem only','plus a heuristic'],
+     ['speed','slower','faster'],
+     ['completeness','always complete','may be, may not'],
+     ['examples','BFS DFS UCS IDS','greedy, A*']].forEach(r=>{
+      s+='  '+padR(r[0],20)+padR(r[1],18)+r[2]+'\n';});
+    s+='\nThese two algorithms differ in EXACTLY ONE THING: what goes\n';
+    s+='into f. Everything else about them is the same code.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 2. greedy ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-gr');if(!host)return;
+  const c=cv('greedy',{w:620,h:210});
+  const getH3=makeSlider(host,{id:'gr-h3',label:'h(3), the heuristic at node 3',
+    min:0,max:140,step:5,value:30},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  function H(){return {1:60,2:120,3:Math.round(getH3()),4:40,5:0};}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=bestFirst(G5,H(),1,5,false);
+    drawG5(g,w,h,r.path,r.cost===225?'#ff6b81':'#ffb454',H());
+    g.fillStyle=r.cost===225?'#ff6b81':'#ffb454';
+    g.font='bold 11px ui-monospace';g.textAlign='left';
+    g.fillText('greedy returns '+(r.path?r.path.join('-'):'-')+'   cost '+r.cost,
+               14,20);
+  });
+  function show(){
+    const h=H(), r=bestFirst(G5,h,1,5,false);
+    const ra=bestFirst(G5,{1:60,2:120,3:70,4:40,5:0},1,5,true);
+    let s='GREEDY BEST-FIRST:  f(n) = h(n).  g(n) is thrown away.\n\n';
+    s+='  h = ('+[1,2,3,4,5].map(k=>h[k]).join(', ')+')\n\n';
+    s+='  successors of node 1, and what greedy compares:\n';
+    s+='  '+padR('node',8)+pad('edge cost',11)+pad('h(n)',7)
+      +pad('f = h(n)',11)+'\n';
+    s+='  '+'-'.repeat(37)+'\n';
+    [[3,100],[4,100],[2,70]].forEach(([n,c])=>{
+      s+='  '+padR(n,8)+pad(c,11)+pad(h[n],7)+pad(h[n],11)
+        +(h[n]===Math.min(h[3],h[4],h[2])?'  <-- smallest':'')+'\n';});
+    s+='\n  NOTICE the edge-cost column plays NO PART in that choice.\n\n';
+    s+='  greedy returns   '+(r.path?r.path.join(' - '):'-')+'   cost '+r.cost+'\n';
+    s+='  A* returns       '+ra.path.join(' - ')+'   cost '+ra.cost+'\n\n';
+    if(r.cost===225){
+      s+='  >>> h(3) = '+h[3]+' is the smallest heuristic, so greedy goes to\n';
+      s+='      node 3 -- and never notices that LEAVING node 3 costs 125.\n';
+      s+='      It pays 100 + 125 = 225 where 100 + 50 = 150 was available.\n\n';
+      s+='      Greedy best-first is the search equivalent of always\n';
+      s+='      driving toward the signpost showing the smallest number,\n';
+      s+='      without ever looking at the road you are on. The sign at\n';
+      s+='      node 3 said "30 to go". It did not mention that the next\n';
+      s+='      stretch of road was 125 long.\n';
+    } else if(r.cost===150){
+      s+='  >>> You raised h(3) to '+h[3]+', above h(4) = 40, so node 3 no\n';
+      s+='      longer looks best and greedy takes node 4 instead -- and\n';
+      s+='      lands on the right answer by accident.\n\n';
+      s+='      That is the point. Greedy did not get smarter; the\n';
+      s+='      heuristic got luckier. Push h(3) back below 40 and it\n';
+      s+='      goes wrong again, with no change to the algorithm.\n';
+    } else {
+      s+='  >>> At h(3) = '+h[3]+' greedy returns cost '+r.cost+'.\n';
+    }
+    s+='\n  At h(3) = 40 nodes 3 and 4 TIE on f, and the tie is broken\n';
+    s+='  toward node 3 because it is listed first -- so 225 survives\n';
+    s+='  AT 40 and flips only just above it. Set 40, then 45.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 3. A* ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-as');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('astar',{w:620,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let useG=true;
+  const HA={1:60,2:120,3:70,4:40,5:0};
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=bestFirst(G5,HA,1,5,useG);
+    drawG5(g,w,h,r.path,useG?'#62e88a':'#ff6b81',HA);
+    g.fillStyle=useG?'#62e88a':'#ff6b81';
+    g.font='bold 11px ui-monospace';g.textAlign='left';
+    g.fillText((useG?'f = g + h   ':'f = h       ')
+      +(r.path?r.path.join('-'):'-')+'   cost '+r.cost, 14, 20);
+  });
+  mkbtn(row,'f = g(n) + h(n)   — A*',()=>{useG=true;draw.redraw();show();});
+  mkbtn(row,'f = h(n)   — greedy',()=>{useG=false;draw.redraw();show();});
+  function show(){
+    const ra=bestFirst(G5,HA,1,5,true), rg=bestFirst(G5,HA,1,5,false);
+    let s='A*:  f(n) = g(n) + h(n)\n\n';
+    s+='  g(n)  the cost SO FAR to reach n\n';
+    s+='  h(n)  the ESTIMATED cost from n to the goal\n';
+    s+='  f(n)  the estimated TOTAL cost of a path through n\n\n';
+    s+='  h = (60, 120, 70, 40, 0)\n\n';
+    s+='  what A* compares at node 1:\n';
+    s+='  '+padR('node',8)+pad('g(n)',8)+pad('h(n)',8)+pad('f = g+h',11)+'\n';
+    s+='  '+'-'.repeat(35)+'\n';
+    [[4,100],[3,100],[2,70]].forEach(([n,gv])=>{
+      s+='  '+padR(n,8)+pad(gv,8)+pad(HA[n],8)+pad(gv+HA[n],11)
+        +(n===4?'  <-- smallest':'')+'\n';});
+    s+='\n  f(4) = 140,  f(3) = 170,  f(2) = 190.  Node 4 wins.\n\n';
+    s+='  '+padR('algorithm',22)+padR('path',12)+pad('cost',6)
+      +pad('expanded',11)+pad('max queue',11)+'\n';
+    s+='  '+'-'.repeat(62)+'\n';
+    s+='  '+padR('greedy   f = h',22)+padR(rg.path.join(' '),12)
+      +pad(rg.cost,6)+pad(rg.ex.length-1,11)+pad(rg.maxq,11)+'\n';
+    s+='  '+padR('A*       f = g + h',22)+padR(ra.path.join(' '),12)
+      +pad(ra.cost,6)+pad(ra.ex.length-1,11)+pad(ra.maxq,11)+'\n\n';
+    s+='  >>> SAME GRAPH. SAME NUMBER OF EXPANSIONS. SAME QUEUE SIZE.\n';
+    s+='      The answers are '+(rg.cost-ra.cost)+' apart.\n\n';
+    s+='  A* did not work harder. It worked on better information --\n';
+    s+='  and the better information was free, because g(n) was already\n';
+    s+='  sitting in the node. Greedy threw it away.\n\n';
+    s+='  This is the single most important line in the unit: the extra\n';
+    s+='  term costs nothing and buys optimality (given an admissible\n';
+    s+='  heuristic, which is the next section).';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 4. the spectrum ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sp');if(!host)return;
+  const c=cv('spectrum',{w:620,h:260});
+  const getW=makeSlider(host,{id:'sp-w',label:'heuristic strength: 0 = none, 100 = full straight-line',
+    min:0,max:100,step:5,value:0},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  function H(){const w=getW()/100; const o={};
+    for(const k in SLD) o[k]=SLD[k]*w; return o;}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=bestFirst(ROM,H(),'Arad','Bucharest',true);
+    const sx=w/400, P=k=>[14+RXY[k][0]*sx*0.92, 10+RXY[k][1]*((h-34)/260)];
+    for(const a of Object.keys(ROM)) for(const [b,c] of ROM[a]) if(a<b){
+      const p=P(a),q=P(b);
+      g.strokeStyle='#223049';g.lineWidth=1;
+      g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();}
+    const exp=new Set(r.ex.map(n=>n.s));
+    const onp=new Set(r.path||[]);
+    if(r.path) for(let i=0;i<r.path.length-1;i++){
+      const p=P(r.path[i]),q=P(r.path[i+1]);
+      g.strokeStyle='#ff6ec7';g.lineWidth=3;
+      g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();}
+    for(const k of Object.keys(RXY)){
+      const p=P(k);
+      g.fillStyle = onp.has(k)?'#ff6ec7':(exp.has(k)?'#ffb454':'#2a3a5c');
+      g.beginPath();g.arc(p[0],p[1],onp.has(k)?7:5.5,0,7);g.fill();
+      g.fillStyle='#93a4c8';g.font='7.5px system-ui';g.textAlign='center';
+      g.fillText(k.length>9?k.slice(0,8):k,p[0],p[1]-10);}
+    g.fillStyle='#ffb454';g.font='bold 10px ui-monospace';g.textAlign='right';
+    g.fillText(r.ex.length+' nodes expanded',w-12,20);
+    g.fillStyle='#ff6ec7';
+    g.fillText('cost '+r.cost,w-12,36);
+    g.fillStyle='#5b6a8c';g.font='8.5px system-ui';g.textAlign='left';
+    g.fillText('amber = expanded,  pink = the path returned',12,h-8);
+  });
+  function show(){
+    const wt=Math.round(getW());
+    const r=bestFirst(ROM,H(),'Arad','Bucharest',true);
+    const hstar=trueCosts(ROM,'Bucharest');
+    const h=H();
+    const viol=Object.keys(h).filter(k=>h[k]>hstar[k]+1e-9);
+    let s='A* on the Romania map, Arad -> Bucharest.\n';
+    s+='h(n) = '+(wt/100).toFixed(2)+' x straight-line distance\n\n';
+    s+='  '+padR('weight',10)+pad('expanded',11)+pad('cost',7)+'  heuristic\n';
+    s+='  '+'-'.repeat(52)+'\n';
+    [0,25,50,75,100].forEach(W=>{
+      const hh={}; for(const k in SLD) hh[k]=SLD[k]*W/100;
+      const rr=bestFirst(ROM,hh,'Arad','Bucharest',true);
+      s+='  '+padR((W/100).toFixed(2),10)+pad(rr.ex.length,11)+pad(rr.cost,7)
+        +'  '+(W===0?'h = 0, i.e. uniform-cost':
+               W===100?'full straight-line distance':'')
+        +(W===wt?'   <-- you':'')+'\n';});
+    s+='\n  at your setting:  '+r.ex.length+' expanded, cost '+r.cost+'\n';
+    s+='  path: '+r.path.join(' -> ')+'\n\n';
+    s+='  admissible at this weight?  '
+      +(viol.length?('NO -- '+viol.length+' cities overestimate'):'YES, 0 violations')+'\n\n';
+    if(wt===0){
+      s+='  >>> h = 0 EVERYWHERE. f(n) = g(n) + 0 = g(n), so the queue\n';
+      s+='      is ordered by cost-so-far -- WHICH IS UNIFORM-COST SEARCH,\n';
+      s+='      exactly the algorithm from unit A3. 13 nodes expanded.\n\n';
+      s+='      Slide the weight up and watch that number fall.\n';
+    } else if(wt===100){
+      s+='  >>> FULL straight-line distance: 6 nodes expanded, less than\n';
+      s+='      half the work, and the SAME 418 km path.\n\n';
+      s+='      Scaling an admissible heuristic DOWN keeps it admissible\n';
+      s+='      (it only gets more hopeful), so every weight on this\n';
+      s+='      slider is safe -- and every one returns 418.\n';
+    } else {
+      s+='  >>> A partial heuristic: more informed than h = 0, less than\n';
+      s+='      the full one. Expansions sit between the two extremes and\n';
+      s+='      the cost is still '+r.cost+'.\n';
+    }
+    s+='\n  EVERY SETTING ON THIS SLIDER RETURNS 418 km. Only the number\n';
+    s+='  of expansions moves. Two special cases bracket the family:\n\n';
+    s+='      h = 0       ->  uniform-cost search\n';
+    s+='      h = h*      ->  straight down the optimal path\n\n';
+    s+='  A* is everything in between.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 5. admissibility ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ad');if(!host)return;
+  const c=cv('adm',{w:620,h:190});
+  const getHA=makeSlider(host,{id:'ad-a',label:'h(A)  — the true cost from A to the goal is 1',
+    min:0,max:120,step:1,value:1},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const GA={'S':[['A',1],['G',3]],'A':[['G',1]],'G':[]};
+  const HSTAR={'S':2,'A':1,'G':0};
+  function H(){return {'S':0,'A':Math.round(getHA()),'G':0};}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=bestFirst(GA,H(),'S','G',true), opt=r.cost===2;
+    const N={'S':[70,60],'A':[w/2,60],'G':[w-70,60]};
+    const pe=new Set(); for(let i=0;i<r.path.length-1;i++) pe.add(r.path[i]+r.path[i+1]);
+    [['S','A',1,0],['A','G',1,0],['S','G',3,1]].forEach(([a,b,c2,arc])=>{
+      const p=N[a],q=N[b], hot=pe.has(a+b);
+      g.strokeStyle=hot?(opt?'#62e88a':'#ff6b81'):'#2a3a5c';
+      g.lineWidth=hot?3:1.4;
+      g.beginPath();
+      if(arc){g.moveTo(p[0],p[1]+14);g.quadraticCurveTo(w/2,132,q[0],q[1]+14);}
+      else {g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);}
+      g.stroke();
+      g.fillStyle=hot?(opt?'#62e88a':'#ff6b81'):'#5b6a8c';
+      g.font='bold 10px ui-monospace';g.textAlign='center';
+      if(arc) g.fillText(c2,w/2,124); else g.fillText(c2,(p[0]+q[0])/2,(p[1]+q[1])/2-7);
+    });
+    for(const k of Object.keys(N)){
+      const p=N[k];
+      g.fillStyle=k==='G'?'#ff6ec7':(k==='S'?'#9b8cff':'#141c2e');
+      g.beginPath();g.arc(p[0],p[1],14,0,7);g.fill();
+      g.strokeStyle='#2a3a5c';g.lineWidth=1.4;g.stroke();
+      g.fillStyle=(k==='G'||k==='S')?'#0f1629':'#e8eeff';
+      g.font='bold 12px ui-monospace';g.textAlign='center';
+      g.fillText(k,p[0],p[1]+4);}
+    const hv=Math.round(getHA()), adm=hv<=1;
+    g.fillStyle=adm?'#62e88a':'#ff6b81';g.font='bold 10px ui-monospace';
+    g.textAlign='center';
+    g.fillText('h(A) = '+hv+'   f(A) = 1 + '+hv+' = '+(1+hv)
+      +'      f(G via S) = 3', w/2, 24);
+    g.fillStyle=opt?'#62e88a':'#ff6b81';g.font='bold 11px system-ui';
+    g.fillText('A* returns '+r.path.join(' ')+'  cost '+r.cost
+      +(opt?'   OPTIMAL':'   NOT OPTIMAL'), w/2, h-12);
+  });
+  function show(){
+    const hv=Math.round(getHA()), h=H();
+    const r=bestFirst(GA,h,'S','G',true);
+    const adm=Object.keys(h).every(k=>h[k]>=0&&h[k]<=HSTAR[k]);
+    let s='ADMISSIBLE:   0 <= h(n) <= h*(n)   for EVERY node.\n';
+    s+='In words: IT NEVER OVERESTIMATES.\n\n';
+    s+='graph:  S -1-> A -1-> G   (total 2, the optimum)\n';
+    s+='        S -3-> G\n\n';
+    s+='  '+padR('n',5)+pad('h(n)',7)+pad('h*(n)',8)+'   admissible?\n';
+    s+='  '+'-'.repeat(36)+'\n';
+    ['S','A','G'].forEach(k=>{
+      const ok=h[k]<=HSTAR[k];
+      s+='  '+padR(k,5)+pad(h[k],7)+pad(HSTAR[k],8)+'   '
+        +(ok?'yes':'NO  <-- overestimates by '+(h[k]-HSTAR[k]))+'\n';});
+    s+='\n  overall: '+(adm?'ADMISSIBLE':'NOT ADMISSIBLE')+'\n\n';
+    s+='  A* computes   f(A) = g + h = 1 + '+hv+' = '+(1+hv)+'\n';
+    s+='                f(G) = 3           (straight down the S-G edge)\n\n';
+    s+='  it pops whichever is smaller, and returns:\n';
+    s+='      '+r.path.join(' -> ')+'   cost '+r.cost
+      +'   expanded '+r.ex.length+'\n\n';
+    if(r.cost===2){
+      s+='  >>> OPTIMAL. f(A) = '+(1+hv)+' is below f(G) = 3, so A*\n';
+      s+='      expands A, finds G at cost 2, and returns it.\n\n';
+      s+='      Push h(A) above 2 and watch the answer break.\n';
+    } else {
+      s+='  >>> NOT OPTIMAL. f(A) = '+(1+hv)+' exceeds f(G) = 3, so A*\n';
+      s+='      pops the goal at 3 and stops -- with a cost-2 path\n';
+      s+='      sitting ONE EXPANSION AWAY.\n\n';
+      s+='      Note it expanded '+r.ex.length+' nodes, FEWER than the\n';
+      s+='      admissible run needs. That is the trade exactly: an\n';
+      s+='      inadmissible heuristic may be faster, and it can lose\n';
+      s+='      optimality.\n';
+    }
+    s+='\n  THE BREAK POINT IS h(A) = 3: at 1 + h(A) = 3 the two tie,\n';
+    s+='  and above it A* commits to the wrong edge.\n\n';
+    s+='  WHY the inequality is one-sided: A* stops when the goal\n';
+    s+='  reaches the front of the queue, which is only safe if\n';
+    s+='  nothing still waiting could be cheaper. If h never\n';
+    s+='  overestimates, f never overestimates a real path cost, so a\n';
+    s+='  node with f >= the goal’s cost genuinely cannot beat it.\n';
+    s+='  Overestimate once and that argument collapses.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 6. consistency ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-co');if(!host)return;
+  const c=cv('cons',{w:620,h:200});
+  const getHS=makeSlider(host,{id:'co-s',label:'h(S)  — true cost from S is 2',
+    min:0,max:6,step:1,value:2},()=>{draw.redraw();show();});
+  const getHA=makeSlider(host,{id:'co-a',label:'h(A)  — true cost from A is 1',
+    min:0,max:6,step:1,value:0},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const HSTAR={'S':2,'A':1,'G':0};
+  const ARCS=[['S','A',1],['A','G',1]];
+  function H(){return {'S':Math.round(getHS()),'A':Math.round(getHA()),'G':0};}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const hh=H();
+    const N={'S':[80,118],'A':[w/2,118],'G':[w-80,118]};
+    ARCS.forEach(([a,b,c2])=>{
+      const p=N[a],q=N[b], ok=hh[a]<=c2+hh[b];
+      g.strokeStyle=ok?'#62e88a':'#ff6b81';g.lineWidth=ok?2:3;
+      g.beginPath();g.moveTo(p[0]+16,p[1]);g.lineTo(q[0]-16,q[1]);g.stroke();
+      g.fillStyle=ok?'#62e88a':'#ff6b81';
+      g.beginPath();g.moveTo(q[0]-14,q[1]);g.lineTo(q[0]-23,q[1]-5);
+      g.lineTo(q[0]-23,q[1]+5);g.closePath();g.fill();
+      g.font='bold 10px ui-monospace';g.textAlign='center';
+      g.fillText('cost '+c2,(p[0]+q[0])/2,p[1]+20);
+      g.font='bold 9px ui-monospace';
+      g.fillText(hh[a]+' ≤ '+c2+'+'+hh[b]+' = '+(c2+hh[b]),
+                 (p[0]+q[0])/2,p[1]-16);
+      if(!ok){g.fillStyle='#ff6b81';g.font='bold 9px system-ui';
+        g.fillText('BREAKS',(p[0]+q[0])/2,p[1]-30);}
+    });
+    for(const k of Object.keys(N)){
+      const p=N[k];
+      g.fillStyle=k==='G'?'#62e88a':'#9b8cff';
+      g.beginPath();g.arc(p[0],p[1],15,0,7);g.fill();
+      g.fillStyle='#0f1629';g.font='bold 12px ui-monospace';g.textAlign='center';
+      g.fillText(k,p[0],p[1]+4);
+      g.fillStyle='#93a4c8';g.font='9px ui-monospace';
+      g.fillText('h='+hh[k],p[0],p[1]+32);
+      g.fillStyle='#5b6a8c';
+      g.fillText('h*='+HSTAR[k],p[0],p[1]+46);}
+    const adm=Object.keys(hh).every(k=>hh[k]<=HSTAR[k]);
+    const con=ARCS.every(([a,b,c2])=>hh[a]<=c2+hh[b]);
+    g.font='bold 11px system-ui';g.textAlign='center';
+    g.fillStyle=adm?'#62e88a':'#ff6b81';
+    g.fillText('admissible: '+(adm?'YES':'NO'),w/2-90,26);
+    g.fillStyle=con?'#62e88a':'#ff6b81';
+    g.fillText('consistent: '+(con?'YES':'NO'),w/2+90,26);
+  });
+  function show(){
+    const hh=H();
+    const adm=Object.keys(hh).every(k=>hh[k]>=0&&hh[k]<=HSTAR[k]);
+    const badArcs=ARCS.filter(([a,b,c2])=>!(hh[a]<=c2+hh[b]));
+    let s='CONSISTENT (monotonic):\n\n';
+    s+='      h(n) <= c(n,a,n′) + h(n′)      on EVERY arc\n\n';
+    s+='This is the TRIANGLE INEQUALITY. The estimate may not FALL\n';
+    s+='FASTER than the step that caused it to fall.\n\n';
+    s+='graph:  S -1-> A -1-> G.   h* = (2, 1, 0)\n';
+    s+='h     = ('+hh.S+', '+hh.A+', '+hh.G+')\n\n';
+    s+='  admissibility, node by node:\n';
+    ['S','A','G'].forEach(k=>{
+      s+='    h('+k+') = '+hh[k]+' <= h*('+k+') = '+HSTAR[k]+'   '
+        +(hh[k]<=HSTAR[k]?'yes':'NO')+'\n';});
+    s+='\n  consistency, arc by arc:\n';
+    ARCS.forEach(([a,b,c2])=>{
+      const ok=hh[a]<=c2+hh[b];
+      s+='    '+a+' -> '+b+':  h('+a+') = '+hh[a]+' <= '+c2+' + h('+b+') = '
+        +(c2+hh[b])+'   '+(ok?'yes':'NO  <-- BREAKS')+'\n';});
+    s+='\n  '+padR('admissible',14)+(adm?'YES':'NO')+'\n';
+    s+='  '+padR('consistent',14)+(badArcs.length?'NO':'YES')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(adm && badArcs.length){
+      s+='  >>> ADMISSIBLE BUT NOT CONSISTENT. This is the case the\n';
+      s+='      exam asks about, and you have just built one.\n\n';
+      const [a,b,c2]=badArcs[0];
+      s+='      On arc '+a+' -> '+b+', h drops by '+(hh[a]-hh[b])
+        +' across an arc costing '+c2+'.\n';
+      s+='      Every individual value is still below its true cost, so\n';
+      s+='      admissibility survives. Consistency does not, because it\n';
+      s+='      is a condition on PAIRS of nodes, not on single ones.\n';
+    } else if(!adm && !badArcs.length){
+      s+='  >>> CONSISTENT BUT NOT ADMISSIBLE -- which should be\n';
+      s+='      IMPOSSIBLE when h at the goal is 0. Check h(G): if it\n';
+      s+='      is 0 and every arc is consistent, admissibility follows\n';
+      s+='      by induction back from the goal.\n';
+    } else if(adm && !badArcs.length){
+      s+='  >>> Both hold. Consistency is the STRONGER property: it\n';
+      s+='      implies admissibility (given h at the goal = 0), so any\n';
+      s+='      consistent heuristic lands here automatically.\n\n';
+      s+='      To see the gap, set h(S) = 2 and h(A) = 0.\n';
+    } else {
+      s+='  >>> Neither holds at this setting.\n';
+    }
+    s+='\n  EVERY CONSISTENT HEURISTIC IS ADMISSIBLE.\n';
+    s+='  EVERY ADMISSIBLE HEURISTIC NEED NOT BE CONSISTENT.\n';
+    s+='  The implication runs ONE WAY only -- and that is the\n';
+    s+='  direction the exam asks about.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 7. the slide error ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sl');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('slide',{w:620,h:170});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const H={1:80,2:60,3:0,4:200,5:190};
+  const ARCS=[[1,2,70],[1,4,300],[2,4,275],[2,5,315],[4,5,240],[5,1,155]];
+  let dropH=false;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const col=dropH?'#ff6b81':'#62e88a';
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace';g.textAlign='center';
+    g.fillText('arc  5 → 1       c(5,1) = 155       h(5) = 190       h(1) = 80',
+               w/2,26);
+    g.strokeStyle=col;g.lineWidth=2;
+    g.beginPath();g.roundRect(w/2-200,46,400,56,8);g.stroke();
+    g.fillStyle=col;g.font='bold 15px ui-monospace';
+    g.fillText(dropH?'190 ≤ 155':'190 ≤ 155 + 80 = 235', w/2, 80);
+    g.fillStyle=col;g.font='bold 12px system-ui';
+    g.fillText(dropH?'FALSE  —  marked inconsistent'
+                    :'TRUE  —  the arc IS consistent', w/2, 124);
+    g.fillStyle=dropH?'#ff6b81':'#5b6a8c';g.font='9.5px system-ui';
+    g.fillText(dropH?'this is what the slide wrote: the + h(j) term is missing'
+                    :'this is what the rule on the same slide says',
+               w/2, 150);
+  });
+  mkbtn(row,'the rule:  h(i) ≤ c(i,j) + h(j)',()=>{dropH=false;draw.redraw();show();});
+  mkbtn(row,'the slide:  h(i) ≤ c(i,j)',()=>{dropH=true;draw.redraw();show();});
+  function show(){
+    let s='THE CONSISTENCY TABLE FROM THE LECTURE SLIDES.\n';
+    s+='h = (80, 60, 0, 200, 190),  goal = node 3\n\n';
+    s+='  '+padR('arc',8)+pad('h(i)',7)+pad('c(i,j)',9)+pad('h(j)',7)
+      +pad('c + h(j)',11)+'   ok?\n';
+    s+='  '+'-'.repeat(50)+'\n';
+    let bad=[];
+    ARCS.forEach(([i,j,c2])=>{
+      const rhs = dropH ? c2 : c2+H[j];
+      const ok = H[i] <= rhs;
+      if(!ok) bad.push(i+'->'+j);
+      s+='  '+padR(i+'->'+j,8)+pad(H[i],7)+pad(c2,9)+pad(H[j],7)
+        +pad(rhs,11)+'   '+(ok?'yes':'NO')+'\n';});
+    s+='\n  offending arcs: '+(bad.length?bad.join(', '):'none')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(dropH){
+      s+='  >>> YOU ARE NOW USING THE SLIDE’S ARITHMETIC: h(i) <= c(i,j),\n';
+      s+='      with the + h(j) term dropped. Arc 5 -> 1 fails, and the\n';
+      s+='      slide marks it inconsistent.\n\n';
+      s+='      But the rule printed ONE LINE BELOW on that same slide is\n';
+      s+='          h(i) <= c(i,j) + h(j)\n';
+      s+='      Switch back to it with the other button.\n';
+    } else {
+      s+='  >>> ALL SIX ARCS PASS. The heuristic is CONSISTENT.\n\n';
+      s+='      In particular, arc 5 -> 1:\n';
+      s+='          h(5) <= c(5,1) + h(1)\n';
+      s+='          190  <= 155    + 80   = 235      TRUE\n\n';
+      s+='      The slide writes this check as "190 <= 155" and marks\n';
+      s+='      the arc inconsistent. That drops h(1) = 80.\n\n';
+      s+='      BY THE SLIDE’S OWN FORMULA THE ARC IS CONSISTENT.\n';
+    }
+    s+='\n  WHAT TO DO IN THE EXAM: apply the formula, not the worked\n';
+    s+='  row, and always write the + h(j) term out explicitly --\n';
+    s+='  dropping it is precisely how the slip happened.\n\n';
+    s+='  (A second thing to notice: node 2 of this same table is NOT\n';
+    s+='  admissible, since h(2) = 60 > h*(2) = 50. So this heuristic\n';
+    s+='  is consistent on every arc and still inadmissible -- which\n';
+    s+='  cannot happen when h at the goal is 0. Here h(3) = 0 and the\n';
+    s+='  arcs listed never reach node 3, so the induction that links\n';
+    s+='  the two properties has nothing to stand on. The table is a\n';
+    s+='  fragment of a graph, not a whole one.)';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 8. the payoff ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-pa');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('payoff',{w:620,h:180});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const ZERO={}; for(const k in SLD) ZERO[k]=0;
+  let which=1;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r0=bestFirst(ROM,ZERO,'Arad','Bucharest',true);
+    const rs=bestFirst(ROM,SLD,'Arad','Bucharest',true);
+    const rows=[['h = 0  (uniform-cost)',r0,'#ff6b81'],
+                ['straight-line distance',rs,'#62e88a']];
+    const x0=170, max=w-x0-96;
+    rows.forEach(([lab,r,col],i)=>{
+      const y=62+i*52, on = (which===i);
+      g.fillStyle=on?'#e8eeff':'#93a4c8';
+      g.font=(on?'bold ':'')+'10px system-ui';g.textAlign='right';
+      g.fillText(lab,x0-12,y+5);
+      g.fillStyle=col;g.globalAlpha=on?1:0.45;
+      g.fillRect(x0,y-11,max*r.ex.length/13,23);g.globalAlpha=1;
+      g.fillStyle='#e8eeff';g.font='bold 11px ui-monospace';g.textAlign='left';
+      g.fillText(r.ex.length+' expanded',x0+max*r.ex.length/13+9,y+5);
+      g.fillStyle=col;g.font='bold 9.5px ui-monospace';
+      g.fillText('cost '+r.cost,x0+max*r.ex.length/13+9,y+19);
+    });
+    g.fillStyle='#ffb454';g.font='bold 11px system-ui';g.textAlign='center';
+    g.fillText('both return the SAME path, 418 km',w/2,24);
+    g.fillStyle='#5b6a8c';g.font='9px system-ui';
+    g.fillText('the heuristic changed the WORK, not the ANSWER',w/2,h-12);
+  });
+  mkbtn(row,'h = 0',()=>{which=0;draw.redraw();show();});
+  mkbtn(row,'straight-line distance',()=>{which=1;draw.redraw();show();});
+  function show(){
+    const r0=bestFirst(ROM,ZERO,'Arad','Bucharest',true);
+    const rs=bestFirst(ROM,SLD,'Arad','Bucharest',true);
+    const hstar=trueCosts(ROM,'Bucharest');
+    const viol=Object.keys(SLD).filter(k=>SLD[k]>hstar[k]);
+    const slack=Object.keys(SLD).filter(k=>k!=='Bucharest')
+      .map(k=>[k,hstar[k]-SLD[k]]).sort((a,b)=>a[1]-b[1]);
+    let s='A*, Arad -> Bucharest, run twice.\n\n';
+    s+='  '+padR('heuristic',26)+pad('expanded',11)+pad('cost',7)+'\n';
+    s+='  '+'-'.repeat(44)+'\n';
+    s+='  '+padR('h = 0  (uniform-cost)',26)+pad(r0.ex.length,11)+pad(r0.cost,7)+'\n';
+    s+='  '+padR('straight-line distance',26)+pad(rs.ex.length,11)+pad(rs.cost,7)+'\n\n';
+    s+='  path, h = 0           : '+r0.path.join(' -> ')+'\n';
+    s+='  path, straight-line   : '+rs.path.join(' -> ')+'\n';
+    s+='  same path?  '+(r0.path.join()===rs.path.join()?'YES':'no')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='is straight-line distance admissible on this map?\n\n';
+    s+='  cities checked   '+Object.keys(SLD).length+'\n';
+    s+='  violations       '+viol.length+(viol.length?('  '+viol.join(', ')):'   -- none')+'\n\n';
+    s+='  tightest cities (smallest slack h* - h):\n';
+    slack.slice(0,4).forEach(([k,v])=>{
+      s+='      '+padR(k,18)+'h = '+pad(SLD[k],4)+'   h* = '+pad(hstar[k],4)
+        +'   slack '+v+'\n';});
+    s+='\n  Pitesti is within 1 km of the truth -- which is why A*\n';
+    s+='  expands almost nothing near the end of this route.\n\n';
+    s+='  Straight-line distance is admissible BY CONSTRUCTION: roads\n';
+    s+='  cannot be shorter than the straight line between their\n';
+    s+='  endpoints, so h <= h* holds with no checking at all.\n\n';
+    s+='  THAT IS THE PATTERN WORTH STEALING. The best heuristics are\n';
+    s+='  the EXACT COST OF A RELAXED PROBLEM -- one with a constraint\n';
+    s+='  removed. Straight-line distance answers "what if you could\n';
+    s+='  drive through fields?" The relaxed problem allows everything\n';
+    s+='  the real one does and more, so its solution can never cost\n';
+    s+='  more, so the heuristic is admissible for free.\n\n';
+    s+='  '+(r0.ex.length-rs.ex.length)+' fewer expansions, '
+      +((1-rs.ex.length/r0.ex.length)*100).toFixed(0)+'% less work, '
+      +'identical answer.\n\n';
+    s+='  Speed is the heuristic’s business.\n';
+    s+='  Correctness is admissibility’s.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

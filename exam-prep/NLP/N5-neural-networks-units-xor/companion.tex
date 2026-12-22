@@ -1,0 +1,943 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{NLP Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{5}                 % e.g. "6"
+\newcommand{\LectureTitle}{Neural Networks: Units, XOR and Feedforward Nets}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\thispagestyle{fancy}
+
+\titlebanner
+  {Natural Language Processing \textperiodcentered\ Companion Reader \textperiodcentered\ Unit N5}%
+  {Neural Networks: Units, XOR and Feedforward Nets}%
+  {From one artificial neuron to a network that solves the problem which killed neural networks for seventeen years}%
+  {Session 5, part 1 \textperiodcentered\ This reader replaces the slides \textperiodcentered\ Units, activations, XOR, feedforward nets, training}
+
+\noindent\textbf{How to use this companion.}
+This replaces the slides rather than summarising them. Session~5 of your course covers an
+enormous amount of ground --- from a single artificial neuron all the way to large language
+models and prompt engineering. That is too much for one sitting, so it is split here into
+two units. \textbf{This unit (N5)} builds the machinery: the unit, activation functions,
+the XOR problem, feedforward networks, and how training works.
+\textbf{Unit~N6} applies it to language: neural language models, why they beat n-grams,
+and the line that runs from them to today's LLMs.
+
+Colour-coded boxes guide you: \textcolor{intuFrame}{\textbf{blue}} is the core idea in one
+breath, \textcolor{everyFrame}{\textbf{amber}} is the real-life picture before any math,
+\textcolor{workFrame}{\textbf{green}} is a fully solved example with no skipped steps,
+\textcolor{watchFrame}{\textbf{red}} is the mistake people actually make, and
+\textcolor{keyFrame}{\textbf{purple}} is the sentence to carry into the exam. The
+\textcolor{labFrame}{\textbf{teal}} boxes walk you through today's code.
+
+\begin{intuition}
+\textbf{The good news:} there is almost no new mathematics here. A neural unit is logistic
+regression --- which you already know --- written in a slightly different notation. The
+whole of Section~\ref{sec:unit} is one dot product and one squashing function.
+\textbf{The thing to actually understand} is Section~\ref{sec:xor}: \emph{why} stacking
+these trivial units into layers buys you something that no single unit can ever do. That
+is the intellectual content of the lecture, and it is what gets examined.
+\end{intuition}
+
+\bigskip
+
+\section{The Unit: Logistic Regression in Disguise}\label{sec:unit}
+
+\begin{everyday}
+Think of a committee member deciding whether to approve a loan. They look at a handful of
+numbers --- income, debt, credit history --- and they do not weigh them equally. Income
+matters a lot; the applicant's middle initial matters not at all. So they form a
+\emph{weighted} opinion. Then they add their own standing bias (``I approve things easily''
+or ``I am hard to convince''). Finally they do not report a raw score; they report a
+\emph{decision}, squashed into ``yes'' or ``no''.
+
+That is the entire neural unit. Weights, a bias, and a squash.
+\end{everyday}
+
+\noindent A unit takes a vector of real-valued inputs, combines them with weights and a
+bias, and passes the result through a non-linear function. First the \vocab{weighted sum}:
+
+\begin{equation}\label{eq:z}
+  z \;=\; \sum_{i=1}^{n} w_i x_i \;+\; b \;=\; \mathbf{w}\cdot\mathbf{x} + b
+\end{equation}
+
+\noindent The two forms are identical --- the right-hand one just writes the sum as a dot
+product. Then the \vocab{activation function} $f$, giving the unit's \vocab{activation}
+$a$, which for a single unit is also the output $y$:
+
+\begin{equation}\label{eq:act}
+  y \;=\; a \;=\; f(z) \;=\; f(\mathbf{w}\cdot\mathbf{x} + b)
+\end{equation}
+
+\housefig{figures/f01_unit.png}{A single unit. Inputs arrive on the left, each multiplied by
+its own weight. The bias enters as an extra input fixed at $1$. The weighted sum $z$ passes
+through a non-linear function to give the output. This is the complete computational
+building block --- everything later in the unit is copies of this picture.}
+
+\begin{intuition}
+If $f$ is the sigmoid, Equation~\ref{eq:act} \emph{is} binary logistic regression. Not
+``similar to''. The same equation. A neural network is layer after layer of logistic
+regression classifiers --- that is not a loose analogy, it is literally what the algebra
+says. If you understood logistic regression, you already understand a neural unit.
+\end{intuition}
+
+\subsection{A worked example, every step}\label{sec:worked1}
+
+\begin{worked}
+\textbf{Given.} A unit with weights $\mathbf{w} = [0.2,\, 0.3,\, 0.9]$ and bias $b = 0.5$.
+The input is $\mathbf{x} = [0.5,\, 0.6,\, 0.1]$. Compute the output, using a sigmoid
+activation.
+
+\medskip
+\textbf{Step 1 --- multiply each input by its weight.}
+Do these one at a time; this is where arithmetic slips happen.
+\[
+  w_1x_1 = 0.2 \times 0.5 = 0.10 \qquad
+  w_2x_2 = 0.3 \times 0.6 = 0.18 \qquad
+  w_3x_3 = 0.9 \times 0.1 = 0.09
+\]
+
+\textbf{Step 2 --- sum them, then add the bias.}
+\[
+  z \;=\; 0.10 + 0.18 + 0.09 + 0.5
+\]
+\[
+  z \;=\; 0.37 + 0.5 \;=\; 0.87
+\]
+
+\textbf{Step 3 --- apply the sigmoid.}
+\[
+  y \;=\; \sigma(0.87) \;=\; \frac{1}{1 + e^{-0.87}}
+\]
+Now $e^{-0.87} = 0.4190$, so
+\[
+  y \;=\; \frac{1}{1.4190} \;=\; 0.7047 \;\approx\; \mathbf{0.70}
+\]
+
+\medskip
+\textbf{Read the answer.} The bias did most of the work. The three weighted inputs
+contributed only $0.37$ between them; the bias alone added $0.5$. A unit with a large
+positive bias leans towards outputting $1$ before it has looked at anything --- which is
+exactly what a bias is \emph{for}.
+\end{worked}
+
+\begin{watchout}
+\textbf{The bias is not optional, and it is not a weight on a real input.} It is the
+unit's default position when every input is zero. Leave it out and your decision boundary
+is forced through the origin --- which, as Section~\ref{sec:xor} shows, can make an
+otherwise solvable problem unsolvable. In the AND perceptron below, the bias is the
+\emph{only} thing distinguishing AND from OR: the weights are identical.
+\end{watchout}
+
+\section{Activation Functions}\label{sec:act}
+
+\noindent Three functions appear in the slides. You should be able to write all three,
+sketch all three, and say when each is used.
+
+\begin{equation}\label{eq:three}
+  \sigma(z) = \frac{1}{1+e^{-z}}
+  \qquad
+  \tanh(z) = \frac{e^{z}-e^{-z}}{e^{z}+e^{-z}}
+  \qquad
+  \mathrm{ReLU}(z) = \max(0,\, z)
+\end{equation}
+
+\housefig{figures/f02_activations.png}{The three activation functions. The sigmoid squashes
+into $(0,1)$; tanh into $(-1,1)$; ReLU passes positive values straight through and flattens
+everything negative to zero. The red shading marks the \emph{saturated} regions where the
+curve is almost flat.}
+
+\begin{table}[h]\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Function} & \textbf{Range} & \textbf{Good for} & \textbf{Problem} \\
+\midrule
+sigmoid & $(0,1)$    & output layer, binary   & saturates, vanishing gradient \\
+tanh    & $(-1,1)$   & hidden layers          & saturates, but centred on 0 \\
+ReLU    & $[0,\infty)$ & hidden layers (default) & ``dead'' units at exactly 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why ReLU won}\label{sec:relu}
+
+\begin{everyday}
+Imagine giving someone feedback through a wall that muffles your voice. If they are close,
+they hear you and adjust. If they are far away, your shouting arrives as a whisper and they
+do not move at all. The sigmoid is that wall. Once a unit's input is large, the function is
+so flat that the feedback signal arriving from the loss is effectively silence --- and the
+unit never learns.
+\end{everyday}
+
+\noindent The slides make the point precisely: for very high values of $z$, sigmoid and tanh
+\vocab{saturate} --- their outputs sit extremely close to $1$ and their derivatives extremely
+close to $0$. And zero derivatives cause problems for learning, because gradients that are
+almost $0$ make the error signal shrink until it is too small to train with. This is the
+\vocab{vanishing gradient problem}.
+
+\housefig{figures/f03_vanishing.png}{The \emph{derivatives} of the three activation
+functions. This is the plot that matters for training, because the derivative is what the
+learning signal gets multiplied by. The sigmoid's derivative has collapsed to $0.000045$ by
+$z=10$; tanh's is worse still. ReLU's is exactly $1$ everywhere to the right of zero.}
+
+\begin{table}[h]\centering
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$z$ & $\sigma'(z)$ & $\tanh'(z)$ & $\mathrm{ReLU}'(z)$ \\
+\midrule
+0  & 0.250000 & 1.000000 & --- \\
+2  & 0.104994 & 0.070651 & 1 \\
+4  & 0.017663 & 0.001341 & 1 \\
+6  & 0.002467 & 0.000025 & 1 \\
+10 & 0.000045 & 0.000000 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{keytake}
+Rectifiers do not have the vanishing-gradient problem, \emph{because the derivative of ReLU
+for high values of $z$ is $1$ rather than very close to $0$.} That one sentence is the whole
+reason the simplest of the three functions is also the most commonly used one.
+\end{keytake}
+
+\section{The XOR Problem}\label{sec:xor}
+
+\noindent Here is the intellectual heart of the lecture. The question Minsky and Papert
+asked in 1969: \emph{can a single neural unit compute elementary logical functions of its
+inputs?}
+
+\subsection{Perceptrons, and two that work}\label{sec:perc}
+
+\noindent A \vocab{perceptron} is the simplest possible unit: binary output, and
+\textbf{no non-linear activation function} --- just a threshold.
+
+\begin{equation}\label{eq:perc}
+  y = \begin{cases}
+    0 & \text{if } \mathbf{w}\cdot\mathbf{x} + b \le 0 \\
+    1 & \text{if } \mathbf{w}\cdot\mathbf{x} + b > 0
+  \end{cases}
+\end{equation}
+
+\begin{worked}
+\textbf{AND with a perceptron.} Take $\mathbf{w} = [1,1]$ and $b = -1$. Check all four
+inputs by computing $x_1 + x_2 - 1$ and thresholding at zero:
+\[
+  [0,0] \to -1 \to 0 \qquad [0,1] \to 0 \to 0 \qquad
+  [1,0] \to 0 \to 0 \qquad [1,1] \to 1 \to 1
+\]
+Only $[1,1]$ clears the threshold. That is AND.
+
+\medskip
+\textbf{OR with a perceptron.} Keep $\mathbf{w} = [1,1]$ and change \emph{only the bias} to
+$b = 0$:
+\[
+  [0,0] \to 0 \to 0 \qquad [0,1] \to 1 \to 1 \qquad
+  [1,0] \to 1 \to 1 \qquad [1,1] \to 2 \to 1
+\]
+Now any single $1$ is enough. That is OR.
+
+\medskip
+\textbf{Notice what changed.} The weights were identical. Moving the bias from $-1$ to $0$
+slid the decision boundary across the square and turned AND into OR. The bias is not a
+detail.
+\end{worked}
+
+\subsection{Why XOR is different}\label{sec:xorwhy}
+
+\noindent Now try XOR, which should output $1$ for $[0,1]$ and $[1,0]$ but $0$ for $[0,0]$
+and $[1,1]$. The slides say simply: \emph{try for yourself}. You will not succeed, and the
+reason is geometric.
+
+\noindent A perceptron is a \vocab{linear classifier}. For two inputs, the equation
+$w_1x_1 + w_2x_2 + b = 0$ is the equation of a line --- rearranged into standard form:
+
+\begin{equation}\label{eq:line}
+  x_2 \;=\; \left(-\frac{w_1}{w_2}\right)x_1 \;+\; \left(-\frac{b}{w_2}\right)
+\end{equation}
+
+\noindent That line is a \vocab{decision boundary}: output $0$ on one side, $1$ on the other.
+With more than two inputs the boundary becomes a hyperplane, but the idea is unchanged ---
+the space is cut into two by something flat.
+
+\housefig{figures/f04_linear_sep.png}{The four possible inputs for each function, coloured by
+their required output. For AND and OR a single straight line separates green from red. For
+XOR the two green points sit on opposite corners, with the two red points on the other
+opposite corners --- and no straight line can ever put them on different sides.}
+
+\begin{keytake}
+XOR is not a \vocab{linearly separable} function. We could draw a boundary with a curve, or
+some other function --- but not with a single line. A single perceptron has only a line to
+offer, so a single perceptron cannot compute XOR. This result stalled neural network
+research for close to two decades.
+\end{keytake}
+
+\subsection{The solution: a layer in between}\label{sec:xorsol}
+
+\noindent XOR \emph{can} be computed by a layered network of units. Here is a network that
+does it, with the weights simply stipulated rather than learned.
+
+\housefig{figures/f05_xor_net.png}{A two-layer network computing XOR. Two ReLU hidden units,
+one output unit. Every weight into the hidden layer is $1$; the hidden biases are $0$ and
+$-1$; the output weights are $+1$ and $-2$. No bias on the output.}
+
+\noindent In matrix form, with $g = \mathrm{ReLU}$ applied element-wise:
+\[
+  \mathbf{W} = \begin{bmatrix} 1 & 1 \\ 1 & 1 \end{bmatrix}
+  \qquad
+  \mathbf{b} = \begin{bmatrix} 0 \\ -1 \end{bmatrix}
+  \qquad
+  \mathbf{U} = \begin{bmatrix} 1 & -2 \end{bmatrix}
+\]
+\[
+  \mathbf{h} = g(\mathbf{W}\mathbf{x} + \mathbf{b})
+  \qquad\qquad
+  y = \mathbf{U}\mathbf{h}
+\]
+
+\begin{worked}
+\textbf{All four inputs, worked completely.} For each input, compute $\mathbf{Wx}$, add the
+bias, apply ReLU, then multiply by $\mathbf{U}$. Since both rows of $\mathbf{W}$ are
+$[1,1]$, both pre-bias values are just $x_1 + x_2$.
+
+\medskip
+\textbf{Input $[0,0]$.} Pre-bias $[0,0]$; add $\mathbf{b}$ to get $[0,-1]$; ReLU clips the
+$-1$ to give $\mathbf{h} = [0,0]$. Output:
+\[ y = (1)(0) + (-2)(0) = 0 \quad\checkmark \]
+
+\textbf{Input $[0,1]$.} Pre-bias $[1,1]$; add $\mathbf{b}$ to get $[1,0]$; ReLU changes
+nothing, $\mathbf{h} = [1,0]$. Output:
+\[ y = (1)(1) + (-2)(0) = 1 \quad\checkmark \]
+
+\textbf{Input $[1,0]$.} Identical, because $\mathbf{W}$ treats the two inputs
+symmetrically: $\mathbf{h} = [1,0]$ and $y = 1$. \checkmark
+
+\textbf{Input $[1,1]$.} Pre-bias $[2,2]$; add $\mathbf{b}$ to get $[2,1]$; ReLU changes
+nothing, $\mathbf{h} = [2,1]$. Output:
+\[ y = (1)(2) + (-2)(1) = 2 - 2 = 0 \quad\checkmark \]
+
+\medskip
+\textbf{Where the work happened.} Look at $h_2$. Its bias of $-1$ means it stays at zero
+until \emph{both} inputs are on --- it is an AND detector. And $h_1$, with bias $0$, fires
+whenever \emph{either} input is on --- an OR detector. The output weight $-2$ then
+subtracts twice the AND from the OR. XOR is ``or, but not both'', and that is precisely
+what the network has been wired to compute.
+\end{worked}
+
+\subsection{The hidden layer as a representation}\label{sec:hidden}
+
+\noindent Now look only at the $\mathbf{h}$ values, ignoring the output:
+
+\begin{table}[h]\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{input} $\mathbf{x}$ & \textbf{hidden} $\mathbf{h}$ & \textbf{XOR} \\
+\midrule
+$[0,0]$ & $[0,0]$ & 0 \\
+$[0,1]$ & $[1,0]$ & 1 \\
+$[1,0]$ & $[1,0]$ & 1 \\
+$[1,1]$ & $[2,1]$ & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent The two inputs $[0,1]$ and $[1,0]$ --- the two cases where XOR outputs $1$ ---
+have been \textbf{merged to the single point} $\mathbf{h} = [1,0]$. They were on opposite
+corners of the input square; now they are the same point.
+
+\housefig{figures/f06_hidden_space.png}{The same four points, before and after the hidden
+layer. On the left, in the original input space, no line separates the greens from the reds.
+On the right, in the space the hidden layer has created, the two positive cases have
+collapsed onto one point and a single straight line does the job.}
+
+\begin{keytake}
+The merger makes it easy to linearly separate the positive and negative cases. In other
+words, \textbf{the hidden layer has formed a useful representation of the input} --- it has
+moved the data into a space where the problem \emph{is} linearly separable, so that the
+output layer's single line suffices.
+
+In this example the weights were stipulated. In real networks they are learned, which means
+\textbf{the hidden layers learn to form useful representations by themselves}. The slides
+call this one of the key advantages of neural networks, and it is the single most important
+idea in the lecture.
+\end{keytake}
+
+\begin{watchout}
+A common exam trap: ``a multi-layer network can solve XOR because it has more parameters.''
+Wrong, and it misses the point. Stack two \emph{linear} layers with no activation function
+and you get $\mathbf{U}(\mathbf{Wx}+\mathbf{b})$, which multiplies out to another linear
+function --- still a single line, still unable to do XOR, however many layers you add. It is
+the \textbf{non-linearity} that buys you the new representation. Without ReLU between the
+layers, the depth is worthless.
+\end{watchout}
+
+\section{Feedforward Networks}\label{sec:ffn}
+
+\noindent A \vocab{feedforward network} is a multilayer network in which the units are
+connected with \textbf{no cycles}: outputs from each layer pass to the next higher layer,
+and no outputs pass back to lower layers. For historical reasons they are also called
+\vocab{multi-layer perceptrons} (MLPs) --- though they are not technically built from
+perceptrons any more, since they use real activation functions.
+
+\housefig{figures/f07_ffn.png}{A feedforward network with one hidden layer. Three kinds of
+node: input units, hidden units, output units. Every connection points forward.}
+
+\begin{watchout}
+\textbf{We do not count the input layer when counting layers.} The network above is a
+\emph{two-layer} network: one hidden layer and one output layer. The input layer is just the
+data arriving. Getting this wrong turns a correct answer into a wrong one on a question that
+asks how many layers a network has.
+\end{watchout}
+
+\subsection{From logistic regression to two layers}\label{sec:twolayer}
+
+\noindent Binary logistic regression \emph{is} a one-layer network: an input vector
+$\mathbf{x}$, a weight vector, a bias, and a sigmoid producing a scalar. Add a hidden layer
+and you get the two-layer network:
+
+\begin{equation}\label{eq:ffn}
+  \mathbf{h} = g(\mathbf{W}\mathbf{x} + \mathbf{b})
+  \qquad
+  \mathbf{z} = \mathbf{U}\mathbf{h}
+  \qquad
+  \mathbf{y} = \mathrm{softmax}(\mathbf{z})
+\end{equation}
+
+\noindent Each element $W_{ji}$ of the weight matrix is the weight of the connection from
+the $i$th input unit $x_i$ to the $j$th hidden unit $h_j$. Note the index order --- row
+first for the destination, column second for the source.
+
+\begin{intuition}
+Read Equation~\ref{eq:ffn} as a sentence: \emph{build a representation $\mathbf{h}$ of the
+input, then run ordinary logistic regression on it.} That is all a one-hidden-layer
+classifier is. The difference from Chapter~5's logistic regression is not the classifier at
+the end --- it is that the features going into it were \textbf{induced by the network}
+rather than designed by hand with feature templates.
+\end{intuition}
+
+\subsection{The softmax}\label{sec:softmax}
+
+\noindent With more than two classes, the output layer gets one unit per class and a
+\vocab{softmax} turns the scores into a probability distribution. For a vector $\mathbf{z}$
+of dimensionality $k$:
+
+\begin{equation}\label{eq:softmax}
+  \mathrm{softmax}(z_i) \;=\; \frac{\exp(z_i)}{\sum_{j=1}^{k}\exp(z_j)}
+\end{equation}
+
+\begin{worked}
+\textbf{The slides' example.} Take
+$\mathbf{z} = [0.6,\; 1.1,\; -1.5,\; 1.2,\; 3.2,\; -1.1]$.
+
+\textbf{Step 1 --- exponentiate every entry.} This is what kills the negatives without
+making them zero:
+\[
+  e^{\mathbf{z}} = [1.8221,\; 3.0042,\; 0.2231,\; 3.3201,\; 24.5325,\; 0.3329]
+\]
+
+\textbf{Step 2 --- sum them.}
+\[
+  \textstyle\sum_j e^{z_j} = 33.2349
+\]
+
+\textbf{Step 3 --- divide each by the sum.}
+\[
+  \mathrm{softmax}(\mathbf{z}) = [0.055,\; 0.090,\; 0.007,\; 0.100,\; 0.738,\; 0.010]
+\]
+These sum to $1.000$.
+
+\medskip
+\textbf{Read the answer.} The input $3.2$ was under three times the size of $1.2$, but it
+received $0.738$ of the probability against $0.100$ --- more than seven times as much.
+Exponentiating \emph{amplifies differences}. That is the softmax's character: it does not
+merely normalise, it sharpens.
+\end{worked}
+
+\housefig{figures/f08_softmax.png}{Before and after. Raw scores on the left, including
+negatives; probabilities on the right, all positive and summing to one. The gap between the
+largest score and the rest has been dramatically widened.}
+
+\begin{watchout}
+The sigmoid and the softmax are not alternatives you pick by taste. Use the
+\textbf{sigmoid} for a single output node answering a binary question --- and its output is
+the probability of the positive class. Use the \textbf{softmax} for $k$ output nodes
+answering a $k$-way question --- and the outputs form a distribution across the classes. The
+softmax with $k=2$ reduces to the sigmoid, which is why it is called a generalisation of it.
+\end{watchout}
+
+\subsection{Notation for deeper networks}\label{sec:notation}
+
+\noindent For networks deeper than two layers, superscripts in square brackets denote layer
+numbers, starting at $0$ for the input:
+
+\begin{equation}\label{eq:deep}
+  \mathbf{z}^{[i]} = \mathbf{W}^{[i]}\mathbf{a}^{[i-1]} + \mathbf{b}^{[i]}
+  \qquad
+  \mathbf{a}^{[i]} = g^{[i]}\!\left(\mathbf{z}^{[i]}\right)
+\end{equation}
+
+\noindent with $\mathbf{a}^{[0]} = \mathbf{x}$ and the final $\mathbf{a}^{[n]}$ as the
+output $\hat{\mathbf{y}}$. The entire forward pass of an $n$-layer network is those two
+lines in a loop --- every layer does the same thing.
+
+\begin{everyday}
+There is also a tidy-up worth knowing. Instead of carrying the bias around as a separate
+term, add a \textbf{dummy node} $a_0 = 1$ to each layer. Its weight $w_0$ then \emph{is} the
+bias, and the formula shortens to $\mathbf{z} = \mathbf{W}\mathbf{a}$ with no $+\mathbf{b}$.
+Nothing has changed mathematically --- the bias is still there, disguised as a weight on an
+input that is always $1$. It is purely notational convenience, and the slides flag that they
+will switch to it later.
+\end{everyday}
+
+\section{Training: the Shape of It}\label{sec:train}
+
+\noindent Full backpropagation is the next lecture's subject. What this unit needs is the
+\emph{shape} of training, and the one derivative you should be able to produce.
+
+\housefig{figures/f09_training_loop.png}{The training loop. Run the input forward to get a
+prediction, compare it with the true answer to get a loss, then run backward computing the
+gradients needed to update every weight.}
+
+\noindent The loss is \vocab{cross-entropy}, the same one as for logistic regression. It
+measures how far the current answer is from the right answer:
+
+\begin{equation}\label{eq:ce}
+  L_{CE}(\hat{y}, y) \;=\; -\Big[\, y\log\hat{y} \;+\; (1-y)\log(1-\hat{y}) \,\Big]
+\end{equation}
+
+\noindent and weights move against the gradient, scaled by a \vocab{learning rate} $\eta$:
+
+\begin{equation}\label{eq:gd}
+  w_j \;\leftarrow\; w_j \;-\; \eta\,\frac{\partial L}{\partial w_j}
+\end{equation}
+
+\subsection{Where the derivative comes from}\label{sec:chain}
+
+\noindent The chain rule. If $f(x) = u(v(x))$, then $f'(x)$ is the derivative of $u$ with
+respect to $v$ times the derivative of $v$ with respect to $x$. The loss depends on $w_i$
+through a chain of three steps, so the derivative is a product of three factors:
+
+\begin{equation}\label{eq:chainrule}
+  \frac{\partial L}{\partial w_i}
+  = \underbrace{\frac{\partial L}{\partial \hat{y}}}_{\text{loss}}
+  \cdot \underbrace{\frac{\partial \hat{y}}{\partial z}}_{\text{activation}}
+  \cdot \underbrace{\frac{\partial z}{\partial w_i}}_{\text{weighted sum}}
+\end{equation}
+
+\housefig{figures/f10_chain_rule.png}{The chain of dependencies. The weight affects $z$,
+which affects $\hat{y}$, which affects the loss. The derivative runs back along the same
+chain, multiplying one factor per link.}
+
+\begin{keytake}
+For a sigmoid unit with cross-entropy loss, those three messy factors collapse into
+something remarkably clean:
+\[
+  \frac{\partial L}{\partial w_i} \;=\; (\hat{y} - y)\,x_i
+\]
+\textbf{Error times input.} Nothing else. If the prediction is too high, $(\hat{y}-y)$ is
+positive and the weight comes down --- in proportion to how much that input contributed.
+Memorise this form; it is the most quotable result in the lecture.
+\end{keytake}
+
+\begin{worked}
+\textbf{One update, in full.} Use the unit from Section~\ref{sec:worked1}:
+$\mathbf{w} = [0.2, 0.3, 0.9]$, $b = 0.5$, $\mathbf{x} = [0.5, 0.6, 0.1]$, so
+$\hat{y} = 0.7047$. Suppose the true label is $y = 0$ --- the unit was badly wrong. Take
+$\eta = 0.1$.
+
+\textbf{Step 1 --- the loss.}
+\[
+  L = -\big[\,0 \cdot \log(0.7047) + 1\cdot\log(1-0.7047)\,\big] = -\log(0.2953) = 1.2199
+\]
+
+\textbf{Step 2 --- the error term.}
+\[
+  \hat{y} - y = 0.7047 - 0 = 0.7047
+\]
+
+\textbf{Step 3 --- the gradient for each weight: error times that input.}
+\[
+  \frac{\partial L}{\partial \mathbf{w}}
+  = 0.7047 \times [0.5,\, 0.6,\, 0.1]
+  = [0.3524,\; 0.4228,\; 0.0705]
+\]
+
+\textbf{Step 4 --- step against the gradient.}
+\[
+  \mathbf{w} \leftarrow [0.2, 0.3, 0.9] - 0.1\times[0.3524, 0.4228, 0.0705]
+\]
+\[
+  \mathbf{w} \leftarrow [0.1648,\; 0.2577,\; 0.8930]
+\]
+
+\medskip
+\textbf{Read the answer.} Every weight decreased, because the unit said ``yes'' when the
+answer was ``no''. And they did not decrease equally: $w_2$ fell the most ($0.0423$) because
+$x_2 = 0.6$ was the largest input, and $w_3$ barely moved ($0.0070$) because $x_3 = 0.1$
+contributed almost nothing to the mistake. \textbf{Blame is assigned in proportion to
+contribution.} That is the whole idea of gradient descent in one sentence.
+\end{worked}
+
+\begin{watchout}
+Equation~\ref{eq:chainrule} gives the update for \textbf{one weight layer: the last one}.
+Real networks have many layers and different activation functions, and the loss is computed
+only at the very end. Getting the derivative of the loss with respect to weights in
+\emph{early} layers needs \vocab{backward differentiation} over a computation graph --- the
+next lecture's topic. Do not claim in an exam that Equation~\ref{eq:chainrule} trains the
+whole network; it trains the output layer.
+\end{watchout}
+
+\section{Guided Lab: Build the XOR Network}\label{sec:lab}
+
+\begin{lab}
+\textbf{Run it:} \texttt{python3 lab/lab.py} --- no libraries, nothing to install.
+
+Today you implement a neural unit, then a two-layer network, in pure Python. Four
+experiments:
+
+\begin{enumerate}
+\item \textbf{The unit.} Implement \texttt{sigmoid}, \texttt{tanh\_}, \texttt{relu} and
+      \texttt{unit}. The self-check reproduces $z = 0.87$ and $y = 0.70$ from
+      Section~\ref{sec:worked1} exactly.
+\item \textbf{Perceptrons and the wall.} Build AND and OR with perceptrons, then let the
+      code search \emph{every} weight-and-bias combination on a grid for one that computes
+      XOR. It will not find one --- and seeing the search come back empty is worth more
+      than being told it is impossible.
+\item \textbf{The XOR network.} Implement the forward pass. Verify all four outputs, then
+      print the hidden representations and watch $[0,1]$ and $[1,0]$ collapse onto the
+      same point.
+\item \textbf{Gradient descent.} Implement the update rule and train a single unit on a
+      linearly separable problem --- watching the loss fall --- then on XOR, where it
+      cannot.
+\end{enumerate}
+
+Fill in the four \texttt{TODO} functions. \texttt{lab/solution.py} has the answers, but try
+first --- Experiment 2's failed search is the one that teaches.
+\end{lab}
+
+\section{Exam Questions}\label{sec:exam}
+
+\begin{exam}
+\textbf{1.} A unit has $\mathbf{w} = [0.2, 0.3, 0.9]$ and $b = 0.5$. Compute its output for
+$\mathbf{x} = [0.5, 0.6, 0.1]$ with a sigmoid activation. Show every step.
+
+\textbf{2.} Write the three activation functions. State the range of each, and say which is
+most commonly used in hidden layers and why.
+
+\textbf{3.} What is the vanishing gradient problem? Explain why ReLU does not suffer from
+it, quoting a derivative value.
+
+\textbf{4.} Show that a perceptron can compute AND and OR but not XOR. Your answer must
+include the decision-boundary equation and a geometric argument.
+
+\textbf{5.} Given $\mathbf{W} = [[1,1],[1,1]]$, $\mathbf{b} = [0,-1]$, $\mathbf{U} = [1,-2]$
+and ReLU activations, compute the output for all four binary inputs. Then give the hidden
+representations and explain why the network solves XOR.
+
+\textbf{6.} Explain why stacking two linear layers without an activation function in between
+gains nothing.
+
+\textbf{7.} Compute $\mathrm{softmax}([0.6, 1.1, -1.5, 1.2, 3.2, -1.1])$. Explain why the
+largest input receives such a disproportionate share.
+
+\textbf{8.} Derive $\partial L / \partial w_i$ for a sigmoid unit with cross-entropy loss
+using the chain rule, and state the final form. Then perform one gradient-descent update for
+the unit in question 1 with true label $y=0$ and $\eta = 0.1$.
+
+\textbf{9.} How many layers does a network with one hidden layer have, and why?
+
+\textbf{10.} What does it mean to say the hidden layer ``forms a useful representation''?
+Answer with reference to the XOR example.
+\end{exam}
+
+\section{What to Carry Forward}\label{sec:summary}
+
+\begin{keytake}
+\textbf{The chain of reasoning, in ten lines.}
+\begin{enumerate}\itemsep1pt
+\item A unit is $y = f(\mathbf{w}\cdot\mathbf{x}+b)$ --- logistic regression in new clothes.
+\item Three activations: sigmoid $(0,1)$, tanh $(-1,1)$, ReLU $[0,\infty)$.
+\item Sigmoid and tanh \emph{saturate}; their gradients vanish. ReLU's derivative is 1.
+\item A perceptron is a linear classifier: its boundary is a line.
+\item AND and OR are linearly separable. \textbf{XOR is not.}
+\item A hidden layer with a \emph{non-linearity} solves it, by merging $[0,1]$ and $[1,0]$.
+\item That is \textbf{representation learning} --- the key advantage of neural networks.
+\item Feedforward = no cycles. Don't count the input layer.
+\item Softmax generalises the sigmoid to $k$ classes; it sharpens as well as normalises.
+\item $\partial L/\partial w_i = (\hat{y}-y)x_i$ --- error times input.
+\end{enumerate}
+\end{keytake}
+
+\begin{intuition}
+\textbf{Next.} Unit~N6 puts this machinery to work on language. The sliding-window neural
+language model takes the previous three words, looks up their \emph{embeddings} from
+Unit~N3, concatenates them into the input layer $\mathbf{x}$, and runs exactly the network
+you just built --- with a softmax over the whole vocabulary at the output. Everything here
+is a component of that; nothing new is required except the wiring.
+\end{intuition}
+
+\end{document}

@@ -1,0 +1,1407 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{Module 9 CS13}                 % e.g. "6"
+\newcommand{\LectureTitle}{Random Forests and AdaBoost}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{Where we left off}
+
+The last unit ended with a result that should still feel slightly
+unreasonable. Ten decision stumps, not one of which could score better than
+seven out of ten on its own, voted together and got all ten right. The
+machinery was bagging: draw a bootstrap sample, fit a model, repeat, vote.
+
+It also ended with two conditions that have to hold for any of it to work.
+The members must be \textbf{better than chance}, and their mistakes must be
+\textbf{at least somewhat independent}. The first is easy. The second is the
+hard one, and it is the thread this unit picks up.
+
+Bagging decorrelates its members by giving each one a different
+\emph{sample} of the rows. That helps, but it only goes so far. If one
+feature in your data is strongly predictive, every bootstrap sample will
+still contain it, every tree will still split on it first, and your ten
+trees will end up looking remarkably like each other --- different in their
+details, identical in their big decisions, and therefore wrong in the same
+places. You have ten members and the diversity of about three.
+
+This unit covers the two major answers to that problem, and they are
+genuinely different ideas rather than two flavours of one:
+
+\begin{enumerate}[leftmargin=1.6em]
+\item \textbf{Random forests} force diversity by hiding features from each
+      tree, so that no single strong feature can dominate every member.
+\item \textbf{Boosting} abandons the parallel structure altogether and
+      trains members \emph{in sequence}, each one aimed at the previous
+      one's mistakes.
+\end{enumerate}
+
+\section{Random forests}
+
+A \vocab{random forest} is bagging with one extra move, and the extra move
+is small enough to state in a sentence: \emph{at every split in every tree,
+the tree is only allowed to consider a random handful of the features.}
+
+That is it. Everything else is bagging with decision trees.
+
+\begin{intuition}
+Bagging varies the \emph{rows} each tree sees. A random forest varies the
+rows \emph{and} the columns --- and it varies the columns afresh at every
+single node, not once per tree. A tree that would have split on your
+strongest feature at the root is, a good fraction of the time, simply not
+shown that feature and has to find something else. Across a hundred trees,
+every reasonable feature gets its turn at the top.
+\end{intuition}
+
+\subsection{The algorithm}
+
+Given training data with $N$ rows and $d$ features, and a choice of $p < d$:
+
+\begin{enumerate}[leftmargin=1.6em]
+\item Draw a bootstrap sample of $N$ rows, with replacement --- exactly as
+      in bagging.
+\item Grow a decision tree on that sample. At \textbf{every internal node}:
+      \begin{itemize}[leftmargin=1.4em]
+      \item pick $p$ of the $d$ features at random,
+      \item choose the best split among \emph{only} those $p$,
+      \item split, and recurse.
+      \end{itemize}
+\item Grow the tree \textbf{fully, without pruning}, until the leaves are
+      pure.
+\item Repeat for $T$ trees. To classify a new point, take the majority vote
+      over all $T$ trees.
+\end{enumerate}
+
+Two details in there are deliberate and both surprise people.
+
+\textbf{The features are resampled at every node, not once per tree.} If you
+drew $p$ features once and built a whole tree from them, you would get a
+tree that is simply blind to most of the data. Resampling at each node means
+every tree can eventually use every feature --- it just cannot use the same
+one at every opportunity.
+
+\textbf{The trees are not pruned.} This runs directly against everything the
+decision-tree unit said about pruning, and the reason is the same reason
+bagging wants deep trees. An unpruned tree is low-bias and high-variance; it
+overfits its bootstrap sample badly. Averaging a hundred of them kills the
+variance, and you are left with the low bias. Prune them first and you throw
+away the low bias in exchange for a variance reduction that the ensemble was
+going to give you for free.
+
+\begin{everyday}
+Imagine a panel of a hundred doctors diagnosing a patient, and you want
+their errors to be independent. If every doctor reads the same chart in the
+same order, they will all anchor on the same first abnormal number and make
+the same mistake. So you hand each one a different random subset of the test
+results at each stage of their reasoning. Individually, each doctor is now
+working with a handicap and will be slightly worse. Collectively, they will
+have considered every result from every angle, and their mistakes will not
+all line up.
+\end{everyday}
+
+\subsection{How many features per split?}
+
+The usual defaults are
+\begin{equation}
+p = \lfloor\sqrt{d}\rfloor \quad \text{for classification}, \qquad
+p = \lfloor d/3 \rfloor \quad \text{for regression},
+\end{equation}
+with $p$ treated as something to tune if you have the budget. For $d = 30$
+features, $\sqrt{30} \approx 5.5$, so each split would choose among five or
+six features out of thirty.
+
+That is an aggressive handicap, and it is supposed to be. The thing to
+understand --- and we will measure it in a moment --- is that $p$ controls a
+genuine trade-off, with a cost on one side and a benefit on the other:
+
+\begin{itemize}[leftmargin=1.6em]
+\item \textbf{Smaller $p$ makes each individual tree worse.} It is choosing
+      from fewer options at every node, so it finds worse splits. This is
+      not a subtle effect; it is large and it is monotone.
+\item \textbf{Smaller $p$ makes the trees less correlated.} Different trees
+      are forced down different paths, so their mistakes line up less.
+\end{itemize}
+
+The ensemble's accuracy depends on both. Lowering $p$ trades member quality
+for member diversity, and the question is only ever whether the trade comes
+out ahead on your data.
+
+\begin{watchout}
+$p = d$ --- let every split see every feature --- is not a random forest at
+all. It is exactly bagged trees. The forest's distinctive behaviour appears
+only when $p$ is genuinely restrictive, which is why the defaults are so
+small.
+\end{watchout}
+
+\section{Measuring the trade-off}
+\label{sec:measure}
+
+The claim that smaller $p$ buys diversity at the cost of member quality is
+easy to state and easy to believe. It is also easy to check, so let us check
+it rather than believe it.
+
+The setup: $2400$ rows, a held-out test set of $800$, forests of $100$
+unpruned trees, and \textbf{25 repeats on 25 different datasets}, with every
+value of $p$ run on the \emph{same} datasets so the comparisons are paired.
+Pairing matters here --- the run-to-run variation between datasets is far
+larger than the difference between settings, and an unpaired comparison
+drowns the signal entirely. Three things are measured at each $p$: the
+average accuracy of a single tree in the forest, the accuracy of the whole
+forest, and the average correlation between different trees' error patterns.
+
+The script is in \texttt{lab/forest\_experiment.py} and its full output in
+\texttt{lab/forest\_experiment.txt}.
+
+\subsection{Eight informative features out of thirty}
+
+\begin{center}
+\begin{tabular}{rrrrl}
+\toprule
+$p$ & avg.\ tree & the forest & tree corr. & vs.\ using all 30 \\
+\midrule
+30 & 0.8050 & 0.8940 & 0.2905 & --- \\
+15 & 0.7937 & 0.9032 & 0.2310 & $+0.0091 \pm 0.0033$ \ \textbf{better} \\
+ 8 & 0.7678 & 0.9030 & 0.1826 & $+0.0090 \pm 0.0045$ \ \textbf{better} \\
+ 5 & 0.7362 & 0.8943 & 0.1425 & $+0.0004 \pm 0.0061$ \ (no difference) \\
+ 3 & 0.6962 & 0.8794 & 0.1059 & $-0.0146 \pm 0.0080$ \ worse \\
+ 2 & 0.6627 & 0.8641 & 0.0747 & $-0.0299 \pm 0.0102$ \ worse \\
+ 1 & 0.6123 & 0.8353 & 0.0429 & $-0.0587 \pm 0.0128$ \ worse \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+(The $\pm$ figures are two standard errors over the 25 paired runs, so a
+difference larger than its bar is real.)
+
+Read the two middle columns against each other, because this is the whole
+lesson in one table. The average tree gets \emph{monotonically worse} all
+the way down --- from $0.8050$ to $0.6123$, a collapse of nearly twenty
+points. The correlation falls monotonically too, from $0.29$ to $0.04$. And
+the forest, living off the difference between those two trends, rises at
+first and then falls.
+
+\begin{keytake}
+At $p = 8$ the average tree is almost four points \emph{worse} than at
+$p = 30$, and the forest is one point \emph{better}. That is the trade in
+its purest form: you deliberately damaged every member and the committee
+improved. The gain is small ($+0.009 \pm 0.005$) but it is real, and it is
+exactly what the theory predicts.
+\end{keytake}
+
+Past $p = 5$ the trade stops paying. The members are now so weak that no
+amount of decorrelation makes up for it --- at $p=1$ each tree is barely
+better than a coin flip at $0.61$, and the forest drops nearly six points
+below where it started.
+
+\subsection{Only two informative features out of forty}
+
+Now the same experiment on data where the signal is concentrated:
+
+\begin{center}
+\begin{tabular}{rrrrl}
+\toprule
+$p$ & avg.\ tree & the forest & tree corr. & vs.\ using all 40 \\
+\midrule
+40 & 0.8753 & 0.9243 & 0.4255 & --- \\
+20 & 0.8627 & 0.9250 & 0.3669 & $+0.0008 \pm 0.0024$ \ (no difference) \\
+10 & 0.8270 & 0.9178 & 0.2688 & $-0.0065 \pm 0.0047$ \ worse \\
+ 6 & 0.7814 & 0.9117 & 0.1863 & $-0.0125 \pm 0.0064$ \ worse \\
+ 3 & 0.7012 & 0.9045 & 0.0847 & $-0.0198 \pm 0.0090$ \ worse \\
+ 2 & 0.6590 & 0.9025 & 0.0522 & $-0.0217 \pm 0.0093$ \ worse \\
+ 1 & 0.5997 & 0.8848 & 0.0238 & $-0.0394 \pm 0.0141$ \ worse \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Here feature subsampling \textbf{never helps}. The correlation falls just as
+dramatically --- from $0.43$ all the way to $0.02$, an even bigger drop than
+before --- and it buys nothing. At $p = 6$, which is almost exactly
+$\sqrt{40}$, the recommended default, the forest is significantly
+\emph{worse} than plain bagged trees.
+
+\begin{watchout}
+$p = \sqrt{d}$ is a default, not a law. On the second dataset it is a
+measurably bad choice. If you have the compute to tune one hyperparameter of
+a random forest, tune this one.
+\end{watchout}
+
+\subsection{Why the two datasets disagree}
+
+The difference is not mysterious, and you can compute it exactly before
+running anything.
+
+A split only helps if at least one \emph{informative} feature is among the
+$p$ offered. If $k$ of the $d$ features carry signal, the chance a random
+draw of $p$ contains none of them is
+
+\begin{equation}
+P(\text{blind}) \;=\; \frac{\binom{d-k}{p}}{\binom{d}{p}}.
+\label{eq:blind}
+\end{equation}
+
+That is just ``choose all $p$ from the $d-k$ useless ones'' over ``choose
+any $p$.'' Put the two settings through it at their $\sqrt{d}$ default:
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+ & $k$ of $d$ & $p = \sqrt{d}$ & $P(\text{blind})$ \\
+\midrule
+Dataset A & 8 of 30 & 5 & $0.185$ \\
+Dataset B & 2 of 40 & 6 & $0.719$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In dataset A, about one split in five is wasted on features that carry no
+signal; four in five still get a real choice, and the decorrelation is
+nearly free. In dataset B, \emph{seven splits in ten} have nothing useful to
+pick from at all, so the tree is forced to split on noise. No amount of
+decorrelation repairs that.
+
+\housefig{figures/forest.png}{The measured trade-off on both datasets, and
+the blind-split probability of Eq.~\ref{eq:blind} that explains which way it
+falls.}
+
+\begin{keytake}
+Feature subsampling helps when informative features are \emph{plentiful}
+enough that a random handful usually contains one, and hurts when they are
+\emph{rare}. Eq.~\ref{eq:blind} tells you which regime you are in before you
+train anything --- if you have any idea how many of your features carry
+signal, plug it in and pick $p$ so $P(\text{blind})$ stays small, say under
+a quarter.
+\end{keytake}
+
+\subsection{And is a forest better than plain bagging?}
+
+The honest answer, on these two datasets:
+
+\begin{center}
+\begin{tabular}{lrrl}
+\toprule
+ & Dataset A & Dataset B & \\
+\midrule
+one unpruned tree & 0.8268 & 0.8864 & \\
+bagging, 100 trees & 0.8941 & 0.9236 & \\
+random forest ($\sqrt{d}$) & 0.8943 & 0.9117 & \\
+\midrule
+bagging $-$ one tree & $+0.0674$ & $+0.0373$ & both significant \\
+forest $-$ bagging & $+0.0002$ & $-0.0119$ & tie; then \emph{worse} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Almost all of the benefit comes from bagging}, not from the feature
+subsampling. Going from one tree to a hundred bagged trees buys seven points
+on A and four on B --- enormous, and significant many times over. Adding
+feature subsampling on top buys nothing on A and loses a point on B.
+
+This is not an argument against random forests. The result is dataset-
+dependent, and we showed above that a \emph{tuned} $p$ does beat bagging on
+A. It is an argument against the usual framing, in which random forests
+appear as a strictly better bagging. They are bagging plus a knob, the knob
+has a genuine optimum, and the default setting of that knob is sometimes on
+the wrong side of it.
+
+\begin{everyday}
+A recipe that says ``add a pinch of salt'' is good advice on average and
+wrong for a dish that is already salty. $\sqrt{d}$ is a pinch of salt. It is
+a sensible place to start and a terrible place to stop.
+\end{everyday}
+
+\section{What else a forest gives you}
+
+Two of the deck's claims about random forests are worth unpacking, because
+both are true but for less obvious reasons than the slide suggests.
+
+\subsection{``Handles thousands of input variables''}
+
+A single decision tree already copes with many features --- it just ignores
+the ones it never splits on. What a forest adds is that the ignoring is no
+longer a single arbitrary choice. One tree looks at a thousand features,
+picks forty, and the other nine hundred and sixty are simply never
+consulted; if its first pick was lucky noise, the whole tree is built on
+sand. A hundred trees, each forced to choose from a different random five or
+six at every node, collectively consult all thousand, and the features that
+genuinely carry signal are the ones that keep getting chosen whenever they
+are offered.
+
+There is a real cost, and it is worth being clear about it. With $d$
+features and $p$ per split, each node's search is $O(p)$ instead of $O(d)$,
+so a single forest tree is \emph{cheaper} to build than a bagged tree. But
+you are building $T$ of them, so the total is $O(T p)$ against $O(d)$ for
+one tree. With $T = 100$ and $p = \sqrt{d}$ that is $100\sqrt{d}$ versus
+$d$, which is more expensive for any $d$ below ten thousand. Forests are not
+cheap; they are parallel, which is a different virtue and usually the one
+that matters.
+
+\subsection{``One of the dimensionality reduction methods''}
+
+This phrasing on the slide is loose, and it is worth saying exactly what is
+and is not true.
+
+A forest does \textbf{not} reduce dimensionality the way PCA does. It does
+not build new features, it does not project anything, and the model it
+produces still takes all $d$ inputs. What it does produce, as a free side
+effect of training, is a \vocab{feature importance} score for every feature:
+roughly, how much total impurity that feature removed across all the splits
+it was ever used in, averaged over the trees.
+
+\begin{equation}
+\mathrm{imp}(f) \;=\; \frac{1}{T}\sum_{t=1}^{T}\ \sum_{\substack{\text{nodes } n \text{ in tree } t\\ \text{that split on } f}} \frac{N_n}{N}\,\Delta I(n)
+\end{equation}
+
+where $\Delta I(n)$ is the impurity drop at node $n$ and $N_n/N$ weights it
+by how many rows reached that node. Big splits near the root on many rows
+count for a lot; a split on four rows deep in a corner counts for almost
+nothing.
+
+So the honest statement is: a forest gives you a \emph{ranking}, and you can
+use that ranking to do dimensionality reduction as a separate second step
+--- keep the top $k$ features, throw the rest away, retrain. That two-step
+procedure is extremely common and it works well. But the reduction is
+something you do \emph{with} the forest's output, not something the forest
+itself performs.
+
+\begin{watchout}
+Impurity-based importances have a known bias: they inflate the scores of
+high-cardinality features (many distinct values) and continuous features,
+because those offer more candidate split points and so more chances to
+reduce impurity by luck. If you are comparing a continuous feature against a
+binary one, the continuous one has a structural advantage that has nothing
+to do with signal. Permutation importance --- shuffle one column, measure
+how much accuracy drops --- is slower but does not have this bias, and is
+what to reach for when the ranking actually matters.
+\end{watchout}
+
+\begin{keytake}
+A random forest is bagging plus random feature selection at every node. The
+feature subsampling buys decorrelation at the cost of individual member
+quality. It also hands you a feature ranking for free, which you can use for
+dimensionality reduction --- but the forest is not itself a dimensionality
+reduction method.
+\end{keytake}
+
+\section{Boosting: a completely different idea}
+
+Everything in the last unit was \emph{parallel}. You drew ten bootstrap
+samples, trained ten trees, and nothing any tree learned ever reached any
+other tree. They were siblings, raised separately, asked to vote.
+
+Boosting is \emph{sequential}, and that one word changes everything. Each
+model is trained \emph{after} the one before it, and it is trained
+specifically to fix what that one got wrong. They are not siblings. They are
+a relay team, where each runner starts from exactly where the last one
+stumbled.
+
+\begin{everyday}
+Think about how a good tutor works through a problem set with a struggling
+student. They do not re-explain the whole chapter every session. They notice
+which three questions the student keeps getting wrong, and they spend the
+next session almost entirely on those three. Session after session, the
+tutor's attention is pulled toward whatever is still broken.
+
+Bagging is ten tutors who never speak to each other, each given the whole
+chapter, each doing their best, and then averaging their advice. Boosting is
+one tutor across ten sessions, each session aimed at the wreckage of the
+last.
+\end{everyday}
+
+The mechanism that makes a later model ``pay attention'' to earlier mistakes
+is a \vocab{weight} on each training row. Every row starts equally
+important. After each round, rows the current model got \emph{wrong} get
+heavier and rows it got \emph{right} get lighter. The next model is trained
+on the reweighted data, so it is pushed toward the hard cases, because
+those are now where most of the available credit sits.
+
+\begin{intuition}
+A weight is just ``how much do I care about getting this row right.'' If
+every row has weight $1/N$, you care equally about all of them, which is the
+ordinary situation. If three rows carry most of the weight between them, a
+classifier that gets those three right and everything else wrong will still
+score well. That is exactly the pressure you want to apply to a model whose
+job is to clean up after its predecessor.
+\end{intuition}
+
+\subsection{What each round has to do}
+
+A boosting round does four things, in order, and every one of them is small:
+
+\begin{enumerate}[leftmargin=1.6em]
+\item Fit a classifier $C_i$ to the training data \emph{as currently
+      weighted}.
+\item Measure how badly it did, as a single number $\varepsilon_i$ --- the
+      weighted error.
+\item Turn that number into a \vocab{vote} $\alpha_i$: how loudly this
+      classifier gets to speak in the final answer.
+\item Use $\alpha_i$ to push weight off the rows it got right and onto the
+      rows it got wrong, ready for the next round.
+\end{enumerate}
+
+That is the whole of AdaBoost. Everything below is just those four steps
+written down carefully.
+
+\section{AdaBoost, one symbol at a time}
+
+\vocab{AdaBoost} is short for \emph{adaptive boosting} --- adaptive because
+the distribution over training rows adapts after every round. It was the
+first boosting algorithm that actually worked in practice, and it is still
+the one worth understanding in full, because every later boosting method is
+a variation on its skeleton.
+
+\subsection{Step 0: start with everyone equal}
+
+\begin{equation}
+w_j^{(1)} = \frac{1}{N}, \qquad j = 1, 2, \ldots, N.
+\end{equation}
+
+$N$ is the number of training rows and $w_j$ is the weight on row $j$. With
+$N = 10$ every row starts at $0.1$, and the weights sum to $1$. Keep that
+last fact in your pocket; it matters a great deal in a moment.
+
+\subsection{Step 1: fit a classifier to the weighted data}
+
+Train some weak learner $C_i$ on the data as currently weighted. ``Weak''
+here has a precise meaning: it only has to do \emph{better than chance}.
+A decision stump --- a tree with exactly one split --- is the usual choice,
+and it is what the lecture uses throughout.
+
+There are two ways to make a learner respect the weights, and the deck uses
+the second:
+
+\begin{itemize}[leftmargin=1.6em]
+\item \textbf{Weighted fitting.} Hand the weights to the learner directly
+      and have it minimise weighted error. Clean, deterministic, and what
+      most libraries do.
+\item \textbf{Weighted resampling.} Draw a bootstrap sample of size $N$ in
+      which the probability of drawing row $j$ is $w_j$, then fit the learner
+      to that sample in the ordinary unweighted way. Heavy rows get drawn
+      many times; light rows may not get drawn at all.
+\end{itemize}
+
+Both implement the same idea. The second is what the slides show when they
+print a ``Round $i$ Sample'' underneath each round --- that row of $x$
+values \emph{is} the weighted resample, and you can read the weights
+straight off it. In round 2 of the example, the sample is
+$0.1, 0.1, 0.2, 0.2, 0.2, 0.2, 0.3, 0.3, 0.3, 0.3$: ten draws, every one of
+them from the three rows round 1 got wrong. That is what a heavily skewed
+weight vector looks like when you sample from it.
+
+\subsection{Step 2: measure the weighted error}
+
+\begin{equation}
+\varepsilon_i \;=\; \sum_{j=1}^{N} w_j^{(i)} \,\mathbb{I}\!\left[\,C_i(x_j) \neq y_j\,\right]
+\label{eq:eps}
+\end{equation}
+
+$\mathbb{I}[\cdot]$ is the \vocab{indicator function}: it is $1$ when the
+condition inside holds and $0$ when it does not. So the sum walks every row,
+adds that row's weight if the classifier got it wrong, and adds nothing if it
+got it right. In words: \emph{$\varepsilon$ is the total weight sitting on
+the mistakes.}
+
+\begin{watchout}
+Because the weights already sum to $1$, $\varepsilon$ is already a
+proportion. It needs no further division. If every row has weight $1/N$ and
+the classifier misses three of ten rows, then
+$\varepsilon = 3 \times 0.1 = 0.3$ --- which is exactly the plain error rate
+$3/10$, as it should be. Dividing by $N$ a second time would give $0.03$,
+which is not an error rate at all; a classifier that misses $30\%$ of the
+data is not $97\%$ right. Hold on to this; the lecture's own worked example
+makes precisely this slip, and Section~\ref{sec:bug} is about what it does.
+\end{watchout}
+
+\subsection{Step 3: turn the error into a vote}
+
+\begin{equation}
+\alpha_i \;=\; \frac{1}{2}\ln\!\left(\frac{1-\varepsilon_i}{\varepsilon_i}\right)
+\label{eq:alpha}
+\end{equation}
+
+This is the heart of AdaBoost, and it is worth slowing down for. The
+quantity $(1-\varepsilon)/\varepsilon$ is the \vocab{odds} of being right:
+if $\varepsilon = 0.2$ the classifier is right four times for every once it
+is wrong, so the odds are $4$. $\alpha$ is half the logarithm of those odds.
+
+Read the shape of it:
+
+\begin{itemize}[leftmargin=1.6em]
+\item $\varepsilon \to 0$ (nearly perfect): the odds blow up, and
+      $\alpha \to +\infty$. A classifier that is never wrong should dominate
+      the vote, and it does.
+\item $\varepsilon = 0.5$ (a coin): the odds are $1$, $\ln 1 = 0$, so
+      $\alpha = 0$. A classifier with no information gets \emph{no vote at
+      all} --- not a small vote, exactly zero. This is a lovely property and
+      it falls out of the formula for free.
+\item $\varepsilon > 0.5$ (worse than a coin): the odds drop below $1$, the
+      log goes negative, and $\alpha < 0$. The ensemble listens to this
+      classifier \emph{backwards} --- whatever it says, believe the
+      opposite. Which is the right thing to do with a reliably wrong
+      source.
+\end{itemize}
+
+\housefig{figures/alpha.png}{Left: $\alpha$ as a function of $\varepsilon$,
+with the two values the worked example produces marked. Right: the three
+rounds of that example under both conventions. Same three classifiers, four
+times the vote.}
+
+\begin{watchout}
+The slides add a rule: \emph{if any intermediate round produces an error
+rate higher than $50\%$, reset the weights to $1/N$ and resample.} That is a
+real part of the classic algorithm, and the reason is the formula above ---
+at $\varepsilon > 0.5$ the vote goes negative, and rather than trust a
+negative-weight member, the algorithm starts that round over. In the
+two-class case you could equally just flip the classifier's output and carry
+on, but the reset is the version the lecture states.
+\end{watchout}
+
+\subsection{Step 4: move the weights}
+
+\begin{equation}
+w_j^{(i+1)} \;=\; \frac{w_j^{(i)}}{Z_i} \times
+\begin{cases}
+e^{-\alpha_i} & \text{if } C_i(x_j) = y_j \quad\text{(got it right)}\\[4pt]
+e^{+\alpha_i} & \text{if } C_i(x_j) \neq y_j \quad\text{(got it wrong)}
+\end{cases}
+\label{eq:update}
+\end{equation}
+
+$Z_i$ is the \vocab{normalisation factor} --- just the sum of all the
+updated weights before normalising, chosen so the new weights sum to $1$
+again. It is not a tuning knob; it is whatever it has to be.
+
+Since $\alpha > 0$ for any classifier better than a coin, $e^{+\alpha} > 1$
+and $e^{-\alpha} < 1$. So wrong rows are multiplied up and right rows are
+multiplied down. Exactly the behaviour promised.
+
+\begin{keytake}
+Four steps, and only one of them has any subtlety:
+fit $\to$ measure $\varepsilon$ (Eq.~\ref{eq:eps}) $\to$ convert to a vote
+$\alpha$ (Eq.~\ref{eq:alpha}) $\to$ reweight by $e^{\mp\alpha}$
+(Eq.~\ref{eq:update}). The subtlety is all in $\alpha$, and it is the same
+subtlety twice: $\alpha$ sets how loudly a model speaks \emph{and} how hard
+the weights move.
+\end{keytake}
+
+\section{The invariant nobody tells you about}
+\label{sec:half}
+
+Here is a fact about the weight update that is not on any slide and is the
+single best way to check your arithmetic.
+
+Take the update in Eq.~\ref{eq:update} and ask: after the dust settles, how
+much total weight sits on the rows this round got \emph{wrong}?
+
+The wrong rows carried $\varepsilon$ before the update, and each got
+multiplied by $e^{\alpha}$. The right rows carried $1 - \varepsilon$, each
+multiplied by $e^{-\alpha}$. So
+
+\begin{align}
+Z &= \varepsilon\, e^{\alpha} + (1-\varepsilon)\, e^{-\alpha}.
+\end{align}
+
+Now substitute $\alpha = \tfrac12 \ln\frac{1-\varepsilon}{\varepsilon}$,
+which means $e^{\alpha} = \sqrt{\frac{1-\varepsilon}{\varepsilon}}$ and
+$e^{-\alpha} = \sqrt{\frac{\varepsilon}{1-\varepsilon}}$:
+
+\begin{align}
+\varepsilon\, e^{\alpha}
+  &= \varepsilon \sqrt{\tfrac{1-\varepsilon}{\varepsilon}}
+   = \sqrt{\varepsilon(1-\varepsilon)}, \\
+(1-\varepsilon)\, e^{-\alpha}
+  &= (1-\varepsilon) \sqrt{\tfrac{\varepsilon}{1-\varepsilon}}
+   = \sqrt{\varepsilon(1-\varepsilon)}.
+\end{align}
+
+The two terms are \emph{identical}. So $Z = 2\sqrt{\varepsilon(1-\varepsilon)}$,
+and the share of the new weight sitting on the previously-wrong rows is
+
+\begin{equation}
+\frac{\sqrt{\varepsilon(1-\varepsilon)}}{2\sqrt{\varepsilon(1-\varepsilon)}}
+\;=\; \frac{1}{2}.
+\end{equation}
+
+\begin{keytake}
+After every AdaBoost round, the rows that round got wrong carry
+\textbf{exactly half} the total weight, and the rows it got right carry the
+other half --- whatever $\varepsilon$ was, whatever $N$ is, every single
+round. The next classifier walks into a world that is perfectly balanced
+between ``what we fixed'' and ``what we broke.''
+\end{keytake}
+
+That is not a coincidence or an approximation. It is what the particular
+choice of $\alpha$ in Eq.~\ref{eq:alpha} is \emph{for}. You could have
+picked some other increasing function of the odds; this one is the one that
+makes the next round's problem exactly balanced, and it is also the one you
+get if you derive AdaBoost properly as stagewise minimisation of exponential
+loss. The elegance is real.
+
+\begin{watchout}
+This gives you a free correctness check that costs five seconds. Compute
+your new weights, add up the ones on the rows you just got wrong, and see
+whether you get $0.5$. If you do not, your $\alpha$ is wrong --- and since
+$\alpha$ comes from $\varepsilon$, your $\varepsilon$ is wrong. We are about
+to watch exactly that happen.
+\end{watchout}
+
+\section{The worked example, every step}
+\label{sec:worked}
+
+The lecture runs AdaBoost on the same ten points we used for bagging:
+
+\begin{center}
+\begin{tabular}{l*{10}{c}}
+\toprule
+$x$ & 0.1 & 0.2 & 0.3 & 0.4 & 0.5 & 0.6 & 0.7 & 0.8 & 0.9 & 1.0 \\
+$y$ & $+1$ & $+1$ & $+1$ & $-1$ & $-1$ & $-1$ & $-1$ & $+1$ & $+1$ & $+1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Recall from the last unit why this data is hard for a stump: the positives
+sit at \emph{both ends} and the negatives in the middle, so a single
+threshold can never carve them apart. The best any stump can do is seven out
+of ten. We are about to get all ten.
+
+Three rounds are run. Each fits a stump to a weighted resample, and the
+lecture tells us which stump each round produced:
+
+\begin{center}
+\begin{tabular}{clcc}
+\toprule
+Round & Rule & Left class & Right class \\
+\midrule
+1 & $x \le 0.75$ & $-1$ & $+1$ \\
+2 & $x \le 0.05$ & $+1$ & $+1$ \\
+3 & $x \le 0.30$ & $+1$ & $-1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Round 2 deserves a remark before we start. Its threshold is $0.05$, and
+\emph{every} data point is above $0.05$ --- so $C_2$ predicts $+1$ on all
+ten rows. It is a classifier with no split in it at all, the ``always say
+yes'' model. Hold that thought; it turns out to matter.
+
+\subsection{Round 1}
+
+\textbf{Weights in.} All ten at $0.1$.
+
+\textbf{Predictions.} $C_1$ says $-1$ for $x \le 0.75$ and $+1$ above, so:
+
+\begin{center}
+\begin{tabular}{l*{10}{c}}
+\toprule
+$x$          & 0.1 & 0.2 & 0.3 & 0.4 & 0.5 & 0.6 & 0.7 & 0.8 & 0.9 & 1.0 \\
+$y$          & $+1$ & $+1$ & $+1$ & $-1$ & $-1$ & $-1$ & $-1$ & $+1$ & $+1$ & $+1$ \\
+$C_1(x)$     & $-1$ & $-1$ & $-1$ & $-1$ & $-1$ & $-1$ & $-1$ & $+1$ & $+1$ & $+1$ \\
+correct?     & \ding{55} & \ding{55} & \ding{55} & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Three mistakes, at $x = 0.1, 0.2, 0.3$. Those are the three positives on the
+left that the stump sweeps into its $-1$ region.
+
+\textbf{The weighted error.} Apply Eq.~\ref{eq:eps}:
+\begin{equation}
+\varepsilon_1 = 0.1 + 0.1 + 0.1 = 0.3.
+\end{equation}
+Three rows, each weighing $0.1$. And indeed the stump is right on seven of
+ten, so an error of $0.3$ is exactly what we should see.
+
+\textbf{The vote.} Apply Eq.~\ref{eq:alpha}:
+\begin{equation}
+\alpha_1 = \tfrac12 \ln \frac{1 - 0.3}{0.3}
+         = \tfrac12 \ln \frac{0.7}{0.3}
+         = \tfrac12 \ln 2.3333
+         = \tfrac12 (0.8473)
+         = 0.4236.
+\end{equation}
+
+\textbf{The reweighting.} $e^{+0.4236} = 1.5275$ for the three wrong rows;
+$e^{-0.4236} = 0.6547$ for the seven right ones.
+
+\begin{align}
+\text{wrong rows:} \quad & 0.1 \times 1.5275 = 0.15275 \quad (\times 3) \\
+\text{right rows:} \quad & 0.1 \times 0.6547 = 0.06547 \quad (\times 7) \\
+Z_1 &= 3(0.15275) + 7(0.06547) = 0.45826 + 0.45826 = 0.91652.
+\end{align}
+
+Look at that middle line for a second. The three wrong rows contribute
+$0.45826$ and the seven right rows contribute $0.45826$ --- the same number,
+to five decimals. That is the invariant from Section~\ref{sec:half} showing
+up in the arithmetic. Dividing through:
+
+\begin{align}
+\text{wrong rows:} \quad & 0.15275 / 0.91652 = 0.16667 = \tfrac16 \\
+\text{right rows:} \quad & 0.06547 / 0.91652 = 0.07143 = \tfrac{1}{14}
+\end{align}
+
+Exact fractions, which is always a good sign. Check the total:
+$3(\tfrac16) + 7(\tfrac{1}{14}) = \tfrac12 + \tfrac12 = 1$. \checkmark{}
+And the three hard points now carry half the weight between them, up from
+$0.3$.
+
+\subsection{Round 2}
+
+\textbf{Weights in.} $\tfrac16$ on $x = 0.1, 0.2, 0.3$; $\tfrac{1}{14}$ on
+the rest.
+
+\textbf{Predictions.} $C_2$ says $+1$ everywhere. The truth is $+1$ at
+$0.1, 0.2, 0.3, 0.8, 0.9, 1.0$ and $-1$ at $0.4, 0.5, 0.6, 0.7$. So $C_2$
+gets the six positives right and the four negatives wrong.
+
+\textbf{The weighted error.}
+\begin{equation}
+\varepsilon_2 = 4 \times \tfrac{1}{14} = \tfrac{4}{14} = 0.285714.
+\end{equation}
+
+Notice what just happened. $C_2$ gets \emph{four} of ten rows wrong --- a
+plain error rate of $0.4$, worse than $C_1$'s $0.3$. But its \emph{weighted}
+error is $0.2857$, better than $0.3$. Why? Because the four rows it misses
+are all cheap ones at $\tfrac{1}{14}$ each, while it nails the three
+expensive ones at $\tfrac16$. This is the whole point of the weighting: a
+model is now scored on the problem as it currently stands, not on the
+original problem.
+
+\textbf{The vote.}
+\begin{equation}
+\alpha_2 = \tfrac12 \ln \frac{1 - 0.285714}{0.285714}
+         = \tfrac12 \ln 2.5 = \tfrac12 (0.916291) = 0.4581.
+\end{equation}
+
+\textbf{The reweighting.} $e^{+0.4581} = 1.5811$, $e^{-0.4581} = 0.6325$.
+
+\begin{align}
+x = 0.1,0.2,0.3 \ (\text{right}): \quad & \tfrac16 \times 0.6325 = 0.10541 \ (\times 3)\\
+x = 0.4 \ldots 0.7 \ (\text{wrong}): \quad & \tfrac{1}{14} \times 1.5811 = 0.11294 \ (\times 4)\\
+x = 0.8,0.9,1.0 \ (\text{right}): \quad & \tfrac{1}{14} \times 0.6325 = 0.04518 \ (\times 3)\\
+Z_2 &= 3(0.10541) + 4(0.11294) + 3(0.04518) = 0.90351.
+\end{align}
+
+Normalising gives $0.1167$, $0.1250$, $0.0500$ for the three groups. Check:
+$3(0.1167) + 4(0.1250) + 3(0.0500) = 0.35 + 0.50 + 0.15 = 1.00$.
+\checkmark{} And the four rows $C_2$ missed now carry
+$4 \times 0.125 = 0.5$ --- half, again, exactly.
+
+\subsection{Round 3}
+
+\textbf{Weights in.} $0.1167$, $0.1250$, $0.0500$ as above.
+
+\textbf{Predictions.} $C_3$ says $+1$ for $x \le 0.3$ and $-1$ above. It
+gets the three left positives right and the four middle negatives right ---
+the two groups the first two rounds fought over --- and misses the three
+positives at the \emph{right} end, $x = 0.8, 0.9, 1.0$.
+
+\textbf{The weighted error.}
+\begin{equation}
+\varepsilon_3 = 3 \times 0.05 = 0.15.
+\end{equation}
+Those three rows are the cheapest on the board, at $0.05$ each --- they have
+been correctly classified twice running, so their weight has been halved
+twice. $C_3$ gets to miss them almost for free.
+
+\textbf{The vote.}
+\begin{equation}
+\alpha_3 = \tfrac12 \ln \frac{0.85}{0.15} = \tfrac12 \ln 5.6667
+         = \tfrac12 (1.7346) = 0.8673.
+\end{equation}
+
+The clearest vote of the three, because $C_3$ solved the expensive part of
+the problem.
+
+\subsection{Putting the three together}
+
+The final classifier is a weighted vote:
+\begin{equation}
+C^*(x) = \operatorname{sign}\left(\sum_{i=1}^{T} \alpha_i\, C_i(x)\right)
+\label{eq:final}
+\end{equation}
+
+which is the same thing the slides write as
+$C^*(x) = \arg\max_y \sum_i \alpha_i\, \mathbb{I}[C_i(x) = y]$ --- add up
+each class's votes, take the bigger pile. For two classes the two
+expressions are identical; the signed form is easier to compute with.
+
+Take the test point $x_{\text{test}} = 0.65$ the lecture asks about:
+
+\begin{itemize}[leftmargin=1.6em]
+\item $C_1(0.65) = -1$ (since $0.65 \le 0.75$), contributing $\alpha_1 = 0.4236$ to $-1$.
+\item $C_2(0.65) = +1$ (always), contributing $\alpha_2 = 0.4581$ to $+1$.
+\item $C_3(0.65) = -1$ (since $0.65 > 0.30$), contributing $\alpha_3 = 0.8673$ to $-1$.
+\end{itemize}
+
+\begin{align}
+\text{votes for } +1: \quad & 0.4581 \\
+\text{votes for } -1: \quad & 0.4236 + 0.8673 = 1.2909
+\end{align}
+
+So $C^*(0.65) = -1$. Which is right: $0.65$ sits squarely in the middle
+region where the true label is negative.
+
+\begin{worked}{Does the ensemble actually fit all ten points?}
+It is worth checking, because this is the claim that makes the whole
+exercise worth doing. Evaluate Eq.~\ref{eq:final} at every training point.
+
+At $x = 0.1$: $C_1 = -1$, $C_2 = +1$, $C_3 = +1$, so the sum is
+$-0.4236 + 0.4581 + 0.8673 = +0.9018 > 0 \Rightarrow +1$. \checkmark{}
+
+At $x = 0.5$: $C_1 = -1$, $C_2 = +1$, $C_3 = -1$, so
+$-0.4236 + 0.4581 - 0.8673 = -0.8328 < 0 \Rightarrow -1$. \checkmark{}
+
+At $x = 0.9$: $C_1 = +1$, $C_2 = +1$, $C_3 = -1$, so
+$+0.4236 + 0.4581 - 0.8673 = +0.0144 > 0 \Rightarrow +1$. \checkmark{}
+
+That last one is worth staring at. The margin is $0.0144$ --- the ensemble
+gets the right-hand positives right by a hair. $C_3$ votes against them
+loudly ($0.8673$), and it takes \emph{both} other classifiers together
+($0.4236 + 0.4581 = 0.8817$) to just barely outvote it. Shave a little off
+$\alpha_1$ or $\alpha_2$ and those three points flip.
+
+Run the other seven and they all come out right too. \textbf{Ten out of
+ten}, from three stumps, where the best single stump on this data manages
+seven.
+\end{worked}
+
+\housefig{figures/margin.png}{Top: each stump's contribution across the
+line, stacked; the heavy line is their sum and its sign is the prediction.
+Bottom: the margin $y F(x)$ at each training point. Note how small it is at
+$x = 0.8, 0.9, 1.0$.}
+
+\begin{everyday}
+Three people are asked where a missing cat is. One says ``not in the back
+half of the garden.'' One says ``somewhere in the garden'' and nothing more.
+One says ``not past the rose bush.'' Individually, useless. Together they
+pin down a strip of ground about a metre wide. None of them knew the answer;
+the answer was in the overlap of what each one ruled out.
+\end{everyday}
+
+\section{What the lecture's arithmetic actually does}
+\label{sec:bug}
+
+Now the uncomfortable part, and the most instructive thing in this unit.
+
+Every number in Section~\ref{sec:worked} is correct AdaBoost. The lecture's
+own slides print \emph{different} numbers: $\varepsilon_1 = 0.03$ and
+$\alpha_1 = 1.7380$, where we got $0.3$ and $0.4236$. The gap is not a
+rounding difference. It comes from the formula as the slide writes it:
+
+\begin{equation}
+\varepsilon_i = \frac{1}{N}\sum_{j=1}^{N} w_j\, \delta\!\left(C_i(x_j) \neq y_j\right)
+\end{equation}
+
+--- that is Eq.~\ref{eq:eps} with an extra $\frac{1}{N}$ out front. And
+since the weights already sum to $1$, that extra factor divides the error
+rate by $N$ a second time. With $N = 10$:
+$\varepsilon_1 = 0.3 / 10 = 0.03$.
+
+\begin{watchout}
+$\varepsilon$ is a \emph{proportion of weight}, not a sum that needs
+averaging. The $\tfrac1N$ in that formula would be correct only if the
+$w_j$ were unnormalised counts rather than a distribution. They are a
+distribution --- the slide says so itself, two lines above, when it sets
+$w_j = 1/n$. The two statements cannot both be right.
+\end{watchout}
+
+\subsection{Following the error through}
+
+The deck's numbers are internally consistent --- it carries its own
+$\varepsilon$ faithfully through every subsequent formula --- so the
+arithmetic is not sloppy. It is exactly wrong in one place and exactly right
+everywhere after. Here is the full comparison:
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+ & Round 1 & Round 2 & Round 3 \\
+\midrule
+rows missed             & 3 & 4 & 3 \\
+$\varepsilon$, correct  & 0.3000 & 0.2857 & 0.1500 \\
+$\varepsilon$, as the deck computes it & 0.0300 & 0.0038 & 0.0003 \\
+\midrule
+$\alpha$, correct       & 0.4236 & 0.4581 & 0.8673 \\
+$\alpha$, deck          & 1.7380 & 2.7784 & 4.1195 \\
+\midrule
+weight on missed rows after the round, correct & 0.500 & 0.500 & 0.500 \\
+weight on missed rows after the round, deck    & 0.933 & 0.912 & 0.909 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The third block is the diagnosis. Correct AdaBoost puts exactly half the
+weight on the rows it just missed, every round, as we proved in
+Section~\ref{sec:half}. The deck's version puts over $90\%$ there. Its
+$\alpha$ is about four times too large, so $e^{\alpha}$ is enormous and the
+update is wildly over-aggressive: after round 1, the seven correctly
+classified rows together hold under $7\%$ of the weight.
+
+\housefig{figures/weights.png}{The weight distribution after each round
+under both conventions. Top row: correct AdaBoost, balanced at exactly
+one-half every time. Bottom row: the deck's arithmetic, with almost
+everything piled on the few missed rows.}
+
+\subsection{Why it goes unnoticed}
+
+Here is the part worth remembering for your own work. \textbf{The bug does
+not change any answer in the lecture.}
+
+\begin{itemize}[leftmargin=1.6em]
+\item At $x_{\text{test}} = 0.65$ the deck's votes are $2.7784$ for $+1$ and
+      $1.7380 + 4.1195 = 5.8575$ for $-1$, so it answers $-1$. Correct
+      AdaBoost answers $-1$ too.
+\item Run the full ensemble over all ten training points under either set of
+      $\alpha$'s and both score $10/10$.
+\end{itemize}
+
+Because only the \emph{sign} of the weighted sum matters, scaling all the
+$\alpha$'s up by roughly the same factor leaves every decision alone. (The
+scaling is not exactly uniform --- the ratios shift a little --- but not
+enough to flip anything here.) The slide even gestures at this when it notes
+that the sum ``can be far larger than 1 without increasing error.''
+
+So the deck's example produces the right answer, every step is reproducible,
+and the error is invisible unless you either know the half-weight invariant
+or stop to ask whether $\varepsilon = 0.03$ is a sensible description of a
+classifier that missed three rows out of ten.
+
+\begin{keytake}
+A wrong intermediate quantity can give right final answers for a long time.
+``It worked on the example'' is weak evidence. Sanity-check your
+intermediate numbers against something you can reason about independently:
+here, $\varepsilon$ should equal the plain error rate when the weights are
+uniform ($0.3$, not $0.03$), and the post-update weight on the missed rows
+should be $0.5$.
+\end{keytake}
+
+\begin{watchout}
+One more inconsistency worth seeing, because it is a different \emph{kind}
+of error. The deck prints $\alpha_2$ twice: $2.7587$ on one slide and
+$2.7784$ three slides later. Both are derivable from its own convention ---
+$2.7587$ comes from using the \emph{rounded} weights ($0.01$) shown in the
+table, and $2.7784$ from the exact ones ($0.0096154$). Neither is flagged.
+This is ordinary rounding drift rather than a conceptual slip, but it has
+the same practical effect: a reader who recomputes gets a third number and
+cannot tell which of the three is intended. Carry full precision through a
+calculation and round only when you print.
+\end{watchout}
+
+\section{Boosting versus bagging, side by side}
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+ & \textbf{Bagging} & \textbf{Boosting} \\
+\midrule
+Members trained & in parallel & in sequence \\
+Each member sees & a bootstrap sample & the data, reweighted \\
+Members know about each other & no & yes, each fixes the last \\
+Votes are & equal & weighted by $\alpha_i$ \\
+Mainly reduces & variance & bias \\
+Base learner wants to be & low bias, high variance & high bias, low variance \\
+Typical base learner & a deep, unpruned tree & a stump \\
+Noisy labels & tolerated well & chased, often harmful \\
+Parallelisable & completely & not at all \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The last two rows are the practical ones.
+
+\textbf{Noise.} Boosting's entire mechanism is ``put more weight on what we
+keep getting wrong.'' A mislabelled row is something you may keep getting
+wrong forever, because it is wrong in the data, so its weight can climb
+without limit. Bagging has no such feedback loop --- a bad row is just one
+row in each bootstrap sample and gets averaged out.
+
+The lab measures this, and the measurement is sharper than the slogan. Flip
+one label in the ten-point dataset, run thirty rounds, and compare that
+row's average weight against what it carries when correctly labelled:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Flipped row & Average weight & Versus its clean self \\
+\midrule
+$x = 0.2,\,0.5,\,0.6,\,0.9$ & $0.18$ to $0.21$ & $1.7\times$ to $2.5\times$ heavier \\
+$x = 0.4,\,0.7$ & $0.083$ & unchanged \\
+$x = 0.1,\,0.3,\,0.8,\,1.0$ & $0.067$ to $0.084$ & $1.3\times$ to $1.7\times$ \emph{lighter} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Only some mislabelled rows get chased. Look at which. The data is three
+blocks --- $+\,+\,+$, then $-\,-\,-\,-$, then $+\,+\,+$. The rows that
+become heavy are the ones in the \emph{middle} of a block; the rows that
+become \emph{lighter} are the ones at a block \emph{edge}. Flipping an edge
+row just moves a boundary, and a stump can sit on the new boundary perfectly
+well, so boosting fixes it once and the weight drains away. Flipping an
+interior row creates a point no threshold can separate from its neighbours,
+and that is what boosting cannot let go of.
+
+\begin{keytake}
+``Boosting chases noise'' is really \emph{boosting chases whatever it cannot
+fit}. A mislabelled row that happens to be fittable costs nothing; one that
+is not costs a large and permanent share of the ensemble --- here, a fifth
+of its attention on one row in ten. You cannot tell which kind you have by
+looking at the labels, which is why the honest advice is about your
+confidence in the labels rather than about any single accuracy number.
+\end{keytake}
+
+\textbf{Depth.} Note the reversal in the ``base learner wants to be'' row.
+Bagging reduces variance, so you feed it high-variance learners --- deep
+unpruned trees --- and let the averaging clean them up. Boosting reduces
+bias, so you feed it high-bias learners --- stumps --- and let the sequence
+build the complexity up. Putting deep trees into a boosting algorithm is a
+classic way to overfit immediately: there is no bias left to reduce, and
+each round just memorises more noise.
+
+\begin{keytake}
+Bagging averages away variance; boosting grinds away bias. They want
+opposite base learners and they fail in opposite situations. ``Ensemble''
+is not one technique.
+\end{keytake}
+
+\section{What to carry out of this unit}
+
+\begin{keytake}
+\textbf{Random forest} $=$ bagging $+$ a random subset of $p$ features
+considered at \emph{every node}, with unpruned trees. The subsampling makes
+each tree worse and the trees less alike; the ensemble lives on the second
+effect. Default $p = \sqrt{d}$ for classification.
+
+\textbf{Boosting} is sequential, not parallel. Each round reweights the
+training rows so the next model is aimed at the previous one's mistakes.
+
+\textbf{AdaBoost} in three formulas:
+\begin{align*}
+\varepsilon_i &= \textstyle\sum_j w_j\,\mathbb{I}[C_i(x_j)\neq y_j]
+  &&\text{(weight on the mistakes --- no extra } 1/N) \\
+\alpha_i &= \tfrac12 \ln\frac{1-\varepsilon_i}{\varepsilon_i}
+  &&\text{(half the log-odds of being right)} \\
+w_j &\leftarrow \tfrac{w_j}{Z} e^{\mp\alpha_i}
+  &&\text{($-$ if right, $+$ if wrong)}
+\end{align*}
+and the final answer is $\operatorname{sign}\left(\sum_i \alpha_i C_i(x)\right)$.
+
+\textbf{The invariant:} after every round, the rows that round got wrong
+carry exactly half the total weight. Use it to check your arithmetic.
+
+\textbf{Bagging kills variance; boosting kills bias.} Bagging wants deep
+trees, boosting wants stumps. Bagging shrugs off label noise; boosting
+chases it.
+\end{keytake}
+
+\begin{exam}
+Things that get asked, and what the examiner is looking for.
+
+\textbf{``What is the difference between bagging and random forests?''} Not
+``randomness'' --- bagging is already random. The answer is \emph{where} the
+extra randomness is injected: random forests additionally restrict each
+\emph{split} to a random subset of features. Say ``at every node,'' because
+the common wrong answer is ``a random subset of features per tree.''
+
+\textbf{``Why are the trees in a random forest not pruned?''} Because the
+ensemble supplies the variance reduction that pruning would otherwise
+provide, and pruning would cost you the low bias you actually want from the
+members.
+
+\textbf{``Compute $\alpha$ for a classifier with weighted error 0.25.''}
+$\tfrac12\ln(0.75/0.25) = \tfrac12 \ln 3 = \tfrac12(1.0986) = 0.5493$. Show
+the substitution; the arithmetic is the easy half.
+
+\textbf{``What happens when $\varepsilon = 0.5$? When $\varepsilon > 0.5$?''}
+$\alpha = 0$, so no vote at all; and $\alpha < 0$, so the ensemble inverts
+that classifier's output. Mention the lecture's rule that a round with
+$\varepsilon > 0.5$ triggers a reset of the weights to $1/n$.
+
+\textbf{``Why does boosting reduce bias while bagging reduces variance?''}
+Bagging averages i.i.d.-ish models, which leaves the bias where it was and
+divides the variance. Boosting adds a new term to a running sum, each term
+fitted to what is still wrong, so the combined model grows in capacity ---
+which is bias reduction, and also why boosting can overfit while bagging
+largely cannot.
+
+\textbf{A trap:} if a question gives you uniform weights and asks for
+$\varepsilon$, it should equal the plain error rate. If your answer is ten
+times smaller than the fraction of rows you know are wrong, you have divided
+by $N$ twice.
+\end{exam}
+
+\section{What is coming next}
+
+AdaBoost reweights the rows and fits the next classifier to the reweighted
+problem. There is a second way to express ``fit the next model to what is
+still wrong,'' and it turns out to be more general: instead of reweighting
+rows, fit the next model to the \emph{residuals} --- the gap between the
+current prediction and the truth.
+
+That idea is \vocab{gradient boosting}, and once you see it you also see
+that AdaBoost is a special case of it: the particular exponential loss whose
+gradient happens to produce the $e^{\pm\alpha}$ reweighting we derived in
+Section~\ref{sec:half}. It is the next unit, and it is where almost all
+competition-winning tabular models come from.
+\end{document}

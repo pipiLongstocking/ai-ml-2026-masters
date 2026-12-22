@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Text Classification: Multinomial Naive Bayes and Logistic Regression</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML Companion<small>Module 8 CS12 &middot; Unit 27</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#bag">1. A document as a bag of words</a>
+  <a href="#mnb">2. The multinomial model</a>
+  <a href="#ex1">3. Worked example: is it sports?</a>
+  <a href="#smooth">4. Smoothing is a choice</a>
+  <a href="#ex2">5. Worked example: the China case</a>
+  <a href="#bern">6. The other naive Bayes</a>
+  <a href="#form">7. Naive Bayes IS a logistic model</a>
+  <a href="#race">8. So which one should you use?</a>
+  </nav>
+</aside>
+
+
+<section id="bag">
+  <h2>1. A document as a bag of words</h2>
+  <p>Everything so far has assumed a tidy table: a row per example, a column per
+  feature, a number in every cell. A document is not that. It is a run of words
+  of no fixed length, and before any classifier can touch it we have to decide
+  what its features even are.</p>
+  <p>The answer is the <b>bag of words</b>: throw away the order, keep the
+  counts. A film review becomes a tally &mdash; <i>it</i> 6, <i>I</i> 5,
+  <i>the</i> 4, and a long tail of words appearing once.</p>
+  <div class="note">
+    <b>Imagine tipping a printed review into a blender</b> and reading the
+    result. You have lost every sentence, every joke, every negation. What
+    survives is which words were in there and how often. It sounds like
+    vandalism &mdash; and for sentiment it partly is, since "not good" and
+    "good" become nearly the same bag. But for deciding <i>what a document is
+    about</i>, the words carry most of the signal.
+  </div>
+  <p>Drag the slider below to strip a sentence down to its bag and watch what
+  survives.</p>
+  <div class="demo" id="d-bag"></div>
+</section>
+
+<section id="mnb">
+  <h2>2. The multinomial model</h2>
+  <p>Naive Bayes needs \(P(x_i \mid y)\) for every feature. For text the natural
+  choice is the <b>multinomial</b> model: each class has its own loaded dice over
+  the vocabulary, and a document is produced by rolling it once per word.</p>
+  <p>$$\hat{P}(w \mid c) = \frac{n_c(w)}{\sum_{w' \in V} n_c(w')}$$</p>
+  <p>where \(n_c(w)\) counts how many <i>times</i> \(w\) appears across all
+  documents of class \(c\), and the denominator is the total number of word
+  <b>tokens</b> in that class &mdash; not documents, tokens. To classify, we
+  multiply one factor per word <i>position</i>:</p>
+  <p>$$\hat{P}(c \mid d) \;\propto\; \hat{P}(c) \prod_{j=1}^{\text{len}(d)} \hat{P}(u_j \mid c)$$</p>
+  <div class="warn">
+    <b>Three numbers people mix up.</b> The denominator counts <i>tokens</i>.
+    \(|V|\) counts <i>distinct words</i>. The prior counts <i>documents</i>.
+    They are three different totals from the same training set, and swapping
+    any two is the most common way to get an exam answer wrong.
+  </div>
+  <p>The demo below lets you build a tiny training set and watch all three
+  numbers move.</p>
+  <div class="demo" id="d-counts"></div>
+</section>
+
+<section id="ex1">
+  <h2>3. Worked example: is it sports?</h2>
+  <p>Five training sentences:</p>
+  <table>
+    <tr><th>#</th><th>sentence</th><th>tag</th></tr>
+    <tr><td>1</td><td>a great game</td><td>Sports</td></tr>
+    <tr><td>2</td><td>the election was over</td><td>Not Sports</td></tr>
+    <tr><td>3</td><td>very clean match</td><td>Sports</td></tr>
+    <tr><td>4</td><td>a clean but forgettable game</td><td>Sports</td></tr>
+    <tr><td>5</td><td>it was a close election</td><td>Not Sports</td></tr>
+  </table>
+  <p>Which tag for <b>"a very close game"</b>?</p>
+  <p>Priors are \(3/5\) and \(2/5\). Sports holds 11 tokens, Not Sports holds 9
+  &mdash; those are the denominators. The vocabulary has
+  \(|V| = 14\) distinct words.</p>
+  <h3>The unsmoothed attempt</h3>
+  <p>\(\hat{P}(\text{close} \mid S) = 0/11\), so the Sports product is zero. That
+  is the <b>zero-frequency problem</b> in its natural habitat.</p>
+  <div class="warn">
+    <b>And here is the part the slide does not mention.</b> Do the same for Not
+    Sports: <i>very</i> and <i>game</i> never appear there either, so that
+    product is zero too. <b>Both classes score exactly zero.</b> The classifier
+    is not biased here &mdash; it is undefined. There is nothing to compare.
+  </div>
+  <h3>With Laplace smoothing</h3>
+  <p>Add 1 to every count and \(|V|\) to every denominator:</p>
+  <p>$$\hat{P}(S\mid X) \propto \tfrac{3}{25}\cdot\tfrac{2}{25}\cdot\tfrac{1}{25}\cdot\tfrac{3}{25}\cdot\tfrac{3}{5} = 0.00002765$$</p>
+  <p>$$\hat{P}(N\mid X) \propto \tfrac{2}{23}\cdot\tfrac{1}{23}\cdot\tfrac{2}{23}\cdot\tfrac{1}{23}\cdot\tfrac{2}{5} = 0.00000572$$</p>
+  <p><b>Sports wins.</b> The slide gives the second figure as 0.00002396; we get
+  0.00000572, about 4.2&times; smaller, and could not reproduce the slide's
+  number under any reading we tried. The verdict is unaffected &mdash; but with
+  the slide's figures the call looks like a coin toss
+  (\(P(\text{Sports}) = 0.54\)) when it is really \(0.83\).</p>
+  <div class="demo" id="d-ex1"></div>
+</section>
+
+<section id="smooth">
+  <h2>4. Smoothing is a choice</h2>
+  <p>Adding 1 is conventional. It is not neutral. Watch what \(\alpha\) does to
+  the answer:</p>
+  <div class="demo" id="d-smooth"></div>
+  <div class="note">
+    <b>At \(\alpha = 0.01\) the model says Sports with probability 0.996; at
+    \(\alpha = 20\) it says 0.627</b>, barely above the prior of 0.6. Heavy
+    smoothing washes out the evidence from the words themselves. Add one because
+    it is conventional, by all means &mdash; but know you have chosen a position
+    on that curve.
+  </div>
+</section>
+
+<section id="ex2">
+  <h2>5. Worked example: the China case</h2>
+  <table>
+    <tr><th>doc</th><th>words</th><th>China?</th></tr>
+    <tr><td>1</td><td>Chinese Beijing Chinese</td><td>yes</td></tr>
+    <tr><td>2</td><td>Chinese Chinese Shanghai</td><td>yes</td></tr>
+    <tr><td>3</td><td>Chinese Macao</td><td>yes</td></tr>
+    <tr><td>4</td><td>Tokyo Japan Chinese</td><td>no</td></tr>
+    <tr><td>5</td><td>Chinese Chinese Chinese Tokyo Japan</td><td><b>?</b></td></tr>
+  </table>
+  <p>Priors \(3/4\) and \(1/4\); \(|V| = 6\); 8 tokens in China and 3 in
+  not-China. So \(\hat{P}(\textsc{Chinese} \mid c) = 6/14 = 3/7\) and
+  \(\hat{P}(\textsc{Tokyo} \mid c) = 1/14\).</p>
+  <p>$$\hat{P}(c \mid d_5) \propto \tfrac{3}{4}\left(\tfrac{3}{7}\right)^{3}\tfrac{1}{14}\tfrac{1}{14} = 0.000301,
+  \qquad \hat{P}(\bar{c} \mid d_5) \propto \tfrac{1}{4}\left(\tfrac{2}{9}\right)^{3}\tfrac{2}{9}\tfrac{2}{9} = 0.000135$$</p>
+  <p><b>China wins</b> &mdash; but not for the reason you would guess. Split the
+  odds into factors and the picture changes completely.</p>
+  <div class="demo" id="d-ex2"></div>
+</section>
+
+<section id="bern">
+  <h2>6. The other naive Bayes</h2>
+  <p>There is a second, different naive Bayes for text: the <b>multivariate
+  Bernoulli</b> model, where each vocabulary word is a yes/no feature. It asks
+  "does <i>Chinese</i> occur?" rather than "how often?", and it also scores the
+  words that are <b>absent</b>.</p>
+  <p>Run it on the identical four documents and it answers <b>not China</b>,
+  scoring 0.0219 against 0.0052. The two standard naive Bayes models for text
+  disagree on a four-document example.</p>
+  <div class="demo" id="d-bern"></div>
+  <div class="warn">
+    Neither model is broken. They encode different beliefs about how a document
+    is made, and on short documents with a small vocabulary those beliefs
+    diverge sharply. <b>"Naive Bayes" alone does not name a classifier</b> &mdash;
+    you must say which event model.
+  </div>
+</section>
+
+<section id="form">
+  <h2>7. Naive Bayes IS a logistic model</h2>
+  <p>Naive Bayes computes \(P(Y \mid X)\) by learning \(P(Y)\) and
+  \(P(X \mid Y)\). <b>Why not learn \(P(Y \mid X)\) directly?</b> That question
+  is the line between the two great families of classifier: <b>generative</b>
+  models learn how the data was made, <b>discriminative</b> models learn only
+  the boundary.</p>
+  <p>And then the surprise. Assume \(Y\) is Boolean with \(P(Y{=}1) = \pi\), the
+  \(X_i\) conditionally independent given \(Y\), and each
+  \(P(X_i \mid Y{=}y_k) = \mathcal{N}(\mu_{ik}, \sigma_i)\) &mdash; note
+  \(\sigma_i\) carries no \(k\), so <b>the variance is the same in both
+  classes</b>. Then four lines of algebra give</p>
+  <p>$$P(Y{=}1\mid X) = \frac{1}{1+\exp\left(\theta_0 + \sum_i \theta_i X_i\right)},
+  \qquad \theta_i = \frac{\mu_{i0}-\mu_{i1}}{\sigma_i^2}$$</p>
+  <p>which is exactly logistic regression's hypothesis. We checked it on 4000
+  points: the closed form and the Gaussian naive Bayes posterior agree to
+  \(8.3 \times 10^{-16}\). <b>It is an identity, not an approximation.</b></p>
+  <p>Step through the derivation and watch each line appear:</p>
+  <div class="demo" id="d-deriv"></div>
+  <div class="note">
+    <b>Mind the sign.</b> The lecture writes \(1/(1+\exp(\theta_0 + \sum\theta_i X_i))\),
+    while logistic regression is normally \(1/(1+\exp(-\beta^\top x))\). They
+    agree with \(\beta = -\theta\). A dropped minus sign flips every prediction.
+  </div>
+</section>
+
+<section id="race">
+  <h2>8. So which one should you use?</h2>
+  <p>If they search the same family, does the choice matter? Enormously &mdash;
+  and it depends entirely on whether naive Bayes' assumption is true.</p>
+  <div class="demo" id="d-race"></div>
+  <div class="warn">
+    <b>This is the difference between an estimation problem and a modelling
+    one.</b> When independence fails, naive Bayes is not short of data; it is
+    confidently fitting the wrong model, and more examples only let it fit the
+    wrong model more precisely. No amount of data repairs a false assumption.
+  </div>
+  <div class="note">
+    <b>The whole unit in five lines.</b>
+    A bag of words keeps counts and drops order.
+    Multinomial puts one factor per word <i>position</i>, so repeats count;
+    Bernoulli asks only presence and also scores absences &mdash; and the two can
+    disagree.
+    Smoothing is compulsory (unsmoothed, <i>both</i> classes score zero) and
+    \(\alpha\) moves the answer.
+    Gaussian naive Bayes with a shared variance is <i>exactly</i> a logistic
+    model.
+    When independence holds, naive Bayes wins with little data and the lead
+    decays; when it fails, logistic regression wins by a margin no amount of
+    data will close.
+  </div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {t:"A document is not a table",
+  d:"Every classifier so far wanted rows and columns. A document is a run of words of no fixed length. The bag of words fixes that: throw away the order, keep the counts."},
+ {t:"Count the words, one factor per position",
+  d:"Multinomial naive Bayes gives each class its own loaded dice over the vocabulary. A word appearing three times contributes its factor three times."},
+ {t:"Unsmoothed, the whole thing collapses",
+  d:"One word missing from a class zeroes that class entirely. On the sports example BOTH classes score zero -- the classifier is not biased, it is undefined."},
+ {t:"Smoothing is a real modelling choice",
+  d:"Add-alpha fixes the zeros, but alpha moves the answer: from 0.996 at alpha=0.01 down to 0.627 at alpha=20. You are picking a point on a curve."},
+ {t:"The same data, a different naive Bayes",
+  d:"Swap multinomial for Bernoulli on a four-document example and the answer flips. 'Naive Bayes' alone does not name a classifier."},
+ {t:"Then the surprise",
+  d:"Gaussian naive Bayes with a shared variance IS a logistic model -- exactly, to machine precision. Same family of boundaries, different way of choosing inside it."},
+ {t:"And the payoff",
+  d:"When independence holds, naive Bayes wins with little data and the lead decays. When it fails, logistic regression wins by a margin no amount of data will close."}
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+function cv(host,o){o=o||{};const c=document.createElement('canvas');
+  c.width=o.w||760;c.height=o.h||300;c.style.width='100%';
+  c.style.maxWidth=(o.w||760)+'px';c.style.display='block';
+  c.style.margin='10px auto';host.appendChild(c);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.textContent=label;b.className='btn';b.onclick=fn;host.appendChild(b);return b;}
+function f(x,n){return Number(x).toFixed(n===undefined?2:n);}
+function pad(s,n){s=String(s);while(s.length<n)s+=' ';return s;}
+function rpad(s,n){s=String(s);while(s.length<n)s=' '+s;return s;}
+
+/* ---- the two worked-example datasets, shared by several demos ---- */
+const TR1=[["a great game","S"],["the election was over","N"],
+           ["very clean match","S"],["a clean but forgettable game","S"],
+           ["it was a close election","N"]];
+const TEST1="a very close game".split(" ");
+const TR2=[["chinese beijing chinese","c"],["chinese chinese shanghai","c"],
+           ["chinese macao","c"],["tokyo japan chinese","n"]];
+const TEST2="chinese chinese chinese tokyo japan".split(" ");
+
+function build(train){
+  const classes=[...new Set(train.map(r=>r[1]))].sort();
+  const docs={},toks={},cnt={};
+  classes.forEach(k=>{
+    docs[k]=train.filter(r=>r[1]===k).map(r=>r[0]);
+    toks[k]=[].concat(...docs[k].map(d=>d.split(" ")));
+    cnt[k]={}; toks[k].forEach(w=>cnt[k][w]=(cnt[k][w]||0)+1);
+  });
+  const vocab=[...new Set([].concat(...train.map(r=>r[0].split(" "))))].sort();
+  const prior={}; classes.forEach(k=>prior[k]=docs[k].length/train.length);
+  return {classes,docs,toks,cnt,vocab,prior};
+}
+function pword(m,w,k,a){a=(a===undefined)?1:a;
+  return ((m.cnt[k][w]||0)+a)/(m.toks[k].length+a*m.vocab.length);}
+function scoreMN(m,test,k,a,prior){
+  let p=(prior===undefined)?m.prior[k]:prior[k];
+  test.forEach(w=>p*=pword(m,w,k,a)); return p;}
+function scoreBN(m,test,k,a,prior){
+  a=(a===undefined)?1:a;
+  const present=new Set(test), nd=m.docs[k].length, df={};
+  m.docs[k].forEach(d=>[...new Set(d.split(" "))].forEach(w=>df[w]=(df[w]||0)+1));
+  let p=(prior===undefined)?m.prior[k]:prior[k];
+  m.vocab.forEach(w=>{const pw=((df[w]||0)+a)/(nd+2*a);
+    p*= present.has(w)?pw:(1-pw);});
+  return p;}
+
+/* ---- a tiny deterministic Gaussian sampler, for demos 7 and 8 ---- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rnd){let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bag'); if(!host)return;
+  const SENT="the film was not a great film but the ending was great".split(" ");
+  const out=document.createElement('div'); out.className='readout';
+  let api=null;
+  const keep=makeSlider(host,{id:'bagk',label:'words revealed, left to right',
+    min:0,max:SENT.length,step:1,value:SENT.length},()=>{if(api)api.redraw();});
+  const c=cv(host,{w:760,h:290});
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const n=keep();
+    ctx.font='15px ui-monospace,monospace'; ctx.textBaseline='middle';
+    let x=16; const y=36;
+    SENT.forEach((wd,i)=>{
+      const tw=ctx.measureText(wd).width;
+      ctx.fillStyle = i<n ? INK : LINE;
+      ctx.fillText(wd,x,y); x+=tw+11;
+      if(x>w-70){x=16;}
+    });
+    ctx.fillStyle=DIM; ctx.font='12px system-ui';
+    ctx.fillText('the sentence, in order',16,14);
+    // the bag
+    const seen=SENT.slice(0,n), tally={};
+    seen.forEach(wd=>tally[wd]=(tally[wd]||0)+1);
+    const keys=Object.keys(tally).sort((a,b)=>tally[b]-tally[a]||a.localeCompare(b));
+    ctx.fillStyle=DIM; ctx.fillText('the bag: counts only, order gone',16,70);
+    let bx=16, by=96;
+    keys.forEach(k=>{
+      const label=k+' x'+tally[k];
+      ctx.font='14px ui-monospace,monospace';
+      const tw=ctx.measureText(label).width+18;
+      if(bx+tw>w-16){bx=16;by+=36;}
+      ctx.fillStyle=tally[k]>1?'#1e3350':FILL;
+      ctx.strokeStyle=tally[k]>1?BLU:LINE; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.roundRect(bx,by-14,tw,28,7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle=tally[k]>1?BLU:INK;
+      ctx.fillText(label,bx+9,by);
+      bx+=tw+9;
+    });
+    const distinct=keys.length, total=seen.length;
+    ctx.font='12px system-ui'; ctx.fillStyle=DIM;
+    ctx.fillText('tokens: '+total+'     distinct words: '+distinct,16,h-16);
+    let o='';
+    o+='revealed '+total+' tokens, '+distinct+' distinct words\n';
+    if(total===0){ o+='\nNothing yet. Drag the slider right.'; }
+    else {
+      const rep=keys.filter(k=>tally[k]>1);
+      o+='\nrepeated: '+(rep.length?rep.map(k=>k+' x'+tally[k]).join(', '):'none yet');
+      o+='\n\nThose two totals are DIFFERENT numbers, and naive Bayes needs both:';
+      o+='\n  tokens ('+total+') goes in the DENOMINATOR of P(word | class)';
+      o+='\n  distinct words ('+distinct+') is |V|, the smoothing term';
+      if(total===SENT.length){
+        o+='\n\nAnd look at what the bag has lost. The sentence said the film was';
+        o+='\nNOT great, and the ending WAS. The bag just says "great x2, not x1".';
+        o+='\nFor sentiment that is a real loss. For deciding the TOPIC -- film --';
+        o+='\nthe words are still most of the signal. That is the trade.';
+      }
+    }
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-counts'); if(!host)return;
+  const out=document.createElement('div'); out.className='readout';
+  const ALL=[["a great game","S"],["the election was over","N"],
+             ["very clean match","S"],["a clean but forgettable game","S"],
+             ["it was a close election","N"],["a close match","S"],
+             ["the vote was close","N"]];
+  let api=null;
+  const nd=makeSlider(host,{id:'cnd',label:'training sentences used',
+    min:2,max:ALL.length,step:1,value:5},()=>{if(api)api.redraw();});
+  const c=cv(host,{w:760,h:250});
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const train=ALL.slice(0,nd());
+    const m=build(train);
+    const ks=m.classes;
+    if(ks.length<2){
+      ctx.fillStyle=AMB; ctx.font='14px system-ui';
+      ctx.fillText('Only one class so far -- drag right.',16,30);
+      out.textContent='Only one class present. Naive Bayes needs at least two.';
+      return;
+    }
+    const bars=[
+      ['documents', ks.map(k=>m.docs[k].length), PINK],
+      ['tokens',    ks.map(k=>m.toks[k].length), BLU],
+    ];
+    const maxv=Math.max(...[].concat(...bars.map(b=>b[1])), m.vocab.length);
+    const x0=150, bw=(w-x0-40);
+    bars.forEach((b,bi)=>{
+      ctx.font='13px system-ui'; ctx.fillStyle=DIM;
+      ctx.fillText(b[0]+' per class',10,30+bi*74);
+      ks.forEach((k,ki)=>{
+        const y=18+bi*74+ki*26;
+        const len=(b[1][ki]/maxv)*bw;
+        ctx.fillStyle=b[2]; ctx.globalAlpha=ki?0.55:1;
+        ctx.beginPath(); ctx.roundRect(x0,y,Math.max(len,2),18,4); ctx.fill();
+        ctx.globalAlpha=1;
+        ctx.fillStyle=INK; ctx.font='12px ui-monospace,monospace';
+        ctx.fillText(k+': '+b[1][ki], x0+Math.max(len,2)+8, y+13);
+      });
+    });
+    const y=18+2*74;
+    ctx.font='13px system-ui'; ctx.fillStyle=DIM;
+    ctx.fillText('|V|, distinct words',10,y+12);
+    const len=(m.vocab.length/maxv)*bw;
+    ctx.fillStyle=GRN;
+    ctx.beginPath(); ctx.roundRect(x0,y,Math.max(len,2),18,4); ctx.fill();
+    ctx.fillStyle=INK; ctx.font='12px ui-monospace,monospace';
+    ctx.fillText(String(m.vocab.length), x0+len+8, y+13);
+    ctx.fillStyle=DIM; ctx.font='12px system-ui';
+    ctx.fillText('shared by both classes -- there is only one vocabulary',x0,y+40);
+
+    let o='';
+    o+='with '+train.length+' training sentences:\n\n';
+    ks.forEach(k=>{
+      o+='  class '+k+':  '+rpad(m.docs[k].length,2)+' documents, '
+        +rpad(m.toks[k].length,3)+' tokens,  prior '+f(m.prior[k],3)+'\n';
+    });
+    o+='  |V| = '+m.vocab.length+' distinct words (ONE vocabulary, not one per class)\n';
+    o+='\nthree different totals from the same data:\n';
+    o+='  documents -> the PRIOR          P(c) = docs in c / all docs\n';
+    o+='  tokens    -> the DENOMINATOR    of P(word | c)\n';
+    o+='  |V|       -> the SMOOTHING term added to that denominator\n';
+    const tot=ks.map(k=>m.toks[k].length).reduce((a,b)=>a+b,0);
+    if(tot!==m.vocab.length){
+      o+='\nright now tokens total '+tot+' but |V| is only '+m.vocab.length
+        +' -- they are not the same\nnumber and never will be once any word repeats.';
+    }
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex1'); if(!host)return;
+  const out=document.createElement('div'); out.className='readout';
+  const m=build(TR1);
+  let step=0;
+  const WORDS=TEST1;
+  let api=null;
+  const row=document.createElement('div'); row.style.textAlign='center';
+  mkbtn(row,'Next word',()=>{step=Math.min(step+1,WORDS.length+1);if(api)api.redraw();});
+  mkbtn(row,'Reset',()=>{step=0;if(api)api.redraw();});
+  host.appendChild(row);
+  const c=cv(host,{w:760,h:300});
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const shown=Math.min(step,WORDS.length);
+    const cols=['S','N'], names={S:'Sports',N:'Not Sports'};
+    const x0=210, cw=(w-x0-30)/WORDS.length;
+    ctx.font='12px system-ui'; ctx.fillStyle=DIM;
+    ctx.fillText('each column is one word of "a very close game"',x0,16);
+    WORDS.forEach((wd,i)=>{
+      ctx.fillStyle = i<shown?INK:LINE;
+      ctx.font='13px ui-monospace,monospace';
+      ctx.fillText(wd, x0+i*cw, 38);
+    });
+    [0,1].forEach(ci=>{
+      const k=cols[ci], y=72+ci*110;
+      ctx.fillStyle=ci?AMB:BLU; ctx.font='14px system-ui';
+      ctx.fillText(names[k],12,y+14);
+      ctx.fillStyle=DIM; ctx.font='11px system-ui';
+      ctx.fillText('unsmoothed, then +1',12,y+32);
+      let praw=m.prior[k], psm=m.prior[k];
+      WORDS.forEach((wd,i)=>{
+        const raw=(m.cnt[k][wd]||0), den=m.toks[k].length;
+        const sm=(raw+1)/(den+m.vocab.length);
+        if(i<shown){praw*= raw/den; psm*=sm;}
+        const x=x0+i*cw;
+        ctx.font='13px ui-monospace,monospace';
+        ctx.fillStyle = i<shown ? (raw===0?PINK:INK) : LINE;
+        ctx.fillText(raw+'/'+den, x, y+14);
+        ctx.fillStyle = i<shown ? (raw===0?GRN:DIM) : LINE;
+        ctx.fillText((raw+1)+'/'+(den+m.vocab.length), x, y+34);
+        if(raw===0 && i<shown){
+          ctx.strokeStyle=PINK; ctx.lineWidth=1.6;
+          ctx.beginPath(); ctx.moveTo(x-3,y+2); ctx.lineTo(x+34,y+2); ctx.stroke();
+        }
+      });
+      ctx.font='13px ui-monospace,monospace';
+      ctx.fillStyle = praw===0?PINK:INK;
+      ctx.fillText('= '+(praw===0?'ZERO':praw.toExponential(3)), 12, y+58);
+      ctx.fillStyle=GRN;
+      ctx.fillText('= '+psm.toExponential(3), 12, y+78);
+    });
+    let o='';
+    if(step===0){ o='Press "Next word" to multiply in one word at a time.\n'
+      +'The top row of each class is unsmoothed, the bottom row is +1 smoothed.'; }
+    else {
+      const sr=scoreMN(m,WORDS.slice(0,shown),'S',0),
+            nr=scoreMN(m,WORDS.slice(0,shown),'N',0),
+            ss=scoreMN(m,WORDS.slice(0,shown),'S',1),
+            ns=scoreMN(m,WORDS.slice(0,shown),'N',1);
+      o+='after '+shown+' word'+(shown===1?'':'s')+':\n';
+      o+='  unsmoothed   Sports '+sr.toExponential(3)+'   Not '+nr.toExponential(3)+'\n';
+      o+='  +1 smoothed  Sports '+ss.toExponential(3)+'   Not '+ns.toExponential(3)+'\n';
+      if(shown===WORDS.length){
+        o+='\nUNSMOOTHED: both are exactly zero.\n';
+        o+='  "close" never appears in a Sports sentence -> Sports is vetoed.\n';
+        o+='  "very" and "game" never appear in a Not-Sports one -> Not is vetoed too.\n';
+        o+='  The classifier is not biased here. It is UNDEFINED. Nothing to compare.\n';
+        o+='\nSMOOTHED: Sports '+ss.toExponential(4)+' beats Not '+ns.toExponential(4)+'\n';
+        o+='  ratio '+f(ss/ns,2)+', so P(Sports | X) = '+f(ss/(ss+ns),4)+'\n';
+        o+='\n  The slide prints the Not-Sports figure as 2.396e-5. We get '
+          +ns.toExponential(3)+',\n  about '+f(2.396e-5/ns,1)
+          +'x smaller. The VERDICT is the same either way --\n'
+          +'  but the slide makes it look like a coin toss (0.54) when it is 0.83.';
+      } else if(sr===0 && nr===0){
+        o+='\nBoth products are already zero. Every later word is irrelevant:\n'
+          +'zero times anything stays zero. That is the zero-frequency problem.';
+      } else if(sr===0 || nr===0){
+        o+='\n'+(sr===0?'Sports':'Not Sports')+' has just hit zero -- the word "'
+          +WORDS[shown-1]+'" never appears in that class.\nKeep going and watch the other class hit zero too.';
+      }
+    }
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-smooth'); if(!host)return;
+  const out=document.createElement('div'); out.className='readout';
+  const m=build(TR1);
+  let api=null;
+  const lg=makeSlider(host,{id:'smlg',label:'smoothing strength (slider / 100 = log10 alpha)',
+    min:-250,max:160,step:5,value:0},()=>{if(api)api.redraw();});
+  const c=cv(host,{w:760,h:300});
+  function pS(a){const s=scoreMN(m,TEST1,'S',a),n=scoreMN(m,TEST1,'N',a);
+    return (s+n)>0 ? s/(s+n) : NaN;}
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const L=-2.5,R=1.6, pad=58;
+    const X=v=>pad+((v-L)/(R-L))*(w-pad-26);
+    const Y=p=>h-46-((p-0.45)/(1.05-0.45))*(h-82);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    [0.5,0.6,0.7,0.8,0.9,1.0].forEach(p=>{
+      ctx.beginPath(); ctx.moveTo(pad,Y(p)); ctx.lineTo(w-26,Y(p)); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace';
+      ctx.fillText(f(p,1),16,Y(p)+4);
+    });
+    // the prior line
+    ctx.strokeStyle=PINK; ctx.setLineDash([5,4]); ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(pad,Y(0.6)); ctx.lineTo(w-26,Y(0.6)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=PINK; ctx.font='11px system-ui';
+    ctx.fillText('the prior, 3/5',w-110,Y(0.6)-7);
+    // the curve
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.6; ctx.beginPath();
+    for(let i=0;i<=200;i++){
+      const lv=L+(R-L)*i/200, p=pS(Math.pow(10,lv));
+      if(i===0)ctx.moveTo(X(lv),Y(p)); else ctx.lineTo(X(lv),Y(p));
+    }
+    ctx.stroke();
+    // alpha = 1 marker
+    ctx.strokeStyle=DIM; ctx.setLineDash([3,3]); ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(X(0),h-46); ctx.lineTo(X(0),Y(pS(1))); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=DIM; ctx.font='11px system-ui';
+    ctx.fillText('alpha = 1',X(0)-22,h-30);
+    // the live point
+    const a=Math.pow(10,lg()/100), p=pS(a);
+    ctx.fillStyle=GRN; ctx.beginPath(); ctx.arc(X(lg()/100),Y(p),7,0,7); ctx.fill();
+    ctx.fillStyle=DIM; ctx.font='11px system-ui';
+    ctx.fillText('alpha (log scale)',pad,h-14);
+    ctx.fillText('P(Sports | "a very close game")',pad,18);
+
+    let o='';
+    o+='alpha = '+(a<0.01?a.toExponential(2):f(a,a<1?4:2))+'\n';
+    o+='P(Sports | X) = '+f(p,4)+'\n\n';
+    const sm=scoreMN(m,TEST1,'S',a), nm=scoreMN(m,TEST1,'N',a);
+    o+='  Sports '+sm.toExponential(3)+'   Not Sports '+nm.toExponential(3)+'\n';
+    o+='  odds '+f(sm/nm,3)+' : 1\n\n';
+    if(a<0.05){
+      o+='TINY alpha: almost no smoothing. The model is nearly certain ('+f(p,3)+'),\n';
+      o+='because the words that appear in only one class dominate completely.\n';
+      o+='Push further left and it approaches 1 -- but at exactly alpha = 0 BOTH\n';
+      o+='classes collapse to zero and there is no answer at all.';
+    } else if(a>6){
+      o+='HEAVY alpha: the +alpha term now swamps the actual word counts, so every\n';
+      o+='P(word|class) drifts toward 1/|V| and the words stop carrying evidence.\n';
+      o+='All that is left is the prior, 0.6 -- and the curve is heading there.';
+    } else {
+      o+='The usual range. At alpha = 1 the answer is '+f(pS(1),4)+'.\n';
+      o+='Notice the curve is STEEP here: moving alpha from 0.5 to 2 moves the\n';
+      o+='answer from '+f(pS(0.5),3)+' to '+f(pS(2),3)+'. This is not a formality.';
+    }
+    o+='\n\nAcross the whole slider: '+f(pS(Math.pow(10,-2.5)),3)+' down to '
+      +f(pS(Math.pow(10,1.6)),3)+'.\n';
+    o+='The verdict stays "Sports" throughout -- alpha never flips it here --\n';
+    o+='but the CONFIDENCE is entirely yours to choose.';
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex2'); if(!host)return;
+  const out=document.createElement('div'); out.className='readout';
+  const m=build(TR2);
+  m.prior={c:3/4,n:1/4};
+  let api=null;
+  const nrep=makeSlider(host,{id:'e2n',label:'occurrences of "Chinese" in the test document',
+    min:0,max:6,step:1,value:3},()=>{if(api)api.redraw();});
+  const pc=makeSlider(host,{id:'e2p',label:'prior P(China), as a percentage',
+    min:5,max:95,step:5,value:75},()=>{if(api)api.redraw();});
+  const c=cv(host,{w:760,h:270});
+  function odds(k,pr){
+    const test=[]; for(let i=0;i<k;i++)test.push('chinese');
+    test.push('tokyo'); test.push('japan');
+    const P={c:pr,n:1-pr};
+    return scoreMN(m,test,'c',1,P)/scoreMN(m,test,'n',1,P);
+  }
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const k=nrep(), pr=pc()/100;
+    const rc=pword(m,'chinese','c')/pword(m,'chinese','n');
+    const rt=pword(m,'tokyo','c')/pword(m,'tokyo','n');
+    const fPrior=pr/(1-pr), fChi=Math.pow(rc,k), fTok=rt*rt;
+    const facs=[['prior',fPrior,PINK],['"Chinese" x'+k,fChi,BLU],
+                ['"Tokyo","Japan"',fTok,AMB]];
+    const tot=fPrior*fChi*fTok;
+    // log-scale bars either side of 1
+    const mx=Math.max(3,...facs.map(x=>Math.abs(Math.log10(x[1]))),Math.abs(Math.log10(tot)));
+    const cx=w/2, half=(w/2)-150;
+    ctx.strokeStyle=LINE; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(cx,22); ctx.lineTo(cx,h-40); ctx.stroke();
+    ctx.fillStyle=DIM; ctx.font='11px system-ui';
+    ctx.fillText('x1',cx-7,16);
+    ctx.fillText('favours NOT China',cx-half-6,16);
+    ctx.fillText('favours China',cx+half-74,16);
+    facs.concat([['ALL TOGETHER',tot,tot>1?GRN:PINK]]).forEach((fc,i)=>{
+      const y=40+i*48, lv=Math.log10(fc[1]);
+      const len=(lv/mx)*half;
+      ctx.fillStyle=fc[2]; ctx.globalAlpha=i===3?1:0.8;
+      ctx.beginPath();
+      ctx.roundRect(Math.min(cx,cx+len),y,Math.max(Math.abs(len),2),20,4);
+      ctx.fill(); ctx.globalAlpha=1;
+      ctx.fillStyle=INK; ctx.font=(i===3?'bold ':'')+'12px ui-monospace,monospace';
+      const lab=fc[0]+'  x'+(fc[1]<0.01?fc[1].toExponential(1):f(fc[1],3));
+      if(len>=0) ctx.fillText(lab,cx+len+8,y+15);
+      else {const tw=ctx.measureText(lab).width; ctx.fillText(lab,cx+len-tw-8,y+15);}
+      if(i===3){ctx.strokeStyle=fc[2];ctx.lineWidth=1.6;
+        ctx.beginPath();ctx.roundRect(Math.min(cx,cx+len),y,Math.max(Math.abs(len),2),20,4);ctx.stroke();}
+    });
+    ctx.fillStyle=tot>1?GRN:PINK; ctx.font='bold 14px system-ui';
+    ctx.fillText(tot>1?'verdict: CHINA':'verdict: NOT CHINA',16,h-16);
+
+    let o='';
+    o+='test document: "Chinese" x'+k+', then Tokyo, then Japan;  prior P(China) = '+f(pr,2)+'\n\n';
+    o+='  prior                 '+rpad(f(fPrior,4),9)+'\n';
+    o+='  "Chinese" x'+k+'          '+rpad(f(fChi,4),9)+'   (each occurrence worth '+f(rc,4)+')\n';
+    o+='  "Tokyo" and "Japan"   '+rpad(f(fTok,4),9)+'   (each worth '+f(rt,4)+')\n';
+    o+='  ----------------------------------\n';
+    o+='  words together        '+rpad(f(fChi*fTok,4),9)+'\n';
+    o+='  all together          '+rpad(f(tot,4),9)+'  -> '+(tot>1?'CHINA':'NOT CHINA')+'\n\n';
+    if(k===3 && Math.abs(pr-0.75)<1e-9){
+      o+='THE SLIDE\'S SETTING. And here is the thing: the words together come to\n';
+      o+=f(fChi*fTok,4)+' -- BELOW ONE. On the words alone this looks like a NOT-China\n';
+      o+='document, because the penalty from Tokyo and Japan ('+f(fTok,4)+') outweighs\n';
+      o+='even three helpings of "Chinese" ('+f(fChi,3)+').\n\n';
+      o+='What actually carries the decision is the PRIOR: three of the four\n';
+      o+='training documents are about China, and that 3x head start is what\n';
+      o+='drags the product above one. Not the repeats -- or not only.\n\n';
+      o+='Try it: set the prior to 50 and the answer flips. Set "Chinese" to 1\n';
+      o+='and it flips too. BOTH ingredients are needed; neither is enough alone.';
+    } else if(fChi*fTok>=1){
+      o+='Here the WORDS alone already favour China ('+f(fChi*fTok,4)+' > 1), so the\n';
+      o+='prior is only reinforcing a decision the evidence had made.\n';
+      o+='At the slide\'s setting (Chinese x3) that is NOT true -- the words come\n';
+      o+='to 0.7411 and the prior has to rescue it.';
+    } else {
+      o+='The words come to '+f(fChi*fTok,4)+', below one -- they favour NOT China.\n';
+      if(tot>1) o+='The prior ('+f(fPrior,2)+'x) is strong enough to overturn them anyway.\n';
+      else o+='And the prior ('+f(fPrior,2)+'x) is not strong enough to overturn them.\n';
+      const need=1/(fChi*fTok);
+      o+='\nTo reach China from here the prior odds would need to exceed '+f(need,3)+',\n';
+      o+='i.e. P(China) above '+f(need/(1+need),3)+'.';
+    }
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bern'); if(!host)return;
+  const out=document.createElement('div'); out.className='readout';
+  const m=build(TR2); m.prior={c:3/4,n:1/4};
+  let api=null;
+  const nrep=makeSlider(host,{id:'bnn',label:'occurrences of "Chinese" in the test document',
+    min:1,max:6,step:1,value:3},()=>{if(api)api.redraw();});
+  const c=cv(host,{w:760,h:250});
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const k=nrep(); const test=[];
+    for(let i=0;i<k;i++)test.push('chinese');
+    test.push('tokyo'); test.push('japan');
+    const mc=scoreMN(m,test,'c'), mn=scoreMN(m,test,'n');
+    const bc=scoreBN(m,test,'c'), bn=scoreBN(m,test,'n');
+    const rows=[['multinomial',mc,mn],['Bernoulli',bc,bn]];
+    rows.forEach((r,i)=>{
+      const y=34+i*96, p=r[1]/(r[1]+r[2]);
+      ctx.fillStyle=INK; ctx.font='14px system-ui';
+      ctx.fillText(r[0],14,y);
+      const bx=150, bw=w-bx-130;
+      ctx.fillStyle=FILL; ctx.beginPath(); ctx.roundRect(bx,y-14,bw,22,5); ctx.fill();
+      ctx.fillStyle=BLU; ctx.beginPath(); ctx.roundRect(bx,y-14,Math.max(bw*p,2),22,5); ctx.fill();
+      ctx.strokeStyle=DIM; ctx.lineWidth=1.4; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.moveTo(bx+bw/2,y-18); ctx.lineTo(bx+bw/2,y+12); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=p>0.5?GRN:PINK; ctx.font='bold 13px system-ui';
+      ctx.fillText(p>0.5?'CHINA':'NOT CHINA', bx+bw+10, y+2);
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('P(China) = '+f(p,4), bx, y+28);
+      ctx.fillStyle=DIM; ctx.font='11px system-ui';
+      ctx.fillText(i?'presence only, and scores the ABSENT words too'
+                    :'one factor per word POSITION', bx, y+46);
+    });
+    const agree=((mc>mn)===(bc>bn));
+    ctx.fillStyle=agree?DIM:AMB; ctx.font='bold 13px system-ui';
+    ctx.fillText(agree?'the two models agree here'
+                      :'the two models DISAGREE on the same four documents',14,h-16);
+
+    const absent=m.vocab.filter(x=>!new Set(test).has(x));
+    let o='';
+    o+='"Chinese" x'+k+', then Tokyo, then Japan\n\n';
+    o+='  multinomial   China '+mc.toExponential(3)+'   not '+mn.toExponential(3)
+      +'   -> '+(mc>mn?'CHINA':'NOT CHINA')+'\n';
+    o+='  Bernoulli     China '+bc.toExponential(3)+'   not '+bn.toExponential(3)
+      +'   -> '+(bc>bn?'CHINA':'NOT CHINA')+'\n\n';
+    if(!agree){
+      o+='*** THEY DISAGREE ***\n\n';
+      o+='Two things differ. First, Bernoulli counts "chinese" ONCE however often\n';
+      o+='it occurs -- so raising the slider does nothing at all to its answer.\n';
+      o+='Second, it scores the words that are ABSENT: '+absent.join(', ')+'.\n';
+      o+='Each of those is common in China documents, so each contributes a (1-p)\n';
+      o+='penalty to China and almost none to not-China. Three absences outvote\n';
+      o+='one presence.';
+    } else {
+      o+='Here they agree -- but for different reasons, and that is the point.\n';
+      o+='Watch the multinomial number move as you drag the slider while the\n';
+      o+='Bernoulli number does not move AT ALL: it cannot see repeats.\n';
+      o+='Absent words scored by Bernoulli: '+absent.join(', ')+'.';
+    }
+    o+='\n\nBernoulli P(China) is '+f(bc/(bc+bn),4)+' at EVERY slider position.\n';
+    o+='Neither model is broken. They encode different stories about how a\n';
+    o+='document is made. "Naive Bayes" alone does not name a classifier.';
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-deriv'); if(!host)return;
+  const out=document.createElement('div'); out.className='readout';
+  let step=0; const MAX=5;
+  let api=null;
+  const row=document.createElement('div'); row.style.textAlign='center';
+  mkbtn(row,'Next step',()=>{step=Math.min(step+1,MAX);if(api)api.redraw();});
+  mkbtn(row,'Back',()=>{step=Math.max(step-1,0);if(api)api.redraw();});
+  mkbtn(row,'Reset',()=>{step=0;if(api)api.redraw();});
+  host.appendChild(row);
+  const c=cv(host,{w:760,h:300});
+  /* a concrete two-feature instance, so the numbers are real */
+  const PI=0.6, MU0=[0,0], MU1=[1.2,-0.8], VAR=[1.0,2.25];
+  const XPT=[0.9,-0.3];
+  function gnbPost(x){
+    let l=[Math.log(1-PI),Math.log(PI)];
+    [0,1].forEach(k=>{const mu=k?MU1:MU0;
+      for(let i=0;i<2;i++) l[k]-=0.5*(Math.pow(x[i]-mu[i],2)/VAR[i]+Math.log(2*Math.PI*VAR[i]));});
+    const mx=Math.max(l[0],l[1]); const e=[Math.exp(l[0]-mx),Math.exp(l[1]-mx)];
+    return e[1]/(e[0]+e[1]);
+  }
+  const TH=[(MU0[0]-MU1[0])/VAR[0],(MU0[1]-MU1[1])/VAR[1]];
+  const TH0=Math.log((1-PI)/PI)
+    +((MU1[0]*MU1[0]-MU0[0]*MU0[0])/(2*VAR[0]))
+    +((MU1[1]*MU1[1]-MU0[1]*MU0[1])/(2*VAR[1]));
+  function closed(x){return 1/(1+Math.exp(TH0+TH[0]*x[0]+TH[1]*x[1]));}
+  const LINES=[
+    ['Bayes rule','P(Y=1|X) = P(Y=1)P(X|Y=1) / [ P(Y=1)P(X|Y=1) + P(Y=0)P(X|Y=0) ]'],
+    ['divide by P(Y=1)P(X|Y=1)','         = 1 / ( 1 + [P(Y=0)P(X|Y=0)] / [P(Y=1)P(X|Y=1)] )'],
+    ['write the ratio as exp(ln(.))','         = 1 / ( 1 + exp( ln((1-pi)/pi) + SUM_i ln P(Xi|Y=0)/P(Xi|Y=1) ) )'],
+    ['put the Gaussians in','ln P(Xi|Y=0)/P(Xi|Y=1) = (mu_i0 - mu_i1)/sigma_i^2 * Xi + (mu_i1^2 - mu_i0^2)/(2 sigma_i^2)'],
+    ['collect terms','P(Y=1|X) = 1 / ( 1 + exp( theta_0 + SUM_i theta_i Xi ) )   <- logistic regression'],
+  ];
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    ctx.font='12px system-ui';
+    LINES.forEach((L,i)=>{
+      const y=30+i*46, on=i<step;
+      ctx.fillStyle=on?(i===4?GRN:DIM):LINE;
+      ctx.fillText((i+1)+'. '+L[0],14,y-13);
+      ctx.font='11.5px ui-monospace,monospace';
+      ctx.fillStyle=on?(i===4?GRN:INK):LINE;
+      let s=L[1];
+      // wrap long lines
+      const maxw=w-28;
+      if(ctx.measureText(s).width>maxw){
+        const cut=Math.floor(s.length*maxw/ctx.measureText(s).width)-2;
+        let br=s.lastIndexOf(' ',cut); if(br<20)br=cut;
+        ctx.fillText(s.slice(0,br),14,y+4);
+        ctx.fillText('   '+s.slice(br+1),14,y+19);
+      } else ctx.fillText(s,14,y+4);
+      ctx.font='12px system-ui';
+    });
+    if(step>=MAX){
+      ctx.strokeStyle=GRN; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.roundRect(8,30+4*46-26,w-16,40,7); ctx.stroke();
+    }
+    let o='';
+    if(step===0){ o='Press "Next step" to build the derivation one line at a time.\n'
+      +'Each line is checked numerically on a concrete two-feature example\n'
+      +'with pi = 0.6, mu0 = (0, 0), mu1 = (1.2, -0.8), sigma^2 = (1, 2.25).'; }
+    else {
+      o+='step '+step+' of '+MAX+': '+LINES[step-1][0]+'\n\n';
+      if(step===1) o+='Nothing clever yet -- just Bayes rule with two classes.\n'
+        +'Everything that follows is algebra on this one expression.';
+      if(step===2) o+='A sigmoid is already visible: 1 / (1 + something positive).\n'
+        +'The whole job from here is to show that "something" is exp(a linear function).';
+      if(step===3) o+='exp(ln(.)) changes nothing, but it turns the PRODUCT over features\n'
+        +'into a SUM. This is where conditional independence earns its keep:\n'
+        +'it is what let P(X|Y) split into one factor per feature in the first place.';
+      if(step===4) o+='The normalising constants 1/(sigma_i sqrt(2 pi)) CANCEL -- because\n'
+        +'the variance is the same in both classes. Expanding the squares, the\n'
+        +'Xi^2 terms cancel too. What is left is LINEAR in Xi. That is the trick,\n'
+        +'and it is the shared-variance assumption that buys it.';
+      if(step===5){
+        const a=gnbPost(XPT), b=closed(XPT);
+        o+='theta   = ('+f(TH[0],4)+', '+f(TH[1],4)+')\n';
+        o+='theta_0 = '+f(TH0,4)+'\n\n';
+        o+='checked at x = ('+XPT[0]+', '+XPT[1]+'):\n';
+        o+='  the Gaussian NB posterior   '+a.toFixed(12)+'\n';
+        o+='  the closed form above       '+b.toFixed(12)+'\n';
+        o+='  difference                  '+Math.abs(a-b).toExponential(2)+'\n\n';
+        let worst=0;
+        for(let i=0;i<400;i++){
+          const x=[-3+6*i/399, -3+6*((i*7)%400)/399];
+          worst=Math.max(worst,Math.abs(gnbPost(x)-closed(x)));
+        }
+        o+='largest difference over 400 points across the plane: '+worst.toExponential(2)+'\n\n';
+        o+='An IDENTITY, not an approximation. Gaussian naive Bayes with a shared\n';
+        o+='variance IS a logistic model -- it just reaches its weights by estimating\n';
+        o+='means and variances instead of fitting them to the labels.\n\n';
+        o+='(Sign: this form is 1/(1+exp(th0 + th.x)); the usual logistic form is\n';
+        o+='1/(1+exp(-beta.x)). They agree with beta = -theta.)';
+      }
+    }
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-race'); if(!host)return;
+  const out=document.createElement('div'); out.className='readout';
+  let api=null;
+  const rho=makeSlider(host,{id:'rrho',label:'feature correlation, as a percentage (0 = independence holds)',
+    min:0,max:90,step:10,value:0},()=>{if(api)api.redraw();});
+  const nn=makeSlider(host,{id:'rn',label:'training examples (slider = n)',
+    min:10,max:400,step:10,value:40},()=>{if(api)api.redraw();});
+  const c=cv(host,{w:760,h:270});
+  const D=6, MU=[0.9,0.9,0.9,0.9,0,0];
+  function sample(n,r,seed){
+    const rnd=mulberry(seed), X=[],y=[];
+    for(let i=0;i<n;i++){
+      const yi=rnd()<0.5?0:1, z=gauss(rnd), row=[];
+      for(let j=0;j<D;j++){
+        const e=gauss(rnd);
+        row.push((yi?MU[j]:0)+Math.sqrt(r)*z+Math.sqrt(1-r)*e);
+      }
+      X.push(row); y.push(yi);
+    }
+    return [X,y];
+  }
+  function fitGNB(X,y){
+    const m=[[],[]],v=[],n=[0,0];
+    [0,1].forEach(k=>{for(let j=0;j<D;j++)m[k].push(0);});
+    X.forEach((r,i)=>{n[y[i]]++; for(let j=0;j<D;j++)m[y[i]][j]+=r[j];});
+    if(!n[0]||!n[1])return null;
+    [0,1].forEach(k=>{for(let j=0;j<D;j++)m[k][j]/=n[k];});
+    for(let j=0;j<D;j++){let s=0;
+      X.forEach((r,i)=>{s+=Math.pow(r[j]-m[y[i]][j],2);});
+      v.push(Math.max(s/X.length,1e-6));}
+    return {m,v,pi:n[1]/X.length};
+  }
+  function predGNB(g,x){
+    let l=[Math.log(1-g.pi),Math.log(g.pi)];
+    [0,1].forEach(k=>{for(let j=0;j<D;j++)
+      l[k]-=0.5*(Math.pow(x[j]-g.m[k][j],2)/g.v[j]+Math.log(g.v[j]));});
+    return l[1]>l[0]?1:0;
+  }
+  function fitLR(X,y){
+    let b=new Array(D+1).fill(0);
+    for(let it=0;it<260;it++){
+      const g=new Array(D+1).fill(0);
+      X.forEach((r,i)=>{
+        let z=b[D]; for(let j=0;j<D;j++)z+=b[j]*r[j];
+        const p=1/(1+Math.exp(-z)), e=p-y[i];
+        for(let j=0;j<D;j++)g[j]+=e*r[j]; g[D]+=e;
+      });
+      for(let j=0;j<=D;j++) b[j]-=0.45*g[j]/X.length;
+    }
+    return b;
+  }
+  function predLR(b,x){let z=b[D];for(let j=0;j<D;j++)z+=b[j]*x[j];return z>0?1:0;}
+  function run(n,r){
+    const REP=12; let ga=0,la=0,dsum=0,dsq=0;
+    for(let s=0;s<REP;s++){
+      const [X,y]=sample(n,r,1234+s*97);
+      const [Xt,yt]=sample(600,r,99000+s*31);
+      const g=fitGNB(X,y); if(!g){continue;}
+      const b=fitLR(X,y);
+      let a=0,c2=0;
+      Xt.forEach((x,i)=>{if(predGNB(g,x)===yt[i])a++; if(predLR(b,x)===yt[i])c2++;});
+      a/=Xt.length; c2/=Xt.length;
+      ga+=a; la+=c2; dsum+=(a-c2); dsq+=(a-c2)*(a-c2);
+    }
+    const mean=dsum/REP, sd=Math.sqrt(Math.max(dsq/REP-mean*mean,0)*REP/(REP-1));
+    return {g:ga/REP,l:la/REP,d:mean,se2:2*sd/Math.sqrt(REP)};
+  }
+  function draw(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const r=rho()/100;
+    const NS=[10,20,40,80,160,400];
+    const pad=56, X=i=>pad+(i/(NS.length-1))*(w-pad-30);
+    const Y=a=>h-52-((a-0.5)/0.52)*(h-86);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    [0.5,0.6,0.7,0.8,0.9,1.0].forEach(a=>{
+      ctx.beginPath(); ctx.moveTo(pad,Y(a)); ctx.lineTo(w-30,Y(a)); ctx.stroke();
+      ctx.fillStyle=DIM; ctx.font='11px ui-monospace,monospace';
+      ctx.fillText(f(a,1),18,Y(a)+4);
+    });
+    const G=[],L=[];
+    NS.forEach(n=>{const q=run(n,r); G.push(q.g); L.push(q.l);});
+    [[G,BLU,'Gaussian naive Bayes'],[L,AMB,'logistic regression']].forEach((S,si)=>{
+      ctx.strokeStyle=S[1]; ctx.lineWidth=2.6; ctx.beginPath();
+      S[0].forEach((a,i)=>{i?ctx.lineTo(X(i),Y(a)):ctx.moveTo(X(i),Y(a));});
+      ctx.stroke();
+      S[0].forEach((a,i)=>{ctx.fillStyle=S[1];
+        ctx.beginPath();ctx.arc(X(i),Y(a),4.5,0,7);ctx.fill();});
+      ctx.fillStyle=S[1]; ctx.font='12px system-ui';
+      ctx.fillText(S[2], w-210, 20+si*17);
+    });
+    NS.forEach((n,i)=>{ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText(String(n),X(i)-9,h-32);});
+    ctx.fillStyle=DIM; ctx.font='11px system-ui';
+    ctx.fillText('training examples',pad,h-14);
+    ctx.fillText('test accuracy',pad,16);
+
+    const cur=run(nn(),r);
+    let o='';
+    o+='correlation '+f(r,2)+'   n = '+nn()+'   (12 paired repeats, same splits for both)\n\n';
+    o+='  Gaussian naive Bayes  '+f(cur.g,4)+'\n';
+    o+='  logistic regression   '+f(cur.l,4)+'\n';
+    o+='  paired difference     '+(cur.d>=0?'+':'')+f(cur.d,4)+' +/- '+f(cur.se2,4)+' (2 s.e.)\n';
+    const verdict = cur.d>cur.se2 ? 'naive Bayes ahead'
+                  : (-cur.d>cur.se2 ? 'logistic regression ahead'
+                                    : 'indistinguishable at this sample size');
+    o+='  -> '+verdict+'\n\n';
+    const first=G[0]-L[0], last=G[G.length-1]-L[L.length-1];
+    if(r===0){
+      const small=run(NS[0],0), big=run(NS[NS.length-1],0);
+      o+='INDEPENDENCE HOLDS -- exactly what naive Bayes believes.\n';
+      o+='Naive Bayes leads at small n, and the lead SHRINKS as data arrives:\n';
+      o+='  at n=10   '+(first>=0?'+':'')+f(first,4)+' +/- '+f(small.se2,4)+'\n';
+      o+='  at n=400  '+(last>=0?'+':'')+f(last,4)+' +/- '+f(big.se2,4)+'\n';
+      o+=(Math.abs(big.d)>big.se2
+          ? '  -- and even at n=400 the gap still clears its error bar.\n'
+          : '  -- by n=400 the gap is INSIDE its own error bar: this page runs\n'
+           +'     only 12 repeats, so it can no longer resolve a lead that small.\n'
+           +'     The companion uses 25 repeats and 20 features, where every row\n'
+           +'     including n=1500 does clear 2 s.e. Do not read "+'
+           +f(Math.abs(last),4)+'" as a\n     real difference on this page alone.\n');
+      o+='\nA true assumption is free information. Naive Bayes needs far fewer\n';
+      o+='examples to pin down a few means and variances than logistic regression\n';
+      o+='needs to discover the same boundary from labels alone. As data\n';
+      o+='accumulates, that head start gets competed away.';
+    } else if(r>=0.5){
+      o+='INDEPENDENCE FAILS BADLY. Logistic regression pulls away and STAYS there.\n';
+      o+='  at n=10   '+(first>=0?'+':'')+f(first,4)+'\n';
+      o+='  at n=400  '+(last>=0?'+':'')+f(last,4)+'\n';
+      o+=(Math.abs(last)>=Math.abs(first)
+          ? 'The gap is no smaller at n=400 than at n=10 -- it does not close.\n'
+          : 'The gap persists at every size tested.\n');
+      o+='\nThis is the difference between an ESTIMATION problem and a MODELLING\n';
+      o+='one. Naive Bayes is not short of data; it is confidently fitting the\n';
+      o+='wrong model, and more examples only let it fit the wrong model more\n';
+      o+='precisely. No amount of data repairs a false assumption.';
+    } else {
+      o+='MILD correlation ('+f(r,2)+'). The assumption is wrong, but not badly\n';
+      o+='enough to cost naive Bayes much yet. Push the slider to 0.5 or beyond\n';
+      o+='and watch logistic regression pull away permanently; pull it back to 0\n';
+      o+='and watch naive Bayes take the lead at small n.\n';
+      o+='  at n=10   '+(first>=0?'+':'')+f(first,4)+'\n';
+      o+='  at n=400  '+(last>=0?'+':'')+f(last,4);
+    }
+    o+='\n\n(This page runs its own small simulation -- 12 repeats, 6 features,\n';
+    o+='600 test points -- so the numbers wobble a little against the\n';
+    o+='companion\'s, which uses 25 repeats and 20 features. The shape is the point.)';
+    out.textContent=o;
+  }
+  host.appendChild(out);
+  api=setupCanvas(c,draw);
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

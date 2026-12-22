@@ -1,0 +1,913 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{5 (part 2)}                 % e.g. "6"
+\newcommand{\LectureTitle}{Regularization: Ridge, Lasso and Choosing Lambda}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+\section{The fourth way, and why it is the one everybody uses}
+
+M6 left you with three ways to handle overfitting and a door marked
+\emph{regularization}. The slide that opens this session is almost bare --- one
+word, and a footnote that this notion is common to both Linear Regression in
+Module~3 and Logistic Regression in Module~4. That footnote is worth more than
+it looks. Everything in this unit will come back, unchanged, when you meet
+classification in M8.
+
+Here is the idea in one sentence, and then we will spend the rest of the unit
+earning it.
+
+\begin{intuition}
+M6's ways 1 and 2 work by \emph{taking something away} --- you add data the
+model cannot argue with, or you give it fewer parameters to play with.
+Regularization works differently. It leaves the model exactly as flexible as it
+was and instead makes complexity \textbf{expensive}, by adding a term to the
+cost that charges rent on large weights. The model is still free to use that
+flexibility; it just has to justify it against the fee. Weights that earn their
+keep survive. Weights that are only fitting noise cannot pay, and shrink away.
+\end{intuition}
+
+That is why it has displaced the other three in practice. Way 1 needs data you
+may not have. Way 2 needs you to decide the architecture in advance. Way 3
+depends on when you happened to stop. Regularization needs none of that: it is a
+property of the \emph{objective}, it costs one extra term, and it has a single
+dial you can tune.
+
+\begin{keytake}
+Regularization does not restrict what the model \emph{can} represent. It changes
+what the model \emph{prefers}. You are not taking the big weights away --- you
+are making the model pay for them, and letting it decide which ones are worth
+it.
+\end{keytake}
+
+\section{The cost function grows one term}
+
+Recall M4's cost for linear regression with $n$ examples:
+\begin{equation}
+J(\boldsymbol\theta) \;=\; \frac{1}{2n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)^{2}
+\end{equation}
+Every regularized method in this unit is that expression plus a \textbf{penalty}
+on the size of the weights:
+\begin{equation}
+J(\boldsymbol\theta) \;=\; \underbrace{\frac{1}{2n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)^{2}}_{\text{fit the data}}
+\;+\; \underbrace{\lambda \cdot \Omega(\boldsymbol\theta)}_{\text{stay small}}
+\end{equation}
+Two quantities now compete, and the fitted model is wherever their sum is
+smallest. $\Omega$ says \emph{how} you measure the size of a weight vector, and
+$\lambda \geq 0$ says \emph{how much} that size matters relative to fitting the
+data. The three methods in this unit are three choices of $\Omega$.
+
+\begin{intuition}
+\vocab{$\lambda$, the regularization constant} is the dial. $\lambda = 0$ removes
+the penalty entirely and you are back to ordinary least squares. Very large
+$\lambda$ makes the penalty dominate and drives every weight towards zero, giving
+a model that predicts roughly the same value whatever you feed it. Everything
+useful is in between, and choosing it is section~7.
+\end{intuition}
+
+\begin{watchout}
+\textbf{The intercept $\theta_{0}$ is never penalised.} Look carefully at the
+deck's own update equations: $\theta_{1}$ and $\theta_{2}$ both get the shrink
+factor, $\theta_{0}$ does not. This is deliberate and universal. The intercept
+is not a measure of how much the model depends on a feature --- it is where the
+whole fit sits on the $y$ axis. Penalising it would mean preferring models whose
+predictions are near zero, which is a statement about your units, not about
+complexity. Shift every price in your dataset up by a hundred and the intercept
+must move by a hundred too; nothing about that is overfitting.
+\end{watchout}
+
+\section{Ridge regression (L2, Tikhonov)}
+
+The first choice: measure size by the \textbf{sum of squares} of the weights.
+
+\begin{equation}
+J(\boldsymbol\theta) \;=\; \frac{1}{2n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)^{2}
+\;+\; \frac{\lambda}{2}\sum_{j=1}^{d}\theta_{j}^{2}
+\end{equation}
+
+Note the sum starts at $j = 1$, not $j = 0$ --- the intercept sits outside it, as
+promised. This is also called \textbf{Tikhonov regularization} after the
+mathematician who introduced it for a quite different problem (solving
+ill-posed integral equations) decades before anyone was fitting models to data.
+The name you meet depends on which textbook you are holding.
+
+\subsection*{The gradient, and what it does to a weight}
+
+Differentiating is easy because the two terms are independent. For the
+intercept, nothing changes:
+\begin{equation}
+\frac{\partial J}{\partial \theta_{0}} = \frac{1}{n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)
+\end{equation}
+For every other weight, the penalty contributes $\lambda\theta_{j}$:
+\begin{equation}
+\frac{\partial J}{\partial \theta_{j}} = \frac{1}{n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)x_{j}^{(i)} \;+\; \lambda\theta_{j}
+\end{equation}
+Substitute into M5's update rule $\theta_j \leftarrow \theta_j - \alpha \frac{\partial J}{\partial \theta_j}$ and collect the $\theta_j$ terms:
+\begin{align}
+\theta_{j} &\leftarrow \theta_{j} - \alpha\left[\frac{1}{n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)x_{j}^{(i)} + \lambda\theta_{j}\right] \nonumber \\[2pt]
+&= \underbrace{\theta_{j}\left(1 - \alpha\lambda\right)}_{\text{shrink}} \;-\; \underbrace{\frac{\alpha}{n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)x_{j}^{(i)}}_{\text{the ordinary gradient step}}
+\end{align}
+
+This rewritten form is exactly what the deck shows, and it is worth staring at
+because it tells you the whole story of ridge regression in one line.
+
+\begin{intuition}
+\textbf{Every iteration now does two things.} First it multiplies the weight by
+a number slightly less than one --- it \emph{shrinks} it towards zero, by a
+fixed \emph{fraction}, regardless of what the data wants. Then it takes the
+ordinary gradient step, pulling the weight back towards whatever fits the data.
+
+A weight the data genuinely needs gets pulled back harder than the shrinkage
+pushes it down, and it survives at a somewhat smaller value. A weight that is
+only there to fit noise gets a feeble pull back, loses the tug of war, and
+decays towards zero. The shrink factor applies equally to all of them; the
+\emph{data} decides which ones can afford it.
+\end{intuition}
+
+\begin{everyday}
+Think of a monthly subscription on every tool in your workshop. Each month the
+fee comes out whether you used the tool or not. The drill you use every week
+easily justifies its fee and stays. The specialised jig you bought for one job
+three years ago quietly gets cancelled. Nobody had to audit the workshop ---
+charging rent did the sorting, because only the tools that earn something can
+pay.
+\end{everyday}
+
+\housefig{figures/shrink.png}{What the two penalties do to a single weight. L2
+multiplies it by a factor just under one, so it shrinks proportionally and
+approaches zero without ever arriving. L1 subtracts a fixed amount, so a small
+enough weight is sent exactly to zero. The right-hand panel shows the trouble
+that fixed subtraction causes for plain gradient descent, which section~5
+returns to.}
+
+\section{Lasso regression (L1)}
+
+The second choice: measure size by the \textbf{sum of absolute values}.
+
+\begin{equation}
+J(\boldsymbol\theta) \;=\; \frac{1}{2n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)^{2}
+\;+\; \lambda\sum_{j=1}^{d}\lvert\theta_{j}\rvert
+\end{equation}
+
+\textbf{Lasso} stands for \emph{Least Absolute Shrinkage and Selection
+Operator}, and the word that matters in that mouthful is \textbf{Selection}.
+Ridge shrinks; lasso shrinks \emph{and selects}.
+
+The derivative of $\lvert\theta\rvert$ is $+1$ when $\theta > 0$ and $-1$ when
+$\theta < 0$ --- in short, $\operatorname{sign}(\theta)$. So the update is:
+\begin{equation}
+\theta_{j} \;\leftarrow\; \theta_{j} - \alpha\lambda\operatorname{sign}(\theta_{j}) \;-\; \frac{\alpha}{n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)x_{j}^{(i)}
+\end{equation}
+
+Compare that with ridge's $\theta_{j}(1 - \alpha\lambda)$. The
+difference is small to write and enormous in consequence:
+
+\begin{center}
+\begin{tabular}{@{}lp{6.0cm}p{5.0cm}@{}}
+\toprule
+ & \textbf{ridge (L2)} & \textbf{lasso (L1)} \\
+\midrule
+shrink step & multiply by $1 - \alpha\lambda$ & subtract $\alpha\lambda$ \\
+on a weight of 4.0 & becomes 3.6 (a 10\% cut) & becomes 3.9 \\
+on a weight of 0.04 & becomes 0.036 & becomes $-0.06$ --- past zero \\
+effect & proportional, so it never arrives & fixed, so small weights reach zero \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{keytake}
+\textbf{Proportional versus fixed is the entire difference.} A proportional cut
+of a small number is a small number; halve something forever and you never reach
+zero. Subtracting a fixed amount from a small number crosses zero immediately.
+That is why L1 produces exact zeros and L2 does not --- not a deep property of
+norms, just arithmetic.
+\end{keytake}
+
+\subsection*{Why zeros are worth having}
+
+A weight of exactly zero means the model does not use that feature at all. Not
+``uses it a little'' --- does not use it. So lasso does not merely shrink a
+model, it \textbf{selects features}, and hands you back a short list of the ones
+that mattered. The deck puts it directly: \emph{L1 regularization has the ability
+to set some coefficients to 0 exactly leading to a sparse model}, and
+\emph{L1 regularization helps in feature selection by eliminating the features
+that are not important}.
+
+That is worth a great deal beyond accuracy. A model using 6 features out of 400
+can be read, explained, argued about, and deployed without collecting the other
+394 every time you want a prediction.
+
+\housefig{figures/paths.png}{The regularization path: the same eight features
+fitted at every value of $\lambda$. Three of them genuinely drive the response;
+a fourth is a near-copy of the first; the remaining four are pure noise. Under
+ridge every curve bends towards zero and none of them arrives. Under lasso they
+switch off one at a time --- every irrelevant feature is gone by $\lambda \approx 0.2$,
+and by $\lambda \approx 2.3$ even the real ones have been extinguished.}
+
+\section{The geometry, which is the part that sticks}
+
+There is a second way to write both methods that makes the difference obvious.
+Instead of adding a penalty, imagine minimising the original error subject to a
+\textbf{budget} on the weights:
+\begin{align}
+\text{ridge:} \quad &\min J_{\text{error}}(\boldsymbol\theta) \quad \text{subject to} \quad \textstyle\sum_j \theta_j^{2} \leq c \\
+\text{lasso:} \quad &\min J_{\text{error}}(\boldsymbol\theta) \quad \text{subject to} \quad \textstyle\sum_j \lvert\theta_j\rvert \leq c
+\end{align}
+These are equivalent to the penalised forms --- for every $\lambda$ there is a
+$c$ that gives the identical answer. But drawn in two dimensions they look
+completely different, and that picture explains everything.
+
+\begin{intuition}
+The error function's contours are ellipses centred on the unregularized
+least-squares answer. The budget is a region around the origin. The regularized
+solution is where the smallest ellipse you can draw first \emph{touches} that
+region.
+
+For ridge the region is a \textbf{circle}. A circle is smooth everywhere, so the
+ellipse touches it at some general point --- a point with both coordinates
+non-zero. For lasso the region is a \textbf{diamond}, and a diamond has
+\textbf{corners}, and those corners sit exactly on the axes. A corner sticks
+out, so it is very often the first thing the expanding ellipse meets --- and at
+a corner, one of the coordinates is exactly zero.
+\end{intuition}
+
+\housefig{figures/geometry.png}{The same error contours against the two budgets.
+The circle has no corners, so the contour meets it at a general point and both
+coefficients survive at $(0.82, 0.27)$. The diamond's corners lie on the axes,
+and the contour meets one of them: $(1.02, 0.00)$, with $w_2$ exactly zero.
+Sparsity is not a statistical subtlety --- it is the shape of the budget.}
+
+\begin{everyday}
+Pour water into a round bowl and the surface meets the wall in a smooth curve;
+there is no special place for it to settle. Pour it into a square tray tilted
+slightly and it collects in a \emph{corner}. The corner is special because it
+sticks out further than anything near it. The axes of the diamond are exactly
+that corner, and ``in the corner'' is another way of saying ``this coefficient
+is zero''.
+\end{everyday}
+
+\begin{watchout}
+\textbf{The deck's third bullet, and why it is the awkward one.} \emph{L1 cannot
+be used efficiently in gradient-based approaches since it is not-differentiable
+unlike L2.} The absolute value has a sharp point at zero --- approach from the
+right and the slope is $+1$, from the left it is $-1$, and at zero itself there
+is no single answer. Gradient descent assumes a slope exists everywhere.
+
+In practice this bites in a specific, visible way. The update subtracts a fixed
+$\alpha\lambda$ in the direction of $-\operatorname{sign}(\theta)$. If
+the weight is \emph{smaller} than that amount, the step carries it straight past
+zero and out the other side --- and next iteration it is carried back. The
+weight oscillates about zero for ever instead of settling on it. Real libraries
+replace the naive step with \emph{soft thresholding}, which clamps at zero
+instead of crossing it, or with coordinate descent. The right-hand panel of the
+shrinkage figure shows both, on the deck's own numbers.
+\end{watchout}
+
+\section{The deck's numerical exercise, worked honestly}
+
+The slides set this problem: take the coronary-heart-disease data from M5, fit
+$y = w_{0} + w_{1}x_{1} + w_{2}x_{2}$ with $\alpha = 0.02$ starting from
+$w_{0} = 5$, $w_{1} = w_{2} = -0.03$, then \emph{apply a regularization on the
+same problem with regularization constant 5 and apply GD for 2 iterations and
+interpret the results}, for both ridge and lasso. The slide hands you the update
+equations in the form we derived in section~3.
+
+\begin{center}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+\textbf{BMI} $x_{1}$ & \textbf{Diastolic pressure} $x_{2}$ & \textbf{Relative risk} $y$ \\
+\midrule
+35 & 80 & 1.81 \\
+25 & 80 & 1.22 \\
+30 & 100 & 1.71 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+With $n = 3$ and $\alpha = 0.02$ the shrink factor is $1 - \alpha\lambda = 1 - 0.02 \times 5 = 0.9$,
+and the gradient coefficient $\alpha/n = 0.006667$, exactly as in M5.
+
+\begin{worked}{Iteration 1, all three methods side by side}
+The errors $e^{(i)} = w_{0} + w_{1}x_{1} + w_{2}x_{2} - y^{(i)}$ at the starting
+point are the same for all three methods, because at iteration 1 nothing has
+shrunk yet. These are M5's numbers, unchanged:
+\[
+\textstyle\sum e = -0.2400, \qquad \sum e\,x_{1} = -11.6500, \qquad \sum e\,x_{2} = -31.4000
+\]
+
+\textbf{The intercept}, identical in all three methods since it is never penalised:
+\[
+w_{0}' = 5.0000 - 0.006667 \times (-0.2400) = 5.0000 + 0.0016 = \mathbf{5.0016}
+\]
+
+\textbf{Plain (no regularization), for reference:}
+\begin{align*}
+w_{1}' &= -0.0300 - 0.006667 \times (-11.6500) = -0.0300 + 0.0777 = 0.0477 \\
+w_{2}' &= -0.0300 - 0.006667 \times (-31.4000) = -0.0300 + 0.2093 = 0.1793
+\end{align*}
+
+\textbf{Ridge.} Shrink first: $-0.03 \times 0.9 = -0.027$ for both weights.
+\begin{align*}
+w_{1}' &= (-0.0300)(0.9) + 0.0777 = -0.0270 + 0.0777 = \mathbf{0.0507} \\
+w_{2}' &= (-0.0300)(0.9) + 0.2093 = -0.0270 + 0.2093 = \mathbf{0.1823}
+\end{align*}
+Both are \emph{larger} than the plain values by exactly $0.003$ --- which is
+$0.1 \times 0.03$, the shrinkage applied to a \emph{negative} number. Shrinking
+towards zero moves a negative weight \emph{up}. The direction is always towards
+zero, never always downwards.
+
+\textbf{Lasso.} Subtract $\alpha\lambda \operatorname{sign}(w) = 0.1 \times (-1) = -0.1$, i.e.\ \emph{add} $0.1$:
+\begin{align*}
+w_{1}' &= -0.0300 + 0.1000 + 0.0777 = \mathbf{0.1477} \\
+w_{2}' &= -0.0300 + 0.1000 + 0.2093 = \mathbf{0.2793}
+\end{align*}
+And here is the trouble already. The weight was $-0.03$ and the fixed shrink
+step was $0.1$. Three times too big: it did not approach zero, it leapt over it
+to $+0.07$. That is the non-differentiability the deck warned about, visible on
+the first iteration of its own exercise.
+\end{worked}
+
+\begin{worked}{Iteration 2 --- and the interpretation the exercise asks for}
+Recompute the sums at the new weights. For ridge:
+\[
+\textstyle\sum e = +62.2315, \qquad \sum e\,x_{1} = +1866.5273, \qquad \sum e\,x_{2} = +5439.4160
+\]
+\[
+w_{0}'' = 4.5867, \qquad w_{1}'' = -12.3979, \qquad w_{2}'' = -36.0987
+\]
+
+Look at what happened. The weights went from about $0.05$ and $0.18$ to
+$-12.4$ and $-36.1$. The cost went from $0.1409$ at the start, to $216.5$ after
+one iteration, to $6{,}176{,}646$ after two.
+
+\textbf{The exercise says ``interpret the results''. The honest interpretation
+is that this run diverges, and regularization has nothing to do with it.} The
+plain run diverges too, to $5{,}962{,}734$. Lasso diverges fastest, to
+$14{,}808{,}302$. The cause is M5's lesson, exactly: $\alpha = 0.02$ is far too
+large for unscaled features where $x_{2}$ runs to 100, because $x_{2}^{2} = 10{,}000$
+enters the curvature. M5's lab measured the largest workable $\alpha$ on this
+very data at about $2\times10^{-4}$ --- a hundred times smaller than the one
+specified here.
+
+So the first iteration, which is all the deck displays, looks perfectly
+reasonable, and the second one leaves the planet.
+\end{worked}
+
+\begin{watchout}
+\textbf{This is not a reason to distrust the exercise --- it is the exercise
+doing its job.} It asks you to run two iterations and interpret, and two
+iterations is precisely enough to expose the divergence that one would hide. If
+you work it and report ``the weights grow explosively, so the learning rate is
+too large for these unscaled features'', you have given the right answer, and
+you have connected M5 to M7 in the way the course intends. Reporting a tidy
+converging table would mean you had not actually computed it.
+\end{watchout}
+
+\housefig{figures/deckex.png}{Left: the exercise exactly as written. The cost
+rises past $10^{25}$ within six iterations, for all three methods --- divergence
+caused by the learning rate, not by the penalty. Right: the identical problem at
+$\alpha = 2\times10^{-4}$. Now it descends, and the methods separate. Lasso
+rattles rather than settling, for the overshoot reason of section~5.}
+
+\begin{worked}{The same problem at a workable learning rate}
+Rerun with $\alpha = 2\times10^{-4}$, $\lambda = 5$, for 400 iterations:
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $w_{0}$ & $w_{1}$ & $w_{2}$ \\
+\midrule
+plain & 4.99665 & $-0.02036$ & $-0.03188$ \\
+ridge & 4.99647 & $-0.01879$ & $-0.03240$ \\
+lasso, as the deck writes it & 4.99142 & $+0.0000014$ & $-0.03840$ \\
+lasso, soft-thresholded & 4.99141 & $\mathbf{0}$ exactly & $-0.03813$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The final costs are $0.130429$, $0.130391$ and $0.135523$ respectively --- note
+that lasso's is the \emph{highest}. That is expected and not a defect: lasso is
+not minimising the plain error, it is minimising error plus a penalty, and it
+has accepted a slightly worse fit in exchange for a simpler model. If the
+penalised method had the lowest plain error, something would be wrong.
+
+Now the exercise says what it was meant to say --- and it says one more thing
+besides.
+
+Ridge has pulled $w_{1}$ from $-0.0204$ to $-0.0188$: shrunk, but alive, which
+is exactly the behaviour section~3 promised.
+
+\textbf{Lasso has driven $w_{1}$ to zero} --- it has concluded that with
+$\lambda = 5$, BMI does not earn its keep once diastolic pressure is in the
+model, and dropped it. Three patients is of course far too few to believe that
+conclusion, but the \emph{mechanism} is exactly what section~4 promised,
+appearing in the deck's own data.
+
+\textbf{But look carefully at which lasso row reaches zero.} The soft-thresholded
+one does, exactly. The deck's own update does not: it reports $+0.0000014$,
+which prints as $0.00000$ at five decimal places and is \emph{not} zero.
+\end{worked}
+
+\begin{watchout}
+\textbf{The deck's own update equation cannot produce sparsity, and this is
+worth seeing rather than taking on trust.} Track $w_{1}$ under the naive lasso
+step over the last hundred of those iterations and it never settles. It wanders
+between $-0.00128$ and $+0.00069$ --- a band of width $0.00197$, against a fixed
+shrink step of $\alpha\lambda = 0.001$ taken every iteration. The band is always
+of that order, because that step is the size of the jump that carries the weight
+over zero, exactly as section~5 predicts. Each step
+subtracts a fixed $\alpha\lambda = 0.001$ in the direction of the weight's sign,
+the weight is smaller than that, so it crosses zero and is thrown back.
+
+It reported $0.00000$ only because iteration 400 happened to catch it
+mid-crossing. Stop at iteration 399 instead and you get $-0.000211$.
+
+So \textbf{the exact zeros that make lasso worth using do not come from the
+update the slide gives you.} They come from the clamped version, which stops at
+zero instead of stepping over it. That is not a quibble about numerics --- it is
+the whole reason real libraries implement L1 with soft thresholding or
+coordinate descent rather than plain gradient descent, and it is the practical
+content of the deck's own bullet about non-differentiability.
+\end{watchout}
+
+\section{Elastic net}
+
+The third choice: use both penalties at once, with a dial to control the mix.
+
+\begin{equation}
+J(\boldsymbol\theta) = \frac{1}{2n}\sum_{i=1}^{n}\bigl(h_{\boldsymbol\theta}(x^{(i)}) - y^{(i)}\bigr)^{2}
++ r\lambda\sum_{j=1}^{d}\lvert\theta_j\rvert
++ \frac{(1-r)\lambda}{2}\sum_{j=1}^{d}\theta_j^{2}
+\end{equation}
+
+The deck names the dial directly: \emph{control the regularization using the Mix
+Ratio ``r''}, with $r = 0$ equivalent to ridge regression and $r = 1$ equivalent
+to lasso. Everything in between is a blend. In scikit-learn this is
+\texttt{ElasticNet(alpha=0.1, l1\_ratio=0.5)}, where \texttt{alpha} is our
+$\lambda$ and \texttt{l1\_ratio} is our $r$ --- a naming collision worth
+remembering, because \texttt{alpha} in that library is \emph{not} the learning
+rate.
+
+\subsection*{What problem it is actually solving}
+
+The deck's guidance is one line: \emph{Elastic net --- prefer in highly
+correlated features.} That line needs unpacking, because the reason is specific.
+
+\begin{intuition}
+Suppose two of your features are nearly the same column --- floor area in square
+feet and in square metres, say, or two sensors measuring the same thing. The
+data cannot tell you how to divide the credit between them: any split that adds
+up correctly fits equally well. Least squares, with no reason to prefer one
+split, will produce some arbitrary and often extreme one.
+
+Lasso resolves this by picking a winner --- the L1 penalty is indifferent
+between $(1.0,\,0)$ and $(0.5,\,0.5)$, since both have the same absolute sum, so
+which one it lands on is decided by noise. Change your sample slightly and it
+may switch. Ridge is \emph{not} indifferent: $0.5^{2} + 0.5^{2} = 0.5$ is
+smaller than $1.0^{2} + 0 = 1.0$, so squares strictly prefer the \emph{even}
+split. Ridge therefore shares the weight between correlated features and is
+stable under resampling.
+
+Elastic net keeps both behaviours: the L1 part still zeroes out the genuinely
+useless features, while the L2 part keeps correlated survivors sharing credit
+sensibly instead of flickering between them.
+\end{intuition}
+
+\begin{worked}{The correlated pair, measured}
+In the dataset behind this unit's figures, feature $x_{3}$ is deliberately built
+as $0.93\,x_{0}$ plus a little noise --- almost the same column. Fitting at
+$\lambda = 0.6$:
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & $w$ for $x_{0}$ & $w$ for $x_{3}$ & ratio \\
+\midrule
+unregularized & 2.19 & 0.35 & 6.21 \\
+ridge \quad $r = 0$ & 0.95 & 0.92 & 1.03 \\
+50/50 \quad $r = 0.5$ & 0.94 & 0.90 & 1.05 \\
+lasso \quad $r = 1$ & 1.29 & 0.50 & 2.60 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Unregularized, the split is wildly lopsided: one feature takes six times the
+weight of its near-twin, for no reason the data supports.
+
+\textbf{Ridge divides it almost exactly evenly} --- a ratio of 1.03, where the
+two columns really are nearly interchangeable. That is the ``shares the credit''
+behaviour, and it is stable: refit on a slightly different sample and you get
+roughly the same even split again.
+
+\textbf{Lasso does not.} It leaves the pair at 2.60 to 1, having begun to pick a
+winner. With a larger $\lambda$ it would pick one outright and zero the other,
+and \emph{which} one it picks is decided by noise rather than by evidence. That
+is exactly the instability the deck's one-line guidance is pointing at, and
+exactly what adding a little L2 back into the mix prevents.
+\end{worked}
+
+\housefig{figures/elastic.png}{Left: sweeping the mix ratio $r$ from pure ridge
+to pure lasso at fixed $\lambda$. The dashed amber line counts features still
+alive --- eight under pure ridge, six by $r = 0.2$, and four from $r = 0.4$ on. Right: the
+correlated pair. Unregularized least squares splits the weight 2.19 to 0.35.
+Ridge evens it out to 0.95 against 0.92; lasso, left to itself, starts picking a
+winner again at 1.29 against 0.50.}
+
+\section{Choosing $\lambda$}
+
+One dial, and the whole method turns on it. $\lambda$ is a
+\textbf{hyperparameter} --- not learned from the data by the fitting procedure,
+but chosen by you, from outside it.
+
+\begin{watchout}
+\textbf{You cannot choose $\lambda$ by minimising training error.} Training error
+is lowest at $\lambda = 0$, always, because that is the quantity least squares
+minimises and the penalty can only move you away from its minimum. Pick
+$\lambda$ this way and you will always pick zero, which defeats the purpose
+entirely.
+\end{watchout}
+
+The procedure is M6's U-curve with $\lambda$ on the horizontal axis:
+
+\begin{enumerate}
+\item Choose a grid of candidate values, spread \textbf{logarithmically} ---
+      $0.001, 0.01, 0.1, 1, 10, 100, 1000$. The useful range spans orders of
+      magnitude, so a linear grid wastes nearly all its points.
+\item Fit the model at each $\lambda$ on the training set.
+\item Score each on a \textbf{held-out validation set} --- never the training
+      set, and never the test set you intend to report on.
+\item Take the $\lambda$ with the lowest validation error.
+\item Refit on all the data at that $\lambda$, then report on the test set.
+\end{enumerate}
+
+\begin{watchout}
+\textbf{Scale your features first.} This matters more for regularization than
+anywhere else so far. The penalty charges rent on $\theta_j$, but the size of
+$\theta_j$ depends on the units of $x_j$ --- measure a distance in metres
+instead of kilometres and its weight must become a thousand times smaller to
+make the same prediction. A single $\lambda$ then charges those two features
+wildly different rents for identical behaviour. Standardise every feature to
+mean 0 and standard deviation 1 before fitting, so that one $\lambda$ means the
+same thing to all of them. M3's standardisation step, which looked like
+housekeeping, is now load-bearing.
+\end{watchout}
+
+\section{Choosing between the three}
+
+The deck's own summary, with the reasoning filled in:
+
+\begin{center}
+\begin{tabular}{@{}lp{5.2cm}p{5.0cm}@{}}
+\toprule
+ & \textbf{what it does} & \textbf{reach for it when} \\
+\midrule
+Ridge (L2) & shrinks every weight proportionally; nothing reaches exactly zero & you believe most features carry some signal, or features are correlated and you want stability \\[3pt]
+Lasso (L1) & shrinks and sets small weights to exactly zero & you believe few features matter and want the model to tell you which; you need an interpretable short list \\[3pt]
+Elastic net & both, mixed by $r$ & features are highly correlated AND many are irrelevant --- the common case in wide, messy data \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The deck adds the practical note that \emph{L2 will in general lead to small
+magnitudes of weights but not exactly 0}, and the gradient-method caveat about
+L1 we covered in section~5. Both are statements you can now derive rather than
+memorise.
+
+\begin{keytake}
+\textbf{Regularization in one paragraph.} Add a penalty on the size of the
+weights to the cost; the model must now justify every large weight against a
+fee. L2 multiplies weights down proportionally, so they shrink but never vanish.
+L1 subtracts a fixed amount, so small weights reach exactly zero and the model
+selects its own features. The difference is the shape of the budget region --- a
+smooth circle versus a diamond with corners on the axes. $\lambda$ sets the
+price, is chosen on validation data and never on training error, and only means
+anything if your features are on a common scale.
+\end{keytake}
+
+\section{Exam checklist}
+
+\begin{exam}
+\textbf{Write from memory:}
+\begin{itemize}
+\item Ridge cost $\;J = \frac{1}{2n}\sum(h - y)^{2} + \frac{\lambda}{2}\sum_{j\geq 1}\theta_j^{2}$
+\item Lasso cost $\;J = \frac{1}{2n}\sum(h - y)^{2} + \lambda\sum_{j\geq 1}\lvert\theta_j\rvert$
+\item Ridge update $\;\theta_j \leftarrow \theta_j(1 - \alpha\lambda) - \frac{\alpha}{n}\sum(h-y)x_j$
+\item Lasso update $\;\theta_j \leftarrow \theta_j - \alpha\lambda\operatorname{sign}(\theta_j) - \frac{\alpha}{n}\sum(h-y)x_j$ \quad (this form oscillates about zero; the clamped version $S_t(w) = \operatorname{sign}(w)\max(|w|-t,0)$ is what actually lands on it)
+\item Elastic net mixes them by $r$: $r=0$ is ridge, $r=1$ is lasso
+\item $\theta_0$ is excluded from every penalty
+\end{itemize}
+
+\textbf{Numbers from the CHD exercise} ($\alpha = 0.02$, $\lambda = 5$, so the
+shrink factor is $0.9$ and $\alpha/n = 0.006667$): after iteration 1, ridge gives
+$w_0 = 5.0016$, $w_1 = 0.0507$, $w_2 = 0.1823$; lasso gives $0.1477$ and
+$0.2793$. By iteration 2 every method has diverged, because $\alpha$ is about a
+hundred times too large for these unscaled features.
+
+\textbf{The five answers that lose marks:}
+\begin{itemize}
+\item \emph{``Regularization reduces the number of parameters.''} It does not.
+      The model has exactly as many parameters as before; the penalty changes
+      which values of them the cost prefers. Lasso can drive some to zero, which
+      is not the same as removing them from the model.
+\item \emph{``Penalise $\theta_0$ along with the rest.''} Never. Check any
+      update equation you are given --- if the intercept carries a shrink
+      factor, it is wrong.
+\item \emph{``Ridge can set coefficients to zero.''} Not exactly zero. It
+      approaches zero asymptotically; only L1 arrives.
+\item \emph{``Choose $\lambda$ to minimise the training error.''} That always
+      gives $\lambda = 0$. Validation data, every time.
+\item \emph{Forgetting to standardise.} Without it, $\lambda$ means something
+      different for each feature and the whole method is incoherent.
+\end{itemize}
+
+\textbf{Likely questions:}
+\begin{itemize}
+\item \emph{``Derive the ridge gradient update and explain the shrink factor.''}
+      Differentiate both terms, substitute into the GD rule, collect $\theta_j$,
+      and say in a sentence what $(1 - \alpha\lambda)$ does: a fixed
+      proportional pull towards zero each iteration, against which the data's
+      pull competes.
+\item \emph{``Why does L1 produce sparsity and L2 not?''} Give both answers. The
+      algebraic one: proportional shrinkage never reaches zero, fixed
+      subtraction does. The geometric one: the L1 budget is a diamond whose
+      corners lie on the axes, and a corner is what the expanding error contour
+      meets first.
+\item \emph{``One iteration of regularized GD on the following data.''} Compute
+      the three sums, shrink the non-intercept weights, then take the ordinary
+      step. Show the shrink and the gradient step as separate lines --- it is
+      easier to mark and easier to get right.
+\item \emph{``When would you use elastic net?''} Correlated features plus many
+      irrelevant ones. Say why: L1 alone picks arbitrarily among correlated
+      twins, L2 alone never drops the useless ones.
+\end{itemize}
+\end{exam}
+
+\begin{keytake}
+\textbf{What carries into M8.} The deck's footnote was not decoration. Every
+formula here --- both penalties, both update rules, the excluded intercept, the
+choice of $\lambda$ on validation data, the need to standardise --- transfers to
+logistic regression with the single change that $h_{\boldsymbol\theta}$ becomes
+the sigmoid. You will not relearn this. You will reuse it.
+\end{keytake}
+
+\end{document}

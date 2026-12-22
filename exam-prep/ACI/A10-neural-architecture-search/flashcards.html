@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACI A10 — Neural Architecture Search and CoDeepNEAT · Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="why" data-tag="the human bottleneck">
+      <div class="fc-front"><p>Why can a human not just design the network?</p></div>
+      <div class="fc-back"><p>The space of architectures and hyperparameters is <b>enormous</b>. Experts work by <b>trial and error</b> and prior knowledge, which limits exploration. As complexity grows, hand-tuning becomes <b>impractical</b>.<br><br><b>Neural Architecture Search</b> hands the job to an algorithm.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="why" data-tag="bilevel optimization">
+      <div class="fc-front"><p>What are CoDeepNEAT's two levels?</p></div>
+      <div class="fc-back"><p><b>Architecture</b> (DNA / topology) — designed by an <b>evolutionary algorithm</b>, the high-level search.<br><br><b>Weights</b> — optimized by <b>gradient descent</b> during training, the low-level learning.<br><br>Evolution explores structure; learning optimizes <i>within</i> that structure.<br><br><b>Why split them?</b> Evolution is terrible at finding millions of continuous weights; gradient descent is excellent. But you cannot differentiate with respect to the number of layers. Each method takes the part it can do.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="tree" data-tag="the family tree">
+      <div class="fc-front"><p>NEAT vs DeepNEAT vs CoDeepNEAT, one line each.</p></div>
+      <div class="fc-back"><p><b>NEAT</b> — evolves topology AND weights of a neural network.<br><br><b>DeepNEAT</b> — extends NEAT to deep architectures; a node is a LAYER.<br><br><b>CoDeepNEAT</b> — extends DeepNEAT with cooperative coevolution: modules and blueprints evolved separately.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="tree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="tree" data-tag="what NEAT is">
+      <div class="fc-front"><p>What are NEAT's four defining features?</p></div>
+      <div class="fc-back"><p>1. a network is a <b>graph</b> — nodes are neurons, edges connections;<br>2. starts <b>minimal</b> and gradually adds nodes and connections;<br>3. every new connection gets an <b>innovation number</b>;<br>4. similar networks are grouped into <b>species</b> that compete separately.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="tree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="tree" data-tag="innovation numbers">
+      <div class="fc-front"><p>What are innovation numbers for?</p></div>
+      <div class="fc-back"><p>A <b>unique ID on each structural mutation</b> — effectively a timestamp.<br><br>Two genes with the same number came from the same historical mutation, so they are the <b>same gene</b> and can be <b>aligned during crossover</b>.<br><br>Without them you would be splicing arbitrary pieces together.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="tree" data-tag="where NEAT fails">
+      <div class="fc-front"><p>Why does NEAT not work for deep learning?</p></div>
+      <div class="fc-back"><p>NEAT evolves <b>individual neurons and connections</b>, not layered architectures.<br><br>Modern systems (CNNs, LSTMs) are built <b>layer by layer</b>. Asking NEAT to discover a convolution layer one neuron at a time is the wrong question.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="tree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="tree" data-tag="DeepNEAT's change">
+      <div class="fc-front"><p>What exactly does DeepNEAT change?</p></div>
+      <div class="fc-back"><p>A node becomes <b>one entire LAYER</b> instead of one neuron. Each node stores the <b>type</b> (Conv, Dense, LSTM) and <b>hyperparameters</b> (filters, kernel size, activation).<br><br>Edges define data flow — and <b>edges do NOT store weights</b>. Weights come from gradient descent.<br><br><b>Building the net:</b> traverse the graph, create a layer per node, connect by edges. Several inputs → <b>concatenation or summation</b>; size mismatch → <b>pooling or downsampling</b>.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="tree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="tree" data-tag="where DeepNEAT fails">
+      <div class="fc-front"><p>Why was DeepNEAT not enough?</p></div>
+      <div class="fc-back"><p>Its networks are <b>random, complex and unstructured</b>.<br><br>ResNet and GoogLeNet use <b>repeated, well-organised blocks</b>. DeepNEAT does not reuse structures and cannot create repeating patterns, because every node evolves independently.<br><br>What is missing: <b>reusable building blocks</b>.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="tree" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="co" data-tag="the two populations">
+      <div class="fc-front"><p>What are CoDeepNEAT's two populations?</p></div>
+      <div class="fc-back"><p><b>Modules</b> — reusable components (conv blocks, LSTM blocks, dense layers). The <b>micro-architecture</b>.<br><br><b>Blueprints</b> — the high-level structure saying how modules connect. The <b>macro-architecture</b>.<br><br>'Co' = <b>Cooperative Coevolution</b>.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="blueprint" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="co" data-tag="what a blueprint node holds">
+      <div class="fc-front"><p>What does a blueprint node contain?</p></div>
+      <div class="fc-back"><p>A <b>module SPECIES ID</b> — a placeholder. <b>NOT a layer, and not a specific module.</b><br><br>Which member of that species gets used is decided at <b>assembly time</b>, and can differ every time.<br><br>That indirection is what makes the two populations independent — and is the most misunderstood thing in CoDeepNEAT.<br><br>If two nodes point at the <b>same species</b>, the same kind of block appears twice — ResNet-style reuse, falling out for free.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="blueprint" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="co" data-tag="the five assembly steps">
+      <div class="fc-front"><p>How is a phenotype assembled?</p></div>
+      <div class="fc-back"><p>1. select a <b>blueprint</b>;<br>2. for each node, <b>randomly select a module</b> from its species;<br>3. replace each node with its module;<br>4. <b>connect</b> them following the blueprint's edges;<br>5. train and evaluate.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="blueprint" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="fit" data-tag="shared fitness">
+      <div class="fc-front"><p>State the shared-fitness rule.</p></div>
+      <div class="fc-back"><p>The assembled network's score goes back to <b>BOTH the blueprint AND every participating module</b>.<br><br>A network at 92% accuracy gives 92% to the blueprint and 92% to each contributing module. Over a generation a module ends up with the <b>average</b> of the networks it appeared in.<br><br><b>Why do it at all?</b> You cannot train a module alone — a conv block is not a classifier and has no accuracy. This is the <b>only credit signal available</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="fit" data-tag="credit assignment">
+      <div class="fc-front"><p>What is the credit-assignment problem here?</p></div>
+      <div class="fc-back"><p>A module is evaluated by the networks it <i>happened</i> to land in — so by the blueprint and the <b>other modules</b> it was paired with.<br><br>A good module in a bad blueprint scores badly, and <b>nothing can tell which was at fault</b>.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="credit" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="fit" data-tag="measured: how bad">
+      <div class="fc-front"><p>How badly does shared fitness rank modules? (measured)</p></div>
+      <div class="fc-back"><p>Rank correlation with TRUE quality, 12 modules, 4 nodes, 200 seeds:<br><br>5 nets/gen → <b>0.320</b><br>20 → 0.566<br>80 → 0.809<br>500 → 0.942<br><br>At 5 networks per generation it is <b>almost uncorrelated</b>, and 2.1 of 12 modules are <b>never evaluated at all</b>.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="credit" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="fit" data-tag="blueprints vs modules">
+      <div class="fc-front"><p>Why are blueprints ranked better than modules?</p></div>
+      <div class="fc-back"><p>Measured: <b>0.735 vs 0.320</b> at 5 networks per generation.<br><br>One blueprint per network but <b>four modules</b> — so the blueprint's score measures the blueprint plus noise; a module's measures itself plus three others plus the blueprint.<br><br><b>But change the node count and they CROSS OVER:</b><br>1 node → module <b>0.721</b>, blueprint 0.473<br>4 nodes → module 0.288, blueprint 0.722<br>8 nodes → module 0.242, blueprint <b>0.793</b></p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="credit" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="fit" data-tag="the slides' scale">
+      <div class="fc-front"><p>What is wrong with the slides' worked examples?</p></div>
+      <div class="fc-back"><p>They use <b>three or four networks</b>. At that scale shared fitness cannot possibly work — the module ranking is noise.<br><br>That is fine for a <b>hand-traced example</b>, which is what it is. Just do not mistake it for a demonstration that the method works.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="credit" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="pay" data-tag="the search space">
+      <div class="fc-front"><p>What is the arithmetic argument for the decomposition?</p></div>
+      <div class="fc-back"><p>A blueprint with <b>n</b> nodes filled from <b>m</b> module types means <b>m<sup>n</sup></b> whole networks.<br><br>CoDeepNEAT instead evolves <b>m modules</b> and a population of blueprints.<br><br>The difference between a <b>PRODUCT and a SUM</b>. n=10, m=50 → 9.77×10<sup>16</sup> vs 50.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="space" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="pay" data-tag="does it pay">
+      <div class="fc-front"><p>Does the decomposition actually pay? (measured)</p></div>
+      <div class="fc-back"><p>Same landscape, same budget, 120 seeds, true fitness of the best genome:<br><br><b>20,736 networks</b>: CoDeepNEAT 0.897, DeepNEAT <b>0.910</b> — loses<br><b>1.7×10<sup>14</sup></b>: 0.956 vs 0.947 — wins<br><b>4.1×10<sup>27</sup></b>: 0.962 vs 0.939 — wins<br><br><b>Why it loses small:</b> a budget of 2000 covers ~10% of 20,736. Nothing to factorize, so the decomposition only adds noise.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="pays" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="pay" data-tag="the module's one sentence">
+      <div class="fc-front"><p>The one sentence that covers A8, A9 and A10.</p></div>
+      <div class="fc-back"><p><b>Population metaheuristics earn their overhead only on spaces too large to sample.</b><br><br>A8: GAs lose on 4-queens, win on 8-queens.<br>A9: ACO's pheromone gains nothing on 5 cities, ~5% on 20.<br>A10: coevolution loses on 10<sup>4</sup>, wins on 10<sup>14</sup>.<br><br>One fact, three demonstrations.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="pays" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="loop" data-tag="why 5-10 epochs">
+      <div class="fc-front"><p>Why train each candidate for only 5–10 epochs?</p></div>
+      <div class="fc-back"><p>Every candidate in every generation must be trained. 100 networks × 50 generations = <b>5000 trainings</b>.<br><br>You train each just enough to separate promising from hopeless. You are measuring <b>how fast it learns</b>, and hoping that correlates with how good it eventually gets.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="loop" data-tag="three mutation types">
+      <div class="fc-front"><p>Name the three kinds of mutation.</p></div>
+      <div class="fc-back"><p>1. <b>add a layer</b> (an extra convolution);<br>2. <b>add a connection</b> (a skip connection);<br>3. <b>modify a hyperparameter</b> (filter 3×3 → 5×5, to capture larger patterns).</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="loop" data-tag="speciation">
+      <div class="fc-front"><p>What is speciation and why does it exist?</p></div>
+      <div class="fc-back"><p>Group architectures by <b>structural similarity</b>; compete <b>within</b> a species, not globally.<br><br><b>It is protection for the young.</b> A new structural idea is almost always worse than a refined old one at the moment it appears. Without speciation, innovation never survives its first generation.<br><br>Same role as A8's mutation rate and A9's evaporation.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="ex" data-tag="the selection numbers">
+      <div class="fc-front"><p>N1 0.71, N2 0.88, N3 0.64 — the selection probabilities?</p></div>
+      <div class="fc-back"><p>Total = <b>2.23</b>.<br><br>P(N1) = 0.71/2.23 = <b>0.318</b><br>P(N2) = 0.88/2.23 = <b>0.3946</b> (the slide truncates to 0.394)<br>P(N3) = 0.64/2.23 = <b>0.287</b><br><br><b>And the pressure is tiny:</b> best/worst fitness 1.375, best/worst probability 1.373. Roulette on near-equal fitnesses is nearly uniform.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="roulette" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="ex" data-tag="argmax is not sampling">
+      <div class="fc-front"><p>What does the slide get wrong after computing those?</p></div>
+      <div class="fc-back"><p>It says 'N2 highest, N1 second highest, THEREFORE they are selected'. That is <b>taking the argmax twice</b>. Roulette selection <b>samples</b>.<br><br>100,000 real draws: N1+N2 only <b>39.2%</b>; a pair containing N3 — the <b>worst</b> — <b>60.8%</b>.<br><br>Third time this error appears: A8's wheel, A9's 'P42 is max'.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="roulette" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="ex" data-tag="the dead crossover">
+      <div class="fc-front"><p>P1 = CNN→LSTM→Dense, P2 = CNN→CNN→Dense. One-point after position 1?</p></div>
+      <div class="fc-back"><p>Child 1 = CNN→CNN→Dense, Child 2 = CNN→LSTM→Dense — matching the slide.<br><br>But <b>child 1 IS parent 2 and child 2 IS parent 1</b>. The crossover produced <b>nothing new</b>.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="dead" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="ex" data-tag="why it is forced">
+      <div class="fc-front"><p>Why could that crossover never produce anything new?</p></div>
+      <div class="fc-back"><p>The parents differ at <b>exactly one position</b>. One-point crossover only exchanges a prefix for a suffix, so every cut either swaps that one gene or does not — and both results are already in the population.<br><br>Exhaustively over 4032 length-3 pairs: <b>parents differing at 1 position give nothing new 100% of the time</b>; at 2+ positions, always something new.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="dead" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="ex" data-tag="why mutation is next">
+      <div class="fc-front"><p>Why does the slide after the crossover reach for mutation?</p></div>
+      <div class="fc-back"><p>Because it has to. Mutation is the <b>first point in the whole worked example where a genuinely new architecture appears</b>.<br><br>Crossover can only recombine variation that <b>already exists</b>. When parents are too similar it is a no-op and mutation is the only source of novelty — A8's diversity collapse again.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="dead" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="ex" data-tag="the quiet switch">
+      <div class="fc-front"><p>What changes quietly between the slides' step 4 and step 9?</p></div>
+      <div class="fc-back"><p><b>The metric.</b> Step 4 scores by <b>BLEU</b>; step 9 by <b>accuracy</b> — and 'accuracy' is not well defined for caption generation.<br><br><b>The ranking flips.</b> By BLEU N2 (0.88) beats N1 (0.71); by accuracy N1 (88%) beats N2 (84%).<br><br>And <b>N3 vanishes</b> — never selected, so dropped. Generational replacement with no elitism.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="ex" data-tag="the forward pass">
+      <div class="fc-front"><p>What does the evolved cat-vs-dog network actually compute?</p></div>
+      <div class="fc-back"><p><b>edges → textures → parts → object.</b><br><br>Conv 3×3 finds ear and body outlines; ReLU keeps strong signals; conv finds fur texture; max pool keeps the strongest features; higher layers find triangular ears and whiskers; dense + softmax gives Cat 0.92 / Dog 0.08.<br><br>Pooling answers '<b>is this feature present?</b>' and deliberately forgets 'where exactly?'.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="fit" data-tag="competing for one signal">
+      <div class="fc-front"><p>Why does raising the node count help blueprints and hurt modules?</p></div>
+      <div class="fc-back"><p>Fitness = 0.4·blueprint + 0.6·(average of <b>n</b> modules). Averaging n draws <b>shrinks their variance by a factor of n</b>.<br><br><b>n large</b> — the module term flattens toward its mean, so the blueprint dominates what varies: blueprints read cleanly, modules drowned.<br><br><b>n small</b> — each module's own quality drives the score: modules read cleanly, blueprint drowned.<br><br><b>The two populations compete for the same signal.</b> One network's score holds a fixed amount of information and n decides how it splits. You cannot make both clean at once.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="credit" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+tree(g,w,h){
+  const rows=[['NEAT','node = ONE NEURON','#93a4c8'],
+              ['DeepNEAT','node = ONE LAYER','#ffb454'],
+              ['CoDeepNEAT','TWO populations','#62e88a']];
+  rows.forEach(([n,m,c],i)=>{
+    const y=18+i*52;
+    g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();g.roundRect(24,y,110,36,5);g.stroke();
+    g.fillStyle=c;g.font='bold 13px system-ui';g.textAlign='center';
+    g.fillText(n,79,y+16);
+    g.fillStyle='#93a4c8';g.font='10px system-ui';g.fillText(m,79,y+29);
+    if(i<2){g.strokeStyle='#5b6a8c';g.lineWidth=1.4;
+      g.beginPath();g.moveTo(79,y+37);g.lineTo(79,y+50);g.stroke();
+      g.beginPath();g.moveTo(75,y+46);g.lineTo(79,y+51);g.lineTo(83,y+46);g.stroke();
+      g.fillStyle='#ff6b81';g.font='9px system-ui';g.textAlign='left';
+      g.fillText(i?'too messy, no reuse':'too shallow',90,y+46);}
+  });
+},
+blueprint(g,w,h){
+  g.fillStyle='#38f0d8';g.font='bold 10px system-ui';g.textAlign='center';
+  g.fillText('BLUEPRINT',58,16);
+  g.fillStyle='#ffb454';g.fillText('MODULES',w-70,16);
+  const ns=[['node 1','species A'],['node 2','species B'],['node 3','species A']];
+  ns.forEach(([a,b],i)=>{const y=30+i*44;
+    g.strokeStyle='#38f0d8';g.lineWidth=1.4;
+    g.beginPath();g.roundRect(18,y,80,32,4);g.stroke();
+    g.fillStyle='#e8eeff';g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText(a,58,y+14); g.fillStyle='#38f0d8';g.font='9px ui-monospace';
+    g.fillText(b,58,y+26);
+    if(i<2){g.strokeStyle='#38f0d8';g.lineWidth=1.2;
+      g.beginPath();g.moveTo(58,y+33);g.lineTo(58,y+42);g.stroke();}});
+  [['species A','Conv3x3+ReLU+Pool',40],['species B','Conv5x5+ReLU',106]].forEach(
+   ([a,b,y],i)=>{
+    g.strokeStyle='#ffb454';g.lineWidth=1.4;
+    g.beginPath();g.roundRect(w-146,y,132,36,4);g.stroke();
+    g.fillStyle='#ffb454';g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText(a,w-80,y+15);
+    g.fillStyle='#93a4c8';g.font='9px ui-monospace';g.fillText(b,w-80,y+28);});
+  g.strokeStyle='#ffb454';g.lineWidth=1.1;
+  [[w-148,52,100,44],[w-148,58,100,132],[w-148,120,100,88]].forEach(p=>{
+    g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(p[2],p[3]);g.stroke();});
+  g.fillStyle='#62e88a';g.font='bold 9.6px system-ui';g.textAlign='center';
+  g.fillText('nodes 1 and 3 share species A — that is REUSE',w/2,h-8);
+},
+credit(g,w,h){
+  const ev=[5,10,20,40,80,200,500];
+  const mod=[0.320,0.419,0.566,0.689,0.809,0.894,0.942];
+  const blu=[0.735,0.791,0.828,0.896,0.936,0.964,0.979];
+  const x0=44,base=h-30,H=h-56,W=w-70;
+  g.strokeStyle='#2a3a5c';g.lineWidth=1;
+  [0,0.5,1].forEach(v=>{const y=base-v*H;
+    g.beginPath();g.moveTo(x0,y);g.lineTo(x0+W,y);g.stroke();
+    g.fillStyle='#5b6a8c';g.font='9px ui-monospace';g.textAlign='right';
+    g.fillText(v.toFixed(1),x0-5,y+3);});
+  function line(d,c){g.strokeStyle=c;g.lineWidth=2.2;g.beginPath();
+    d.forEach((v,i)=>{const x=x0+i*W/6,y=base-v*H;
+      i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();
+    d.forEach((v,i)=>{const x=x0+i*W/6,y=base-v*H;
+      g.fillStyle=c;g.beginPath();g.arc(x,y,3,0,7);g.fill();});}
+  line(blu,'#38f0d8'); line(mod,'#ff6b81');
+  g.fillStyle='#5b6a8c';g.font='8.6px ui-monospace';g.textAlign='center';
+  ev.forEach((e,i)=>g.fillText(e,x0+i*W/6,base+13));
+  g.fillStyle='#38f0d8';g.font='bold 9.6px system-ui';g.textAlign='left';
+  g.fillText('blueprints  0.735',x0+W*0.40,base-0.93*H);
+  g.fillStyle='#ff6b81';g.fillText('modules  0.320',x0+W*0.40,base-0.80*H);
+  g.fillStyle='#93a4c8';g.font='9px system-ui';g.textAlign='center';
+  g.fillText('networks evaluated per generation',x0+W/2,h-6);
+},
+dead(g,w,h){
+  g.font='bold 11px ui-monospace';g.textAlign='center';
+  const rows=[['Parent 1','CNN → LSTM → Dense','#38f0d8'],
+              ['Parent 2','CNN → CNN → Dense','#38f0d8'],
+              ['Child 1','CNN → CNN → Dense','#ff6b81'],
+              ['Child 2','CNN → LSTM → Dense','#ff6b81']];
+  rows.forEach(([a,b,c],i)=>{
+    const y=24+i*32;
+    g.fillStyle='#93a4c8';g.font='10px system-ui';g.textAlign='right';
+    g.fillText(a,96,y+4);
+    g.fillStyle=c;g.font='bold 11px ui-monospace';g.textAlign='left';
+    g.fillText(b,108,y+4);});
+  g.strokeStyle='#ff6b81';g.lineWidth=1.4;g.setLineDash([3,3]);
+  g.beginPath();g.moveTo(100,34);g.lineTo(86,34);g.lineTo(86,120);
+  g.lineTo(100,120);g.stroke();
+  g.beginPath();g.moveTo(w-24,66);g.lineTo(w-14,66);g.lineTo(w-14,88);
+  g.lineTo(w-24,88);g.stroke();g.setLineDash([]);
+  g.fillStyle='#ff6b81';g.font='bold 10px system-ui';g.textAlign='center';
+  g.fillText('child 1 IS parent 2   ·   child 2 IS parent 1',w/2,h-24);
+  g.fillStyle='#ffb454';g.font='9.4px system-ui';
+  g.fillText('the parents differ at ONE position, so no cut can make',w/2,h-12);
+  g.fillText('anything new. 0 novel children.',w/2,h-2);
+},
+pays(g,w,h){
+  const D=[['20,736',0.897,0.910],['1.7e14',0.956,0.947],
+           ['4.1e27',0.962,0.939]];
+  const x0=52,base=h-28,H=h-52,bw=28;
+  D.forEach(([t,co,dn],i)=>{
+    const cx=x0+i*((w-x0-16)/3)+((w-x0-16)/6);
+    const sc=v=>(v-0.86)/0.12*H;
+    g.fillStyle='#62e88a';g.fillRect(cx-bw-2,base-sc(co),bw,sc(co));
+    g.fillStyle='#5b6a8c';g.fillRect(cx+2,base-sc(dn),bw,sc(dn));
+    g.fillStyle='#93a4c8';g.font='bold 10px ui-monospace';g.textAlign='center';
+    g.fillText(t,cx,base+13);
+    const win=co>dn;
+    g.fillStyle=win?'#62e88a':'#ff6b81';g.font='bold 9px system-ui';
+    g.fillText(win?'CoDeepNEAT':'DeepNEAT',cx,base-Math.max(sc(co),sc(dn))-6);});
+  g.fillStyle='#62e88a';g.font='bold 9.4px system-ui';g.textAlign='left';
+  g.fillText('CoDeepNEAT',14,16);
+  g.fillStyle='#5b6a8c';g.fillText('DeepNEAT',14,28);
+  g.fillStyle='#ffb454';g.font='bold 9.4px system-ui';g.textAlign='center';
+  g.fillText('it loses on the small space and wins on the huge ones',w/2,h-6);
+},
+roulette(g,w,h){
+  const F=[['N1',0.71,'#38f0d8'],['N2',0.88,'#62e88a'],['N3',0.64,'#ff6b81']];
+  const tot=2.23, cx=78, cy=h/2-6, R=46;
+  let a0=-Math.PI/2;
+  F.forEach(([n,f,c])=>{const a1=a0+2*Math.PI*f/tot;
+    g.fillStyle=c;g.beginPath();g.moveTo(cx,cy);
+    g.arc(cx,cy,R,a0,a1);g.closePath();g.fill();
+    const am=(a0+a1)/2;
+    g.fillStyle='#0f1629';g.font='bold 11px ui-monospace';g.textAlign='center';
+    g.fillText(n,cx+Math.cos(am)*R*0.6,cy+Math.sin(am)*R*0.6+4);
+    a0=a1;});
+  const tx=150;
+  g.textAlign='left';
+  g.fillStyle='#93a4c8';g.font='bold 10px system-ui';
+  g.fillText('100,000 actual draws of 2 parents:',tx,26);
+  [['N1 + N2','39.2%','#ffb454','  the slides’ answer'],
+   ['N2 + N3','34.4%','#93a4c8',''],
+   ['N1 + N3','26.3%','#93a4c8','']].forEach(([a,b,c,d],i)=>{
+    g.fillStyle=c;g.font='bold 11px ui-monospace';
+    g.fillText(a+'   '+b,tx,50+i*18);
+    g.fillStyle='#ffb454';g.font='9px system-ui';g.fillText(d,tx+104,50+i*18);});
+  g.fillStyle='#ff6b81';g.font='bold 9.6px system-ui';
+  g.fillText('a pair with the WORST net: 60.8%',tx,112);
+  g.fillStyle='#5b6a8c';g.font='9px system-ui';
+  g.fillText('argmax is not sampling',tx,128);
+},
+space(g,w,h){
+  const D=[[3,4,64],[5,10,1e5],[8,20,2.56e10],[10,50,9.77e16]];
+  g.fillStyle='#93a4c8';g.font='bold 10px ui-monospace';g.textAlign='left';
+  g.fillText('nodes  modules      whole networks m^n',24,20);
+  g.strokeStyle='#2a3a5c';g.lineWidth=1;
+  g.beginPath();g.moveTo(24,26);g.lineTo(w-24,26);g.stroke();
+  D.forEach(([n,m,v],i)=>{const y=44+i*22;
+    g.fillStyle='#e8eeff';g.font='11px ui-monospace';
+    g.fillText(String(n).padStart(4),28,y);
+    g.fillText(String(m).padStart(6),72,y);
+    g.fillStyle='#ff6b81';g.font='bold 11px ui-monospace';
+    g.fillText(v.toExponential(2),150,y);
+    const bl=Math.min(w-240,Math.log10(v)/17*(w-250));
+    g.fillStyle='#ff6b81';g.fillRect(238,y-8,Math.max(3,bl),10);});
+  g.fillStyle='#62e88a';g.font='bold 9.6px system-ui';g.textAlign='center';
+  g.fillText('CoDeepNEAT searches m MODULES + blueprints — a SUM,',w/2,h-18);
+  g.fillText('not a PRODUCT. That is the whole argument.',w/2,h-6);
+}
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

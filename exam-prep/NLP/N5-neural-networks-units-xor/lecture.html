@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N5 — Neural Networks: Units, XOR and Feedforward Nets · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>NLP &middot; Unit N5<small>Neural Networks &amp; XOR</small></div></div>
+  <nav class="toc" id="toc">
+    <div class="grp">Start here</div>
+    <a href="#intro"><span class="n">00</span> Overview</a>
+    <div class="grp">The machinery</div>
+    <a href="#unit"><span class="n">01</span> The Unit</a>
+    <a href="#act"><span class="n">02</span> Activation Functions</a>
+    <div class="grp">The hard part</div>
+    <a href="#xor"><span class="n">03</span> The XOR Problem</a>
+    <a href="#solution"><span class="n">04</span> A Layer In Between</a>
+    <div class="grp">Scaling up</div>
+    <a href="#ffn"><span class="n">05</span> Feedforward Networks</a>
+    <a href="#training"><span class="n">06</span> Training</a>
+    <div class="grp">Wrap up</div>
+    <a href="#summary"><span class="n">07</span> Key Takeaways</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">NLP Companion &middot; Unit N5 &middot; Interactive Edition</div>
+  <h1>Neural Networks:<br>Units, XOR and<br>Feedforward Nets</h1>
+  <p class="lead">Your Session 5 slides run from a single artificial neuron all the way to prompt engineering. That is too much for one sitting, so it is split in two. <strong>This unit builds the machinery</strong> &mdash; the unit, the activation functions, the problem that killed neural networks for seventeen years, and the trick that revived them. <strong>Unit N6</strong> points it all at language.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="230" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> input</span>
+      <span><i style="background:var(--violet)"></i> hidden layer &mdash; where the representation is built</span>
+      <span><i style="background:var(--green)"></i> output</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">The neural unit and why it <em>is</em> logistic regression; sigmoid, tanh and ReLU; the vanishing gradient; perceptrons and linear separability; why XOR defeats a single unit; how a hidden layer fixes it; feedforward networks, softmax and notation; and the shape of training.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; drag the controls. Try the <strong>&#9654; Guided tour</strong> for a narrated walkthrough, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">Chapter 03. Not "XOR is impossible" &mdash; anyone can memorise that. The marks are in the <em>geometric reason</em>, and in reading the hidden layer's output to see what it actually did. Labs 3 and 4 are built for exactly that.</p></div>
+  </div>
+  <div class="note" style="margin-top:24px"><b>Good news before you start.</b> There is almost no new mathematics here. A neural unit is logistic regression written in a slightly different notation &mdash; one dot product and one squashing function. The thing to actually understand is <em>why stacking these trivial units buys you something no single unit can ever do.</em></div>
+ </div>
+</section>
+
+<section id="unit">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The building block</div>
+  <h2>The Unit</h2>
+  <p class="lead">A unit takes a vector of real numbers, combines them with weights and a bias, and passes the result through a non-linear function. That is the entire computational building block &mdash; everything later is copies of this picture.</p>
+
+  <div class="eqbox">
+    $$z = \sum_{i=1}^{n} w_i x_i + b = \mathbf{w}\cdot\mathbf{x} + b$$
+    $$y = a = f(z)$$
+  </div>
+
+  <div class="note"><b>Think of a loan committee member.</b> They look at a handful of numbers &mdash; income, debt, credit history &mdash; and they do not weigh them equally. So they form a <em>weighted</em> opinion. Then they add their own standing bias ("I approve things easily"). Finally they do not report a raw score; they report a <em>decision</em>, squashed into yes or no.<br><br>Weights, a bias, and a squash. That is the whole unit.</div>
+
+  <div class="keyidea">If \(f\) is the sigmoid, that second equation <strong>is</strong> binary logistic regression. Not "similar to" &mdash; the same equation. A deep network is <em>layer after layer of logistic regression classifiers</em>, and that is not a loose analogy, it is what the algebra says.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; drive a unit</h4>
+    <p class="muted">The companion's example, live. Drag the weights, the bias and the inputs. Watch how little of \(z\) the inputs actually contribute, and how the activation reshapes the answer.</p>
+    <div id="unitCtl" class="ctrls"></div>
+    <div id="unitBtns" class="btnrow"></div>
+    <canvas id="unitCanvas" width="880" height="300" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="unitOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="act">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The squash</div>
+  <h2>Activation Functions</h2>
+  <p class="lead">Three functions appear in the slides. You should be able to write all three, sketch all three, and say when each is used.</p>
+
+  <div class="eqbox">
+    $$\sigma(z)=\frac{1}{1+e^{-z}} \qquad \tanh(z)=\frac{e^{z}-e^{-z}}{e^{z}+e^{-z}} \qquad \mathrm{ReLU}(z)=\max(0,z)$$
+  </div>
+
+  <table class="tbl">
+    <tr><th>Function</th><th>Range</th><th>Good for</th><th>Problem</th></tr>
+    <tr><td><b>sigmoid</b></td><td>(0, 1)</td><td>output layer, binary</td><td>saturates &rarr; vanishing gradient</td></tr>
+    <tr><td><b>tanh</b></td><td>(&minus;1, 1)</td><td>hidden layers</td><td>saturates, but centred on 0</td></tr>
+    <tr><td><b>ReLU</b></td><td>[0, &infin;)</td><td><b>hidden layers — the default</b></td><td>"dead" units at exactly 0</td></tr>
+  </table>
+
+  <div class="note"><b>Imagine giving feedback through a wall that muffles your voice.</b> If the listener is close, they hear you and adjust. If they are far away, your shouting arrives as a whisper and they do not move at all.<br><br>The sigmoid is that wall. Once a unit's input is large, the function is so flat that the correction arriving from the loss is effectively silence &mdash; and the unit never learns.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; the vanishing gradient, measured</h4>
+    <p class="muted">Pick a value of \(z\) and read off each function's output <em>and its derivative</em>. Then push a learning signal through several layers and watch what survives. This is the plot that matters for training &mdash; not the functions, their slopes.</p>
+    <div id="actCtl" class="ctrls"></div>
+    <canvas id="actCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="actOut"></pre>
+  </div>
+
+  <div class="keyidea">Rectifiers do not have the vanishing-gradient problem, <strong>because the derivative of ReLU for high values of \(z\) is 1 rather than very close to 0.</strong> That one sentence is the whole reason the simplest of the three functions is also the most commonly used.</div>
+ </div>
+</section>
+
+<section id="xor">
+ <div class="wrap">
+  <div class="kicker">03 &middot; Where the marks are</div>
+  <h2>The XOR Problem</h2>
+  <p class="lead">Minsky and Papert, 1969, asked a simple question: <strong>can a single neural unit compute elementary logical functions of its inputs?</strong> The answer broke the field.</p>
+
+  <h3>The perceptron</h3>
+  <p>The simplest possible unit: binary output, and <strong>no non-linear activation function</strong> &mdash; just a threshold.</p>
+  <div class="eqbox">
+    $$y = \begin{cases} 0 & \text{if } \mathbf{w}\cdot\mathbf{x} + b \le 0 \\ 1 & \text{if } \mathbf{w}\cdot\mathbf{x} + b > 0 \end{cases}$$
+  </div>
+
+  <p>AND and OR are easy. Take \(\mathbf{w}=[1,1]\) and \(b=-1\) for AND; keep the same weights and move the bias to \(b=0\) and you have OR.</p>
+
+  <div class="warn"><b>Notice what changed between them.</b> The weights were <em>identical</em>. Moving the bias from &minus;1 to 0 slid the decision boundary across the square and turned AND into OR. The bias is not a detail &mdash; it is the only thing distinguishing the two functions.</div>
+
+  <h3>Why XOR is different</h3>
+  <p>A perceptron is a <strong>linear classifier</strong>. For two inputs, \(w_1x_1 + w_2x_2 + b = 0\) is the equation of a line:</p>
+  <div class="eqbox">
+    $$x_2 = \left(-\frac{w_1}{w_2}\right)x_1 + \left(-\frac{b}{w_2}\right)$$
+  </div>
+  <p>That line is a <strong>decision boundary</strong>: output 0 on one side, 1 on the other. With more inputs it becomes a hyperplane, but the idea is unchanged &mdash; the space is cut in two by something flat.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; try to separate XOR yourself</h4>
+    <p class="muted">Drag the weights and bias to move the decision boundary. Fit AND. Fit OR. Then switch to XOR and try &mdash; the panel keeps score. When you have had enough, run the exhaustive search.</p>
+    <div id="sepBtns" class="btnrow"></div>
+    <div id="sepCtl" class="ctrls"></div>
+    <canvas id="sepCanvas" width="880" height="360" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="sepOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>XOR is not a linearly separable function.</strong> We could draw a boundary with a curve, or some other function &mdash; but not with a single line. A single perceptron has only a line to offer. This result stalled neural network research for close to two decades.</div>
+ </div>
+</section>
+
+<section id="solution">
+ <div class="wrap">
+  <div class="kicker">04 &middot; The fix</div>
+  <h2>A Layer In Between</h2>
+  <p class="lead">XOR <em>can</em> be calculated by a layered network of units. Here is one, with the weights simply stipulated rather than learned.</p>
+
+  <div class="eqbox">
+    $$\mathbf{W}=\begin{bmatrix}1&1\\1&1\end{bmatrix} \quad \mathbf{b}=\begin{bmatrix}0\\-1\end{bmatrix} \quad \mathbf{U}=\begin{bmatrix}1&-2\end{bmatrix}$$
+    $$\mathbf{h} = \mathrm{ReLU}(\mathbf{W}\mathbf{x} + \mathbf{b}) \qquad y = \mathbf{U}\mathbf{h}$$
+  </div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; step through the network</h4>
+    <p class="muted">Pick an input and watch the numbers flow: weighted sums, bias, ReLU, output. Then switch to the hidden-space view and see what the middle layer did to your four points.</p>
+    <div id="netBtns" class="btnrow"></div>
+    <canvas id="netCanvas" width="880" height="360" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="netOut"></pre>
+  </div>
+
+  <table class="tbl">
+    <tr><th>input x</th><th>z = Wx + b</th><th>h = ReLU(z)</th><th>y</th><th>XOR</th></tr>
+    <tr><td>[0, 0]</td><td>[0, &minus;1]</td><td>[0, 0]</td><td>0</td><td>0 &#10003;</td></tr>
+    <tr><td>[0, 1]</td><td>[1, 0]</td><td><b>[1, 0]</b></td><td>1</td><td>1 &#10003;</td></tr>
+    <tr><td>[1, 0]</td><td>[1, 0]</td><td><b>[1, 0]</b></td><td>1</td><td>1 &#10003;</td></tr>
+    <tr><td>[1, 1]</td><td>[2, 1]</td><td>[2, 1]</td><td>0</td><td>0 &#10003;</td></tr>
+  </table>
+
+  <div class="keyidea">Look at the two bold rows. The inputs \([0,1]\) and \([1,0]\) &mdash; the two cases where XOR outputs 1 &mdash; have been <strong>merged to the single point</strong> \(\mathbf{h}=[1,0]\). They started on opposite corners of the input square.<br><br>The merger makes it easy to linearly separate the positive and negative cases. <strong>The hidden layer has formed a useful representation of the input</strong> &mdash; it moved the data into a space where the problem <em>is</em> linearly separable, so the output layer's single line suffices.<br><br>Here the weights were stipulated. In real networks they are learned, which means <strong>the hidden layers learn to form useful representations by themselves.</strong> This is the single most important idea in the lecture.</div>
+
+  <div class="warn"><b>A common exam trap:</b> "a multi-layer network can solve XOR because it has more parameters." Wrong, and it misses the point.<br><br>Stack two <em>linear</em> layers with no activation and you get \(\mathbf{U}(\mathbf{Wx}+\mathbf{b})\), which multiplies out to another linear function &mdash; still one line, however many layers you add. Run the XOR network with \(g(z)=z\) and it computes \(2-(x_1+x_2)\), a plain linear function. It is the <strong>non-linearity</strong> that buys the new representation. Without ReLU between the layers, the depth is worthless.</div>
+ </div>
+</section>
+
+<section id="ffn">
+ <div class="wrap">
+  <div class="kicker">05 &middot; Scaling up</div>
+  <h2>Feedforward Networks</h2>
+  <p class="lead">A <strong>feedforward network</strong> is a multilayer network in which the units are connected with <strong>no cycles</strong>: outputs pass from each layer to the next higher layer, and no outputs pass back. Also called <strong>multi-layer perceptrons (MLPs)</strong>, for historical reasons &mdash; though they are not built from perceptrons any more.</p>
+
+  <div class="warn"><b>We do not count the input layer when counting layers.</b> A network with one hidden layer is a <em>two-layer</em> network. The input layer is just the data arriving; it computes nothing. Logistic regression is therefore a <em>1-layer</em> network. This turns a correct answer into a wrong one surprisingly often.</div>
+
+  <div class="eqbox">
+    $$\mathbf{h} = g(\mathbf{W}\mathbf{x} + \mathbf{b}) \qquad \mathbf{z} = \mathbf{U}\mathbf{h} \qquad \mathbf{y} = \mathrm{softmax}(\mathbf{z})$$
+  </div>
+
+  <p>Each element \(W_{ji}\) is the weight from the \(i\)th input \(x_i\) to the \(j\)th hidden unit \(h_j\) &mdash; <strong>row first for the destination, column second for the source</strong>.</p>
+
+  <div class="keyidea">Read those equations as a sentence: <em>build a representation \(\mathbf{h}\) of the input, then run ordinary logistic regression on it.</em> The difference from Chapter 5's logistic regression is not the classifier at the end &mdash; it is that the features going into it were <strong>induced by the network</strong> rather than designed by hand with feature templates.</div>
+
+  <h3>The softmax</h3>
+  <p>With more than two classes, the output layer gets one unit per class and a <strong>softmax</strong> turns the scores into a probability distribution.</p>
+  <div class="eqbox">
+    $$\mathrm{softmax}(z_i) = \frac{\exp(z_i)}{\sum_{j=1}^{k}\exp(z_j)}$$
+  </div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; the softmax sharpens</h4>
+    <p class="muted">Drag the scores. Watch how a small lead in \(z\) becomes a large lead in probability &mdash; and what happens to the negatives. Then add a temperature and see the distribution flatten or spike.</p>
+    <div id="smCtl" class="ctrls"></div>
+    <div id="smBtns" class="btnrow"></div>
+    <canvas id="smCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="smOut"></pre>
+  </div>
+
+  <div class="warn"><b>Sigmoid or softmax?</b> Not a matter of taste. Use the <strong>sigmoid</strong> for a single output node answering a binary question; its output is the probability of the positive class. Use the <strong>softmax</strong> for \(k\) nodes answering a \(k\)-way question; the outputs form a distribution. Softmax with \(k=2\) reduces to the sigmoid, which is why it is called a generalisation of it.</div>
+
+  <h3>Notation for deeper networks</h3>
+  <p>Superscripts in square brackets are layer numbers, starting at <strong>0 for the input</strong>:</p>
+  <div class="eqbox">
+    $$\mathbf{z}^{[i]} = \mathbf{W}^{[i]}\mathbf{a}^{[i-1]} + \mathbf{b}^{[i]} \qquad \mathbf{a}^{[i]} = g^{[i]}\!\left(\mathbf{z}^{[i]}\right)$$
+  </div>
+  <p>with \(\mathbf{a}^{[0]} = \mathbf{x}\). The entire forward pass of an \(n\)-layer network is those two lines in a loop &mdash; every layer does the same thing.</p>
+
+  <div class="note"><b>And a tidy-up.</b> Instead of carrying the bias as a separate term, add a <strong>dummy node</strong> \(a_0 = 1\) to each layer. Its weight \(w_0\) then <em>is</em> the bias, and the formula shortens to \(\mathbf{z} = \mathbf{W}\mathbf{a}\). Purely notational &mdash; the bias is still there, disguised as a weight on an input that is always 1.</div>
+ </div>
+</section>
+
+<section id="training">
+ <div class="wrap">
+  <div class="kicker">06 &middot; Learning</div>
+  <h2>Training: the Shape of It</h2>
+  <p class="lead">Full backpropagation is the next lecture. What you need here is the <em>shape</em> of training, and the one derivative you should be able to produce on demand.</p>
+
+  <p>Run the input forward to get \(\hat{y}\); compare it with the true \(y\) to get a loss; run backward computing the gradients; update the weights. The loss is <strong>cross-entropy</strong>, the same one as for logistic regression:</p>
+
+  <div class="eqbox">
+    $$L_{CE}(\hat{y}, y) = -\big[\, y\log\hat{y} + (1-y)\log(1-\hat{y}) \,\big]$$
+    $$w_j \leftarrow w_j - \eta\,\frac{\partial L}{\partial w_j}$$
+  </div>
+
+  <h3>Where the derivative comes from</h3>
+  <p>The chain rule. The weight \(w_i\) affects \(z\), which affects \(\hat{y}\), which affects \(L\) &mdash; three links, so three factors:</p>
+  <div class="eqbox">
+    $$\frac{\partial L}{\partial w_i} = \underbrace{\frac{\partial L}{\partial \hat{y}}}_{\text{loss}} \cdot \underbrace{\frac{\partial \hat{y}}{\partial z}}_{\text{activation}} \cdot \underbrace{\frac{\partial z}{\partial w_i}}_{\text{weighted sum}}$$
+  </div>
+
+  <div class="keyidea">For a sigmoid unit with cross-entropy loss, those three messy factors collapse into something remarkably clean:
+  $$\frac{\partial L}{\partial w_i} = (\hat{y} - y)\,x_i$$
+  <strong>Error times input.</strong> Nothing else. If the prediction is too high, \((\hat{y}-y)\) is positive and the weight comes down &mdash; in proportion to how much that input contributed. Memorise this form.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; watch a unit learn, and watch one fail</h4>
+    <p class="muted">Train a single sigmoid unit by gradient descent. Pick OR and it learns. Pick XOR and it does not &mdash; and the <em>way</em> it fails is the lesson. Step one update at a time, or run to convergence.</p>
+    <div id="trBtns" class="btnrow"></div>
+    <div id="trCtl" class="ctrls"></div>
+    <canvas id="trCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="trOut"></pre>
+  </div>
+
+  <div class="warn"><b>What that derivative does not give you.</b> It updates <strong>one weight layer: the last one</strong>. Real networks have many layers and different activation functions, and the loss is computed only at the very end &mdash; while the weights you need to fix are at the start.<br><br>Getting the derivative with respect to <em>early</em> weights needs <strong>backward differentiation</strong> over a <strong>computation graph</strong>. That is the next lecture, and it is more chain rule.</div>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Wrap up</div>
+  <h2>Key Takeaways</h2>
+
+  <div class="grid2">
+    <div class="card"><h4>The chain of reasoning</h4><ol class="muted" style="font-size:14px;padding-left:18px">
+      <li>A unit is \(y=f(\mathbf{w}\cdot\mathbf{x}+b)\) — logistic regression in new clothes.</li>
+      <li>Three activations: sigmoid (0,1), tanh (&minus;1,1), ReLU [0,&infin;).</li>
+      <li>Sigmoid and tanh <strong>saturate</strong>; their gradients vanish. ReLU's derivative is 1.</li>
+      <li>A perceptron is a linear classifier: its boundary is a line.</li>
+      <li>AND and OR are linearly separable. <strong>XOR is not.</strong></li>
+      <li>A hidden layer <em>with a non-linearity</em> solves it, by merging [0,1] and [1,0].</li>
+      <li>That is <strong>representation learning</strong> — the key advantage of neural nets.</li>
+      <li>Feedforward = no cycles. Don't count the input layer.</li>
+      <li>Softmax generalises the sigmoid to \(k\) classes; it sharpens as well as normalises.</li>
+      <li>\(\partial L/\partial w_i = (\hat{y}-y)x_i\) — error times input.</li>
+    </ol></div>
+    <div class="card"><h4>Numbers worth remembering</h4><ul class="muted" style="font-size:14px;padding-left:18px">
+      <li>\(\mathbf{w}=[0.2,0.3,0.9]\), \(b=0.5\), \(\mathbf{x}=[0.5,0.6,0.1]\) &rarr; \(z=0.87\), \(y=0.70\).</li>
+      <li>\(\sigma'(0)=0.25\); \(\sigma'(10)=\mathbf{0.000045}\); ReLU&prime; = 1.</li>
+      <li>AND: \(\mathbf{w}=[1,1]\), \(b=-1\). OR: same \(\mathbf{w}\), \(b=0\).</li>
+      <li>XOR net: \(\mathbf{W}=[[1,1],[1,1]]\), \(\mathbf{b}=[0,-1]\), \(\mathbf{U}=[1,-2]\).</li>
+      <li>Hidden reps: [0,0], <strong>[1,0]</strong>, <strong>[1,0]</strong>, [2,1].</li>
+      <li>softmax([0.6,1.1,&minus;1.5,1.2,3.2,&minus;1.1]) &rarr; 3.2 takes <strong>0.738</strong>.</li>
+      <li>One update, \(y=0\), \(\eta=0.1\): \(\mathbf{w}\to[0.1648,0.2577,0.8930]\).</li>
+    </ul></div>
+  </div>
+
+  <h3>Questions you should be able to answer cold</h3>
+  <ul>
+    <li><strong>Why can't a perceptron compute XOR?</strong> Its boundary is a line; XOR's positive cases sit on one diagonal and its negative cases on the other, and no line separates diagonals.</li>
+    <li><strong>How does the hidden layer fix it?</strong> It merges [0,1] and [1,0] onto one point, making the problem linearly separable in the new space.</li>
+    <li><strong>Why doesn't depth alone help?</strong> Two linear layers multiply out to one linear function. The non-linearity is what buys the new representation.</li>
+    <li><strong>What is the vanishing gradient problem?</strong> Saturated sigmoids have near-zero derivatives, so the learning signal shrinks away. ReLU's derivative is 1.</li>
+    <li><strong>How many layers has a net with one hidden layer?</strong> Two — the input layer is not counted.</li>
+  </ul>
+
+  <div class="keyidea"><b>The one-sentence version.</b> A single unit can only cut the space with a line; stacking units with a non-linearity between them lets the network <em>build a new space</em> in which a line is enough.</div>
+
+  <div class="note"><b>Next.</b> Unit N6 points this machinery at language. The sliding-window neural language model takes the previous three words, looks up their <strong>embeddings</strong> from Unit N3, concatenates them into the input layer \(\mathbf{x}\), and runs exactly the network you just built &mdash; with a softmax over the whole vocabulary at the output. Nothing new is required except the wiring. It also answers the question Unit N4 left open: <em>why do neural language models beat n-grams?</em></div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>lab/lab.py</code>. Experiment 2 searches 68,921 weight-and-bias combinations for a perceptron that computes XOR and comes back empty &mdash; being told it is impossible is forgettable, watching the search fail is not. Then take the flashcard deck (29 cards, nine groups) and attempt the ten exam questions in the companion on paper.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',t:'Welcome',x:'Unit N5 builds the machinery of neural networks. Six chapters, six live labs. Use prev / next or the arrow keys; press space to pause.'},
+ {id:'unit',t:'The unit',x:'A neural unit is logistic regression in new clothes. In Lab 1 you drive one and watch how little of z the inputs actually contribute.'},
+ {id:'act',t:'Activation functions',x:'Lab 2 measures the vanishing gradient: push a learning signal back through several layers and see what survives.'},
+ {id:'xor',t:'The XOR problem',x:'Lab 3 hands you the sliders and asks you to separate XOR with a line. You will not manage it - then the search confirms why.'},
+ {id:'solution',t:'A layer in between',x:'Lab 4 steps through the XOR network, then shows you the hidden space where two corners of the square became one point.'},
+ {id:'ffn',t:'Feedforward networks',x:'Lab 5 is the softmax. Watch a modest lead in score become a large lead in probability - it sharpens as well as normalises.'},
+ {id:'training',t:'Training',x:'Lab 6 trains a single unit on OR and then on XOR. The WAY it fails on XOR is the lesson. Then on to neural language models in N6.'},
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ============================================================
+   DEMOS - each registers itself; runDemos() fires them on load
+   ============================================================ */
+
+const sig  = z => 1/(1+Math.exp(-z));
+const dsig = z => { const s=sig(z); return s*(1-s); };
+const rl   = z => z>0 ? z : 0;
+const INP  = [[0,0],[0,1],[1,0],[1,1]];
+const TT   = { AND:[0,0,0,1], OR:[0,1,1,1], XOR:[0,1,1,0], NAND:[1,1,1,0] };
+
+/* ---- hero: a two-layer net with a pulse travelling through it ---- */
+window.__demos.push(function(){
+  const c=$('#heroCanvas'); if(!c)return; const ctx=c.getContext('2d');
+  let t=0;
+  function draw(){
+    const W=c.width,H=c.height;
+    ctx.clearRect(0,0,W,H);
+    const L=[{n:3,x:W*0.16,c:'#38f0d8'},{n:4,x:W*0.44,c:'#9b8cff'},
+             {n:4,x:W*0.70,c:'#9b8cff'},{n:2,x:W*0.90,c:'#62e88a'}];
+    const pos=L.map(l=>{
+      const a=[];
+      for(let i=0;i<l.n;i++) a.push([l.x, H*0.5 + (i-(l.n-1)/2)*44]);
+      return a;
+    });
+    const wave=(t%260)/260;
+    for(let li=0;li<L.length-1;li++){
+      pos[li].forEach((p,pi)=>pos[li+1].forEach((q,qi)=>{
+        const seg=li/(L.length-1), prog=(wave-seg)*(L.length-1);
+        const on = prog>0 && prog<1;
+        ctx.strokeStyle = on ? L[li+1].c : '#243150';
+        ctx.lineWidth = on ? 1.5 : 0.7;
+        ctx.globalAlpha = on ? (0.25+0.75*Math.sin(prog*Math.PI)) : 0.5;
+        ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+        ctx.globalAlpha=1;
+      }));
+    }
+    L.forEach((l,li)=>pos[li].forEach(p=>{
+      const seg=li/(L.length-1);
+      const near=Math.max(0,1-Math.abs(wave-seg)*4);
+      ctx.strokeStyle=l.c;ctx.lineWidth=1.6+near*1.4;
+      ctx.beginPath();ctx.arc(p[0],p[1],13+near*3,0,7);ctx.stroke();
+      ctx.fillStyle=l.c;ctx.globalAlpha=0.10+near*0.32;ctx.fill();ctx.globalAlpha=1;
+    }));
+    ctx.font='12px ui-monospace,monospace';ctx.textAlign='center';
+    ctx.fillStyle='#5b6a8c';
+    ['x','h⁽¹⁾','h⁽²⁾','y'].forEach((s,i)=>ctx.fillText(s,L[i].x,H-10));
+    ctx.textAlign='left';
+    t++;requestAnimationFrame(draw);
+  }
+  draw();
+});
+
+/* ---- Lab 1: drive a unit ---- */
+window.__demos.push(function(){
+  const cv=$('#unitCanvas'), ctl=$('#unitCtl'), host=$('#unitBtns'), out=$('#unitOut');
+  if(!cv||!ctl)return;
+  let api=null, act='sigmoid';
+  const gw1=makeSlider(ctl,{id:'uw1',label:'w₁',min:-2,max:2,step:0.1,value:0.2},()=>refresh());
+  const gw2=makeSlider(ctl,{id:'uw2',label:'w₂',min:-2,max:2,step:0.1,value:0.3},()=>refresh());
+  const gw3=makeSlider(ctl,{id:'uw3',label:'w₃',min:-2,max:2,step:0.1,value:0.9},()=>refresh());
+  const gb =makeSlider(ctl,{id:'ub', label:'bias b',min:-2,max:2,step:0.1,value:0.5},()=>refresh());
+  const X=[0.5,0.6,0.1];
+  const F={sigmoid:sig, tanh:Math.tanh, ReLU:rl};
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const w=[gw1(),gw2(),gw3()], b=gb();
+    const terms=w.map((wi,i)=>wi*X[i]);
+    const z=terms.reduce((a,v)=>a+v,0)+b;
+    const y=F[act](z);
+    const ix=W*0.13, sx=W*0.46, fx=W*0.66, ox=W*0.87;
+    ctx.textAlign='center';
+    X.forEach((xv,i)=>{
+      const yy=H*0.20+i*H*0.20;
+      ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(ix,yy,17,0,7);ctx.stroke();
+      ctx.fillStyle='#38f0d8';ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle='#38f0d8';ctx.font='12px ui-monospace,monospace';
+      ctx.fillText(xv.toFixed(1),ix,yy+4);
+      ctx.font='9px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+      ctx.fillText('x'+(i+1),ix-30,yy+4);
+      const mag=Math.min(4,Math.abs(terms[i])*7+0.6);
+      ctx.strokeStyle=terms[i]>=0?'#38f0d8':'#ff6b81';
+      ctx.lineWidth=mag;ctx.globalAlpha=.75;
+      ctx.beginPath();ctx.moveTo(ix+18,yy);ctx.lineTo(sx-22,H*0.52);ctx.stroke();
+      ctx.globalAlpha=1;
+      ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillStyle=terms[i]>=0?'#38f0d8':'#ff6b81';
+      ctx.fillText(w[i].toFixed(1)+'×'+xv.toFixed(1)+' = '+terms[i].toFixed(2),
+                   (ix+sx)/2+4,(yy+H*0.52)/2-6);
+    });
+    /* bias */
+    ctx.strokeStyle='#ffb454';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.arc(ix,H*0.84,15,0,7);ctx.stroke();
+    ctx.fillStyle='#ffb454';ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('+1',ix,H*0.84+4);
+    const bm=Math.min(4,Math.abs(b)*2.2+0.6);
+    ctx.strokeStyle=b>=0?'#ffb454':'#ff6b81';ctx.lineWidth=bm;ctx.globalAlpha=.75;
+    ctx.beginPath();ctx.moveTo(ix+16,H*0.82);ctx.lineTo(sx-22,H*0.58);ctx.stroke();
+    ctx.globalAlpha=1;
+    ctx.font='bold 11px ui-monospace,monospace';ctx.fillStyle='#ffb454';
+    ctx.fillText('b = '+b.toFixed(1),(ix+sx)/2+4,H*0.76);
+    /* sum */
+    ctx.strokeStyle='#9b8cff';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(sx,H*0.52,24,0,7);ctx.stroke();
+    ctx.fillStyle='#9b8cff';ctx.globalAlpha=.15;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#9b8cff';ctx.font='20px ui-monospace,monospace';
+    ctx.fillText('Σ',sx,H*0.52+7);
+    ctx.font='bold 14px ui-monospace,monospace';
+    ctx.fillText('z = '+z.toFixed(3),sx,H*0.52-36);
+    /* activation box */
+    ctx.strokeStyle='#ff6ec7';ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.roundRect(fx-32,H*0.52-26,64,52,8);ctx.stroke();
+    ctx.fillStyle='#ff6ec7';ctx.globalAlpha=.12;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#ff6ec7';ctx.font='bold 13px ui-monospace,monospace';
+    ctx.fillText(act,fx,H*0.52+5);
+    /* mini curve inside */
+    ctx.strokeStyle='#ff6ec7';ctx.lineWidth=1;ctx.globalAlpha=.5;
+    ctx.beginPath();
+    for(let k=0;k<=40;k++){
+      const zz=-5+k*0.25, vv=F[act](zz);
+      const px=fx-26+k*1.3, py=H*0.52+18-Math.max(-1,Math.min(1,act==='ReLU'?vv/3:vv))*12;
+      k?ctx.lineTo(px,py):ctx.moveTo(px,py);
+    }
+    ctx.stroke();ctx.globalAlpha=1;
+    [[sx+25,fx-34],[fx+34,ox-22]].forEach(([a,b2])=>{
+      ctx.strokeStyle='#93a4c8';ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(a,H*0.52);ctx.lineTo(b2,H*0.52);ctx.stroke();
+      ctx.fillStyle='#93a4c8';ctx.beginPath();
+      ctx.moveTo(b2+4,H*0.52);ctx.lineTo(b2-4,H*0.52-4);ctx.lineTo(b2-4,H*0.52+4);
+      ctx.closePath();ctx.fill();
+    });
+    /* output */
+    ctx.strokeStyle='#62e88a';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(ox,H*0.52,22,0,7);ctx.stroke();
+    ctx.fillStyle='#62e88a';ctx.globalAlpha=.15;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle='#62e88a';ctx.font='bold 15px ui-monospace,monospace';
+    ctx.fillText(y.toFixed(2),ox,H*0.52+5);
+    ctx.font='11px system-ui,sans-serif';
+    ctx.fillText('y',ox,H*0.52-32);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const w=[gw1(),gw2(),gw3()], b=gb();
+    const terms=w.map((wi,i)=>wi*X[i]);
+    const inp=terms.reduce((a,v)=>a+v,0);
+    const z=inp+b, y=F[act](z);
+    const share=Math.abs(inp)+Math.abs(b)>0 ? Math.abs(b)/(Math.abs(inp)+Math.abs(b)) : 0;
+    out.textContent=
+      'x = [0.5, 0.6, 0.1]   w = ['+w.map(v=>v.toFixed(1)).join(', ')+']   b = '+b.toFixed(1)+'\n\n'+
+      terms.map((t,i)=>'  w'+(i+1)+'·x'+(i+1)+' = '+w[i].toFixed(1)+' × '+X[i]+
+                       ' = '+t.toFixed(3)).join('\n')+'\n'+
+      '  ' + '-'.repeat(34) + '\n'+
+      '  inputs contribute   '+inp.toFixed(3)+'\n'+
+      '  bias contributes    '+b.toFixed(3)+'\n'+
+      '  z                 = '+z.toFixed(3)+'\n\n'+
+      '  y = '+act+'('+z.toFixed(3)+') = '+y.toFixed(4)+'\n\n'+
+      (Math.abs(gw1()-0.2)<0.001&&Math.abs(gw2()-0.3)<0.001&&
+       Math.abs(gw3()-0.9)<0.001&&Math.abs(b-0.5)<0.001&&act==='sigmoid'
+        ? 'These are the companion\'s numbers: z = 0.87, y = 0.70.\n\nLook at the split. The three weighted inputs contributed only\n0.37 between them; the BIAS ALONE added 0.5 - more than all of\nthem together. A unit with a large positive bias leans towards\noutputting 1 before it has looked at anything, which is exactly\nwhat a bias is for.'
+        : 'The bias is '+(share*100).toFixed(0)+'% of the total magnitude reaching the sum.\n\n'+
+          (act==='ReLU'&&z<=0
+            ? 'And z is negative, so ReLU has clipped the output to exactly 0.\nThis unit is DEAD for this input: its gradient is 0 too, so\nnothing flowing back can revive it. That is the one real cost\nof ReLU.'
+            : (Math.abs(z)>4&&act!=='ReLU'
+              ? 'Note that |z| > 4, so this unit is SATURATED. Its output barely\nmoves now however hard you push the sliders - and its derivative\nis near zero, which is the vanishing gradient problem.'
+              : 'Try pushing a weight to its extreme and watch the sigmoid\nflatten out - that flattening is the vanishing gradient.')));
+    if(api)api.redraw();
+  }
+  ['sigmoid','tanh','ReLU'].forEach(a=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=a;
+    b.addEventListener('click',()=>{act=a;refresh();});
+    host.appendChild(b);
+  });
+  const r=document.createElement('button');
+  r.className='btn primary';r.textContent="Companion's numbers";
+  r.addEventListener('click',()=>{
+    $('#uw1').value=0.2;$('#uw2').value=0.3;$('#uw3').value=0.9;$('#ub').value=0.5;
+    [...ctl.querySelectorAll('input')].forEach(i=>i.dispatchEvent(new Event('input')));
+    act='sigmoid';refresh();
+  });
+  host.appendChild(r);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 2: the vanishing gradient ---- */
+window.__demos.push(function(){
+  const cv=$('#actCanvas'), ctl=$('#actCtl'), out=$('#actOut');
+  if(!cv||!ctl)return;
+  let api=null;
+  const getZ=makeSlider(ctl,{id:'az',label:'z',min:0,max:10,step:0.1,value:0.9},()=>refresh());
+  const getL=makeSlider(ctl,{id:'al',label:'how many layers the signal travels back through',
+                             min:1,max:8,step:1,value:3},()=>refresh());
+  const CUR=[['sigmoid','#38f0d8',sig,dsig],
+             ['tanh','#9b8cff',Math.tanh,z=>1-Math.tanh(z)**2],
+             ['ReLU','#ffb454',rl,z=>z>0?1:0]];
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const z=getZ();
+    const L=W*0.08, R=W*0.52, T=36, B=H-52;
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';
+    ctx.fillText('the DERIVATIVES — this is the plot that matters for training',W*0.30,20);
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+    const X=v=>L+(v/10)*(R-L), Y=v=>B-v*(B-T);
+    CUR.forEach(([nm,c,f,df])=>{
+      ctx.strokeStyle=c;ctx.lineWidth=2.1;ctx.beginPath();
+      for(let v=0;v<=10;v+=0.05){const x=X(v),y=Y(df(v));v?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+      ctx.stroke();
+      ctx.font='10px ui-monospace,monospace';ctx.fillStyle=c;ctx.textAlign='left';
+      ctx.fillText(nm,R+6,Y(df(9.6))+4);
+    });
+    ctx.strokeStyle='#ff6ec7';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(X(z),T);ctx.lineTo(X(z),B);ctx.stroke();ctx.setLineDash([]);
+    CUR.forEach(([nm,c,f,df])=>{
+      ctx.fillStyle=c;ctx.beginPath();ctx.arc(X(z),Y(df(z)),4.5,0,7);ctx.fill();
+    });
+    ctx.font='10px ui-monospace,monospace';ctx.fillStyle='#ff6ec7';ctx.textAlign='center';
+    ctx.fillText('z = '+z.toFixed(1),X(z),T-8);
+    ctx.font='10px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.fillText('z',(L+R)/2,B+18);
+    /* right panel: the surviving signal */
+    const n=getL();
+    const px=W*0.62, pw=W*0.33, py=56, ph=H-110;
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';
+    ctx.fillText('a signal of 1.0 travelling back '+n+' layer'+(n>1?'s':''),px+pw/2,20);
+    CUR.forEach(([nm,c,f,df],i)=>{
+      const g=df(z), surv=Math.pow(g,n);
+      const yy=py+i*(ph/3);
+      ctx.font='11px ui-monospace,monospace';ctx.textAlign='left';
+      ctx.fillStyle=c;ctx.fillText(nm,px,yy+4);
+      const barw=Math.max(1.5, Math.min(1,surv)*pw*0.52);
+      ctx.fillStyle=c;ctx.globalAlpha=.75;
+      ctx.beginPath();ctx.roundRect(px+66,yy-8,barw,15,3);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillStyle=surv<0.01?'#ff6b81':c;
+      ctx.fillText(surv<1e-4?surv.toExponential(1):surv.toFixed(4),px+72+barw,yy+4);
+      ctx.font='9px system-ui,sans-serif';ctx.fillStyle='#48587a';
+      ctx.fillText('g′ = '+ (g<1e-4?g.toExponential(1):g.toFixed(4)) +'  →  g′^'+n,px+66,yy+22);
+    });
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const z=getZ(), n=getL();
+    const r=CUR.map(([nm,c,f,df])=>[nm,f(z),df(z),Math.pow(df(z),n)]);
+    let t='z = '+z.toFixed(1)+'\n\n';
+    t+='  '+'function'.padEnd(10)+'output'.padStart(12)+'derivative'.padStart(14)+
+       ('after '+n+'×').padStart(14)+'\n';
+    r.forEach(([nm,v,d,s])=>{
+      t+='  '+nm.padEnd(10)+v.toFixed(5).padStart(12)+
+         (d<1e-4?d.toExponential(1):d.toFixed(5)).padStart(14)+
+         (s<1e-4?s.toExponential(1):s.toFixed(5)).padStart(14)+'\n';
+    });
+    t+='\n';
+    const sg=r[0][3], rl2=r[2][3];
+    if(z<1.5){
+      t+='Near zero every function is healthy. The sigmoid\'s derivative\npeaks at 0.25 (at z = 0), so even here it is already losing\nthree quarters of the signal per layer - but nothing has\ncollapsed yet.\n\nPush z to the right.';
+    } else if(z<4){
+      t+='The sigmoid and tanh are starting to flatten. Notice the\ncolumns diverging: tanh falls faster than the sigmoid at first,\nbut both are heading the same way, and ReLU has not moved.';
+    } else {
+      t+='SATURATED. At z = '+z.toFixed(1)+' the sigmoid\'s derivative is '+
+         r[0][2].toExponential(1)+',\nand after '+n+' layers a learning signal of 1.0 arrives as\n'+
+         (sg<1e-4?sg.toExponential(1):sg.toFixed(6))+'.\n\n'+
+         'ReLU delivers '+rl2.toFixed(1)+' - the full signal, undiminished.\n\n'+
+         'That is the VANISHING GRADIENT PROBLEM, and it is why the\nsimplest of the three functions is the one everyone uses.\nThe slides put it exactly: rectifiers do not have this problem,\nsince the derivative of ReLU for high values of z is 1 rather\nthan very close to 0.';
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 3: try to separate it yourself ---- */
+window.__demos.push(function(){
+  const cv=$('#sepCanvas'), ctl=$('#sepCtl'), host=$('#sepBtns'), out=$('#sepOut');
+  if(!cv||!ctl)return;
+  let api=null, fn='AND', searched=null;
+  const gw1=makeSlider(ctl,{id:'sw1',label:'w₁',min:-2,max:2,step:0.1,value:1},()=>refresh());
+  const gw2=makeSlider(ctl,{id:'sw2',label:'w₂',min:-2,max:2,step:0.1,value:1},()=>refresh());
+  const gb =makeSlider(ctl,{id:'sb', label:'bias b',min:-2.5,max:2.5,step:0.1,value:-1},()=>refresh());
+  const perc=(w1,w2,b,x)=> (w1*x[0]+w2*x[1]+b) > 0 ? 1 : 0;
+  function score(){
+    const w1=gw1(),w2=gw2(),b=gb();
+    return INP.map((x,i)=>perc(w1,w2,b,x)===TT[fn][i]);
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const w1=gw1(),w2=gw2(),b=gb(), ok=score();
+    const cx=W*0.27, cy=H*0.52, s=Math.min(W*0.20,H*0.52);
+    const X=v=>cx-s/2+v*s, Y=v=>cy+s/2-v*s;
+    /* shade the two half planes */
+    const img=ctx.createImageData(1,1);
+    for(let px=X(-0.6);px<X(1.6);px+=5){
+      for(let py=Y(1.6);py<Y(-0.6);py+=5){
+        const vx=(px-(cx-s/2))/s, vy=((cy+s/2)-py)/s;
+        const on=(w1*vx+w2*vy+b)>0;
+        ctx.fillStyle=on?'#62e88a':'#ff6b81';
+        ctx.globalAlpha=0.07;ctx.fillRect(px,py,5,5);ctx.globalAlpha=1;
+      }
+    }
+    /* boundary */
+    if(Math.abs(w2)>1e-6){
+      const f=x=>(-w1/w2)*x+(-b/w2);
+      ctx.strokeStyle='#ffb454';ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.moveTo(X(-0.6),Y(f(-0.6)));ctx.lineTo(X(1.6),Y(f(1.6)));ctx.stroke();
+    } else if(Math.abs(w1)>1e-6){
+      const xv=-b/w1;
+      ctx.strokeStyle='#ffb454';ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.moveTo(X(xv),Y(-0.6));ctx.lineTo(X(xv),Y(1.6));ctx.stroke();
+    }
+    INP.forEach((p,i)=>{
+      const want=TT[fn][i];
+      ctx.fillStyle=want?'#62e88a':'#ff6b81';
+      ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),11,0,7);ctx.fill();
+      ctx.strokeStyle=ok[i]?'#ffffff':'#ff6ec7';ctx.lineWidth=ok[i]?1.8:3.2;
+      ctx.stroke();
+      ctx.font='bold 10px ui-monospace,monospace';ctx.fillStyle='#0b1220';
+      ctx.textAlign='center';ctx.fillText(String(want),X(p[0]),Y(p[1])+4);
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+      ctx.fillText('('+p[0]+','+p[1]+')',X(p[0]),Y(p[1])-17);
+    });
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    const n=ok.filter(Boolean).length;
+    ctx.fillStyle=n===4?'#62e88a':(fn==='XOR'?'#ff6b81':'#ffb454');
+    ctx.fillText(fn+'  —  '+n+' of 4 correct',cx,22);
+    ctx.font='9px system-ui,sans-serif';ctx.fillStyle='#48587a';
+    ctx.fillText('pink ring = this point is on the wrong side',cx,H-10);
+    /* right: the equation + truth table */
+    const rx=W*0.58;
+    ctx.textAlign='left';
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+    ctx.fillText('the decision boundary is a LINE',rx,46);
+    ctx.font='13px ui-monospace,monospace';ctx.fillStyle='#ffb454';
+    ctx.fillText(w1.toFixed(1)+'·x₁ + '+w2.toFixed(1)+'·x₂ + '+b.toFixed(1)+' = 0',rx,74);
+    if(Math.abs(w2)>1e-6){
+      ctx.font='12px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+      ctx.fillText('x₂ = '+(-w1/w2).toFixed(2)+'·x₁ + '+(-b/w2).toFixed(2),rx,98);
+    }
+    ctx.font='10px ui-monospace,monospace';
+    ctx.fillStyle='#5b6a8c';ctx.fillText('input      w·x+b     out    want',rx,132);
+    INP.forEach((p,i)=>{
+      const v=w1*p[0]+w2*p[1]+b, o=v>0?1:0, want=TT[fn][i];
+      ctx.fillStyle=o===want?'#62e88a':'#ff6b81';
+      ctx.fillText('('+p[0]+','+p[1]+')'.padEnd(5)+'   '+v.toFixed(2).padStart(6)+
+                   '      '+o+'       '+want+(o===want?'':'   ✗'),rx,152+i*20);
+    });
+    if(searched){
+      ctx.font='bold 11px ui-monospace,monospace';ctx.fillStyle='#ff6b81';
+      ctx.fillText(searched.tried.toLocaleString()+' combinations tried',rx,252);
+      ctx.fillText('solutions found: '+(searched.found||'NONE'),rx,270);
+    }
+  }
+  function refresh(){
+    const ok=score(), n=ok.filter(Boolean).length;
+    const w1=gw1(),w2=gw2(),b=gb();
+    let t=fn+'    w = ['+w1.toFixed(1)+', '+w2.toFixed(1)+']    b = '+b.toFixed(1)+
+          '    →  '+n+' of 4\n\n';
+    if(fn!=='XOR'){
+      t+= n===4
+        ? 'Solved. The line '+w1.toFixed(1)+'x₁ + '+w2.toFixed(1)+'x₂ + '+b.toFixed(1)+
+          ' = 0 puts the green\npoints on one side and the red on the other.\n\n'+
+          'Now try the SAME weights with a different bias - the whole\nboundary slides without rotating. For AND use b = -1 and for OR\nuse b = 0, with w = [1,1] both times. The weights are identical;\nonly the bias distinguishes the two functions.'
+        : 'Not yet. Drag the sliders - this one IS solvable.\n\nHint: w = [1,1] with b = -1 gives AND, and b = 0 gives OR.';
+    } else {
+      t+= 'XOR needs (0,1) and (1,0) green, with (0,0) and (1,1) red.\n\n'+
+          'Those two pairs sit on OPPOSITE DIAGONALS of the square. Your\nline has to pass between them - and whichever way you tilt it,\none of the four points ends up on the wrong side.\n\n'+
+          (n===3 ? 'Three of four is the ceiling. It is always three.\n\n' : '')+
+          (searched
+            ? 'And the search agrees:\n\n'+
+              '  combinations tried : '+searched.tried.toLocaleString()+'\n'+
+              '  solutions found    : '+(searched.found||'NONE')+'\n\n'+
+              'Empty. And not because the grid was too coarse - no setting\nof any three real numbers can do it. The perceptron equation\nw₁x₁ + w₂x₂ + b = 0 IS a line, and no line separates one\ndiagonal of a square from the other.\n\n'+
+              'XOR IS NOT LINEARLY SEPARABLE. Minsky and Papert, 1969. The\nresult stalled neural network research for close to two decades.\n\n'+
+              'The fix is in the next chapter, and it is not more parameters.'
+            : 'When you have had enough, press "Search every combination".');
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  ['AND','OR','XOR'].forEach(f=>{
+    const b=document.createElement('button');
+    b.className='btn'+(f==='XOR'?' primary':'');b.textContent=f;
+    b.addEventListener('click',()=>{fn=f;searched=null;refresh();});
+    host.appendChild(b);
+  });
+  const sb=document.createElement('button');
+  sb.className='btn';sb.textContent='Search every combination';
+  sb.addEventListener('click',()=>{
+    let tried=0, found=null;
+    for(let a=-20;a<=20&&!found;a++)
+      for(let c=-20;c<=20&&!found;c++)
+        for(let d=-20;d<=20&&!found;d++){
+          tried++;
+          const w1=a/10,w2=c/10,bb=d/10;
+          if(INP.every((x,i)=>perc(w1,w2,bb,x)===TT[fn][i])) found='['+w1+','+w2+'] b='+bb;
+        }
+    searched={tried,found};refresh();
+  });
+  host.appendChild(sb);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 4: step through the XOR network ---- */
+window.__demos.push(function(){
+  const cv=$('#netCanvas'), host=$('#netBtns'), out=$('#netOut');
+  if(!cv||!host)return;
+  let api=null, sel=1, view='net', linear=false;
+  const W=[[1,1],[1,1]], BH=[0,-1], U=[1,-2];
+  function fwd(x,lin){
+    const z=[0,1].map(j=>W[j][0]*x[0]+W[j][1]*x[1]+BH[j]);
+    const h=z.map(v=>lin?v:rl(v));
+    return {z,h,y:U[0]*h[0]+U[1]*h[1]};
+  }
+  function draw(ctx,CW,CH){
+    ctx.clearRect(0,0,CW,CH);
+    if(view==='hidden'){ drawHidden(ctx,CW,CH); return; }
+    const x=INP[sel], r=fwd(x,linear);
+    const xs=[[CW*0.12,CH*0.33],[CW*0.12,CH*0.70]];
+    const hs=[[CW*0.44,CH*0.33],[CW*0.44,CH*0.70]];
+    const yp=[CW*0.76,CH*0.52];
+    ctx.textAlign='center';
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+    ctx.fillText('x = ['+x[0]+', '+x[1]+']'+(linear?'    (no activation — g(z) = z)':''),CW*0.44,24);
+    xs.forEach((p,i)=>{
+      const on=x[i]>0;
+      ctx.strokeStyle=on?'#38f0d8':'#3b4a6b';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(p[0],p[1],22,0,7);ctx.stroke();
+      ctx.fillStyle=on?'#38f0d8':'#3b4a6b';ctx.globalAlpha=.16;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=on?'#38f0d8':'#5b6a8c';ctx.font='bold 16px ui-monospace,monospace';
+      ctx.fillText(String(x[i]),p[0],p[1]+6);
+      ctx.font='10px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+      ctx.fillText('x'+(i+1),p[0]-36,p[1]+4);
+      hs.forEach(q=>{
+        ctx.strokeStyle=on?'#38f0d8':'#243150';ctx.lineWidth=on?1.8:0.8;
+        ctx.globalAlpha=on?.8:.5;
+        ctx.beginPath();ctx.moveTo(p[0]+23,p[1]);ctx.lineTo(q[0]-24,q[1]);ctx.stroke();
+        ctx.globalAlpha=1;
+      });
+    });
+    ctx.font='10px ui-monospace,monospace';ctx.fillStyle='#93a4c8';
+    ctx.fillText('all weights = 1',CW*0.28,CH*0.16);
+    hs.forEach((p,i)=>{
+      const live=r.h[i]>0;
+      ctx.strokeStyle=live?'#9b8cff':'#3b4a6b';ctx.lineWidth=2.2;
+      ctx.beginPath();ctx.arc(p[0],p[1],24,0,7);ctx.stroke();
+      ctx.fillStyle=live?'#9b8cff':'#3b4a6b';ctx.globalAlpha=.16;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=live?'#9b8cff':'#5b6a8c';ctx.font='bold 16px ui-monospace,monospace';
+      ctx.fillText(String(r.h[i]),p[0],p[1]+6);
+      ctx.font='10px ui-monospace,monospace';ctx.fillStyle='#ffb454';
+      ctx.fillText('b = '+BH[i],p[0],p[1]-32);
+      ctx.font='10px ui-monospace,monospace';
+      ctx.fillStyle=(!linear&&r.z[i]<0)?'#ff6b81':'#5b6a8c';
+      ctx.fillText('z = '+r.z[i]+(!linear&&r.z[i]<0?'  → ReLU clips to 0':''),p[0],p[1]+40);
+      const c=i?'#ff6b81':'#62e88a';
+      ctx.strokeStyle=live?c:'#243150';ctx.lineWidth=live?2.2:0.9;
+      ctx.beginPath();ctx.moveTo(p[0]+25,p[1]);ctx.lineTo(yp[0]-24,yp[1]+(i?10:-10));ctx.stroke();
+      ctx.fillStyle=c;ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillText(i?'−2':'+1',(p[0]+yp[0])/2,p[1]+(i?18:-14));
+    });
+    const isRight=(r.y===TT.XOR[sel]);
+    ctx.strokeStyle=isRight?'#62e88a':'#ff6b81';ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.arc(yp[0],yp[1],26,0,7);ctx.stroke();
+    ctx.fillStyle=isRight?'#62e88a':'#ff6b81';ctx.globalAlpha=.16;ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle=isRight?'#62e88a':'#ff6b81';ctx.font='bold 19px ui-monospace,monospace';
+    ctx.fillText(String(r.y),yp[0],yp[1]+7);
+    ctx.font='11px system-ui,sans-serif';
+    ctx.fillText('y',yp[0],yp[1]-34);
+    ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('XOR wants '+TT.XOR[sel],yp[0],yp[1]+48);
+    ctx.textAlign='left';
+  }
+  function drawHidden(ctx,CW,CH){
+    ctx.textAlign='center';
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+    ctx.fillText('input space  x',CW*0.26,24);
+    ctx.fillText('hidden space  h',CW*0.72,24);
+    const s=Math.min(CW*0.16,CH*0.42);
+    /* input */
+    const cx=CW*0.26, cy=CH*0.58;
+    const X=v=>cx-s/2+v*s, Y=v=>cy+s/2-v*s;
+    [[-1,0.5],[-1,1.5],[1,0.15],[0.3,0.3]].forEach(([m,c])=>{
+      ctx.strokeStyle='#ff6b81';ctx.lineWidth=1.1;ctx.globalAlpha=.45;
+      ctx.setLineDash([5,4]);ctx.beginPath();
+      ctx.moveTo(X(-0.5),Y(m*(-0.5)+c));ctx.lineTo(X(1.5),Y(m*1.5+c));ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;
+    });
+    INP.forEach((p,i)=>{
+      ctx.fillStyle=TT.XOR[i]?'#62e88a':'#ff6b81';
+      ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),12,0,7);ctx.fill();
+      ctx.strokeStyle=i===sel?'#ff6ec7':'#0b1220';ctx.lineWidth=i===sel?3:1.6;ctx.stroke();
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+      ctx.fillText('('+p[0]+','+p[1]+')',X(p[0]),Y(p[1])-19);
+    });
+    ctx.font='11px system-ui,sans-serif';ctx.fillStyle='#ff6b81';
+    ctx.fillText('no line separates them',cx,CH-24);
+    /* arrow */
+    ctx.strokeStyle='#9b8cff';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(CW*0.44,cy);ctx.lineTo(CW*0.52,cy);ctx.stroke();
+    ctx.fillStyle='#9b8cff';ctx.beginPath();
+    ctx.moveTo(CW*0.545,cy);ctx.lineTo(CW*0.515,cy-6);ctx.lineTo(CW*0.515,cy+6);
+    ctx.closePath();ctx.fill();
+    ctx.font='10px system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+    ctx.fillText('ReLU(Wx+b)',CW*0.48,cy-16);
+    /* hidden */
+    const hx=CW*0.72, hy=CH*0.58, hs=s*0.62;
+    const HX=v=>hx-hs+v*hs, HY=v=>hy+hs*0.8-v*hs;
+    ctx.strokeStyle='#62e88a';ctx.lineWidth=2.2;
+    ctx.beginPath();ctx.moveTo(HX(-0.4),HY(0.5*(-0.4)-0.2));
+    ctx.lineTo(HX(2.6),HY(0.5*2.6-0.2));ctx.stroke();
+    const seen={};
+    INP.forEach((p,i)=>{
+      const h=fwd(p,false).h, k=h.join(',');
+      (seen[k]=seen[k]||[]).push(i);
+    });
+    Object.entries(seen).forEach(([k,idx])=>{
+      const h=k.split(',').map(Number);
+      const merged=idx.length>1;
+      ctx.fillStyle=TT.XOR[idx[0]]?'#62e88a':'#ff6b81';
+      ctx.beginPath();ctx.arc(HX(h[0]),HY(h[1]),merged?16:12,0,7);ctx.fill();
+      ctx.strokeStyle=idx.includes(sel)?'#ff6ec7':'#0b1220';
+      ctx.lineWidth=idx.includes(sel)?3:1.6;ctx.stroke();
+      if(merged){
+        ctx.font='bold 11px ui-monospace,monospace';ctx.fillStyle='#0b1220';
+        ctx.fillText('2',HX(h[0]),HY(h[1])+4);
+      }
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+      ctx.fillText(idx.map(i=>'('+INP[i][0]+','+INP[i][1]+')').join(' '),
+                   HX(h[0]),HY(h[1])-(merged?23:19));
+    });
+    ctx.font='11px system-ui,sans-serif';ctx.fillStyle='#62e88a';
+    ctx.fillText('one line is enough',hx,CH-24);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const x=INP[sel], r=fwd(x,linear);
+    let t='';
+    if(view==='hidden'){
+      t='THE HIDDEN REPRESENTATIONS\n\n';
+      const g={};
+      INP.forEach((p,i)=>{const k=fwd(p,false).h.join(',');(g[k]=g[k]||[]).push(i);});
+      Object.entries(g).forEach(([k,idx])=>{
+        const names=idx.map(i=>'x=['+INP[i].join(',')+']').join(' and ');
+        t+='  '+names.padEnd(30)+' ->  h = ['+k+']'+
+           (idx.length>1?'   <-- TWO INPUTS, ONE POINT':'')+'\n';
+      });
+      t+='\n[0,1] and [1,0] - the two cases where XOR is 1 - started on\nOPPOSITE CORNERS of the input square and have been MERGED onto\nthe single point h = [1,0].\n\n'+
+         'In that new space a single straight line separates the\npositives from the negatives, so the output unit\'s one line is\nnow enough.\n\n'+
+         'THAT IS REPRESENTATION LEARNING. The hidden layer did not\nclassify anything - it RE-DESCRIBED the input in a space where\nthe problem became easy.\n\n'+
+         'Here the weights were stipulated. In a real network they are\nlearned, which means hidden layers discover representations\nlike this one BY THEMSELVES. It is the single most important\nidea in the lecture.';
+    } else {
+      t='x = ['+x.join(', ')+']'+(linear?'   with g(z) = z, no activation':'')+'\n\n'+
+        '  both rows of W are [1,1], so each pre-bias value is x₁+x₂ = '+(x[0]+x[1])+'\n\n'+
+        '  z = Wx + b      = ['+r.z.join(', ')+']\n'+
+        '  h = '+(linear?'z (unchanged)':'ReLU(z)')+'  = ['+r.h.join(', ')+']'+
+        (!linear&&r.z.some(v=>v<0)?'      <- ReLU clipped a negative':'')+'\n'+
+        '  y = ('+U[0]+')('+r.h[0]+') + ('+U[1]+')('+r.h[1]+') = '+r.y+'\n\n'+
+        '  XOR wants '+TT.XOR[sel]+'   →   '+(r.y===TT.XOR[sel]?'CORRECT':'WRONG')+'\n\n';
+      if(linear){
+        const outs=INP.map(p=>fwd(p,true).y);
+        const hits=outs.filter((v,i)=>Math.round(v)===TT.XOR[i]).length;
+        t+='All four with no activation: ['+outs.join(', ')+']\n'+
+           'XOR wants:                   ['+TT.XOR.join(', ')+']\n'+
+           'correct: '+hits+' of 4\n\n'+
+           'Careful - '+hits+' of 4 is not evidence that it nearly works. Do the\n'+
+           'algebra. With g(z) = z the network computes\n\n'+
+           '    y = 1(x₁+x₂) − 2(x₁+x₂−1) = 2 − (x₁+x₂)\n\n'+
+           'a plain LINEAR function of x₁+x₂ alone. Two of its hits are\n'+
+           'luck: the middle two inputs have the same sum.\n\n'+
+           'And that is what dooms it. Any function of (x₁+x₂) sees the\n'+
+           'four inputs as sums 0, 1, 1, 2 - while XOR needs 0, 1, 1, 0.\n'+
+           'The answer has to go UP and then back DOWN, and no linear\n'+
+           'function does that.\n\n'+
+           'Stack a hundred linear layers; they still multiply out to one\n'+
+           'linear function. DEPTH IS WORTHLESS WITHOUT THE NON-LINEARITY.';
+      } else if(sel===3){
+        t+='This is the case the −2 was built for. Both inputs are on, so\n'+
+           'h₂ (the AND detector, bias −1) finally fires at 1 - and the\n'+
+           '−2 weight subtracts twice it, cancelling h₁ exactly.\n\n'+
+           'h₁ with bias 0 is an OR detector: it fires if either input\n'+
+           'is on. h₂ with bias −1 only fires if both are. XOR is "or,\n'+
+           'but not both", and that is literally the wiring.';
+      } else if(sel===0){
+        t+='Nothing is on, so h₂\'s pre-activation is −1 and ReLU clips it\n'+
+           'to 0. Both hidden units are silent and the output is 0.';
+      } else {
+        t+='Exactly one input is on. h₁ (the OR detector) fires at 1;\n'+
+           'h₂ (the AND detector) sits at 0 because its bias of −1 has\n'+
+           'not been overcome. So y = 1·1 − 2·0 = 1.\n\n'+
+           'Try the other single-input case and compare the h values -\n'+
+           'then press "Hidden space" to see why that matters.';
+      }
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  INP.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent='x = ['+p.join(',')+']';
+    b.addEventListener('click',()=>{sel=i;view='net';refresh();});
+    host.appendChild(b);
+  });
+  const hb=document.createElement('button');
+  hb.className='btn primary';hb.textContent='Hidden space';
+  hb.addEventListener('click',()=>{view=view==='hidden'?'net':'hidden';refresh();});
+  host.appendChild(hb);
+  const lb=document.createElement('button');
+  lb.className='btn';lb.textContent='Remove the non-linearity';
+  lb.addEventListener('click',()=>{linear=!linear;view='net';
+    lb.textContent=linear?'Put ReLU back':'Remove the non-linearity';refresh();});
+  host.appendChild(lb);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 5: the softmax ---- */
+window.__demos.push(function(){
+  const cv=$('#smCanvas'), ctl=$('#smCtl'), host=$('#smBtns'), out=$('#smOut');
+  if(!cv||!ctl)return;
+  let api=null;
+  let Z=[0.6,1.1,-1.5,1.2,3.2,-1.1];
+  const gTop=makeSlider(ctl,{id:'smtop',label:'the winning score  z₅',min:-2,max:6,step:0.1,value:3.2},()=>{Z[4]=gTop();refresh();});
+  const gT  =makeSlider(ctl,{id:'smT',label:'temperature  (1 = standard softmax)',min:0.2,max:4,step:0.1,value:1},()=>refresh());
+  function sm(){
+    const T=gT(), e=Z.map(v=>Math.exp(v/T)), S=e.reduce((a,b)=>a+b,0);
+    return {e,S,p:e.map(v=>v/S)};
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const {p}=sm();
+    ctx.textAlign='center';ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle='#93a4c8';ctx.fillText('raw scores  z',W*0.25,22);
+    ctx.fillStyle='#62e88a';ctx.fillText('after softmax — sums to 1',W*0.73,22);
+    const bw=W*0.33/6, mid=H*0.62;
+    Z.forEach((v,i)=>{
+      const x=W*0.08+i*bw, h=Math.abs(v)/6*(H*0.34);
+      ctx.fillStyle=v<0?'#ff6b81':'#38f0d8';ctx.globalAlpha=.8;
+      ctx.beginPath();ctx.roundRect(x+3,v>0?mid-h:mid,bw-8,h,3);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='10px ui-monospace,monospace';ctx.fillStyle=v<0?'#ff6b81':'#38f0d8';
+      ctx.fillText(v.toFixed(1),x+bw/2,v>0?mid-h-5:mid+h+13);
+      ctx.font='9px system-ui,sans-serif';ctx.fillStyle='#48587a';
+      ctx.fillText('z'+(i+1),x+bw/2,H-12);
+    });
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W*0.08,mid);ctx.lineTo(W*0.08+6*bw,mid);ctx.stroke();
+    const b2=H*0.84, mx=Math.max(...p);
+    p.forEach((v,i)=>{
+      const x=W*0.56+i*bw, h=(v/Math.max(0.2,mx))*(H*0.56);
+      ctx.fillStyle='#62e88a';ctx.globalAlpha=.85;
+      ctx.beginPath();ctx.roundRect(x+3,b2-h,bw-8,h,3);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='10px ui-monospace,monospace';ctx.fillStyle='#62e88a';
+      ctx.fillText(v.toFixed(3),x+bw/2,b2-h-5);
+      ctx.font='9px system-ui,sans-serif';ctx.fillStyle='#48587a';
+      ctx.fillText('z'+(i+1),x+bw/2,H-12);
+    });
+    ctx.strokeStyle='#2a3a5c';
+    ctx.beginPath();ctx.moveTo(W*0.56,b2);ctx.lineTo(W*0.56+6*bw,b2);ctx.stroke();
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const T=gT(), {e,S,p}=sm();
+    const i=p.indexOf(Math.max(...p));
+    let t='z = ['+Z.map(v=>v.toFixed(1)).join(', ')+']'+
+          (Math.abs(T-1)>0.05?'    temperature = '+T.toFixed(1):'')+'\n\n';
+    t+='  exp(z'+(Math.abs(T-1)>0.05?'/T':'')+') = ['+e.map(v=>v.toFixed(3)).join(', ')+']\n';
+    t+='  sum       = '+S.toFixed(4)+'\n';
+    t+='  softmax   = ['+p.map(v=>v.toFixed(3)).join(', ')+']\n';
+    t+='  they sum to '+p.reduce((a,b)=>a+b,0).toFixed(6)+'\n\n';
+    if(Math.abs(T-1)<0.05 && Math.abs(Z[4]-3.2)<0.05){
+      t+='These are the slides\' numbers.\n\n'+
+         'Now read them. The input 3.2 was under THREE TIMES the size\n'+
+         'of 1.2, but it received 0.738 of the probability against\n'+
+         '0.100 - more than SEVEN TIMES as much.\n\n'+
+         'Exponentiating AMPLIFIES DIFFERENCES. The softmax does not\n'+
+         'merely normalise; it SHARPENS. And notice the two negative\n'+
+         'scores became small positive probabilities - never zero,\n'+
+         'because e^z > 0 for every real z.';
+    } else if(T>1.8){
+      t+='HIGH TEMPERATURE flattens the distribution. Dividing by T\n'+
+         'before exponentiating shrinks the gaps, so the winner\n'+
+         'takes only '+(p[i]*100).toFixed(0)+'% instead of dominating.\n\n'+
+         'As T → ∞ every class approaches 1/6 = 0.167 and the model\n'+
+         'becomes maximally uncertain. This is the knob text\n'+
+         'generators expose as "temperature": high values make the\n'+
+         'output more random.';
+    } else if(T<0.5){
+      t+='LOW TEMPERATURE sharpens it. The winner now takes '+(p[i]*100).toFixed(1)+'%.\n\n'+
+         'As T → 0 the softmax approaches a hard argmax - all the\n'+
+         'probability on the single largest score. The distribution\n'+
+         'stops being a distribution in any useful sense.';
+    } else {
+      const ratioZ=Z[4]/Z[3], ratioP=p[4]/p[3];
+      t+='z₅ is '+ratioZ.toFixed(2)+'× the size of z₄,\n'+
+         'but it takes '+ratioP.toFixed(2)+'× the probability.\n\n'+
+         (ratioP>ratioZ
+           ? 'The gap WIDENED. That is the softmax sharpening: a modest\nlead in score becomes a large lead in probability.'
+           : 'Push z₅ higher and watch the probability gap grow much\nfaster than the score gap.');
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  [['Slides\' numbers',()=>{Z=[0.6,1.1,-1.5,1.2,3.2,-1.1];
+      $('#smtop').value=3.2;$('#smT').value=1;
+      [...ctl.querySelectorAll('input')].forEach(i=>i.dispatchEvent(new Event('input')));}],
+   ['Make them nearly equal',()=>{Z=[1.0,1.0,0.9,1.1,1.0,1.0];
+      $('#smtop').value=1.0;$('#smT').value=1;
+      [...ctl.querySelectorAll('input')].forEach(i=>i.dispatchEvent(new Event('input')));}]
+  ].forEach(([lbl,fn])=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=lbl;
+    b.addEventListener('click',()=>{fn();refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 6: watch it learn, watch it fail ---- */
+window.__demos.push(function(){
+  const cv=$('#trCanvas'), ctl=$('#trCtl'), host=$('#trBtns'), out=$('#trOut');
+  if(!cv||!ctl)return;
+  let api=null, task='OR', w=[0,0], b=0, hist=[], steps=0;
+  const getLR=makeSlider(ctl,{id:'trlr',label:'learning rate η',min:0.05,max:1.5,step:0.05,value:0.5},()=>{});
+  function reset(){ w=[0,0]; b=0; hist=[]; steps=0; }
+  function meanLoss(){
+    let s=0;
+    INP.forEach((x,i)=>{
+      const yh=sig(w[0]*x[0]+w[1]*x[1]+b), y=TT[task][i];
+      s+=-(y*Math.log(Math.max(yh,1e-12))+(1-y)*Math.log(Math.max(1-yh,1e-12)));
+    });
+    return s/4;
+  }
+  function epoch(){
+    const lr=getLR();
+    INP.forEach((x,i)=>{
+      const yh=sig(w[0]*x[0]+w[1]*x[1]+b), e=yh-TT[task][i];
+      w[0]-=lr*e*x[0]; w[1]-=lr*e*x[1]; b-=lr*e;
+    });
+    hist.push(meanLoss()); steps++;
+  }
+  function acc(){
+    return INP.filter((x,i)=>Math.round(sig(w[0]*x[0]+w[1]*x[1]+b))===TT[task][i]).length;
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    /* left: the boundary */
+    const s=Math.min(W*0.17,H*0.46), cx=W*0.22, cy=H*0.54;
+    const X=v=>cx-s/2+v*s, Y=v=>cy+s/2-v*s;
+    ctx.textAlign='center';ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle=task==='XOR'?'#ff6b81':'#62e88a';
+    ctx.fillText(task+'  —  '+acc()+' of 4,  epoch '+steps,cx,22);
+    for(let px=X(-0.5);px<X(1.5);px+=6)
+      for(let py=Y(1.5);py<Y(-0.5);py+=6){
+        const vx=(px-(cx-s/2))/s, vy=((cy+s/2)-py)/s;
+        const o=sig(w[0]*vx+w[1]*vy+b);
+        ctx.fillStyle=o>0.5?'#62e88a':'#ff6b81';
+        ctx.globalAlpha=Math.abs(o-0.5)*0.22;ctx.fillRect(px,py,6,6);ctx.globalAlpha=1;
+      }
+    if(Math.abs(w[1])>1e-6){
+      const f=x=>(-w[0]/w[1])*x+(-b/w[1]);
+      ctx.strokeStyle='#ffb454';ctx.lineWidth=2.2;
+      ctx.beginPath();ctx.moveTo(X(-0.5),Y(f(-0.5)));ctx.lineTo(X(1.5),Y(f(1.5)));ctx.stroke();
+    }
+    INP.forEach((p,i)=>{
+      const want=TT[task][i], got=Math.round(sig(w[0]*p[0]+w[1]*p[1]+b));
+      ctx.fillStyle=want?'#62e88a':'#ff6b81';
+      ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),11,0,7);ctx.fill();
+      ctx.strokeStyle=got===want?'#ffffff':'#ff6ec7';ctx.lineWidth=got===want?1.8:3.2;
+      ctx.stroke();
+      ctx.font='bold 10px ui-monospace,monospace';ctx.fillStyle='#0b1220';
+      ctx.fillText(String(want),X(p[0]),Y(p[1])+4);
+    });
+    /* right: the loss curve */
+    const L=W*0.46, R=W*0.95, T=48, B=H-44;
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+    ctx.fillText('mean cross-entropy loss',(L+R)/2,26);
+    if(hist.length>1){
+      const n=Math.max(60,hist.length), mx=Math.max(0.8,...hist);
+      ctx.strokeStyle=task==='XOR'?'#ff6b81':'#62e88a';ctx.lineWidth=2.2;
+      ctx.beginPath();
+      hist.forEach((v,i)=>{
+        const x=L+(i/n)*(R-L), y=B-(v/mx)*(B-T);
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      });
+      ctx.stroke();
+      const last=hist[hist.length-1];
+      ctx.font='11px ui-monospace,monospace';
+      ctx.fillStyle=task==='XOR'?'#ff6b81':'#62e88a';
+      ctx.textAlign='left';
+      ctx.fillText('loss = '+last.toFixed(4),L+8,T+16);
+      if(task==='XOR'&&hist.length>80){
+        const flat=Math.abs(hist[hist.length-1]-hist[Math.max(0,hist.length-60)])<1e-4;
+        if(flat){
+          ctx.fillStyle='#ff6b81';ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+          ctx.fillText('flat — it has stopped improving',L+8,T+34);
+        }
+      }
+    } else {
+      ctx.font='11px system-ui,sans-serif';ctx.fillStyle='#48587a';
+      ctx.fillText('press "Run 200 epochs"',(L+R)/2,(T+B)/2);
+    }
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const a=acc();
+    let t=task+'    w = ['+w.map(v=>v.toFixed(2)).join(', ')+']    b = '+b.toFixed(2)+
+          '    epoch '+steps+'\n\n';
+    t+='  input     output   rounded   want\n';
+    INP.forEach((x,i)=>{
+      const o=sig(w[0]*x[0]+w[1]*x[1]+b);
+      t+='  ('+x.join(',')+')     '+o.toFixed(3)+'      '+Math.round(o)+
+         '         '+TT[task][i]+(Math.round(o)===TT[task][i]?'':'   ✗')+'\n';
+    });
+    t+='\n  mean loss '+(hist.length?hist[hist.length-1].toFixed(4):'—')+
+       '    accuracy '+a+' of 4\n\n';
+    if(steps===0){
+      t+='Weights start at zero, so every output is 0.5 - the unit has\nno opinion yet. Press "Run 200 epochs".';
+    } else if(task!=='XOR'){
+      t+= a===4
+        ? 'LEARNED IT. The loss fell steadily and the boundary settled\nwhere it separates the two classes.\n\nThis is what success looks like: the loss keeps going down and\nthe weights keep growing, sharpening the sigmoid into a\nconfident decision.\n\nNow switch to XOR and run the same code.'
+        : 'Still learning - run more epochs, or raise the learning rate.';
+    } else {
+      const flat = hist.length>100 &&
+        Math.abs(hist[hist.length-1]-hist[hist.length-80])<2e-3;
+      const outs=INP.map(x=>sig(w[0]*x[0]+w[1]*x[1]+b));
+      const spread=Math.max(...outs)-Math.min(...outs);
+      const LN2=Math.log(2);
+      t+='The loss curve has '+(flat?'gone FLAT':'nearly flattened')+
+         ', at '+hist[hist.length-1].toFixed(4)+'.\n\n'+
+         'That number is the tell. ln 2 = '+LN2.toFixed(4)+' is exactly the loss\n'+
+         'of a model that answers 0.5 to everything - maximum\n'+
+         'uncertainty, no information at all. This unit is sitting\n'+
+         'on it.\n\n'+
+         'And look at the four outputs: they span only '+spread.toFixed(3)+',\n'+
+         'all of them within a whisker of 0.5. The unit is shrugging.\n'+
+         '(Which side of 0.5 each one lands on is float noise, so the\n'+
+         'accuracy figure above flickers between 1 and 2 of 4 while the\n'+
+         'loss does not move at all. That flicker IS the point - there\n'+
+         'is no decision being made here.)\n\n'+
+         (flat
+           ? 'Run another 200 epochs. The loss will not move. Raise the\nlearning rate; it will not move. Lower it; it will not move.\n\n'
+           : '')+
+         'TRAINING IS NOT BROKEN. Gradient descent did its job perfectly\n'+
+         'and found the best single line available. The best single\n'+
+         'line for XOR is worthless, so a perfect search returns a\n'+
+         'worthless answer.\n\n'+
+         'NO AMOUNT OF TRAINING FIXES A MODEL THAT CANNOT REPRESENT THE\n'+
+         'ANSWER. The fix is not a better optimiser or a smaller step.\n'+
+         'The fix is the hidden layer from Lab 4.';
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  ['OR','AND','XOR'].forEach(f=>{
+    const bt=document.createElement('button');
+    bt.className='btn'+(f==='XOR'?' primary':'');bt.textContent='Train '+f;
+    bt.addEventListener('click',()=>{task=f;reset();refresh();});
+    host.appendChild(bt);
+  });
+  [['One epoch',1],['Run 200 epochs',200]].forEach(([lbl,n])=>{
+    const bt=document.createElement('button');
+    bt.className='btn';bt.textContent=lbl;
+    bt.addEventListener('click',()=>{for(let k=0;k<n;k++)epoch();refresh();});
+    host.appendChild(bt);
+  });
+  const rb=document.createElement('button');
+  rb.className='btn';rb.textContent='Reset';
+  rb.addEventListener('click',()=>{reset();refresh();});
+  host.appendChild(rb);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

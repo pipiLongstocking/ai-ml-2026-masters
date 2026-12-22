@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U4 — Autoencoders · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>UDL &middot; Unit U4<small>Autoencoders</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">1 · The one strange idea</a>
+  <a href="#s2">2 · Anatomy, end to end</a>
+  <a href="#s3">3 · The bottleneck</a>
+  <a href="#s4">4 · Is a linear AE just PCA?</a>
+  <a href="#s5">5 · Same subspace, different basis</a>
+  <a href="#s6">6 · Why nonlinearity is the point</a>
+  <a href="#s7">7 · The overcomplete trap</a>
+  <a href="#s8">8 · Regularized autoencoders</a>
+  <a href="#s9">9 · Denoising</a>
+  <a href="#s10">10 · Convolutional arithmetic</a>
+  <a href="#s11">11 · Backprop by hand</a>
+</nav>
+</aside>
+
+<main>
+
+<section id="s1" class="reveal">
+<h2>1 &middot; The one strange idea</h2>
+<p>Every model you have met so far was given a question and an answer. An
+autoencoder is given a question and told the answer is <em>the question</em>.</p>
+<p>That is not a joke about the method, it is the method. You feed in
+<span class="k">x</span>, you ask the network to produce <span class="k">x</span>,
+and you score it on how close it got. The whole subject then consists of one
+problem: <strong>the identity function is a perfect answer, and it teaches you
+nothing</strong>. Everything in this unit &mdash; bottlenecks, sparsity
+penalties, Jacobian penalties, input corruption &mdash; is a different way of
+making the identity unavailable.</p>
+<div class="box intuition"><b>Why this is not cheating</b>
+<p>The machinery is fully supervised: forward pass, loss, backpropagation,
+gradient descent. But nobody labelled anything. The target was manufactured from
+the input. That is what <span class="k">self-supervised</span> means, and it is
+why autoencoders sit inside an unsupervised-learning course.</p></div>
+<div class="demo" id="d-ov"></div>
+</section>
+
+<section id="s2" class="reveal">
+<h2>2 &middot; Anatomy, end to end</h2>
+<p>Three pieces and one loss:</p>
+<div class="eq">$$h = f(W_e x + b) \qquad \hat{x} = g(W_d h + c) \qquad
+\mathcal{L} = \lVert x - \hat{x}\rVert^2$$</div>
+<p>The <span class="k">encoder</span> compresses, the <span class="k">code</span>
+is what you actually wanted, and the <span class="k">decoder</span> exists only
+to make the code checkable. After training you usually throw the decoder away.</p>
+<div class="box everyday"><b>The decoder is the examiner</b>
+<p>If I ask you to summarise a chapter in thirty words, the summary is what I
+want. But I can only tell whether your summary is any good by asking you to
+reconstruct the chapter from it. The reconstruction is the test, not the
+product.</p></div>
+<div class="demo" id="d-an"></div>
+</section>
+
+<section id="s3" class="reveal">
+<h2>3 &middot; The bottleneck</h2>
+<p>An <span class="k">undercomplete</span> autoencoder has
+\(\dim(h) &lt; \dim(x)\). Thirty numbers cannot hold seven hundred and
+eighty-four, so something is lost &mdash; and training decides what.</p>
+<p>Play with the width below and watch what the code keeps when it is squeezed.</p>
+<div class="demo" id="d-bn"></div>
+</section>
+
+<section id="s4" class="reveal">
+<h2>4 &middot; Is a linear autoencoder just PCA?</h2>
+<p>Strip every nonlinearity out: linear encoder, linear decoder, squared error,
+centred data. The slides say this is equivalent to PCA. Let us check, on data
+where PCA's answer is exactly computable.</p>
+<div class="demo" id="d-pc"></div>
+<div class="box worked"><b>What the panel shows</b>
+<p>PCA's reconstruction error equals the sum of the eigenvalues it threw away.
+The autoencoder, trained by gradient descent from a random start, arrives at the
+same number &mdash; to about seventeen decimal places. So far the slides are
+right.</p></div>
+</section>
+
+<section id="s5" class="reveal">
+<h2>5 &middot; Same subspace, different basis</h2>
+<p>Now ask a sharper question: are the autoencoder's weights <em>the principal
+components</em>?</p>
+<div class="demo" id="d-ba"></div>
+<div class="box watchout"><b>The claim needs a qualifier</b>
+<p>The two methods find the <strong>same subspace</strong> &mdash; principal
+angles of a millionth of a degree. They do not find the same
+<strong>basis</strong>. The autoencoder's first encoder column has cosine 0.664
+with PC1 and <em>0.748 with PC2</em>, so it is more like the second component
+than the first; and its two columns are not even perpendicular.</p>
+<p>The reason is a symmetry the loss cannot see: for any invertible \(A\),
+\(W_eW_d = (W_eA)(A^{-1}W_d)\) reconstructs identically. Nothing in training
+prefers one \(A\). PCA breaks the tie by <em>also</em> demanding orthogonality
+and ordered variance &mdash; demands the autoencoder never received.</p></div>
+</section>
+
+<section id="s6" class="reveal">
+<h2>6 &middot; Why nonlinearity is the point</h2>
+<p>If a linear autoencoder only recovers PCA's subspace, and PCA is exact,
+instant and ordered, why would anyone train one? They would not. The answer is
+what happens when you put the nonlinearity back.</p>
+<div class="demo" id="d-hx"></div>
+<div class="box keytake"><b>Read the number</b>
+<p>A helix is <em>exactly</em> one-dimensional: a single parameter \(t\)
+determines every point. The best linear one-dimensional reconstruction still
+leaves <strong>49% of the variance unexplained</strong>, because no rotation of
+the axes can unbend a curve. A nonlinear encoder maps each point to its own
+\(t\); a nonlinear decoder rebuilds the point from \(t\) alone.</p></div>
+</section>
+
+<section id="s7" class="reveal">
+<h2>7 &middot; The overcomplete trap</h2>
+<p>Widen the code instead of narrowing it &mdash; \(\dim(h) \ge \dim(x)\) &mdash;
+and the network gains an option it did not have before: route each input
+straight through and copy it back.</p>
+<p>The demo below trains on <strong>pure Gaussian noise</strong>. There is
+nothing in that data to learn. Watch the score anyway.</p>
+<div class="demo" id="d-oc"></div>
+<div class="box watchout"><b>The lesson, stated bluntly</b>
+<p>A perfect reconstruction score is not evidence that an autoencoder learned
+anything. It can be evidence of exactly the opposite. When you see a very low
+reconstruction error, the question is not &ldquo;how good is this model&rdquo;
+but <strong>&ldquo;what stopped it copying?&rdquo;</strong></p></div>
+</section>
+
+<section id="s8" class="reveal">
+<h2>8 &middot; Regularized autoencoders</h2>
+<p>If the bottleneck is not the constraint, something else must be. Add a
+penalty:</p>
+<div class="eq">$$\mathcal{L}_{\text{total}} = \lVert x-\hat{x}\rVert^2
++ \lambda\,\Omega(h,x)$$</div>
+<p>Reconstruction pushes toward copying; the penalty pushes away;
+\(\lambda\) is where you set the balance. The slides name three properties a
+penalty can buy, and each is a real method.</p>
+<div class="demo" id="d-rg"></div>
+</section>
+
+<section id="s9" class="reveal">
+<h2>9 &middot; Denoising</h2>
+<p>The most elegant idea here, because it adds nothing to the loss at all.
+<strong>Corrupt the input. Keep the target clean.</strong></p>
+<div class="eq">$$\tilde{x} \sim C(\tilde{x}\mid x), \qquad
+\mathcal{L} = \lVert x - g(f(\tilde{x}))\rVert^2$$</div>
+<p>Now copying the input reproduces noise that the target does not contain, so
+the identity is not merely useless &mdash; it is <em>wrong</em>.</p>
+<div class="demo" id="d-dn"></div>
+<div class="box intuition"><b>The geometric picture</b>
+<p>Clean data lies on a manifold; corruption pushes points off it. Training to
+undo the corruption is training a <strong>projection back onto the
+manifold</strong>. Run that projection many times and you have a diffusion
+model.</p></div>
+</section>
+
+<section id="s10" class="reveal">
+<h2>10 &middot; Convolutional arithmetic</h2>
+<p>This is the assignment question, and it is pure bookkeeping once you hold two
+rules: <code>padding='same'</code> keeps the spatial size and sets the channel
+count to the number of filters, and <code>MaxPooling2D((2,2))</code> halves both
+spatial dimensions and costs nothing.</p>
+<div class="eq">$$\text{params} = (k_h \times k_w \times C_{\text{in}})
+\times C_{\text{out}} + C_{\text{out}}$$</div>
+<div class="demo" id="d-cv"></div>
+</section>
+
+<section id="s11" class="reveal">
+<h2>11 &middot; Backprop by hand</h2>
+<p>Two inputs, one sigmoid hidden unit, two sigmoid outputs, zero biases, and
+the targets are the inputs. One step of gradient descent, every intermediate
+value shown.</p>
+<div class="demo" id="d-bp"></div>
+<div class="box exam"><b>The two traps</b>
+<p><b>One.</b> \(\partial E/\partial w_2 = \delta_h x_2\), and \(x_2 = 0\), so
+the gradient is <em>exactly</em> zero and \(w_2\) does not move. If your answer
+has it changing, you slipped.</p>
+<p><b>Two.</b> The question hands you a momentum constant and then asks for
+ordinary gradient descent. Momentum needs \(\Delta w(t-1)\) &mdash; the previous
+<em>update</em>, not the previous <em>weights</em> &mdash; so without that it
+cannot be applied at all.</p></div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {t:"An autoencoder is trained to copy its input.",
+  d:"Which sounds pointless, because the identity function already does that perfectly. Every idea in this unit exists to stop the identity from being available."},
+ {t:"Encoder, code, decoder, loss.",
+  d:"h = f(Wₑx+b), x̂ = g(W_dh+c), and the loss is the distance between x and x̂. The target IS the input — which is why this is called self-supervised, not unsupervised."},
+ {t:"A narrow code is the first way to stop the copying.",
+  d:"dim(h) &lt; dim(x) means the code cannot hold a copy. Something must be discarded, and gradient descent discards whatever costs least reconstruction error."},
+ {t:"The slides say a linear autoencoder 'is PCA'. Half true.",
+  d:"It reaches PCA's error to seventeen decimal places and spans PCA's subspace to a millionth of a degree. Its basis is something else entirely."},
+ {t:"Same subspace. Different basis. Here is why.",
+  d:"WₑW_d = (WₑA)(A⁻¹W_d) for any invertible A. The loss cannot see A, so nothing in training picks one. PCA breaks the tie with extra demands the autoencoder was never given."},
+ {t:"So use PCA — unless you make it nonlinear.",
+  d:"A helix is exactly one-dimensional, and no linear method can see that. 49% of its variance stays unexplained. That gap is the entire reason for nonlinear activations."},
+ {t:"Give the code too much room and it learns nothing.",
+  d:"Watch a linear autoencoder reconstruct PURE NOISE perfectly. A low reconstruction error is not evidence of learning; sometimes it is evidence of the opposite."},
+ {t:"If a bottleneck is not the constraint, something else must be.",
+  d:"Sparsity, a small Jacobian, or corrupted inputs. Three penalties, three members of the family, all answering the same question."},
+ {t:"Corrupt the input. Keep the target clean.",
+  d:"Now copying reproduces noise the target does not contain, so the identity is not merely useless — it is wrong. Measured: 37% better on noisy data."},
+ {t:"Convolutional autoencoders, counted layer by layer.",
+  d:"Two rules do all the work in the exam question: 'same' padding keeps the size, and pooling halves it for free. Then one formula gives every parameter count."},
+ {t:"One step of backprop, with a calculator.",
+  d:"The exam asks for exactly this. Work it live, including the two traps — the weight that never moves, and the momentum constant you are not meant to use."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+const cv=(n,fb)=>{const h=$('#'+n);if(!h)return null;
+  const c=document.createElement('canvas');c.width=fb&&fb[0]||620;
+  c.height=fb&&fb[1]||260;c.style.cssText='width:100%;max-width:620px;height:auto';
+  h.appendChild(c);return c;};
+const mkbtn=(host,label,fn)=>{const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;};
+const rng=s=>()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return (s>>>0)/4294967296;};
+const gauss=r=>{let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307*v);};
+const pad=(s,n)=>String(s).padStart(n);
+const padR=(s,n)=>String(s).padEnd(n);
+const mm=(A,B)=>{const n=A.length,m=B[0].length,k=B.length,C=[];
+  for(let i=0;i<n;i++){C.push(new Array(m).fill(0));
+    for(let p=0;p<k;p++){const a=A[i][p];if(!a)continue;
+      for(let j=0;j<m;j++)C[i][j]+=a*B[p][j];}}return C;};
+const tr=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const covOf=X=>{const n=X.length,d=X[0].length,mu=new Array(d).fill(0);
+  X.forEach(r=>r.forEach((v,j)=>mu[j]+=v/n));
+  const C=Array.from({length:d},()=>new Array(d).fill(0));
+  X.forEach(r=>{for(let i=0;i<d;i++)for(let j=0;j<d;j++)
+    C[i][j]+=(r[i]-mu[i])*(r[j]-mu[j])/(n-1);});return C;};
+const jacobi=(A0,iters)=>{const n=A0.length,A=A0.map(r=>r.slice());
+  let V=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let s=0;s<iters;s++)for(let p=0;p<n-1;p++)for(let q=p+1;q<n;q++){
+    if(Math.abs(A[p][q])<1e-14)continue;
+    const th=0.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]),c=Math.cos(th),s2=Math.sin(th);
+    for(let k=0;k<n;k++){const ap=A[k][p],aq=A[k][q];
+      A[k][p]=c*ap-s2*aq;A[k][q]=s2*ap+c*aq;}
+    for(let k=0;k<n;k++){const ap=A[p][k],aq=A[q][k];
+      A[p][k]=c*ap-s2*aq;A[q][k]=s2*ap+c*aq;}
+    for(let k=0;k<n;k++){const vp=V[k][p],vq=V[k][q];
+      V[k][p]=c*vp-s2*vq;V[k][q]=s2*vp+c*vq;}}
+  const idx=Array.from({length:n},(_,i)=>i).sort((a,b)=>A[b][b]-A[a][a]);
+  return {l:idx.map(i=>A[i][i]), v:idx.map(i=>V.map(r=>r[i]))};};
+const axes=(g,x0,base,w,h,c)=>{g.strokeStyle=c;g.lineWidth=1;g.beginPath();
+  g.moveTo(x0,base-h);g.lineTo(x0,base);g.lineTo(x0+w,base);g.stroke();};
+
+/* ===== 1. the strange idea ===== */
+window.__demos.push(function(){
+ const host=$('#d-ov'); if(!host)return;
+ const out=document.createElement('pre'); out.className='readout';
+ const qs=[
+  ["What is it trained to do?",
+   "To reproduce its own input. The target IS the input.\n\nWhich means the identity function -- just copy x to the\noutput -- scores a perfect zero. That is the problem the\nwhole unit is built around."],
+  ["So why is it unsupervised?",
+   "Because nobody labelled anything. The machinery is fully\nsupervised -- forward pass, loss, backprop -- but the\ntarget was manufactured from the input.\n\nThe proper name is SELF-SUPERVISED."],
+  ["What do you keep afterwards?",
+   "The ENCODER. The code h is the thing you wanted; the\ndecoder exists only so the code can be scored.\n\nAfter training the decoder is usually thrown away --\nunless you want to generate, in which case see the VAE."],
+  ["What is the single question behind every variant?",
+   "WHAT STOPS x-hat = x FROM BEING THE ANSWER?\n\n  undercomplete   a bottleneck\n  overcomplete    NOTHING -- it copies\n  sparse          most hidden units forced off\n  contractive     a penalty on dh/dx\n  denoising       the input is corrupted\n\nEvery row on that list is an answer to it."]];
+ let i=0;
+ const draw=()=>{out.textContent="Q: "+qs[i][0]+"\n\n"+qs[i][1];};
+ const bar=document.createElement('div'); bar.className='btnrow';
+ mkbtn(bar,'\u25c0 prev',()=>{i=(i+qs.length-1)%qs.length;draw();});
+ mkbtn(bar,'next \u25b6',()=>{i=(i+1)%qs.length;draw();});
+ host.appendChild(bar); host.appendChild(out); draw();
+});
+
+/* ===== 2. anatomy ===== */
+window.__demos.push(function(){
+ const host=$('#d-an'); if(!host)return;
+ const getK=makeSlider(host,{id:'anK',label:'code width dim(h)',
+   min:1,max:8,step:1,value:3},()=>upd());
+ const c=cv('d-an',[620,250]); const out=document.createElement('pre');
+ out.className='readout'; host.appendChild(out);
+ const D=8;
+ const api=setupCanvas(c,(g,w,h)=>{
+  const k=getK();
+  g.clearRect(0,0,w,h);
+  const col=(x,n,fill)=>{const ys=[];
+    for(let i=0;i<n;i++)ys.push(h/2+(i-(n-1)/2)*Math.min(22,150/n));
+    ys.forEach(y=>{g.fillStyle=fill;g.beginPath();g.arc(x,y,6,0,6.283);g.fill();});
+    return ys;};
+  const xs=[90,230,310,390,530];
+  const ns=[D,Math.max(k,1),k,Math.max(k,1),D];
+  const cs=['#2C5AA0','#5B6470','#C8881E','#5B6470','#2E7D52'];
+  const P=xs.map((x,i)=>col(x,ns[i],cs[i]));
+  g.strokeStyle='rgba(90,100,120,.28)';g.lineWidth=.6;
+  for(let s=0;s<4;s++)P[s].forEach(a=>P[s+1].forEach(b=>{
+    g.beginPath();g.moveTo(xs[s]+6,a);g.lineTo(xs[s+1]-6,b);g.stroke();}));
+  g.font='13px ui-sans-serif';g.textAlign='center';
+  g.fillStyle='#2C5AA0';g.fillText('x  ('+D+')',90,h-14);
+  g.fillStyle='#C8881E';g.fillText('h  ('+k+')',350,h-14);
+  g.fillStyle='#2E7D52';g.fillText('x\u0302  ('+D+')',530,h-14);
+  g.fillStyle='#6A4C93';g.font='bold 12px ui-sans-serif';
+  g.fillText('ENCODER',170,24);g.fillText('DECODER',460,24);
+  g.fillStyle='#B23A48';g.fillText('loss = ||x \u2212 x\u0302||\u00b2',310,24);
+ });
+ function upd(){
+  const k=getK(); api.redraw();
+  const enc=D*k, dec=k*D;
+  const verdict = k<D
+    ? "UNDERCOMPLETE. The code cannot hold a copy of x, so\nsomething must be discarded -- and training decides what."
+    : (k===D
+      ? "COMPLETE. dim(h) = dim(x). The identity is now exactly\nrepresentable, so the network can copy and learn nothing."
+      : "OVERCOMPLETE. More room than the input itself. Left\nunconstrained it will certainly copy.");
+  out.textContent=
+   "  input dimension        "+pad(D,4)+"\n"+
+   "  code dimension         "+pad(k,4)+"\n"+
+   "  compression            "+pad((D/k).toFixed(2)+"x",5)+"\n"+
+   "  encoder weights        "+pad(enc,4)+"\n"+
+   "  decoder weights        "+pad(dec,4)+"\n\n"+verdict;
+ }
+ upd();
+});
+
+/* ===== 3. the bottleneck ===== */
+window.__demos.push(function(){
+ const host=$('#d-bn'); if(!host)return;
+ const getK=makeSlider(host,{id:'bnK',label:'code width k',
+   min:1,max:5,step:1,value:2},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ // fixed 5-D data on a 2-D subspace plus small noise
+ const r=rng(11), n=300, d=5;
+ const B=[[1,-.6,.3,.9,-.2],[-.4,.8,.1,-.5,1.1]];
+ const X=[];
+ for(let i=0;i<n;i++){const z=[gauss(r),gauss(r)],row=[];
+   for(let j=0;j<d;j++)row.push(z[0]*B[0][j]+z[1]*B[1][j]+0.18*gauss(r));
+   X.push(row);}
+ const mu=new Array(d).fill(0); X.forEach(x=>x.forEach((v,j)=>mu[j]+=v/n));
+ const Xc=X.map(x=>x.map((v,j)=>v-mu[j]));
+ const ev=jacobi(covOf(Xc),60);
+ const tot=ev.l.reduce((a,b)=>a+b,0);
+ function upd(){
+  const k=getK();
+  const kept=ev.l.slice(0,k).reduce((a,b)=>a+b,0);
+  let rows="    component   eigenvalue   status\n";
+  ev.l.forEach((l,i)=>{rows+="      "+padR(i+1,10)+pad(l.toFixed(6),10)+"   "+
+    (i<k?"KEPT":"discarded")+"\n";});
+  const lost=(tot-kept)*(n-1)/n;
+  out.textContent=rows+
+   "\n  variance retained      "+(100*kept/tot).toFixed(2)+"%\n"+
+   "  reconstruction error   "+lost.toFixed(6)+"\n\n"+
+   (k>=3
+    ? "Past k=2 you are spending code width on NOISE. The data\nreally lies on a 2-D subspace -- components 3, 4 and 5 are\nthe 0.18 jitter I added, nothing more."
+    : (k===2
+      ? "k=2 is exactly right. The error is the noise floor and\nnothing else. This is what a well-chosen bottleneck looks\nlike."
+      : "k=1 throws away a real direction. The error is now much\nlarger than the noise floor, and that gap is genuine\ninformation lost."));
+ }
+ upd();
+});
+
+/* ===== 4. linear AE vs PCA, the error ===== */
+window.__demos.push(function(){
+ const host=$('#d-pc'); if(!host)return;
+ const getIt=makeSlider(host,{id:'pcIt',label:'gradient-descent steps',
+   min:0,max:4000,step:200,value:0},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const r=rng(21), n=250, d=4, k=2;
+ const B=[[1,.5,-.8,.2],[-.3,1.2,.4,-.9]];
+ const X=[];
+ for(let i=0;i<n;i++){const z=[gauss(r),gauss(r)],row=[];
+   for(let j=0;j<d;j++)row.push(z[0]*B[0][j]+z[1]*B[1][j]+0.25*gauss(r));
+   X.push(row);}
+ const mu=new Array(d).fill(0); X.forEach(x=>x.forEach((v,j)=>mu[j]+=v/n));
+ const Xc=X.map(x=>x.map((v,j)=>v-mu[j]));
+ const ev=jacobi(covOf(Xc),80);
+ const pcaErr=ev.l.slice(k).reduce((a,b)=>a+b,0)*(n-1)/n;
+ const err=(We,Wd)=>{const H=mm(Xc,We),R=mm(H,Wd);let s=0;
+   for(let i=0;i<n;i++)for(let j=0;j<d;j++)s+=(Xc[i][j]-R[i][j])**2;
+   return s/n;};
+ const r2=rng(5);
+ let We0=Array.from({length:d},()=>Array.from({length:k},()=>gauss(r2)*0.3));
+ let Wd0=Array.from({length:k},()=>Array.from({length:d},()=>gauss(r2)*0.3));
+ const cache={0:[We0.map(x=>x.slice()),Wd0.map(x=>x.slice())]};
+ function train(steps){
+  if(cache[steps])return cache[steps];
+  let [We,Wd]=cache[0]; We=We.map(x=>x.slice()); Wd=Wd.map(x=>x.slice());
+  const lr=0.02/1;
+  for(let s=0;s<steps;s++){
+   const H=mm(Xc,We), R=mm(H,Wd);
+   const E=R.map((row,i)=>row.map((v,j)=>v-Xc[i][j]));
+   const gWd=mm(tr(H),E).map(row=>row.map(v=>v*2/n));
+   const gWe=mm(tr(Xc),mm(E,tr(Wd))).map(row=>row.map(v=>v*2/n));
+   for(let i=0;i<d;i++)for(let j=0;j<k;j++)We[i][j]-=lr*gWe[i][j];
+   for(let i=0;i<k;i++)for(let j=0;j<d;j++)Wd[i][j]-=lr*gWd[i][j];
+  }
+  cache[steps]=[We,Wd]; return cache[steps];
+ }
+ function upd(){
+  const steps=getIt(); const [We,Wd]=train(steps);
+  const ae=err(We,Wd);
+  const gap=ae-pcaErr;
+  out.textContent=
+   "  PCA's eigenvalues        "+ev.l.map(v=>v.toFixed(4)).join("  ")+"\n"+
+   "  discarded ("+(d-k)+" of "+d+")       "+ev.l.slice(k).map(v=>v.toFixed(4)).join("  ")+"\n\n"+
+   "  PCA reconstruction error   "+pcaErr.toFixed(8)+"\n"+
+   "  linear AE, "+pad(steps,4)+" steps      "+ae.toFixed(8)+"\n"+
+   "  gap                        "+(gap>1e-3?gap.toFixed(6):gap.toExponential(3))+"\n\n"+
+   (steps===0
+     ? "At zero steps the AE is random: its error is far above\nPCA's. Drag the slider."
+     : (gap<1e-6
+       ? "THEY AGREE. The autoencoder, started from random weights\nand trained by plain gradient descent, has landed on the\nexact number PCA computes in closed form -- the sum of\nthe eigenvalues it had to throw away.\n\nThe slides' claim holds, for the ERROR. Section 5 asks\nabout the WEIGHTS, and the answer there is different."
+       : "Converging. Keep dragging -- the gap is still shrinking."));
+ }
+ upd();
+});
+
+/* ===== 5. same subspace, different basis ===== */
+window.__demos.push(function(){
+ const host=$('#d-ba'); if(!host)return;
+ const out=document.createElement('pre'); out.className='readout';
+ const bar=document.createElement('div'); bar.className='btnrow';
+ host.appendChild(bar); host.appendChild(out);
+ const r=rng(31), n=400, d=5, k=2;
+ const B=[[1,-.8,.05,.4,-.3],[-.5,.6,-.02,.9,-.6]];
+ const X=[];
+ for(let i=0;i<n;i++){const z=[gauss(r),gauss(r)],row=[];
+   for(let j=0;j<d;j++)row.push(z[0]*B[0][j]+z[1]*B[1][j]+0.22*gauss(r));
+   X.push(row);}
+ const mu=new Array(d).fill(0); X.forEach(x=>x.forEach((v,j)=>mu[j]+=v/n));
+ const Xc=X.map(x=>x.map((v,j)=>v-mu[j]));
+ const ev=jacobi(covOf(Xc),80);
+ const PC=[ev.v[0],ev.v[1]];
+ const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+ const gs=M=>{const Q=[]; M.forEach(v=>{let u=v.slice();
+   Q.forEach(q=>{const p=dot(u,q); u=u.map((x,i)=>x-p*q[i]);});
+   const nm=Math.hypot(...u); Q.push(u.map(x=>x/nm));}); return Q;};
+ const Qb=gs([PC[0],PC[1]]);
+ // several random restarts: same data, same loss, different starting weights
+ const RUNS=[];
+ for(let seed=1;seed<=5;seed++){
+  const r2=rng(seed*17+3);
+  let We=Array.from({length:d},()=>Array.from({length:k},()=>gauss(r2)*0.3));
+  let Wd=Array.from({length:k},()=>Array.from({length:d},()=>gauss(r2)*0.3));
+  for(let st=0;st<9000;st++){
+   const H=mm(Xc,We), R=mm(H,Wd);
+   const E=R.map((row,i)=>row.map((v,j)=>v-Xc[i][j]));
+   const gWd=mm(tr(H),E).map(row=>row.map(v=>v*2/n));
+   const gWe=mm(tr(Xc),mm(E,tr(Wd))).map(row=>row.map(v=>v*2/n));
+   for(let i=0;i<d;i++)for(let j=0;j<k;j++)We[i][j]-=0.012*gWe[i][j];
+   for(let i=0;i<k;i++)for(let j=0;j<d;j++)Wd[i][j]-=0.012*gWd[i][j];
+  }
+  const colN=j=>{const v=We.map(row=>row[j]);
+    const nm=Math.hypot(...v); return v.map(x=>x/nm);};
+  const c0=colN(0), c1=colN(1);
+  const Qa=gs([c0,c1]);
+  const M=[[dot(Qa[0],Qb[0]),dot(Qa[0],Qb[1])],
+           [dot(Qa[1],Qb[0]),dot(Qa[1],Qb[1])]];
+  const sv=jacobi(mm(tr(M),M),60).l.map(x=>Math.sqrt(Math.max(0,x)));
+  const ang=sv.map(x=>Math.acos(Math.min(1,Math.max(-1,x)))*180/Math.PI);
+  const R2=mm(mm(Xc,We),Wd); let e=0;
+  for(let i=0;i<n;i++)for(let j=0;j<d;j++)e+=(Xc[i][j]-R2[i][j])**2;
+  RUNS.push({p1:Math.abs(dot(c0,PC[0])), p2:Math.abs(dot(c0,PC[1])),
+             orth:dot(c0,c1), ang, err:e/n});
+ }
+ const pcaErr=ev.l.slice(k).reduce((a,b)=>a+b,0)*(n-1)/n;
+ const lo=Math.min(...RUNS.map(x=>x.p1)), hi=Math.max(...RUNS.map(x=>x.p1));
+ const maxAng=Math.max(...RUNS.map(x=>Math.max(...x.ang)));
+ const maxOrth=Math.max(...RUNS.map(x=>Math.abs(x.orth)));
+ const errSpread=Math.max(...RUNS.map(x=>Math.abs(x.err-pcaErr)));
+ let view=0;
+ const views=[
+  ()=>{let t="  FIVE random starts. Same data, same loss. For each,\n"+
+             "  how close is encoder column 1 to PC1?\n\n"+
+             "    start   |cos with PC1|   |cos with PC2|\n";
+       RUNS.forEach((x,i)=>{t+="      "+padR(i+1,8)+pad(x.p1.toFixed(6),12)+
+         pad(x.p2.toFixed(6),17)+"\n";});
+       t+="\n  The answer ranges from "+lo.toFixed(3)+" to "+hi.toFixed(3)+".\n\n"+
+          "  SO THERE IS NO ANSWER. Which vector the autoencoder\n"+
+          "  lands on depends entirely on where it started. Run "+
+          (RUNS.findIndex(x=>x.p1===hi)+1)+" is\n  nearly PC1 ("+hi.toFixed(3)+
+          "); run "+(RUNS.findIndex(x=>x.p1===lo)+1)+" is closer to PC2 than to\n"+
+          "  PC1 ("+lo.toFixed(3)+" against "+
+          RUNS[RUNS.findIndex(x=>x.p1===lo)].p2.toFixed(3)+
+          "). Nothing in the loss prefers\n  either one.";
+       return t;},
+  ()=>{let t="  Are the two encoder columns orthogonal, as PCA's are?\n\n"+
+             "    start   col1 . col2\n";
+       RUNS.forEach((x,i)=>{t+="      "+padR(i+1,8)+
+         (x.orth<0?"":"+")+x.orth.toFixed(6)+"\n";});
+       t+="\n    PC1 . PC2        "+dot(PC[0],PC[1]).toFixed(6)+"\n\n"+
+          "  Not one of them is. The largest is "+maxOrth.toFixed(4)+" -- nowhere near\n"+
+          "  zero. Nothing in the loss asked for orthogonality, so\n"+
+          "  nothing delivered it.";
+       return t;},
+  ()=>{let t="  Then in WHAT sense are they the same? Principal angles\n"+
+             "  between each run's plane and PCA's plane:\n\n"+
+             "    start   angle 1 (deg)   angle 2 (deg)\n";
+       RUNS.forEach((x,i)=>{t+="      "+padR(i+1,8)+pad(x.ang[0].toExponential(2),13)+
+         pad(x.ang[1].toExponential(2),16)+"\n";});
+       t+="\n  EVERY ONE IS ZERO -- the largest is "+maxAng.toExponential(2)+" degrees.\n\n"+
+          "  And every run reaches PCA's error "+pcaErr.toFixed(8)+"\n"+
+          "  to within "+errSpread.toExponential(2)+".\n\n"+
+          "  So all five found exactly PCA's PLANE, each describing\n"+
+          "  it with its own skewed, unordered pair of vectors.";
+       return t;},
+  ()=>"  Why can the basis never be pinned down?\n\n"+
+      "    for ANY invertible A:\n"+
+      "        We Wd  =  (We A)(A^-1 Wd)\n\n"+
+      "  The reconstruction is IDENTICAL, so the loss is blind to\n"+
+      "  A and nothing in training picks one. That is exactly what\n"+
+      "  the five runs above demonstrate: same subspace every\n"+
+      "  time, a different A every time.\n\n"+
+      "  PCA breaks the tie by ALSO demanding orthogonality and\n"+
+      "  ordered variance. The autoencoder was asked for neither --\n"+
+      "  which is why 'a linear autoencoder is PCA' is true of the\n"+
+      "  SUBSPACE and false of the BASIS."];
+ ['is it PC1?','orthogonal?','the subspace','why'].forEach((L,i)=>
+   mkbtn(bar,L,()=>{view=i;out.textContent=views[i]();}));
+ out.textContent=views[0]();
+});
+
+/* ===== 6. the helix ===== */
+window.__demos.push(function(){
+ const host=$('#d-hx'); if(!host)return;
+ const getT=makeSlider(host,{id:'hxT',label:'turns in the helix',
+   min:0.25,max:2.5,step:0.25,value:1.0},()=>upd());
+ const c=cv('d-hx',[620,280]); const out=document.createElement('pre');
+ out.className='readout'; host.appendChild(out);
+ let state={};
+ function compute(){
+  const T=getT(), n=600, P=[];
+  for(let i=0;i<n;i++){const t=i/(n-1);
+    P.push([Math.cos(2*Math.PI*T*t),Math.sin(2*Math.PI*T*t),t]);}
+  const mu=[0,0,0]; P.forEach(p=>p.forEach((v,j)=>mu[j]+=v/n));
+  const Q=P.map(p=>p.map((v,j)=>v-mu[j]));
+  const ev=jacobi(covOf(Q),80);
+  const tot=ev.l.reduce((a,b)=>a+b,0);
+  const lin=(tot-ev.l[0])*(n-1)/n;
+  state={T,P:Q,lin,tot:tot*(n-1)/n,frac:(tot-ev.l[0])/tot};
+ }
+ const api=setupCanvas(c,(g,w,h)=>{
+  if(!state.P)compute();
+  g.clearRect(0,0,w,h);
+  const P=state.P;
+  // project to screen: x right, z up, y as slight depth
+  const sx=v=>150+v[0]*52+v[1]*16, sy=v=>h/2-v[2]*48;
+  g.strokeStyle='#6A4C93';g.lineWidth=2.2;g.beginPath();
+  P.forEach((p,i)=>{const X=sx(p),Y=sy(p);i?g.lineTo(X,Y):g.moveTo(X,Y);});
+  g.stroke();
+  g.fillStyle='#5B6470';g.font='12px ui-sans-serif';g.textAlign='center';
+  g.fillText('the helix: one number t gives the point',150,h-12);
+  // bars
+  axes(g,370,h-50,210,170,'#D9DEE8');
+  const bh=f=>Math.max(2,f*160);
+  g.fillStyle='#B23A48';g.fillRect(400,h-50-bh(state.frac),58,bh(state.frac));
+  g.fillStyle='#2E7D52';g.fillRect(500,h-52,58,2);
+  g.font='bold 13px ui-sans-serif';
+  g.fillStyle='#B23A48';g.fillText((100*state.frac).toFixed(0)+'%',429,h-56-bh(state.frac));
+  g.fillStyle='#2E7D52';g.fillText('\u22480%',529,h-60);
+  g.fillStyle='#5B6470';g.font='11px ui-sans-serif';
+  g.fillText('linear 1-D',429,h-34);g.fillText('nonlinear 1-D',529,h-34);
+  g.fillText('variance left unexplained',479,h-14);
+ });
+ function upd(){
+  compute(); api.redraw();
+  out.textContent=
+   "  turns                      "+state.T.toFixed(2)+"\n"+
+   "  total variance             "+state.tot.toFixed(6)+"\n"+
+   "  best LINEAR 1-D error      "+state.lin.toFixed(6)+"\n"+
+   "  fraction UNEXPLAINED       "+(100*state.frac).toFixed(1)+"%\n\n"+
+   (state.frac>0.4
+    ? "A LINEAR METHOD LEAVES "+(100*state.frac).toFixed(0)+"% ON THE TABLE, on data that\none number describes exactly. No rotation of the axes can\nunbend a curve.\n\nThat gap is the entire reason for nonlinear activations."
+    : "Under a quarter turn the helix is nearly straight, so a\nline fits it well and PCA does fine.\n\nWind it up and watch the linear method fail. Curvature,\nnot dimension, is what defeats PCA.");
+ }
+ upd();
+});
+
+/* ===== 7. overcomplete ===== */
+window.__demos.push(function(){
+ const host=$('#d-oc'); if(!host)return;
+ const getH=makeSlider(host,{id:'ocH',label:'hidden units (input is 8)',
+   min:2,max:16,step:2,value:2},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const r=rng(51), n=250, d=8, X=[];
+ for(let i=0;i<n;i++)X.push(Array.from({length:d},()=>gauss(r)));
+ const mu=new Array(d).fill(0); X.forEach(x=>x.forEach((v,j)=>mu[j]+=v/n));
+ const Xc=X.map(x=>x.map((v,j)=>v-mu[j]));
+ const cache={};
+ function run(k){
+  if(cache[k]!==undefined)return cache[k];
+  const r2=rng(7);
+  let We=Array.from({length:d},()=>Array.from({length:k},()=>gauss(r2)*0.3));
+  let Wd=Array.from({length:k},()=>Array.from({length:d},()=>gauss(r2)*0.3));
+  for(let s=0;s<4000;s++){
+   const H=mm(Xc,We), R=mm(H,Wd);
+   const E=R.map((row,i)=>row.map((v,j)=>v-Xc[i][j]));
+   const gWd=mm(tr(H),E).map(row=>row.map(v=>v*2/n));
+   const gWe=mm(tr(Xc),mm(E,tr(Wd))).map(row=>row.map(v=>v*2/n));
+   for(let i=0;i<d;i++)for(let j=0;j<k;j++)We[i][j]-=0.008*gWe[i][j];
+   for(let i=0;i<k;i++)for(let j=0;j<d;j++)Wd[i][j]-=0.008*gWd[i][j];
+  }
+  const R=mm(mm(Xc,We),Wd); let s=0;
+  for(let i=0;i<n;i++)for(let j=0;j<d;j++)s+=(Xc[i][j]-R[i][j])**2;
+  cache[k]=s/n/d; return cache[k];
+ }
+ for(let q=2;q<=16;q+=2) run(q);   // the whole table, on load
+ function upd(){
+  const k=getH(); const e=run(k);
+  let rows="    hidden      reconstruction MSE\n";
+  for(let q=2;q<=16;q+=2){
+   rows+="      "+padR(q,10)+pad(cache[q].toFixed(8),12)+
+     (q===k?"   <-- you are here":"")+(cache[q]<1e-8?"   PERFECT":"")+"\n";}
+  out.textContent=
+   "  250 points of PURE GAUSSIAN NOISE in 8 dimensions.\n"+
+   "  There is NOTHING in this data to learn. (This panel draws\n"+
+   "  its own 250 points; the companion used 300, so expect\n"+
+   "  agreement to a few percent on the nonzero rows.)\n\n"+rows+"\n"+
+   (e<1e-8
+    ? "PERFECT RECONSTRUCTION. On data with no structure at all.\n\nWith dim(h) >= dim(x) the network routes each input\nstraight through and copies it back -- the identity. The\nscore is flawless and the model has learned nothing.\n\nWhen you see an error like this, ask WHAT STOPPED IT\nCOPYING, not how good the model is."
+    : "A real bottleneck cannot reproduce noise: there is no\nlow-dimensional structure to lean on, so the error stays\nhigh. That high number is the HONEST one.\n\nKeep widening the code and watch it become dishonest.");
+ }
+ upd();
+});
+
+/* ===== 8. regularized ===== */
+window.__demos.push(function(){
+ const host=$('#d-rg'); if(!host)return;
+ const out=document.createElement('pre'); out.className='readout';
+ const bar=document.createElement('div'); bar.className='btnrow';
+ host.appendChild(bar); host.appendChild(out);
+ const items=[
+  ['sparse',
+   "SPARSITY OF THE REPRESENTATION\n\n"+
+   "    Omega(h) = sum_j |h_j|      (or a KL term, see Unit 5)\n\n"+
+   "  Most hidden units are forced to be off for any given\n"+
+   "  input. A wide layer then behaves like a narrow one --\n"+
+   "  but a DIFFERENT narrow one per input, which is more\n"+
+   "  expressive than a fixed bottleneck.\n\n"+
+   "  You get many units, each meaning something specific."],
+  ['contractive',
+   "SMALLNESS OF THE DERIVATIVE\n\n"+
+   "    Omega(h,x) = || dh/dx ||_F^2       (the Jacobian)\n\n"+
+   "  The code is penalised for CHANGING when the input\n"+
+   "  changes. Taken literally that would force h constant --\n"+
+   "  which is where the reconstruction term earns its keep.\n\n"+
+   "  The balance encodes only directions along which the data\n"+
+   "  actually varies, and ignores the rest. This is the\n"+
+   "  contractive autoencoder."],
+  ['denoising',
+   "ROBUSTNESS TO NOISE OR MISSING INPUTS\n\n"+
+   "    no penalty term at all -- corrupt the INPUT\n\n"+
+   "  The odd one out: it changes the training DATA rather\n"+
+   "  than the objective. Masking noise (zero a random\n"+
+   "  fraction) is literally the 'missing inputs' case.\n\n"+
+   "  Section 9 measures it."],
+  ['the balance',
+   "L_total = ||x - x-hat||^2  +  lambda * Omega(h,x)\n\n"+
+   "  The two terms pull against each other:\n\n"+
+   "    lambda -> 0     pure reconstruction. Copies, if it can.\n"+
+   "    lambda small    a useful representation.\n"+
+   "    lambda large    the penalty wins; h collapses toward a\n"+
+   "                    constant and reconstruction fails.\n\n"+
+   "  There is no universally right lambda. It is a knob, and\n"+
+   "  finding it is part of the work."]];
+ items.forEach(([L,txt])=>mkbtn(bar,L,()=>{out.textContent=txt;}));
+ out.textContent=items[0][1];
+});
+
+/* ===== 9. denoising, measured ===== */
+window.__demos.push(function(){
+ const host=$('#d-dn'); if(!host)return;
+ const getS=makeSlider(host,{id:'dnS',label:'training corruption \u03c3',
+   min:0,max:1.0,step:0.1,value:0.6},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const r=rng(61), n=400, d=12, k=3;
+ const B=Array.from({length:k},()=>Array.from({length:d},()=>gauss(r)));
+ const X=[];
+ for(let i=0;i<n;i++){const z=Array.from({length:k},()=>gauss(r)),row=[];
+   for(let j=0;j<d;j++){let s=0;for(let q=0;q<k;q++)s+=z[q]*B[q][j];row.push(s);}
+   X.push(row);}
+ const mu=new Array(d).fill(0); X.forEach(x=>x.forEach((v,j)=>mu[j]+=v/n));
+ const sd=new Array(d).fill(0);
+ X.forEach(x=>x.forEach((v,j)=>sd[j]+=(v-mu[j])**2/n));
+ const Xc=X.map(x=>x.map((v,j)=>(v-mu[j])/Math.sqrt(sd[j])));
+ const rt=rng(99);
+ const Xt=Xc.map(x=>x.map(v=>v+0.6*gauss(rt)));
+ const pm=(A,Bm)=>{let s=0;for(let i=0;i<n;i++)for(let j=0;j<d;j++)
+   s+=(A[i][j]-Bm[i][j])**2; return s/(n*d);};
+ const raw=pm(Xc,Xt);
+ const cache={};
+ function run(sig){
+  const key=sig.toFixed(1); if(cache[key]!==undefined)return cache[key];
+  const r2=rng(13);
+  let We=Array.from({length:d},()=>Array.from({length:k},()=>gauss(r2)*0.2));
+  let Wd=Array.from({length:k},()=>Array.from({length:d},()=>gauss(r2)*0.2));
+  for(let s=0;s<3500;s++){
+   const Xn = sig>0 ? Xc.map(x=>x.map(v=>v+sig*gauss(r2))) : Xc;
+   const H=mm(Xn,We), R=mm(H,Wd);
+   const E=R.map((row,i)=>row.map((v,j)=>v-Xc[i][j]));
+   const gWd=mm(tr(H),E).map(row=>row.map(v=>v*2/n));
+   const gWe=mm(tr(Xn),mm(E,tr(Wd))).map(row=>row.map(v=>v*2/n));
+   for(let i=0;i<d;i++)for(let j=0;j<k;j++)We[i][j]-=0.02*gWe[i][j];
+   for(let i=0;i<k;i++)for(let j=0;j<d;j++)Wd[i][j]-=0.02*gWd[i][j];
+  }
+  cache[key]=[pm(Xc,mm(mm(Xc,We),Wd)), pm(Xc,mm(mm(Xt,We),Wd))];
+  return cache[key];
+ }
+ function upd(){
+  const sig=getS(); const [cl,no]=run(sig); const [cl0,no0]=run(0);
+  const gain=100*(1-no/no0);
+  out.textContent=
+   "  400 points on a 3-D subspace of R^12, code width 3.\n"+
+   "  TESTED on input corrupted at \u03c3 = 0.6, scored against\n"+
+   "  the CLEAN target. (MSE per element.)\n\n"+
+   "    doing nothing at all        "+raw.toFixed(6)+"\n"+
+   "    trained at \u03c3 = 0.0           "+no0.toFixed(6)+"\n"+
+   "    trained at \u03c3 = "+sig.toFixed(1)+"           "+no.toFixed(6)+
+     (sig>0?"   <-- "+(gain>0?gain.toFixed(0)+"% better":"worse"):"")+"\n\n"+
+   "    ...and on CLEAN input:\n"+
+   "    trained at \u03c3 = 0.0           "+cl0.toFixed(6)+"\n"+
+   "    trained at \u03c3 = "+sig.toFixed(1)+"           "+cl.toFixed(6)+"\n\n"+
+   (sig===0
+    ? "At \u03c3 = 0 this IS the plain autoencoder -- the two rows\nagree because they are the same model. Drag the slider\nand watch both columns move, in OPPOSITE directions."
+    : (gain>5
+      ? "BETTER ON NOISY INPUT BY "+gain.toFixed(0)+"%.\n\nThe identity would copy the corruption into an output\nscored against the clean target, so it is actively wrong.\nThe only low-loss strategy is to learn where clean data\nlives and project onto it.\n\nAND NOTICE THE PRICE: clean-input error went from\n"+cl0.toFixed(6)+" to "+cl.toFixed(6)+". You gave up accuracy on the\neasy case to buy it on the hard one. That is what every\nregularizer does."
+      : "Barely any gain here, and the clean-input error is already\nrising. Too little corruption to matter -- the model still\nsees essentially clean data. Push \u03c3 toward the test level\nof 0.6."));
+ }
+ upd();
+});
+
+/* ===== 10. conv arithmetic ===== */
+window.__demos.push(function(){
+ const host=$('#d-cv'); if(!host)return;
+ const getK=makeSlider(host,{id:'cvK',label:'kernel size k (k\u00d7k)',
+   min:3,max:7,step:2,value:3},()=>upd());
+ const getP=makeSlider(host,{id:'cvP',label:'pooling layers kept',
+   min:0,max:2,step:1,value:2},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ function upd(){
+  const k=getK(), np=getP();
+  let h=28,w=28,c=1,total=0,rows="    layer                 output          params\n";
+  const row=(nm,sh,p)=>{total+=p;
+    rows+="      "+padR(nm,20)+padR(sh,14)+pad(p.toLocaleString(),10)+"\n";};
+  row("input","28x28x1",0);
+  let p1=k*k*c*32+32; c=32;
+  row("Conv2D(32,"+k+"x"+k+")",h+"x"+w+"x"+c,p1);
+  if(np>=1){h/=2;w/=2;row("MaxPool(2x2)",h+"x"+w+"x"+c,0);}
+  let p2=k*k*c*64+64; c=64;
+  row("Conv2D(64,"+k+"x"+k+")",h+"x"+w+"x"+c,p2);
+  if(np>=2){h/=2;w/=2;row("MaxPool(2x2)",h+"x"+w+"x"+c,0);}
+  const flat=h*w*c;
+  row("Flatten",String(flat),0);
+  const pd=flat*30+30;
+  row("Dense(30)","30",pd);
+  const rf=1+2*(k-1);
+  const base=3*3*1*32+32 + 3*3*32*64+64;
+  const convs=p1+p2;
+  out.textContent=rows+
+   "      "+padR("","20")+padR("TOTAL",14)+pad(total.toLocaleString(),10)+"\n\n"+
+   "    compression 784 -> 30        "+(784/30).toFixed(2)+"x\n"+
+   "    Dense share of parameters    "+(100*pd/total).toFixed(0)+"%\n"+
+   "    receptive field, 2 convs     "+rf+"x"+rf+"\n"+
+   "    conv params vs 3x3 baseline  "+(convs/base).toFixed(3)+"x\n\n"+
+   (np===2 && k===3
+    ? "THIS IS THE EXAM'S ARCHITECTURE. 320 + 18,496 + 94,110 =\n112,926, and 83% of it sits in the single Dense layer.\nConvolutions are cheap in parameters, expensive in\ncompute; dense layers are the reverse."
+    : (np<2
+      ? "DROP THE POOLS AND THE DENSE LAYER EXPLODES. Each removed\npool quadruples the flattened size, so the Dense layer\ngrows fourfold with it -- "+(pd/94110).toFixed(0)+"x the original here.\n\nThe code is still 30 wide, so compression into the\nbottleneck is unchanged. What changes is what feeds it:\npurely local detail, never summarised over a\nneighbourhood, with no translation tolerance."
+      : "LARGER KERNELS: "+(convs/base).toFixed(2)+"x the convolutional parameters\n("+(k*k/9).toFixed(2)+"x on weights alone; the gap is biases, which do\nnot change) and a "+rf+"x"+rf+" receptive field after two layers --\nnearly half a 28x28 image.\n\nBut two stacked 3x3 layers reach 5x5 with 18 weights per\nchannel pair where one 5x5 needs 25, AND get an extra\nnonlinearity in between. That is why small stacked\nkernels won."));
+ }
+ upd();
+});
+
+/* ===== 11. backprop by hand ===== */
+window.__demos.push(function(){
+ const host=$('#d-bp'); if(!host)return;
+ const getE=makeSlider(host,{id:'bpE',label:'learning rate \u03b7',
+   min:0.05,max:2.0,step:0.05,value:0.25},()=>upd());
+ const getN=makeSlider(host,{id:'bpN',label:'steps taken',
+   min:1,max:40,step:1,value:1},()=>upd());
+ const out=document.createElement('pre'); out.className='readout';
+ host.appendChild(out);
+ const sg=z=>1/(1+Math.exp(-z));
+ function step(w,x,eta){
+  const h=sg(w[0]*x[0]+w[1]*x[1]);
+  const o1=sg(w[2]*h), o2=sg(w[3]*h);
+  const E=0.5*((o1-x[0])**2+(o2-x[1])**2);
+  const d1=(o1-x[0])*o1*(1-o1), d2=(o2-x[1])*o2*(1-o2);
+  const dh=(d1*w[2]+d2*w[3])*h*(1-h);
+  const g=[dh*x[0], dh*x[1], d1*h, d2*h];
+  return {h,o1,o2,E,d1,d2,dh,g,w:w.map((v,i)=>v-eta*g[i])};
+ }
+ function upd(){
+  const eta=getE(), N=getN(), x=[1,0];
+  let w=[-0.5,0.5,0.5,-0.5], s=null, first=null, E0=null;
+  for(let i=0;i<N;i++){s=step(w,x,eta); if(i===0){first=s;E0=s.E;} w=s.w;}
+  const after=step(w,x,eta).E;
+  out.textContent=
+   "  x = (1, 0)   targets = x   biases 0   sigmoid throughout\n"+
+   "  start w = (-0.5, +0.5, +0.5, -0.5)\n\n"+
+   "  FIRST STEP, every intermediate value:\n"+
+   "    h   = \u03c3(-0.5)           "+first.h.toFixed(6)+"\n"+
+   "    x\u03021  = \u03c3(w3 h)           "+first.o1.toFixed(6)+"\n"+
+   "    x\u03022  = \u03c3(w4 h)           "+first.o2.toFixed(6)+"\n"+
+   "    E                      "+first.E.toFixed(6)+"\n\n"+
+   "    \u03b41                     "+(first.d1<0?"":"+")+first.d1.toFixed(6)+"\n"+
+   "    \u03b42                     "+(first.d2<0?"":"+")+first.d2.toFixed(6)+"\n"+
+   "    \u2202E/\u2202w3                "+(first.g[2]<0?"":"+")+first.g[2].toFixed(6)+"\n"+
+   "    \u03b4_h                    "+(first.dh<0?"":"+")+first.dh.toFixed(6)+"\n"+
+   "    \u2202E/\u2202w1                "+(first.g[0]<0?"":"+")+first.g[0].toFixed(6)+"\n"+
+   "    \u2202E/\u2202w2                "+(first.g[1]<0?"":"+")+first.g[1].toFixed(6)+
+     "   <-- EXACTLY ZERO\n\n"+
+   "  AFTER "+pad(N,2)+" STEP"+(N>1?"S":" ")+" at \u03b7 = "+eta.toFixed(2)+":\n"+
+   "    w1  "+(w[0]<0?"":"+")+w[0].toFixed(6)+"      w2  "+(w[1]<0?"":"+")+w[1].toFixed(6)+"\n"+
+   "    w3  "+(w[2]<0?"":"+")+w[2].toFixed(6)+"      w4  "+(w[3]<0?"":"+")+w[3].toFixed(6)+"\n"+
+   "    error  "+E0.toFixed(6)+"  ->  "+after.toFixed(6)+"\n\n"+
+   (N===1 && Math.abs(eta-0.25)<1e-9
+    ? "THESE ARE THE EXAM'S ANSWERS. w1 -> -0.493406 and\nw3 -> +0.510593, with the error falling from 0.205161 to\n0.204087.\n\nAnd look at w2: still exactly +0.500000. \u2202E/\u2202w2 = \u03b4_h x\u2082\nand x\u2082 = 0, so a weight fed by a zero gets no gradient and\nnever moves, however wrong it is."
+    : (w[1]===0.5
+      ? "w2 is STILL exactly +0.500000, after "+N+" steps at \u03b7 = "+eta.toFixed(2)+".\nIt will never move: \u2202E/\u2202w2 = \u03b4_h x\u2082 and x\u2082 = 0.\n\nThat is the trap in this question -- and the reason dead\ninputs are a real problem in practice."
+      : "w2 moved, which should be impossible."));
+ }
+ upd();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

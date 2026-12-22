@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M21 — Gaussian Naive Bayes and Continuous Features</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML M21<small>Gaussian naive Bayes</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">When counting stops working</a>
+  <a href="#s2">The Gaussian, and what a density is</a>
+  <a href="#s3">Gaussian naive Bayes</a>
+  <a href="#s4">The worked example: Humidity</a>
+  <a href="#s5">The deck's sigma-squared</a>
+  <a href="#s6">Underflow, and taking logs</a>
+  <a href="#s7">Where it breaks</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+  <h2>1 &middot; When counting stops working</h2>
+  <p>Everything in the previous unit rested on a quiet assumption: that we
+  could <b>count</b>. Humidity was <code>Normal</code> or <code>High</code>,
+  Sky was <code>Sunny</code> or <code>Rainy</code>, and counting was obvious.</p>
+  <p>Now suppose Humidity holds real numbers: 85, 80, 70, 83, 90, 50, 85. A new
+  day arrives at 60 and we want \(P(\text{Humidity}=60 \mid \text{Yes})\).
+  Count the Yes rows with Humidity exactly 60. There are none. Exactly 84.7?
+  None, and there never will be.</p>
+  <p class="note">For a genuinely continuous quantity, \(P(X=x)=0\) for every
+  single \(x\). Not small &mdash; zero. There are infinitely many possible
+  values and only finitely much probability to share out. Counting does not
+  degrade gracefully as data gets finer; it is wrong from the start.</p>
+  <p>Ask &ldquo;what fraction of adults are exactly 170&nbsp;cm?&rdquo; and the
+  honest answer is none of them. Ask &ldquo;what fraction are between 169.5 and
+  170.5?&rdquo; and you get a real number. Heights come on a continuum, and the
+  only sensible questions are about <i>ranges</i>.</p>
+  <p>One repair is to chop the range into bins and count as before. People do
+  it. But it throws information away, the boundaries are arbitrary, and you
+  need enough data in every bin. Try it on the deck's seven rows:</p>
+  <div class="demo" id="d-bins"></div>
+  <p>The better repair is to stop counting and start <b>modelling</b>: assume
+  each feature follows some distribution within each class, and estimate its
+  parameters. The deck chooses the Gaussian.</p>
+</section>
+
+<section id="s2">
+  <h2>2 &middot; The Gaussian, and what a density is</h2>
+  <p>\[ p(x) \;=\; \frac{1}{\sigma\sqrt{2\pi}}\;
+     e^{-\frac{(x-\mu)^2}{2\sigma^2}} \]</p>
+  <p>Two parameters and that is the whole thing. \(\mu\) slides the curve left
+  and right; \(\sigma^2\) makes it wide and flat or narrow and tall.</p>
+  <p class="note">The deck writes the constant as
+  \(\frac{1}{\sigma\sqrt{2\pi}}\) in one place and
+  \(\frac{1}{\sqrt{2\pi\sigma^2}}\) in another. Those are the same thing. What
+  would <b>not</b> be the same is \(\frac{1}{\sqrt{2\pi}\sigma^2}\) &mdash;
+  watch where the square lands.</p>
+  <p>Now the part that trips people, which the deck never mentions. \(p(x)\) is
+  a <b>density</b>, not a probability. Its units are &ldquo;probability per unit
+  of \(x\)&rdquo; &mdash; like a speedometer reading, which is distance per unit
+  time and is not itself a distance. Only the <b>area</b> under a stretch of
+  curve is a probability.</p>
+  <div class="demo" id="d-gauss"></div>
+  <p>So when naive Bayes asks for \(P(X_i \mid Y)\) and we hand it a density,
+  are we cheating? Slightly, and harmlessly. The honest quantity is the
+  probability that \(X_i\) falls in a tiny interval of width \(\delta\) around
+  the observed value, which is about \(p(x)\,\delta\). That \(\delta\) appears
+  once in every class's product, identically, so it cancels and cannot change
+  which class wins.</p>
+</section>
+
+<section id="s3">
+  <h2>3 &middot; Gaussian naive Bayes</h2>
+  <p>The classifier is unchanged. Only the way we compute each factor changes:</p>
+  <p>\[ P(X_i \mid Y=y_k) \;\sim\; \mathcal{N}(\mu_{ik},\, \sigma^2_{ik}) \]</p>
+  <p>Read the subscripts: a separate mean and variance <b>for every feature, in
+  every class</b>. With \(n\) features and \(K\) classes that is \(2nK\)
+  numbers &mdash; a sum, not a product, the same bargain the naive assumption
+  struck last unit.</p>
+  <p>Training is again almost nothing: the prior is the class fraction, and</p>
+  <p>\[ \hat\mu_{ik} = \frac{1}{N_k}\sum_{j:\,y_j=y_k} x_{ij}, \qquad
+       \hat\sigma^2_{ik} = \frac{1}{N_k}\sum_{j:\,y_j=y_k}(x_{ij}-\hat\mu_{ik})^2 \]</p>
+  <p class="note">That divides by \(N_k\), not \(N_k-1\). It is the maximum
+  likelihood (slightly biased) variance, and it is what
+  <code>scikit-learn</code>'s <code>GaussianNB</code> uses. Section 5 is about
+  what happens when a deck quietly switches to the other convention.</p>
+  <p>Work the deck's four-row toy table yourself:</p>
+  <div class="demo" id="d-toy"></div>
+</section>
+
+<section id="s4">
+  <h2>4 &middot; The worked example: Humidity as a real number</h2>
+  <p>The deck replaces the categorical Humidity column with real measurements
+  and leaves the other four attributes categorical. So this example is a
+  <b>mixture</b>: four counted factors and one Gaussian factor in the same
+  product. That is normal practice.</p>
+  <p class="note">This table is <b>not</b> quite the one from the previous unit.
+  Row 4's Sky is <code>Rainy</code> here where the earlier slide had
+  <code>Sunny</code>. That one changed cell removes the
+  \(P(\text{Rainy}\mid\text{Yes}) = 0/3\) zero the whole smoothing discussion
+  was about &mdash; here it is \(1/3\). Work this expecting the earlier table's
+  numbers and nothing will match, with no hint as to why.</p>
+  <div class="demo" id="d-fit"></div>
+  <p>Now put the whole product together, factor by factor:</p>
+  <div class="demo" id="d-classify"></div>
+  <p>The four categorical factors barely matter. They differ between the
+  classes by a factor of about 6; the Humidity factor differs by \(10^{143}\).
+  One continuous feature, far enough from a tight class, overwhelms everything
+  else in the product.</p>
+  <p class="note">That dominance cuts both ways. It is correct here &mdash; a
+  humidity of 60 really is unlike every Yes day on record. But a single
+  mistyped continuous value can hijack a classification just as completely, and
+  no amount of agreement from the other features will rescue it.</p>
+</section>
+
+<section id="s5">
+  <h2>5 &middot; The deck's sigma-squared</h2>
+  <p>Slide 39 prints \(\mu = 84.33\) with \(\sigma_i^2 = 1.15\), and for the No
+  class \(\mu = 72.5\) with \(\sigma_i^2 = 17.08\). The means are right. The
+  other two numbers are not variances. Work out every candidate:</p>
+  <div class="demo" id="d-conv"></div>
+  <p>Two slips stacked: the label says variance where the value is a standard
+  deviation, and the denominator is \(N-1\) where slide 38, one slide earlier,
+  used \(N\). A reader who trusts the symbols and plugs 1.15 in as a variance
+  lands fifteen orders of magnitude adrift.</p>
+  <p>There is a third discrepancy with no charitable reading: the slide prints
+  \(P(60\mid\text{Yes}) = 0.15\times10^{-95}\), and <i>no</i> reading of its own
+  numbers produces that. To land there you would need \(\sigma = 1.1612\),
+  which is not any statistic of this data.</p>
+  <p class="note">If a question hands you data and asks for \(\sigma^2\), state
+  your convention in one line &mdash; &ldquo;using the maximum likelihood
+  variance, dividing by \(N\)&rdquo; &mdash; and use it consistently. Both are
+  defensible; silently mixing them is not.</p>
+</section>
+
+<section id="s6">
+  <h2>6 &middot; Underflow, and why real implementations take logs</h2>
+  <p>Look again at that Yes score: \(3.0\times10^{-147}\). A perfectly
+  meaningful number, and your computer is about to lose it.</p>
+  <p>A double-precision float reaches down to about \(5\times10^{-324}\). Below
+  that it becomes exactly \(0.0\) &mdash; no error, no warning, just zero.</p>
+  <div class="demo" id="d-under"></div>
+  <p class="note">This is the worst class of bug: no exception, a
+  plausible-looking answer, and it gets <i>worse</i> as you add features
+  &mdash; the very thing you do to improve a model.</p>
+  <p>The fix is to compare logarithms. Because \(\log\) is strictly increasing,
+  \(a>b\) exactly when \(\log a > \log b\), so taking logs cannot change which
+  class wins. And it turns the dangerous product into a safe sum:</p>
+  <p>\[ \log\Big[P(y)\prod_i P(x_i\mid y)\Big]
+     = \log P(y) + \sum_i \log P(x_i \mid y) \]</p>
+  <p>For a Gaussian the log is especially pleasant, because the exponential
+  disappears: \(\log p(x) = -\log(\sigma\sqrt{2\pi}) - (x-\mu)^2/2\sigma^2\).
+  No exponential to overflow, no tiny number to underflow.</p>
+  <div class="demo" id="d-log"></div>
+  <p>It is the same reason sound is measured in decibels and earthquakes on the
+  Richter scale: the raw quantities span too many orders of magnitude to be
+  usable, and the logarithm compresses them into a range a human &mdash; or a
+  float &mdash; can handle, with comparisons coming out the same way.</p>
+</section>
+
+<section id="s7">
+  <h2>7 &middot; Where Gaussian naive Bayes breaks</h2>
+  <p>Three failure modes, each with a standard fix.</p>
+  <p><b>Zero variance.</b> If every row of a class shares the same value of
+  some feature then \(\sigma^2=0\) and the density divides by zero. This is not
+  exotic: it happens with any constant feature and any class with a single
+  training row. In the deck's toy table, class 0 has exactly one row, so all
+  three of its variances are zero. The fix is <b>variance smoothing</b> &mdash;
+  add a small constant to every variance, which is what
+  <code>scikit-learn</code>'s <code>var_smoothing</code> does by default.</p>
+  <div class="demo" id="d-zero"></div>
+  <p><b>The data is not Gaussian.</b> The assumption is a modelling choice, not
+  a fact. For a skewed feature &mdash; income, response time, counts &mdash; a
+  Gaussian puts substantial density below zero, which is nonsense. Transform
+  the feature, fit a distribution that suits the shape, or bin it and go back
+  to counting.</p>
+  <p><b>The tails are too thin.</b> A Gaussian's density dies as
+  \(e^{-z^2/2}\), so an outlier a few \(\sigma\) out gets an astronomically
+  small probability &mdash; and in a product that single factor dominates
+  everything else. We saw it: \(26\sigma\) produced \(10^{-146}\), and no
+  combination of the other four features could have mattered.</p>
+  <p class="note">&ldquo;State the assumptions of Gaussian naive Bayes&rdquo;
+  wants <b>two</b>, not one: (i) the features are conditionally independent
+  given the class &mdash; the naive assumption, unchanged; and (ii) each
+  feature is Gaussian within each class, with its own \(\mu_{ik}\) and
+  \(\sigma^2_{ik}\). Naming only the second loses half the marks.</p>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {b:"For a continuous feature, P(X = x) = 0 at EVERY point. Counting does not degrade gracefully \u2014 it is wrong from the start.", t:"the problem"},
+ {b:"So model the distribution instead. The Gaussian needs two numbers, \u03bc and \u03c3\u00b2. But p(x) is a DENSITY: it can exceed 1, and only area is probability.", t:"densities"},
+ {b:"Gaussian naive Bayes: one mean and one variance per feature per class. Training is still just estimation.", t:"the model"},
+ {b:"On the deck's table the Yes days cluster tightly (\u03bc=84.33, \u03c3=0.94) and the No days sprawl (\u03bc=72.5, \u03c3=14.79). A query at 60 is 26\u03c3 from Yes.", t:"the fit"},
+ {b:"The deck prints \u03c3\u00b2 = 1.15 and 17.08. Those are STANDARD DEVIATIONS with the (n\u22121) denominator \u2014 and the slide before used the /n variance.", t:"the slip"},
+ {b:"The Yes density is 10\u207b\u00b9\u2074\u2076. Multiply three such factors and float64 hits exactly 0.0, silently. Take logs: a sum cannot underflow.", t:"underflow"},
+ {b:"Zero variance, non-Gaussian features and thin tails are the three standard failures \u2014 each with a standard fix.", t:"the limits"},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ---- helpers the template does not export past the splice point ---- */
+function cv(name,o){o=o||{};const c=document.createElement('canvas');
+  c.className='demo-canvas';c.width=(o.w||820);c.height=(o.h||300);
+  c.style.width='100%';c.style.maxWidth=(o.w||820)+'px';return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(x,n){return (typeof n==='number'?x.toFixed(n):x.toFixed(4));}
+function pad(s,n){s=String(s);while(s.length<n)s=' '+s;return s;}
+function rpad(s,n){s=String(s);while(s.length<n)s=s+' ';return s;}
+function com(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+function sci(x,d){if(x===0)return'0';const e=Math.floor(Math.log10(Math.abs(x)));
+  return (x/Math.pow(10,e)).toFixed(d===undefined?2:d)+'e'+e;}
+
+/* ---- house palette ---- */
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+/* ---- slide 39's table. Row 4's Sky is RAINY here; on the earlier slide the
+   same row was Sunny, which is what removed the zero unit M20 was about. ---- */
+const CATS=['AirTemp','Sky','Wind','Forecast'];
+const ROWS=[['Warm','Sunny','Strong','Same',85,'Yes'],
+            ['Warm','Sunny','Strong','Same',80,'No'],
+            ['Cold','Rainy','Strong','Change',70,'No'],
+            ['Warm','Rainy','Breeze','Same',83,'Yes'],
+            ['Hot','Sunny','Breeze','Same',90,'No'],
+            ['Cold','Rainy','Strong','Change',50,'No'],
+            ['Warm','Sunny','Strong','Change',85,'Yes']];
+const QCAT=['Warm','Rainy','Breeze','Same'];
+const QHUM=60;
+const YESR=ROWS.filter(r=>r[5]==='Yes'), NOR=ROWS.filter(r=>r[5]==='No');
+const HUM={Yes:YESR.map(r=>r[4]), No:NOR.map(r=>r[4])};
+/* slide 38's toy table */
+const TOY=[[2,3,1,1],[-1.2,2,0.4,1],[1.2,0.3,0,0],[2.2,1.1,0,1]];
+
+function rowsOf(c){return c==='Yes'?YESR:NOR;}
+function mean(v){return v.reduce((a,b)=>a+b,0)/v.length;}
+function varOf(v,ddof){const m=mean(v);
+  return v.reduce((a,b)=>a+(b-m)*(b-m),0)/(v.length-(ddof||0));}
+function sdOf(v,ddof){return Math.sqrt(varOf(v,ddof));}
+function gauss(x,mu,s){return Math.exp(-((x-mu)*(x-mu))/(2*s*s))/(s*Math.sqrt(2*Math.PI));}
+function logGauss(x,mu,s){return -Math.log(s*Math.sqrt(2*Math.PI))-((x-mu)*(x-mu))/(2*s*s);}
+function catFactor(c,i){const r=rowsOf(c);
+  return r.filter(x=>x[i]===QCAT[i]).length/r.length;}
+function catFrac(c,i){const r=rowsOf(c);
+  return r.filter(x=>x[i]===QCAT[i]).length+'/'+r.length;}
+function priorOf(c){return rowsOf(c).length/ROWS.length;}
+function rawScore(c,ddof,sdOver){
+  let p=priorOf(c);
+  for(let i=0;i<CATS.length;i++) p*=catFactor(c,i);
+  const s=(sdOver!==undefined&&sdOver!==null)?sdOver:sdOf(HUM[c],ddof||0);
+  return p*gauss(QHUM,mean(HUM[c]),s);
+}
+function logScore(c,ddof){
+  let t=Math.log(priorOf(c));
+  for(let i=0;i<CATS.length;i++) t+=Math.log(catFactor(c,i));
+  return t+logGauss(QHUM,mean(HUM[c]),sdOf(HUM[c],ddof||0));
+}
+/* the sd that would make the density at QHUM equal a target */
+function sdForDensity(target){
+  const mu=mean(HUM['Yes']); let lo=0.3,hi=6.0;
+  for(let i=0;i<300;i++){const m=(lo+hi)/2;
+    if(gauss(QHUM,mu,m)<target) lo=m; else hi=m;}
+  return (lo+hi)/2;
+}
+const DECK_DENSITY=0.15e-95;
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bins'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getB=makeSlider(host,{id:'m21b',label:'number of bins',
+      min:2,max:10,step:1,value:4},()=>{draw();});
+  const c=cv('bins',{w:820,h:230}); host.appendChild(c); host.appendChild(out);
+  const LO=45, HI=95;
+  function binOf(v,nb){const w=(HI-LO)/nb;
+    return Math.min(nb-1,Math.max(0,Math.floor((v-LO)/w)));}
+  function draw(){
+    const nb=getB(), w=(HI-LO)/nb;
+    let o='';
+    o+=('  Chop Humidity into '+nb+' bins of width '+f(w,1)+' over ['+LO+', '+HI+']\n\n');
+    o+=('  '+rpad('bin',16)+pad('Yes rows',10)+pad('No rows',10)+
+        pad('P(bin|Yes)',14)+'\n');
+    o+=('  '+'-'.repeat(50)+'\n');
+    const qb=binOf(QHUM,nb);
+    for(let b=0;b<nb;b++){
+      const ny=HUM['Yes'].filter(v=>binOf(v,nb)===b).length;
+      const nn=HUM['No'].filter(v=>binOf(v,nb)===b).length;
+      o+=('  '+rpad('['+f(LO+b*w,1)+', '+f(LO+(b+1)*w,1)+')',16)+
+          pad(ny,10)+pad(nn,10)+pad(f(ny/3,4),14)+
+          (b===qb?'   <-- the query, 60':'')+'\n');
+    }
+    const nyq=HUM['Yes'].filter(v=>binOf(v,nb)===qb).length;
+    o+=('\n  P(query bin | Yes) = '+nyq+'/3 = '+f(nyq/3,4));
+    if(nyq===0) o+='   <-- ZERO again, and smoothing is back on the menu';
+    o+='\n';
+    const empty=[];
+    for(let b=0;b<nb;b++){
+      const t=HUM['Yes'].filter(v=>binOf(v,nb)===b).length+
+              HUM['No'].filter(v=>binOf(v,nb)===b).length;
+      if(t===0) empty.push(b);
+    }
+    o+=('  bins with no data at all: '+empty.length+' of '+nb+'\n\n');
+    if(nb<=3){
+      o+=('  Few bins: every bin has data, but a day at 51 and a day at 89\n');
+      o+=('  are now the same observation. You threw the measurement away.');
+    } else {
+      o+=('  More bins: the resolution is better, but '+empty.length+' bin'+
+          (empty.length===1?' is':'s are')+'\n');
+      o+=('  empty. With seven rows you cannot populate them, and every\n');
+      o+=('  empty bin is a zero waiting to veto a class.\n\n');
+      o+=('  And notice the boundaries are arbitrary: why '+f(LO+w,1)+
+          ' and not '+f(LO+w+2,1)+'?\n');
+      o+=('  Nothing in the data says. Move them and the answer moves too.');
+    }
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const nb=getB(), bw=(HI-LO)/nb;
+    ctx.clearRect(0,0,w,h);
+    const L=50,R=w-24,T=26,B=h-42;
+    const X=v=>L+(R-L)*(v-LO)/(HI-LO);
+    ctx.strokeStyle=LINE; ctx.lineWidth=1;
+    for(let b=0;b<=nb;b++){const x=X(LO+b*bw);
+      ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,B); ctx.stroke();}
+    ctx.beginPath(); ctx.moveTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    /* the readings */
+    for(const [cls,col,yy] of [['Yes',GRN,B-18],['No',PINK,B-38]]){
+      for(const v of HUM[cls]){
+        ctx.fillStyle=col; ctx.beginPath(); ctx.arc(X(v),yy,6,0,7); ctx.fill();
+        ctx.fillStyle=INK; ctx.font='10px ui-monospace,monospace';
+        ctx.fillText(String(v),X(v)-8,yy-10);
+      }
+    }
+    ctx.strokeStyle=AMB; ctx.lineWidth=2.4; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(X(QHUM),T); ctx.lineTo(X(QHUM),B); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=AMB; ctx.font='12px system-ui';
+    ctx.fillText('query 60',X(QHUM)-26,T-8);
+    ctx.fillStyle=GRN; ctx.fillText('Yes days',L,B+18);
+    ctx.fillStyle=PINK; ctx.fillText('No days',L+72,B+18);
+    ctx.fillStyle=DIM; ctx.fillText('Humidity',R-60,B+18);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-gauss'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getS=makeSlider(host,{id:'m21s',label:'sigma (\u00d70.01)',
+      min:10,max:200,step:5,value:100},()=>{draw();});
+  const getW=makeSlider(host,{id:'m21w',label:'half-width of the shaded range (\u00d70.1)',
+      min:1,max:30,step:1,value:5},()=>{draw();});
+  const c=cv('gauss',{w:820,h:260}); host.appendChild(c); host.appendChild(out);
+  function erf(x){const s=x<0?-1:1; x=Math.abs(x);
+    const t=1/(1+0.3275911*x);
+    const y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t
+             +0.254829592)*t*Math.exp(-x*x);
+    return s*y;}
+  function area(a,b,s){return 0.5*(erf(b/(s*Math.SQRT2))-erf(a/(s*Math.SQRT2)));}
+  function draw(){
+    const s=getS()/100, hw=getW()/10;
+    const peak=gauss(0,0,s), ar=area(-hw,hw,s);
+    let o='';
+    o+=('  sigma = '+f(s,2)+'\n\n');
+    o+=('  peak height p(0) = 1 / (sigma\u00b7sqrt(2\u03c0)) = '+f(peak,4)+'\n');
+    o+=('  '+(peak>1?'That is ABOVE 1 \u2014 and still a perfectly valid density.\n'
+                    :'Below 1 here, but nothing forces that.\n'));
+    o+=('  total area under the whole curve = 1.0000, always\n\n');
+    o+=('  P(-'+f(hw,1)+' < x < '+f(hw,1)+') = area = '+f(ar,4)+
+        '   <-- THIS is a probability\n');
+    o+=('  p('+f(hw,1)+') = '+f(gauss(hw,0,s),4)+
+        '                  <-- this is NOT\n\n');
+    if(peak>1){
+      o+=('  A density of '+f(peak,2)+' does not mean a '+f(100*peak,0)+
+          '% chance of anything.\n');
+      o+=('  Its units are "probability per unit of x" \u2014 like a speedometer\n');
+      o+=('  reading, which is distance per unit time and is not a distance.\n');
+    } else {
+      o+=('  Narrow the curve (drag sigma down) and watch the peak climb past 1\n');
+      o+=('  while the area stays exactly 1. Height is not probability.\n');
+    }
+    o+=('\n  In naive Bayes we substitute the HEIGHT into the product. That is\n');
+    o+=('  legitimate: the honest factor is p(x)\u00b7delta for a tiny interval\n');
+    o+=('  delta, and the same delta appears in every class, so it cancels.');
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const s=getS()/100, hw=getW()/10;
+    ctx.clearRect(0,0,w,h);
+    const L=56,R=w-24,T=22,B=h-40, XMAX=4, YMAX=2.9;
+    const X=v=>L+(R-L)*(v+XMAX)/(2*XMAX), Y=v=>B-(B-T)*v/YMAX;
+    /* the shaded area */
+    ctx.fillStyle=BLU; ctx.globalAlpha=0.26; ctx.beginPath();
+    ctx.moveTo(X(-hw),B);
+    for(let i=0;i<=120;i++){const x=-hw+2*hw*i/120; ctx.lineTo(X(x),Y(gauss(x,0,s)));}
+    ctx.lineTo(X(hw),B); ctx.closePath(); ctx.fill(); ctx.globalAlpha=1;
+    /* the curve */
+    ctx.strokeStyle=BLU; ctx.lineWidth=2.6; ctx.beginPath();
+    for(let i=0;i<=400;i++){const x=-XMAX+2*XMAX*i/400;
+      const px=X(x),py=Y(Math.min(gauss(x,0,s),YMAX));
+      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+    ctx.stroke();
+    /* the density = 1 line */
+    ctx.strokeStyle=INK; ctx.setLineDash([5,4]); ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(L,Y(1)); ctx.lineTo(R,Y(1)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK; ctx.font='11px system-ui';
+    ctx.fillText('density = 1',L+6,Y(1)-6);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(L,T); ctx.lineTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    const peak=gauss(0,0,s);
+    ctx.fillStyle=peak>1?PINK:BLU; ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('peak '+f(peak,3),X(0)+8,Y(Math.min(peak,YMAX))-8);
+    ctx.fillStyle=DIM; ctx.font='11px system-ui';
+    ctx.fillText('x',L+(R-L)/2,h-10);
+    ctx.fillText('0',L-14,B+4);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-toy'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  const bar=document.createElement('div'); bar.className='btnrow';
+  host.appendChild(bar); host.appendChild(out);
+  let col=0, cls=1;
+  function draw(){
+    const vals=TOY.filter(r=>r[3]===cls).map(r=>r[col]);
+    const mu=mean(vals), vn=varOf(vals,0), vn1=vals.length>1?varOf(vals,1):NaN;
+    let o='';
+    o+=('  Slide 38\u2019s toy table\n\n');
+    o+=('  '+rpad('X1',8)+rpad('X2',8)+rpad('X3',8)+'Y\n');
+    o+=('  '+'-'.repeat(30)+'\n');
+    for(const r of TOY)
+      o+=('  '+rpad(r[0],8)+rpad(r[1],8)+rpad(r[2],8)+r[3]+
+          (r[3]===cls?'   <-- in this class':'')+'\n');
+    o+=('\n  Fitting X'+(col+1)+' within class Y = '+cls+'\n\n');
+    o+=('  values kept: ['+vals.join(', ')+']      N = '+vals.length+'\n');
+    o+=('  mu = ('+vals.join(' + ').replace(/\+ -/g,'+ -')+') / '+vals.length+
+        ' = '+f(mu,4)+'\n\n');
+    o+=('  deviations and their squares:\n');
+    for(const v of vals)
+      o+=('    ('+f(v,1)+' - '+f(mu,4)+')\u00b2 = '+f((v-mu)*(v-mu),4)+'\n');
+    const ss=vals.reduce((a,b)=>a+(b-mu)*(b-mu),0);
+    o+=('    sum = '+f(ss,4)+'\n\n');
+    o+=('  variance, /N      = '+f(ss,4)+' / '+vals.length+' = '+f(vn,4)+
+        (col===0&&cls===1?'   <-- the slide\u2019s 2.43':'')+'\n');
+    if(vals.length>1)
+      o+=('  variance, /(N-1)  = '+f(ss,4)+' / '+(vals.length-1)+' = '+f(vn1,4)+'\n');
+    o+='\n';
+    if(vn===0){
+      o+=('  *** VARIANCE IS ZERO ***\n');
+      o+=('  Every row of this class has the same value here, so the Gaussian\n');
+      o+=('  has no width and its density divides by zero. Class 0 has a\n');
+      o+=('  single row, so EVERY one of its variances is zero. Section 7.\n');
+    } else if(col===0&&cls===1){
+      o+=('  The value -1.2 sits far below a mean of 1 and contributes 4.84 of\n');
+      o+=('  the 7.28 total. Squaring removes the sign, so a point below the\n');
+      o+=('  mean counts exactly as much as one equally far above.\n');
+    } else {
+      o+=('  Note the denominator is N, the size of the CLASS \u2014 the maximum\n');
+      o+=('  likelihood convention. Dividing by N-1 gives a different answer\n');
+      o+=('  from the same data, which is what section 5 is about.\n');
+    }
+    out.textContent=o;
+  }
+  [0,1,2].forEach(i=>mkbtn(bar,'fit X'+(i+1),()=>{col=i;draw();}));
+  mkbtn(bar,'class Y=1',()=>{cls=1;draw();});
+  mkbtn(bar,'class Y=0',()=>{cls=0;draw();});
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-fit'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getQ=makeSlider(host,{id:'m21q',label:'move the query Humidity',
+      min:40,max:100,step:1,value:60},()=>{draw();});
+  const c=cv('fit',{w:820,h:280}); host.appendChild(c); host.appendChild(out);
+  function draw(){
+    const q=getQ();
+    let o='';
+    o+=('  Humidity readings, split by class, and a Gaussian fitted to each:\n\n');
+    for(const cls of ['Yes','No']){
+      const v=HUM[cls], mu=mean(v), s=sdOf(v,0);
+      o+=('  '+rpad(cls,4)+' ['+rpad(v.join(', '),18)+']   mu = '+pad(f(mu,4),8)+
+          '   sigma = '+pad(f(s,4),8)+'\n');
+    }
+    o+='\n';
+    o+=('  at Humidity = '+q+':\n');
+    for(const cls of ['Yes','No']){
+      const v=HUM[cls], mu=mean(v), s=sdOf(v,0);
+      const z=Math.abs(q-mu)/s, d=gauss(q,mu,s);
+      o+=('    p('+q+' | '+rpad(cls,4)+') = '+pad(sci(d,4),12)+
+          '   ('+f(z,1)+' sigmas from the '+cls+' mean)\n');
+    }
+    const dy=gauss(q,mean(HUM['Yes']),sdOf(HUM['Yes'],0));
+    const dn=gauss(q,mean(HUM['No']),sdOf(HUM['No'],0));
+    const ratio=dy/dn;
+    o+=('\n  density ratio Yes:No = '+sci(ratio,3)+'\n\n');
+    if(q>=81&&q<=88){
+      o+=('  In the Yes cluster. The Yes curve is tall and narrow here, so it\n');
+      o+=('  beats the wide No curve by a large factor.');
+    } else if(Math.abs(q-mean(HUM['Yes']))/sdOf(HUM['Yes'],0)>6){
+      o+=('  Far outside the Yes cluster. The three Yes days are all within\n');
+      o+=('  two points of each other, so sigma is under 1 and anything this\n');
+      o+=('  far away is astronomically unlikely under Yes \u2014 while being\n');
+      o+=('  perfectly ordinary under the sprawling No fit.');
+    } else {
+      o+=('  Between the two regimes. Drag further out and watch the Yes\n');
+      o+=('  density fall off a cliff: a Gaussian dies as exp(-z\u00b2/2).');
+    }
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const q=getQ();
+    ctx.clearRect(0,0,w,h);
+    const L=58,R=w-24,T=22,B=h-44, LO=40,HI=100,YMAX=0.47;
+    const X=v=>L+(R-L)*(v-LO)/(HI-LO), Y=v=>B-(B-T)*v/YMAX;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(L,T); ctx.lineTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    for(const [cls,col] of [['No',PINK],['Yes',GRN]]){
+      const v=HUM[cls], mu=mean(v), s=sdOf(v,0);
+      ctx.strokeStyle=col; ctx.lineWidth=2.6; ctx.beginPath();
+      for(let i=0;i<=500;i++){const x=LO+(HI-LO)*i/500;
+        const px=X(x),py=Y(Math.min(gauss(x,mu,s),YMAX));
+        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+      ctx.stroke();
+      for(const t of v){
+        ctx.strokeStyle=col; ctx.lineWidth=2.6;
+        ctx.beginPath(); ctx.moveTo(X(t),B); ctx.lineTo(X(t),B-11); ctx.stroke();
+      }
+    }
+    ctx.strokeStyle=AMB; ctx.lineWidth=2.4; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(X(q),T); ctx.lineTo(X(q),B); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=AMB; ctx.font='12px system-ui';
+    ctx.fillText('x = '+q,X(q)+6,T+12);
+    const dn=gauss(q,mean(HUM['No']),sdOf(HUM['No'],0));
+    ctx.fillStyle=PINK; ctx.beginPath(); ctx.arc(X(q),Y(dn),5,0,7); ctx.fill();
+    ctx.fillStyle=GRN; ctx.font='12px system-ui';
+    ctx.fillText('Yes:  \u03bc=84.33, \u03c3=0.943',L+8,T+14);
+    ctx.fillStyle=PINK; ctx.fillText('No:  \u03bc=72.50, \u03c3=14.790',L+8,T+32);
+    ctx.fillStyle=DIM; ctx.font='11px system-ui';
+    ctx.fillText('Humidity',L+(R-L)/2-24,h-10);
+    ctx.fillText('0',L-14,B+4);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-classify'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  const bar=document.createElement('div'); bar.className='btnrow';
+  host.appendChild(bar); host.appendChild(out);
+  let step=0;
+  const LABELS=['prior','P(Warm)','P(Rainy)','P(Breeze)','P(Same)','p(60 | class)'];
+  function factorOf(cls,k){
+    if(k===0) return priorOf(cls);
+    if(k<=4)  return catFactor(cls,k-1);
+    return gauss(QHUM,mean(HUM[cls]),sdOf(HUM[cls],0));
+  }
+  function fracOf(cls,k){
+    if(k===0) return rowsOf(cls).length+'/7';
+    if(k<=4)  return catFrac(cls,k-1);
+    return sci(factorOf(cls,5),4);
+  }
+  function draw(){
+    let o='';
+    o+=('  query: Warm, Rainy, Breeze, Same, Humidity 60     step '+step+' of 6\n\n');
+    o+=('  '+rpad('factor',16)+pad('given Yes',16)+pad('given No',16)+'\n');
+    o+=('  '+'-'.repeat(48)+'\n');
+    const run={Yes:1,No:1};
+    for(let k=0;k<6;k++){
+      if(k>=step){ o+=('  '+rpad(LABELS[k],16)+pad('.',16)+pad('.',16)+'\n'); continue; }
+      run.Yes*=factorOf('Yes',k); run.No*=factorOf('No',k);
+      o+=('  '+rpad(LABELS[k],16)+pad(fracOf('Yes',k),16)+pad(fracOf('No',k),16)+'\n');
+    }
+    if(step>0){
+      o+=('  '+'-'.repeat(48)+'\n');
+      o+=('  '+rpad('running',16)+pad(sci(run.Yes,4),16)+pad(sci(run.No,4),16)+'\n');
+    }
+    o+='\n';
+    if(step<5){
+      o+=('  So far the two classes are within a factor of '+
+          f(Math.max(run.Yes,run.No)/Math.max(Math.min(run.Yes,run.No),1e-300),1)+
+          ' of each other.\n');
+      o+=('  Press "next factor" \u2014 the last one is the Gaussian.');
+    } else if(step===5){
+      o+=('  Four counted factors in, and the classes differ by a factor of\n');
+      o+=('  about '+f(run.No/run.Yes,1)+'. Nothing dramatic. Now add the Humidity density.');
+    } else {
+      const sy=rawScore('Yes',0), sn=rawScore('No',0);
+      o+=('  Yes = '+sci(sy,4)+'\n');
+      o+=('  No  = '+sci(sn,4)+'\n\n');
+      o+=('  --> predicts '+(sy>sn?'Yes':'No')+', by about 10^'+
+          Math.round(Math.log10(sn)-Math.log10(sy))+' to one\n\n');
+      o+=('  The four counted factors differed by a factor of about 6. The\n');
+      o+=('  Humidity factor differed by 10^143. One continuous feature, far\n');
+      o+=('  enough from a tight class, overwhelms everything else in the\n');
+      o+=('  product \u2014 correct here, and a liability when the value is a typo.');
+    }
+    out.textContent=o;
+  }
+  mkbtn(bar,'next factor',()=>{step=Math.min(6,step+1);draw();});
+  mkbtn(bar,'all six',()=>{step=6;draw();});
+  mkbtn(bar,'reset',()=>{step=0;draw();});
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-conv'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  host.appendChild(out);
+  function draw(){
+    let o='';
+    o+=('  What could "sigma^2 = 1.15" and "17.08" possibly be?\n\n');
+    o+=('  '+rpad('class',7)+pad('var /N',12)+pad('var /(N-1)',14)+
+        pad('sd /N',11)+pad('sd /(N-1)',13)+pad('slide',9)+'\n');
+    o+=('  '+'-'.repeat(66)+'\n');
+    const printed={Yes:1.15,No:17.08};
+    let matches=[];
+    for(const cls of ['Yes','No']){
+      const v=HUM[cls];
+      const r=[varOf(v,0),varOf(v,1),sdOf(v,0),sdOf(v,1)];
+      o+=('  '+rpad(cls,7)+pad(f(r[0],4),12)+pad(f(r[1],4),14)+
+          pad(f(r[2],4),11)+pad(f(r[3],4),13)+pad(f(printed[cls],2),9)+'\n');
+      const names=['var /N','var /(N-1)','sd /N','sd /(N-1)'];
+      let best=-1,bd=1e9;
+      for(let i=0;i<4;i++){const d=Math.abs(r[i]-printed[cls]);
+        if(d<bd){bd=d;best=i;}}
+      matches.push(names[best]);
+    }
+    o+=('\n  closest match, class Yes : '+matches[0]+'\n');
+    o+=('  closest match, class No  : '+matches[1]+'\n');
+    if(matches[0]===matches[1]){
+      o+=('\n  TWO INDEPENDENT MATCHES on the same reading. The quantity the\n');
+      o+=('  slide labels sigma^2 is the STANDARD DEVIATION, computed with\n');
+      o+=('  the (N-1) denominator. And slide 38, one slide earlier, used\n');
+      o+=('  the /N VARIANCE. Two conventions, one wrong label.\n');
+    }
+    o+=('\n  And the density each reading gives at x = 60:\n\n');
+    const mu=mean(HUM['Yes']);
+    const cands=[['sd /N (sklearn)',sdOf(HUM['Yes'],0)],
+                 ['sd /(N-1)',sdOf(HUM['Yes'],1)],
+                 ['1.15 read as sigma',1.15],
+                 ['1.15 read as sigma^2',Math.sqrt(1.15)]];
+    for(const [lab,s] of cands)
+      o+=('    '+rpad(lab,24)+'sigma = '+pad(f(s,4),8)+'   p(60|Yes) = '+
+          sci(gauss(QHUM,mu,s),3)+'\n');
+    o+=('    '+rpad('the slide prints',24)+'                     p(60|Yes) = '+
+        sci(DECK_DENSITY,3)+'\n\n');
+    const need=sdForDensity(DECK_DENSITY);
+    let anyMatch=cands.some(([l,s])=>
+      Math.abs(Math.log10(gauss(QHUM,mu,s))-Math.log10(DECK_DENSITY))<0.5);
+    o+=('  does any reading reproduce the printed value?  '+(anyMatch?'yes':'NO')+'\n');
+    o+=('  to land on it you would need sigma = '+f(need,6)+', which is not\n');
+    o+=('  any statistic of this data.\n\n');
+    o+=('  Does the slip change the ANSWER?\n');
+    for(const [lab,s] of cands){
+      const sy=rawScore('Yes',0,s), sn=rawScore('No',0,
+        lab==='sd /N (sklearn)'?sdOf(HUM['No'],0):
+        lab==='sd /(N-1)'?sdOf(HUM['No'],1):
+        lab==='1.15 read as sigma'?17.08:Math.sqrt(17.08));
+      o+=('    '+rpad(lab,24)+'Yes '+pad(sci(sy,2),10)+'   No '+
+          pad(sci(sn,2),10)+'   -> '+(sy>sn?'Yes':'No')+'\n');
+    }
+    o+=('\n  No under every reading. The slip changes the arithmetic by fifteen\n');
+    o+=('  orders of magnitude without changing the conclusion \u2014 exactly the\n');
+    o+=('  kind of error that survives a sanity check and still costs marks.');
+    out.textContent=o;
+  }
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-under'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getK=makeSlider(host,{id:'m21k',label:'how many continuous features',
+      min:1,max:8,step:1,value:3},()=>{draw();});
+  const c=cv('under',{w:820,h:250}); host.appendChild(c); host.appendChild(out);
+  const D=gauss(QHUM,mean(HUM['Yes']),sdOf(HUM['Yes'],0));
+  function draw(){
+    const k=getK();
+    let o='';
+    o+=('  One Humidity density for class Yes: '+sci(D,4)+'\n');
+    o+=('  float64 becomes exactly 0.0 below about 5e-324.\n\n');
+    o+=('  '+pad('features',10)+pad('product in float64',24)+
+        pad('log10, done properly',24)+'\n');
+    o+=('  '+'-'.repeat(58)+'\n');
+    let firstBad=null;
+    for(let i=1;i<=8;i++){
+      const p=Math.pow(D,i), lg=i*Math.log10(D);
+      const dead=(p===0);
+      if(dead&&firstBad===null) firstBad=i;
+      o+=('  '+pad(i,10)+pad(dead?'0.0  <-- UNDERFLOW':sci(p,4),24)+
+          pad(f(lg,2),24)+(i===k?'   <-- you are here':'')+'\n');
+    }
+    o+='\n';
+    const pk=Math.pow(D,k);
+    if(pk===0){
+      o+=('  At '+k+' features the product is exactly 0.0. Both classes become\n');
+      o+=('  0.0, the comparison becomes 0 > 0, and the classifier returns\n');
+      o+=('  whichever class it happened to check first.\n\n');
+      o+=('  No exception. No warning. A plausible-looking answer. And it gets\n');
+      o+=('  WORSE as you add features \u2014 the very thing you do to improve a\n');
+      o+=('  model. This is the worst class of bug there is.\n');
+    } else {
+      o+=('  Still representable at '+k+' feature'+(k>1?'s':'')+
+          ' \u2014 but only just. Underflow\n');
+      o+=('  starts at '+firstBad+'. Drag the slider there.\n');
+    }
+    o+=('\n  In log space there is no cliff at all: '+k+' \u00d7 '+f(Math.log10(D),2)+
+        ' = '+f(k*Math.log10(D),2)+',\n');
+    o+=('  an ordinary number a float handles without complaint.');
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const k=getK();
+    ctx.clearRect(0,0,w,h);
+    const L=66,R=w-24,T=24,B=h-42, YLO=-1200, YHI=40;
+    const X=i=>L+(R-L)*(i-1)/7, Y=v=>B-(B-T)*(v-YLO)/(YHI-YLO);
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(L,T); ctx.lineTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    /* the underflow floor */
+    const floor=Math.log10(5e-324);
+    ctx.strokeStyle=INK; ctx.setLineDash([5,4]); ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(L,Y(floor)); ctx.lineTo(R,Y(floor)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK; ctx.font='11px system-ui';
+    ctx.fillText('float64 reaches 0 below here',L+8,Y(floor)-7);
+    /* the true log line */
+    ctx.strokeStyle=GRN; ctx.lineWidth=2.4; ctx.setLineDash([6,4]);
+    ctx.beginPath();
+    for(let i=1;i<=8;i++){const x=X(i),y=Y(i*Math.log10(D));
+      if(i===1)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+    ctx.stroke(); ctx.setLineDash([]);
+    /* what float64 actually has */
+    for(let i=1;i<=8;i++){
+      const p=Math.pow(D,i);
+      if(p>0){ ctx.fillStyle=BLU; ctx.beginPath();
+        ctx.arc(X(i),Y(Math.log10(p)),5,0,7); ctx.fill(); }
+      else { ctx.strokeStyle=PINK; ctx.lineWidth=2.6;
+        const x=X(i),y=Y(-1130);
+        ctx.beginPath(); ctx.moveTo(x-6,y-6); ctx.lineTo(x+6,y+6);
+        ctx.moveTo(x+6,y-6); ctx.lineTo(x-6,y+6); ctx.stroke(); }
+      ctx.fillStyle=(i===k)?AMB:DIM; ctx.font=(i===k?'bold ':'')+'11px system-ui';
+      ctx.fillText(String(i),X(i)-3,B+16);
+    }
+    ctx.fillStyle=PINK; ctx.font='11px system-ui';
+    ctx.fillText('silently 0.0',X(6)-20,Y(-1130)-14);
+    ctx.fillStyle=GRN; ctx.fillText('the true value (log space)',L+8,T+14);
+    ctx.fillStyle=BLU; ctx.fillText('what float64 holds',L+8,T+32);
+    ctx.fillStyle=DIM; ctx.fillText('number of continuous features',L+(R-L)/2-76,h-8);
+  });
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-log'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  host.appendChild(out);
+  function draw(){
+    let o='';
+    o+=('  log score = log P(y) + sum of log P(x_i | y)\n\n');
+    o+=('  '+rpad('term',22)+pad('Yes',14)+pad('No',14)+'\n');
+    o+=('  '+'-'.repeat(50)+'\n');
+    const names=['log prior','log P(Warm)','log P(Rainy)','log P(Breeze)',
+                 'log P(Same)','log p(60 | class)'];
+    const tot={Yes:0,No:0};
+    for(let k=0;k<6;k++){
+      const vals={};
+      for(const cls of ['Yes','No']){
+        let v;
+        if(k===0) v=Math.log(priorOf(cls));
+        else if(k<=4) v=Math.log(catFactor(cls,k-1));
+        else v=logGauss(QHUM,mean(HUM[cls]),sdOf(HUM[cls],0));
+        vals[cls]=v; tot[cls]+=v;
+      }
+      o+=('  '+rpad(names[k],22)+pad(f(vals.Yes,4),14)+pad(f(vals.No,4),14)+'\n');
+    }
+    o+=('  '+'-'.repeat(50)+'\n');
+    o+=('  '+rpad('TOTAL',22)+pad(f(tot.Yes,4),14)+pad(f(tot.No,4),14)+'\n\n');
+    const diff=tot.No-tot.Yes;
+    o+=('  --> predicts '+(tot.Yes>tot.No?'Yes':'No')+
+        ', winning by '+f(diff,2)+' log units\n');
+    o+=('      which is about 10^'+Math.round(diff/Math.LN10)+' to one\n\n');
+    /* the check that matters: does log space agree with the raw product? */
+    const sy=rawScore('Yes',0), sn=rawScore('No',0);
+    const agree=((tot.Yes>tot.No)===(sy>sn));
+    o+=('  cross-check against the raw product:\n');
+    o+=('    raw: Yes '+sci(sy,3)+'   No '+sci(sn,3)+'   -> '+(sy>sn?'Yes':'No')+'\n');
+    o+=('    log: '+(tot.Yes>tot.No?'Yes':'No')+'\n');
+    o+=('    same verdict: '+(agree?'YES':'NO \u2014 something is wrong')+'\n\n');
+    o+=('  Every single term is an ordinary number between '+
+        f(Math.min(tot.Yes,tot.No),0)+' and 0.\n');
+    o+=('  Nothing underflows, nothing overflows, and because log is strictly\n');
+    o+=('  increasing the ranking is identical to the product\u2019s. That is the\n');
+    o+=('  whole trick, and every real implementation uses it.\n\n');
+    o+=('  Notice the last row does the heavy lifting: the five counted terms\n');
+    o+=('  together span about '+f(Math.abs(
+        (Math.log(priorOf('Yes'))+Math.log(catFactor('Yes',0))+
+         Math.log(catFactor('Yes',1))+Math.log(catFactor('Yes',2))+
+         Math.log(catFactor('Yes',3))) -
+        (Math.log(priorOf('No'))+Math.log(catFactor('No',0))+
+         Math.log(catFactor('No',1))+Math.log(catFactor('No',2))+
+         Math.log(catFactor('No',3)))),2)+' log units, while the Gaussian term alone\n');
+    o+=('  differs by '+f(Math.abs(logGauss(QHUM,mean(HUM['Yes']),sdOf(HUM['Yes'],0))-
+        logGauss(QHUM,mean(HUM['No']),sdOf(HUM['No'],0))),1)+'.');
+    out.textContent=o;
+  }
+  draw();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-zero'); if(!host) return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getV=makeSlider(host,{id:'m21v',label:'var_smoothing (\u00d710\u207b\u00b3)',
+      min:0,max:200,step:5,value:0},()=>{draw();});
+  const c=cv('zsm',{w:820,h:210}); host.appendChild(c); host.appendChild(out);
+  /* class 0 of the toy table has a single row, so every variance is 0 */
+  const SINGLE=TOY.filter(r=>r[3]===0);
+  function draw(){
+    const eps=getV()/1000;
+    const v0=0, s=Math.sqrt(v0+eps);
+    let o='';
+    o+=('  Class Y = 0 of the toy table has exactly ONE row: ['+
+        SINGLE[0].slice(0,3).join(', ')+']\n');
+    o+=('  So for every feature, mu = that value and variance = 0 exactly.\n\n');
+    o+=('  raw variance            = 0.000000\n');
+    o+=('  var_smoothing           = '+f(eps,6)+'\n');
+    o+=('  smoothed variance       = '+f(v0+eps,6)+'\n');
+    o+=('  sigma                   = '+(s>0?f(s,6):'0.000000')+'\n\n');
+    if(eps===0){
+      o+=('  p(x | Y=0) = 1 / (0 \u00b7 sqrt(2\u03c0)) \u00b7 exp( -(x-mu)\u00b2 / 0 )\n\n');
+      o+=('  Division by zero. The density is undefined for every x, and the\n');
+      o+=('  classifier cannot score this class at all. In NumPy you get inf\n');
+      o+=('  or nan and the comparison silently returns garbage.\n\n');
+      o+=('  Drag var_smoothing up and watch it become computable.');
+    } else {
+      o+=('  density at x = mu          : '+sci(gauss(1.2,1.2,s),4)+'\n');
+      o+=('  density one unit away      : '+sci(gauss(2.2,1.2,s),4)+'\n');
+      o+=('  ratio                      : '+sci(gauss(1.2,1.2,s)/
+           Math.max(gauss(2.2,1.2,s),1e-300),3)+'\n\n');
+      if(eps<0.02){
+        o+=('  Computable now, but only just. The curve is so narrow that any\n');
+        o+=('  value more than a hair from mu still gets a vanishing density,\n');
+        o+=('  so this class will veto itself on almost every query.\n');
+      } else {
+        o+=('  Now the class can actually compete. The smoothing admits that\n');
+        o+=('  one observation tells you where the class sits but nothing\n');
+        o+=('  about how much it varies \u2014 so do not pretend the spread is 0.\n');
+      }
+      o+=('\n  sklearn adds 1e-9 \u00d7 (largest feature variance) to EVERY variance\n');
+      o+=('  by default. Same instinct as Laplace smoothing in the last unit:\n');
+      o+=('  refuse to let an estimate claim certainty from too little data.');
+    }
+    out.textContent=o;
+    if(api) api.redraw();
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    const eps=getV()/1000, s=Math.sqrt(eps);
+    ctx.clearRect(0,0,w,h);
+    const L=56,R=w-24,T=20,B=h-38, LO=-1.5,HI=4.0,YMAX=3.2;
+    const X=v=>L+(R-L)*(v-LO)/(HI-LO), Y=v=>B-(B-T)*v/YMAX;
+    ctx.strokeStyle=LINE; ctx.beginPath();
+    ctx.moveTo(L,T); ctx.lineTo(L,B); ctx.lineTo(R,B); ctx.stroke();
+    if(s>0){
+      ctx.strokeStyle=VIO; ctx.lineWidth=2.6; ctx.beginPath();
+      for(let i=0;i<=600;i++){const x=LO+(HI-LO)*i/600;
+        const px=X(x),py=Y(Math.min(gauss(x,1.2,s),YMAX));
+        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle=PINK; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(X(1.2),B); ctx.lineTo(X(1.2),T+6); ctx.stroke();
+      ctx.fillStyle=PINK; ctx.font='bold 12px system-ui';
+      ctx.fillText('a spike of zero width: undefined',X(1.2)+10,T+20);
+    }
+    ctx.fillStyle=AMB; ctx.beginPath(); ctx.arc(X(1.2),B,6,0,7); ctx.fill();
+    ctx.fillStyle=AMB; ctx.font='11px system-ui';
+    ctx.fillText('the single observation, x = 1.2',X(1.2)+10,B-8);
+    ctx.fillStyle=DIM; ctx.fillText('x',L+(R-L)/2,h-8);
+  });
+  draw();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

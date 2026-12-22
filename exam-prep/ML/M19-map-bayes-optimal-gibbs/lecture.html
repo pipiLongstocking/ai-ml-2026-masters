@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M19 — MAP, the Bayes Optimal Classifier and Gibbs</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>MAP<small>PRIORS, VOTING, AND A FACTOR OF TWO</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">One swap, and everything changes</a>
+  <a href="#s2">The recipe, and the evidence</a>
+  <a href="#s3">The deck's example, end to end</a>
+  <a href="#s4">When MAP and MLE coincide</a>
+  <a href="#s5">The trap on slide 8</a>
+  <a href="#s6">The Bayes optimal classifier</a>
+  <a href="#s7">Gibbs, and the factor of two</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+<h2>1 &middot; One swap, and everything changes</h2>
+<p>The previous unit ended on one line from slide 9, with the two options set
+side by side:</p>
+\[ \text{MLE:}\; f(X_1,\dots,X_n \mid \theta) \qquad\qquad
+   \text{MAP:}\; f(\theta \mid X_1,\dots,X_n) \]
+<p>Look at what actually moved. The same two things appear in both lines; they
+have simply changed sides of the bar. That is the whole difference &mdash; and
+it is worth sitting with, because a swap this small producing a change this
+large is the kind of thing that is easy to nod along to and hard to use.</p>
+<div class="box note"><strong>MLE asks:</strong> which setting of the dial would
+have made this data most likely? It looks only at the data in front of it.<br>
+<strong>MAP asks:</strong> which setting of the dial is most likely, now that I
+have seen this data? It looks at the data <em>and</em> at what it already
+believed.</div>
+<p>Bayes' theorem is the bridge, because the posterior is not something you can
+write down directly &mdash; but the two things on the right are:</p>
+\[ \underbrace{P(\theta\mid D)}_{\text{posterior}}
+ = \frac{\overbrace{P(D\mid\theta)}^{\text{likelihood}}\;
+         \overbrace{P(\theta)}^{\text{prior}}}
+        {\underbrace{P(D)}_{\text{evidence}}} \]
+<p>Drag the prior below and watch the posterior &mdash; and the estimate &mdash;
+move.</p>
+<div class="demo" id="d-swap"></div>
+<div class="box note"><strong>A doctor sees a patient with a cough.</strong> The
+likelihood question &mdash; "if this were pneumonia, how likely is a cough like
+this?" &mdash; looks only at how well each disease explains the symptom. The
+posterior question &mdash; "given this cough, how likely is pneumonia?" &mdash;
+also weighs how common pneumonia is to begin with.</div>
+<div class="box warn"><strong>The deck's phrase is "best hypothesis &asymp; most
+probable hypothesis", and that &asymp; is doing real work.</strong> MAP does not
+promise the <em>right</em> hypothesis. If your prior is wrong, MAP will
+confidently return the most probable wrong answer available.</div>
+</section>
+
+<section id="s2">
+<h2>2 &middot; The recipe, and the evidence you can ignore</h2>
+<p>The deck gives MAP twice. Slide 4 is the brute-force version &mdash; try every
+candidate, keep the best &mdash; which is correct and impractical the moment
+\(\theta\) is continuous. Slide 5 is the calculus version:</p>
+<ol><li>Find the prior probability.</li>
+<li>Derive the posterior probability.</li>
+<li>Differentiate the posterior with respect to (each) \(\theta\).</li>
+<li>Solve.</li></ol>
+<p>Steps 3 and 4 are exactly what MLE did. The only new work is step 2 &mdash;
+and step 2 hides a very convenient simplification.</p>
+<p><strong>Why you may throw the denominator away.</strong> \(P(D)\) is the
+probability of the data, and the data is fixed. There is no \(\theta\) in it at
+all. Dividing every candidate by the same positive constant cannot change which
+candidate is largest, so:</p>
+\[ \hat\theta_{MAP} = \arg\max_\theta\; P(D\mid\theta)\,P(\theta) \]
+<div class="demo" id="d-eviden"></div>
+<div class="box warn"><strong>The permission is narrow.</strong> What is left is
+the <em>unnormalised</em> posterior. It peaks in the same place, but it is not a
+probability and does not integrate to 1. Want an actual posterior value, a
+credible interval, or a comparison between models? You need \(P(D)\) back
+&mdash; and the deck is about to drop it without saying so.</div>
+</section>
+
+<section id="s3">
+<h2>3 &middot; The deck's example, end to end</h2>
+<p>Slides 6 and 7 run a complete MAP calculation, and every line is doable by
+hand. We are given a prior density on \(X\) and a likelihood for a second
+variable \(Y\):</p>
+\[ f(x) = \begin{cases} 2x & 0 \le x \le 1\\ 0 & \text{otherwise}\end{cases}
+   \qquad P(Y=y \mid X=x) = x(1-x)^{y-1} \]
+<p>We observe \(Y = 3\). Step through it.</p>
+<div class="demo" id="d-examp"></div>
+<div class="box warn"><strong>The step the slide does not label.</strong> Three
+roots came out, but we wanted a <em>maximum</em>, and a derivative of zero only
+marks a flat spot. Evaluate the posterior at each root: two of them are
+<em>minima</em> where it vanishes. Dropping this step is the single most common
+way to lose marks on a MAP question.</div>
+<div class="box warn"><strong>And a slip in the deck.</strong> Slide 7 writes
+\(P(X \mid Y{=}3) = \{0,\, 0.125,\, 0\}\). But \(0.125\) is the
+<em>unnormalised</em> posterior. The evidence here is
+\(P(Y{=}3)=\int_0^1 2x^2(1-x)^2\,dx = \tfrac{1}{15}\), so the real posterior
+density at \(x=0.5\) is \(0.125 \div \tfrac{1}{15} = 1.875\). It does not change
+the answer &mdash; which is exactly why it is easy to miss &mdash; but a density
+of 1.875 and a "probability" of 0.125 are different objects.</div>
+</section>
+
+<section id="s4">
+<h2>4 &middot; When MAP and MLE are the same thing</h2>
+<p>Slide 9 slips in a line worth stopping on: <strong>MLE and MAP are the same
+if the prior is uniform.</strong></p>
+<p>It falls straight out of the formula. If \(P(\theta)\) is the same constant
+\(c\) everywhere, then \(\arg\max_\theta P(D\mid\theta)\,c
+= \arg\max_\theta P(D\mid\theta)\) &mdash; the same argument that let us drop the
+evidence. Sweep the prior's strength and watch the two estimates meet.</p>
+<div class="demo" id="d-tilt"></div>
+<div class="box note"><strong>So MLE is not a rival of MAP.</strong> MLE
+<em>is</em> MAP with a flat prior &mdash; a special case, not a different
+philosophy. And the more data you have, the less the prior matters either way:
+the likelihood sharpens with every observation until it overwhelms any fixed
+prior.</div>
+<div class="box warn"><strong>One honest caveat.</strong> "No prior information"
+and "uniform prior" are not quite the same claim. A uniform prior is still a
+prior &mdash; a positive assertion that every value is equally plausible &mdash;
+and a prior that is flat over \(\theta\) is generally <em>not</em> flat over
+\(\theta^2\) or \(\log\theta\). For this course take the deck at face value, but
+do not carry away the idea that a flat prior is the absence of an
+assumption.</div>
+</section>
+
+<section id="s5">
+<h2>5 &middot; The trap on slide 8</h2>
+<p>Everything so far estimated a <em>parameter</em>. Slide 8 changes the
+question, and the obvious answer is wrong.</p>
+<p>Three hypotheses, with posteriors \(P(h_1\mid D)=0.4\),
+\(P(h_2\mid D)=0.3\), \(P(h_3\mid D)=0.3\). A new instance \(x\) arrives and
+they classify it \(h_1(x)=+\), \(h_2(x)=-\), \(h_3(x)=-\).</p>
+<p>The tempting move: \(h_1\) is the most probable hypothesis, \(h_1\) says
+\(+\), so the answer is \(+\). The slide even floats it. Try it below.</p>
+<div class="demo" id="d-trap"></div>
+<div class="box note"><strong>A committee of three votes.</strong> One member
+holds 40% of the voting power and is in favour; the other two hold 30% each and
+are both against. The single most influential member says yes. The committee
+says no, 60&ndash;40. "What does the most powerful member think?" is simply a
+different question from "what does the committee decide?"</div>
+<div class="box warn"><strong>This is not a quirk of a contrived example.</strong>
+It happens whenever posterior mass is spread across hypotheses that disagree
+&mdash; the normal situation with limited data. \(h_{MAP}\) throws away every
+hypothesis but one, and when the posterior is spread out, that discards most of
+the evidence you worked to get.</div>
+</section>
+
+<section id="s6">
+<h2>6 &middot; The Bayes optimal classifier</h2>
+<p>The fix is to stop picking a hypothesis at all and let all of them vote,
+weighted by how much you believe each one:</p>
+\[ \hat v = \arg\max_{v_j \in V} \sum_{h_i \in H} P(v_j \mid h_i)\,P(h_i \mid D) \]
+<p>Read the sum slowly. For a candidate label, walk through every hypothesis;
+ask how strongly it predicts that label; multiply by how much you believe it;
+add it up. Do that for each label and take the winner.</p>
+<div class="demo" id="d-vote"></div>
+<div class="box note"><strong>No other method using the same hypothesis space
+and the same prior can do better on average.</strong> That is what "optimal"
+means here &mdash; a theorem, not a brand name.</div>
+<div class="box warn"><strong>Two limits, both easy to overstate.</strong>
+It is optimal <em>relative to what you gave it</em>: if the truth is not in
+\(H\), or the prior is badly wrong, Bayes optimal is still the best you can do
+with those ingredients, which may not be good. And it is usually
+<strong>impossible to run</strong> &mdash; the sum is over every hypothesis in
+\(H\). It is mostly a yardstick.</div>
+</section>
+
+<section id="s7">
+<h2>7 &middot; Gibbs, and the factor of two</h2>
+<p>Slide 12 admits it: Bayes optimal gives the best result but can be expensive
+with many hypotheses. The Gibbs algorithm is the cheap alternative, and it is
+almost comically simple &mdash; choose <em>one</em> hypothesis at random,
+drawn according to \(P(h\mid D)\), and use it to classify. That is the whole
+method.</p>
+<p>Note the draw is <em>according to the posterior</em>, not uniformly: a
+hypothesis with twice the probability is picked twice as often.</p>
+<div class="demo" id="d-gibbs"></div>
+<p>The surprising part is the guarantee:</p>
+\[ E[\mathrm{error}_{Gibbs}] \;\le\; 2\,E[\mathrm{error}_{BayesOptimal}] \]
+<p>Asking one randomly chosen hypothesis is, in expectation, at most twice as
+bad as the full weighted vote &mdash; for a tiny fraction of the work. Simulate
+it in the theorem's own setting:</p>
+<div class="demo" id="d-bound"></div>
+<div class="box warn"><strong>The bound holds "under certain conditions"
+&mdash; the deck's own wording, and it matters.</strong> Specifically a
+<em>correct</em> prior, over a hypothesis space the truth actually lives in.
+That is the assumption you are least likely to be able to check in practice.
+The factor of two is not a free licence to use Gibbs anywhere.</div>
+<div class="box note"><strong>Four methods, four questions.</strong> MLE and MAP
+estimate a <em>parameter</em>. Bayes optimal and Gibbs classify an
+<em>instance</em>. Confusing those two jobs is the most common error on this
+material &mdash; and it is exactly the confusion slide 8 was built to
+provoke.</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {s:"s1", t:"One symbol changes sides", d:"MLE conditions on theta; MAP conditions on the data. Bayes' theorem is how you get from one to the other."},
+ {s:"s2", t:"Drop the denominator", d:"The evidence has no theta in it, so it cannot move the argmax \u2014 but what is left is no longer a probability."},
+ {s:"s3", t:"Multiply, expand, differentiate, solve", d:"The deck's example gives three roots. Only one of them is a maximum, and checking which is a step the slide skips."},
+ {s:"s4", t:"A flat prior changes nothing", d:"MLE is MAP with a uniform prior. Tilt the prior and watch the estimate slide away from the MLE."},
+ {s:"s5", t:"The committee, not the chairman", d:"The most probable hypothesis votes +. The weighted vote of all of them says \u2212. Both are correct answers to different questions."},
+ {s:"s6", t:"Let everything vote", d:"Sum each label's posterior mass across all hypotheses. Optimal, and usually impossible to compute."},
+ {s:"s7", t:"One draw, twice the error", d:"Gibbs samples a single hypothesis from the posterior. At most twice as bad, and in practice much closer to 1.2x."}
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== M19 house palette (the lecture template exports none) ===== */
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+function cv(name,o){o=o||{};const c=document.createElement('canvas');
+  c.width=(o.w||820);c.height=(o.h||320);c.style.width='100%';
+  c.style.maxWidth=(o.w||820)+'px';c.style.display='block';
+  c.style.margin='0 auto';c.className='demo-canvas';return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){return (v===undefined||v===null||!isFinite(v))?'--':Number(v).toFixed(n===undefined?2:n);}
+function pad(s,n){s=String(s);while(s.length<n)s=' '+s;return s;}
+function rpad(s,n){s=String(s);while(s.length<n)s=s+' ';return s;}
+function com(x){return String(x).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+
+/* ---- the deck's MAP example: prior 2x, likelihood x(1-x)^(y-1) ---- */
+function prior(x){return 2*x;}
+function priorA(x,a){return (a+1)*Math.pow(x,a);}
+function lik(x,y){return x*Math.pow(1-x,(y===undefined?3:y)-1);}
+function postUn(x,y){return lik(x,y)*prior(x);}
+/* the exact evidence for y=3 is 1/15; integrate anyway so it is checkable */
+function integrate(fn,n){n=n||200000;let s=0;
+  for(let i=0;i<=n;i++){const x=i/n, w=(i===0||i===n)?0.5:1.0; s+=w*fn(x);}
+  return s/n;}
+function argmaxOn(fn,n){n=n||200001;let bx=0,bv=-Infinity;
+  for(let i=0;i<n;i++){const x=i/(n-1), v=fn(x);
+    if(v>bv){bv=v;bx=x;}}
+  return [bx,bv];}
+
+/* ---- the three-hypothesis voting example ---- */
+const HN=['h1','h2','h3'];
+const HPOST={h1:0.4,h2:0.3,h3:0.3};
+const HVOTE={h1:{'+':1,'-':0}, h2:{'+':0,'-':1}, h3:{'+':0,'-':1}};
+function scores(post,vote){post=post||HPOST;vote=vote||HVOTE;
+  const o={'+':0,'-':0};
+  for(const h of HN){o['+']+=vote[h]['+']*post[h]; o['-']+=vote[h]['-']*post[h];}
+  return o;}
+function hmapOf(post){post=post||HPOST;
+  let b=HN[0];for(const h of HN)if(post[h]>post[b])b=h;return b;}
+
+/* ---- rng + the Gibbs / Bayes-optimal simulation ---- */
+function mkrng(s){let x=(s>>>0)||1;return function(){x^=x<<13;x>>>=0;
+  x^=x>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+/* returns [E[err Gibbs], E[err Bayes], SE of each] so a caller can tell a
+   real gap from Monte-Carlo noise -- at large n both errors are tiny and the
+   difference between them is easily smaller than the sampling error. */
+function gibbsSweep(ntr,nh,nx,trials,seed){
+  const r=mkrng(seed||11); let eg=0, eb=0, eg2=0, eb2=0, kept=0;
+  for(let t=0;t<trials;t++){
+    const H=[]; for(let i=0;i<nh;i++){const row=[];
+      for(let j=0;j<nx;j++)row.push(r()<0.5?0:1); H.push(row);}
+    const tru=Math.floor(r()*nh);
+    const idx=[]; for(let j=0;j<nx;j++)idx.push(j);
+    for(let j=nx-1;j>0;j--){const k=Math.floor(r()*(j+1));
+      const tmp=idx[j];idx[j]=idx[k];idx[k]=tmp;}
+    const tr2=idx.slice(0,ntr), te=idx.slice(ntr);
+    if(te.length===0)continue;
+    const VS=[];
+    for(let i=0;i<nh;i++){let ok=true;
+      for(const j of tr2) if(H[i][j]!==H[tru][j]){ok=false;break;}
+      if(ok)VS.push(i);}
+    const x=te[Math.floor(r()*te.length)];
+    const truth=H[tru][x];
+    let wrong=0, ones=0;
+    for(const i of VS){ if(H[i][x]!==truth)wrong++; if(H[i][x]===1)ones++;}
+    const g1=wrong/VS.length;
+    const p1=ones/VS.length;
+    const bo = p1>0.5?1:(p1<0.5?0:(r()<0.5?0:1));
+    const b1=(bo!==truth)?1:0;
+    eg+=g1; eg2+=g1*g1; eb+=b1; eb2+=b1*b1; kept++;
+  }
+  const mg=eg/kept, mb=eb/kept;
+  const vg=Math.max(0,eg2/kept-mg*mg), vb=Math.max(0,eb2/kept-mb*mb);
+  return [mg, mb, Math.sqrt(vg/kept), Math.sqrt(vb/kept)];
+}
+
+/* ===== demo 1: likelihood x prior = posterior ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-swap'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getA=makeSlider(host,{id:'m19a',label:'the prior\u2019s strength a, in f(x) \u221d x^a',
+    min:0,max:8,step:0.5,value:1},()=>{if(api)api.redraw();});
+  const c=cv('swap',{w:820,h:330}); host.appendChild(c);
+  mkbtn(host,'make the prior FLAT (a = 0)',()=>{
+    const s=document.getElementById('m19a');
+    if(s){s.value='0';s.dispatchEvent(new Event('input'));}});
+  mkbtn(host,'back to the deck\u2019s prior (a = 1)',()=>{
+    const s=document.getElementById('m19a');
+    if(s){s.value='1';s.dispatchEvent(new Event('input'));}});
+  host.appendChild(out);
+  const MLE=argmaxOn(function(x){return lik(x,3);})[0];
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const a=getA();
+    const P=function(x){return priorA(x,a);};
+    const U=function(x){return lik(x,3)*P(x);};
+    const mp=argmaxOn(U);
+    const panels=[
+      ['likelihood  x(1-x)\u00b2', function(x){return lik(x,3);}, BLU],
+      ['prior  (a+1)x^'+f(a,1), P, AMB],
+      ['posterior \u221d likelihood \u00d7 prior', U, GRN]];
+    for(let k=0;k<3;k++){
+      const L=24+k*268, R=L+244, T=48, B=276;
+      const [title,fn,col]=panels[k];
+      let mx=0; for(let i=0;i<=200;i++)mx=Math.max(mx,fn(i/200));
+      if(mx<=0)mx=1;
+      ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+      ctx.strokeStyle=col;ctx.lineWidth=2.8;ctx.beginPath();
+      for(let i=0;i<=200;i++){const x=i/200;
+        const X=L+x*(R-L), Y=B-fn(x)/mx*(B-T)*0.92;
+        if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
+      ctx.stroke();
+      ctx.globalAlpha=0.14; ctx.fillStyle=col; ctx.beginPath();
+      ctx.moveTo(L,B);
+      for(let i=0;i<=200;i++){const x=i/200;
+        ctx.lineTo(L+x*(R-L), B-fn(x)/mx*(B-T)*0.92);}
+      ctx.lineTo(R,B);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=col;ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillText(title,L,T-10);
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText('0',L-3,B+14);ctx.fillText('1',R-4,B+14);
+      ctx.fillText('x',(L+R)/2,B+14);
+      if(k===0){
+        ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+        ctx.beginPath();ctx.moveTo(L+MLE*(R-L),T);ctx.lineTo(L+MLE*(R-L),B);
+        ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle=PINK;ctx.font='bold 10px ui-monospace,monospace';
+        ctx.fillText('MLE '+f(MLE,3),L+MLE*(R-L)+5,T+16);}
+      if(k===2){
+        ctx.strokeStyle=PINK;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+        ctx.beginPath();ctx.moveTo(L+mp[0]*(R-L),T);ctx.lineTo(L+mp[0]*(R-L),B);
+        ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle=PINK;ctx.font='bold 10px ui-monospace,monospace';
+        ctx.fillText('MAP '+f(mp[0],3),L+mp[0]*(R-L)+5,T+16);}
+    }
+    let o='';
+    o+=('prior f(x) \u221d x^'+f(a,1)+'   (a = 0 is flat; larger a favours larger x)\n\n');
+    o+=('  MLE  \u2014 likelihood alone        x = '+f(MLE,6)+'\n');
+    o+=('  MAP  \u2014 likelihood \u00d7 prior      x = '+f(mp[0],6)+'\n');
+    o+=('  the prior moved the estimate by '+f(mp[0]-MLE,6)+'\n\n');
+    if(Math.abs(a)<1e-9){
+      o+=('The prior is FLAT. It multiplies every candidate x by the same\n');
+      o+=('constant, and that cannot change which candidate is largest \u2014 so\n');
+      o+=('MAP and MLE return the identical answer, '+f(mp[0],6)+'.\n');
+      o+=('\nThat is the whole proof of "MLE is MAP with a uniform prior".\n');
+      o+=('MLE is not a rival of MAP; it is a special case of it.');
+    } else {
+      o+=('The prior RISES with x, so it says larger x was more plausible\n');
+      o+=('before any data arrived. It pulls the estimate UP, away from the\n');
+      o+=('MLE. The data pulls one way, the prior pulls the other, and MAP\n');
+      o+=('lands between them \u2014 which is what MAP always does.\n');
+      if(Math.abs(a-1)<1e-9)
+        o+=('\nAt a = 1 this is exactly the deck\u2019s prior f(x) = 2x, and MAP\nreturns 0.5 against the MLE\u2019s 1/3. Those are the two numbers the\nworked example below produces.');
+      else
+        o+=('\nPress the buttons to jump to a flat prior, or back to the\ndeck\u2019s own f(x) = 2x.');
+    }
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 2: the evidence cannot move the argmax ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-eviden'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null, normed=false;
+  const c=cv('evid',{w:820,h:300}); host.appendChild(c);
+  mkbtn(host,'show the UNNORMALISED posterior',()=>{normed=false;api.redraw();});
+  mkbtn(host,'divide by the evidence P(D)',()=>{normed=true;api.redraw();});
+  host.appendChild(out);
+  const Z=integrate(function(x){return postUn(x,3);});
+  const mp=argmaxOn(function(x){return postUn(x,3);});
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const sc=normed?(1/Z):1;
+    const fn=function(x){return postUn(x,3)*sc;};
+    const L=70,R=790,T=40,B=246;
+    let mx=0;for(let i=0;i<=400;i++)mx=Math.max(mx,fn(i/400));
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    ctx.strokeStyle=normed?VIO:GRN;ctx.lineWidth=3;ctx.beginPath();
+    for(let i=0;i<=400;i++){const x=i/400;
+      const X=L+x*(R-L), Y=B-fn(x)/mx*(B-T)*0.9;
+      if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
+    ctx.stroke();
+    ctx.strokeStyle=PINK;ctx.lineWidth=2.2;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(L+mp[0]*(R-L),T);ctx.lineTo(L+mp[0]*(R-L),B);
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=PINK;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('argmax x = '+f(mp[0],4)+'  (unchanged)',L+mp[0]*(R-L)+10,T+22);
+    ctx.fillStyle=normed?VIO:GRN;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText(normed?'the NORMALISED posterior, a real density'
+                       :'the UNNORMALISED posterior, likelihood \u00d7 prior',L,T-12);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('peak height '+f(mx,4),L+500,T-12);
+    ctx.fillText('x  \u2192',L+340,B+22);
+    let o='';
+    o+=('evidence  P(Y=3) = \u222b\u2080\u00b9 2x\u00b2(1-x)\u00b2 dx = '+f(Z,8)+'\n');
+    o+=('          exactly 1/15 = '+f(1/15,8)+'   (match: '+(Math.abs(Z-1/15)<1e-6?'yes':'NO')+')\n\n');
+    o+=('  viewing: '+(normed?'posterior \u00f7 P(D)':'posterior, undivided')+'\n');
+    o+=('  value at the peak      '+pad(f(mx,6),12)+'\n');
+    o+=('  argmax                 '+pad(f(mp[0],6),12)+'\n');
+    o+=('  integrates to          '+pad(f(integrate(fn),6),12)+'\n\n');
+    o+=('Press both buttons and watch. The CURVE changes height by a\n');
+    o+=('factor of 15. The pink line does not move at all.\n');
+    o+=('\nThat is why you may drop P(D) when maximising: it has no x in\n');
+    o+=('it, so it scales every candidate equally and cannot change which\n');
+    o+=('one wins.\n');
+    if(!normed){
+      o+=('\nBUT look at what you are holding. This curve integrates to\n');
+      o+=(f(integrate(fn),6)+', not 1. It is NOT a probability distribution. The\n');
+      o+=('deck reports its peak, 0.125, as "P(X|Y=3)" \u2014 and the actual\n');
+      o+=('posterior density there is 0.125 \u00f7 (1/15) = '+f(postUn(0.5,3)/Z,3)+'.\n');
+    } else {
+      o+=('\nNow it integrates to '+f(integrate(fn),6)+' and the peak reads '+f(mx,3)+'.\n');
+      o+=('THIS is the number that answers "what is the posterior density\n');
+      o+=('at x = 0.5?" \u2014 not the deck\u2019s 0.125.\n');
+    }
+    o+=('\nSame narrow permission as dropping 1/\u03c3\u00b2 last unit: fine for the\n');
+    o+=('argmax, not fine the moment you want the value to MEAN something.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 3: the deck's MAP example, stepped through ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-examp'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let step=0; const MAX=5; let api=null;
+  const getX=makeSlider(host,{id:'m19x',label:'x  (drag to hunt for the peak)',
+    min:0,max:1,step:0.01,value:0.2},()=>{if(api)api.redraw();});
+  const c=cv('examp',{w:820,h:320}); host.appendChild(c);
+  mkbtn(host,'next step',()=>{step=Math.min(MAX,step+1);api.redraw();});
+  mkbtn(host,'back',()=>{step=Math.max(0,step-1);api.redraw();});
+  mkbtn(host,'jump to the answer',()=>{
+    const s=document.getElementById('m19x');
+    if(s){s.value='0.5';s.dispatchEvent(new Event('input'));}
+    step=MAX;api.redraw();});
+  host.appendChild(out);
+  const U=function(x){return postUn(x,3);};
+  const D=function(x){return 4*x-12*x*x+8*x*x*x;};
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const x=getX();
+    /* left: the posterior */
+    const L=40,R=400,T=44,B=272;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.8;ctx.beginPath();
+    for(let i=0;i<=300;i++){const u=i/300;
+      const X=L+u*(R-L), Y=B-U(u)/0.14*(B-T)*0.88;
+      if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
+    ctx.stroke();
+    ctx.globalAlpha=0.13;ctx.fillStyle=GRN;ctx.beginPath();ctx.moveTo(L,B);
+    for(let i=0;i<=300;i++){const u=i/300;
+      ctx.lineTo(L+u*(R-L), B-U(u)/0.14*(B-T)*0.88);}
+    ctx.lineTo(R,B);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+    if(step>=4){
+      for(const r of [0,0.5,1]){
+        const X=L+r*(R-L), Y=B-U(r)/0.14*(B-T)*0.88;
+        ctx.fillStyle=(r===0.5)?PINK:DIM;
+        ctx.beginPath();ctx.arc(X,Y,6,0,2*Math.PI);ctx.fill();
+        ctx.font='bold 10px ui-monospace,monospace';
+        ctx.fillText(f(U(r),3),X-12,Y-10);}}
+    ctx.strokeStyle=AMB;ctx.lineWidth=2;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(L+x*(R-L),T);ctx.lineTo(L+x*(R-L),B);
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=GRN;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('posterior  2x\u00b2(1-x)\u00b2',L,T-12);
+    /* right: the derivative, from step 3 */
+    const L2=450,R2=800,T2=44,B2=272;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L2,T2,R2-L2,B2-T2);
+    const mid=(T2+B2)/2;
+    ctx.strokeStyle=INK;ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(L2,mid);ctx.lineTo(R2,mid);ctx.stroke();
+    if(step>=3){
+      ctx.strokeStyle=VIO;ctx.lineWidth=2.8;ctx.beginPath();
+      for(let i=0;i<=300;i++){const u=i/300;
+        const X=L2+u*(R2-L2), Y=mid-D(u)/0.45*(B2-T2)*0.44;
+        if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
+      ctx.stroke();
+      if(step>=4){
+        for(const r of [0,0.5,1]){
+          ctx.fillStyle=(r===0.5)?PINK:DIM;
+          ctx.beginPath();ctx.arc(L2+r*(R2-L2),mid,6,0,2*Math.PI);ctx.fill();}}
+      ctx.fillStyle=AMB;ctx.beginPath();
+      ctx.arc(L2+x*(R2-L2), mid-D(x)/0.45*(B2-T2)*0.44,5,0,2*Math.PI);ctx.fill();}
+    ctx.fillStyle=step>=3?VIO:DIM;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText(step>=3?'derivative  4x-12x\u00b2+8x\u00b3':'(press "next step")',L2,T2-12);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('x \u2192',(L+R)/2,B+16);ctx.fillText('x \u2192',(L2+R2)/2,B2+16);
+    let o='';
+    o+=('your x = '+f(x,2)+'     posterior = '+f(U(x),6)+'     derivative = '+f(D(x),4)+'\n\n');
+    if(step===0){
+      o+=('STEP 0 \u2014 is the prior even legal?\n\n');
+      o+=('  \u222b\u2080\u00b9 2x dx = [x\u00b2]\u2080\u00b9 = 1 \u2714\n');
+      o+=('  numerically: '+f(integrate(prior),8)+'\n\n');
+      o+=('  A density must integrate to 1. Thirty seconds, and it rules\n');
+      o+=('  out a transcription error before it costs you the question.\n');
+      o+=('  Press "next step".\n');
+    }
+    if(step>=1){
+      o+=('STEP 1 \u2014 multiply likelihood by prior\n\n');
+      o+=('  h_MAP \u221d P(Y=3 | X=x) \u00b7 f(x)\n');
+      o+=('        = x(1-x)\u00b3\u207b\u00b9 \u00b7 2x\n');
+      o+=('        = 2x\u00b2(1-x)\u00b2\n');
+      o+=('  at your x: '+f(U(x),6)+'\n');
+    }
+    if(step>=2){
+      o+=('\nSTEP 2 \u2014 expand, so it can be differentiated\n\n');
+      o+=('  2x\u00b2(1-x)\u00b2 = 2x\u00b2(1 - 2x + x\u00b2)\n');
+      o+=('             = 2x\u00b2 - 4x\u00b3 + 2x\u2074     \u2190 the slide\u2019s expression\n');
+    }
+    if(step>=3){
+      o+=('\nSTEP 3 \u2014 differentiate and set to zero\n\n');
+      o+=('  d/dx (2x\u00b2 - 4x\u00b3 + 2x\u2074) = 4x - 12x\u00b2 + 8x\u00b3 = 0\n');
+      o+=('  at your x: '+f(D(x),5)+
+          (Math.abs(D(x))<0.004?'   <-- at a root':
+           (D(x)>0?'   (positive: the posterior is still rising)':
+                   '   (negative: you have gone past a peak)'))+'\n');
+    }
+    if(step>=4){
+      o+=('\nSTEP 4 \u2014 factor and solve\n\n');
+      o+=('  4x(1 - 3x + 2x\u00b2) = 4x(1-x)(1-2x) = 0\n');
+      o+=('  so x \u2208 {0, 0.5, 1}   \u2014 exactly the slide\u2019s roots\n');
+    }
+    if(step>=5){
+      o+=('\nSTEP 5 \u2014 the step the slide does not label\n\n');
+      o+=('  Three roots came out. We wanted a MAXIMUM, and a derivative\n');
+      o+=('  of zero only marks a FLAT SPOT. So evaluate the posterior at\n');
+      o+=('  each root:\n\n');
+      o+=('      x = 0.0   \u2192  '+f(U(0),4)+'      a minimum\n');
+      o+=('      x = 0.5   \u2192  '+f(U(0.5),4)+'  \u2190 THE MAXIMUM\n');
+      o+=('      x = 1.0   \u2192  '+f(U(1),4)+'      a minimum\n\n');
+      o+=('  The slide\u2019s {0, 0.125, 0}. Two of the three roots are minima\n');
+      o+=('  where the posterior vanishes.\n\n');
+      o+=('  x\u0302_MAP = 0.5\n');
+      o+=('\n  Dropping step 5 is the single most common way to lose marks on\n');
+      o+=('  a MAP question: the roots are not the answer, the argmax is.\n');
+      o+=('\n  One more thing. The slide calls 0.125 "P(X|Y=3)", and it is\n');
+      o+=('  not \u2014 it is the UNNORMALISED posterior. Divide by the evidence\n');
+      o+=('  1/15 and the real density is '+f(U(0.5)*15,3)+'.');
+    }
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 4: a flat prior makes MAP and MLE coincide ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-tilt'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const getA=makeSlider(host,{id:'m19t',label:'prior strength a   (0 = flat)',
+    min:0,max:8,step:0.25,value:3},()=>{if(api)api.redraw();});
+  const getN=makeSlider(host,{id:'m19n',label:'how many observations of Y=3',
+    min:1,max:25,step:1,value:1},()=>{if(api)api.redraw();});
+  const c=cv('tilt',{w:820,h:300}); host.appendChild(c); host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const a=getA(), n=Math.round(getN());
+    /* n independent observations of Y=3 multiply the likelihood n times */
+    const LK=function(x){return Math.pow(lik(x,3),n);};
+    const PR=function(x){return priorA(x,a);};
+    const mle=argmaxOn(LK)[0];
+    const map=argmaxOn(function(x){return LK(x)*PR(x);})[0];
+    const L=70,R=790,T=40,B=240;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    /* the MAP estimate as a function of a, at this n */
+    ctx.strokeStyle=AMB;ctx.lineWidth=3;ctx.beginPath();
+    for(let i=0;i<=80;i++){const aa=i/80*8;
+      const m=argmaxOn(function(x){return LK(x)*priorA(x,aa);},2001)[0];
+      const X=L+aa/8*(R-L), Y=B-m*(B-T);
+      if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
+    ctx.stroke();
+    ctx.strokeStyle=BLU;ctx.lineWidth=2;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(L,B-mle*(B-T));ctx.lineTo(R,B-mle*(B-T));
+    ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=BLU;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('MLE = '+f(mle,4)+'  (the prior-free answer)',L+8,B-mle*(B-T)-8);
+    ctx.fillStyle=PINK;ctx.beginPath();
+    ctx.arc(L+a/8*(R-L), B-map*(B-T),7,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=PINK;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('MAP = '+f(map,4),L+a/8*(R-L)+12,B-map*(B-T)-8);
+    ctx.fillStyle=AMB;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('the MAP estimate as the prior strengthens  \u2192',L,T-12);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('a = 0 (flat)',L-4,B+16);ctx.fillText('a = 8',R-30,B+16);
+    for(const g of [0,0.25,0.5,0.75,1]){
+      ctx.fillStyle=DIM;ctx.fillText(f(g,2),28,B-g*(B-T)+4);}
+    let o='';
+    o+=('prior strength a = '+f(a,2)+',   observations of Y=3: n = '+n+'\n\n');
+    o+=('  MLE                       x = '+f(mle,6)+'\n');
+    o+=('  MAP                       x = '+f(map,6)+'\n');
+    o+=('  the prior moved it by       '+f(map-mle,6)+'\n\n');
+    if(Math.abs(a)<1e-9){
+      o+=('a = 0 \u2014 the prior is FLAT, and the two estimates are IDENTICAL.\n');
+      o+=('\nWhy: a flat prior multiplies every candidate by the same\n');
+      o+=('constant, which cannot change which candidate is largest. The\n');
+      o+=('same argument that lets you drop the evidence.\n');
+      o+=('\nSo MLE is not a rival of MAP. MLE IS MAP with a flat prior.\n');
+    } else {
+      o+=('The prior pulls the estimate '+(map>mle?'UP':'DOWN')+', away from the MLE.\n');
+      o+=('Slide a back to 0 and watch the two numbers meet exactly.\n');
+    }
+    o+=('\nNow the second slider. With n = '+n+' observation'+(n===1?'':'s')+', the likelihood\n');
+    o+=('is raised to the power '+n+', which makes it sharper. Watch what\n');
+    o+=('that does to the prior\u2019s influence:\n\n');
+    const rows=[[1,'   1'],[5,'   5'],[25,'  25']];
+    o+=('     n     MLE        MAP(a='+f(a,1)+')    gap\n');
+    for(const [nn,lab] of rows){
+      const Lk=function(x){return Math.pow(lik(x,3),nn);};
+      const m1=argmaxOn(Lk,20001)[0];
+      const m2=argmaxOn(function(x){return Lk(x)*PR(x);},20001)[0];
+      o+=('  '+lab+'   '+pad(f(m1,4),8)+'   '+pad(f(m2,4),8)+'   '+pad(f(m2-m1,4),8)+'\n');}
+    o+=('\nThe gap SHRINKS as n grows. The prior is a fixed amount of\n');
+    o+=('evidence; the likelihood accumulates. Eventually the data drowns\n');
+    o+=('the prior out entirely \u2014 which is why, with plenty of data, the\n');
+    o+=('argument between MLE and MAP stops mattering.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 5: hMAP is not the most probable classification ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-trap'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null, revealed=false;
+  const get1=makeSlider(host,{id:'m19p1',label:'P(h\u2081 | D)   \u2014 h\u2081 votes +',
+    min:0.34,max:0.90,step:0.01,value:0.40},()=>{if(api)api.redraw();});
+  const c=cv('trap',{w:820,h:300}); host.appendChild(c);
+  mkbtn(host,'answer with h_MAP\u2019s vote',()=>{revealed=true;api.redraw();});
+  mkbtn(host,'reset to the deck\u2019s numbers',()=>{
+    const s=document.getElementById('m19p1');
+    if(s){s.value='0.4';s.dispatchEvent(new Event('input'));}
+    revealed=false;api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const p1=get1(), rest=(1-p1)/2;
+    const P={h1:p1,h2:rest,h3:rest};
+    const sc=scores(P), hm=hmapOf(P);
+    const hmVote = HVOTE[hm]['+']===1?'+':'\u2212';
+    const bo = sc['+']>sc['-']?'+':'\u2212';
+    /* left: three hypothesis bars */
+    const L=40,R=390,T=52,B=250;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    for(let i=0;i<3;i++){const hn=HN[i];
+      const col = HVOTE[hn]['+']===1?GRN:PINK;
+      const bh=P[hn]/0.95*(B-T);
+      const x=L+(i+0.5)*(R-L)/3;
+      ctx.fillStyle=col;ctx.fillRect(x-32,B-bh,64,bh);
+      ctx.fillStyle=col;ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillText(f(P[hn],2),x-13,B-bh-16);
+      ctx.fillText('votes '+(HVOTE[hn]['+']===1?'+':'\u2212'),x-26,B-bh-4);
+      ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('h'+(i+1),x-7,B+16);
+      if(hn===hm){ctx.fillStyle=VIO;ctx.font='bold 11px ui-monospace,monospace';
+        ctx.fillText('\u25bc h_MAP',x-24,T-8);}}
+    /* right: the two label totals */
+    const L2=470,R2=790,T2=52,B2=250;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L2,T2,R2-L2,B2-T2);
+    const lbl=['+','\u2212'], val=[sc['+'],sc['-']], cols=[GRN,PINK];
+    for(let i=0;i<2;i++){
+      const bh=val[i]/0.95*(B2-T2), x=L2+(i+0.5)*(R2-L2)/2;
+      ctx.fillStyle=cols[i];ctx.fillRect(x-45,B2-bh,90,bh);
+      ctx.fillStyle=cols[i];ctx.font='bold 16px ui-monospace,monospace';
+      ctx.fillText(f(val[i],2),x-19,B2-bh-10);
+      ctx.fillStyle=DIM;ctx.font='13px ui-monospace,monospace';
+      ctx.fillText(lbl[i],x-4,B2+18);}
+    const hy=B2-(0.5/0.95)*(B2-T2);
+    ctx.strokeStyle=DIM;ctx.lineWidth=1.4;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(L2,hy);ctx.lineTo(R2,hy);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('half',R2-28,hy-4);
+    ctx.fillStyle=VIO;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('the single most probable HYPOTHESIS',L,T-26);
+    ctx.fillStyle=INK;ctx.fillText('the most probable CLASSIFICATION',L2,T-26);
+    let o='';
+    o+=('P(h\u2081|D) = '+f(P.h1,2)+',  P(h\u2082|D) = '+f(P.h2,2)+',  P(h\u2083|D) = '+f(P.h3,2)+
+        '   (sum '+f(P.h1+P.h2+P.h3,2)+')\n');
+    o+=('votes:  h\u2081 \u2192 +,   h\u2082 \u2192 \u2212,   h\u2083 \u2192 \u2212\n\n');
+    o+=('  h_MAP is '+hm+', the single most probable hypothesis.\n');
+    o+=('  h_MAP votes  \''+hmVote+'\'\n\n');
+    if(!revealed){
+      o+=('  So the answer is \''+hmVote+'\'?  Press the button and find out.\n');
+      o+=('  (The slide floats exactly this: "may be the classification\n');
+      o+=('   for X is +".)\n');
+    } else {
+      o+=('  Now add up the posterior mass behind each LABEL:\n\n');
+      o+=('    P(+ | D) = 1\u00b7'+f(P.h1,2)+' + 0\u00b7'+f(P.h2,2)+' + 0\u00b7'+f(P.h3,2)+' = '+f(sc['+'],3)+'\n');
+      o+=('    P(\u2212 | D) = 0\u00b7'+f(P.h1,2)+' + 1\u00b7'+f(P.h2,2)+' + 1\u00b7'+f(P.h3,2)+' = '+f(sc['-'],3)+'\n');
+      o+=('    check: they sum to '+f(sc['+']+sc['-'],3)+'\n\n');
+      o+=('  Bayes optimal classification: \''+bo+'\'  with probability '+f(Math.max(sc['+'],sc['-']),3)+'\n');
+      o+=('  h_MAP\u2019s vote:                 \''+hmVote+'\'\n\n');
+      if(bo!==hmVote){
+        o+=('  >>> THEY DISAGREE. <<<\n\n');
+        o+=('  h\u2082 and h\u2083 each lose to h\u2081 individually. Together they carry\n');
+        o+=('  '+f(P.h2,2)+' + '+f(P.h3,2)+' = '+f(P.h2+P.h3,2)+' of the posterior against h\u2081\u2019s '+f(P.h1,2)+'.\n');
+        o+=('\n  "What does the most probable hypothesis think?" is a\n');
+        o+=('  DIFFERENT QUESTION from "what is the most probable label?"\n');
+        o+=('  Only the second one is the classification you were asked for.\n');
+      } else {
+        o+=('  Here they AGREE \u2014 because h\u2081 now carries more than half the\n');
+        o+=('  posterior on its own, so nothing can outvote it.\n');
+        o+=('\n  That is the condition: h_MAP is safe only when it dominates.\n');
+        o+=('  Drag P(h\u2081|D) back below 0.5 and watch them split apart again.\n');
+      }
+      o+=('\n  The crossover is at P(h\u2081|D) = 0.5 exactly. Above it h\u2081 cannot\n');
+      o+=('  be outvoted; below it, the other two together always win.\n');
+    }
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 6: the Bayes optimal weighted vote, with soft votes ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-vote'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null;
+  const g1=makeSlider(host,{id:'m19v1',label:'P(+ | h\u2081)   how strongly h\u2081 predicts +',
+    min:0,max:1,step:0.05,value:1},()=>{if(api)api.redraw();});
+  const g2=makeSlider(host,{id:'m19v2',label:'P(+ | h\u2082)',
+    min:0,max:1,step:0.05,value:0},()=>{if(api)api.redraw();});
+  const g3=makeSlider(host,{id:'m19v3',label:'P(+ | h\u2083)',
+    min:0,max:1,step:0.05,value:0},()=>{if(api)api.redraw();});
+  const c=cv('vote',{w:820,h:300}); host.appendChild(c);
+  mkbtn(host,'reset to the deck\u2019s hard votes',()=>{
+    for(const [id,v] of [['m19v1','1'],['m19v2','0'],['m19v3','0']]){
+      const s=document.getElementById(id);
+      if(s){s.value=v;s.dispatchEvent(new Event('input'));}}});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const pv=[g1(),g2(),g3()];
+    const V={h1:{'+':pv[0],'-':1-pv[0]},
+             h2:{'+':pv[1],'-':1-pv[1]},
+             h3:{'+':pv[2],'-':1-pv[2]}};
+    const sc=scores(HPOST,V);
+    const L=50,R=790,T=46,B=200;
+    /* a stacked contribution bar for each label */
+    const rows=[['+',GRN,0],['\u2212',PINK,1]];
+    for(const [lab,col,ri] of rows){
+      const y=T+ri*86;
+      ctx.fillStyle=INK;ctx.font='bold 14px ui-monospace,monospace';
+      ctx.fillText(lab,L-26,y+30);
+      let x=L;
+      const key = lab==='+'?'+':'-';
+      for(let i=0;i<3;i++){
+        const hn=HN[i];
+        const part=V[hn][key]*HPOST[hn];
+        const wpx=part*(R-L)/1.0;
+        ctx.globalAlpha=0.35+0.25*i;
+        ctx.fillStyle=col;ctx.fillRect(x,y,wpx,42);
+        ctx.globalAlpha=1;
+        ctx.strokeStyle=FILL;ctx.lineWidth=1.5;ctx.strokeRect(x,y,wpx,42);
+        if(wpx>54){ctx.fillStyle=INK;ctx.font='10px ui-monospace,monospace';
+          ctx.fillText('h'+(i+1)+': '+f(part,3),x+6,y+25);}
+        x+=wpx;}
+      ctx.fillStyle=col;ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillText(f(sc[key],3),x+10,y+27);}
+    /* the half line */
+    const hx=L+0.5*(R-L);
+    ctx.strokeStyle=DIM;ctx.lineWidth=1.6;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(hx,T-10);ctx.lineTo(hx,T+176);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('half',hx+5,T-14);
+    ctx.fillStyle=INK;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('each label\u2019s bar is the posterior mass behind it, hypothesis by hypothesis',L,T-30);
+    const win = sc['+']>sc['-']?'+':(sc['-']>sc['+']?'\u2212':'tie');
+    ctx.fillStyle=win==='+'?GRN:(win==='\u2212'?PINK:AMB);
+    ctx.font='bold 15px ui-monospace,monospace';
+    ctx.fillText('Bayes optimal \u2192 '+win,L,T+228);
+    let o='';
+    o+=('posteriors fixed at P(h\u2081|D)=0.4, P(h\u2082|D)=0.3, P(h\u2083|D)=0.3\n\n');
+    o+=('  h      P(h|D)   P(+|h)   P(\u2212|h)   contributes to +    to \u2212\n');
+    for(let i=0;i<3;i++){const hn=HN[i];
+      o+=('  '+hn+'      '+f(HPOST[hn],2)+'     '+pad(f(V[hn]['+'],2),5)+
+          '    '+pad(f(V[hn]['-'],2),5)+'      '+pad(f(V[hn]['+']*HPOST[hn],4),8)+
+          '    '+pad(f(V[hn]['-']*HPOST[hn],4),8)+'\n');}
+    o+=('                                       --------   --------\n');
+    o+=('                                 TOTAL '+pad(f(sc['+'],4),8)+'   '+pad(f(sc['-'],4),8)+'\n');
+    o+=('                                 (they sum to '+f(sc['+']+sc['-'],4)+')\n\n');
+    o+=('  argmax over labels  \u2192  \''+win+'\'\n\n');
+    o+=('That table IS the formula:\n\n');
+    o+=('   v\u0302 = argmax over v of  \u03a3\u1d62 P(v | h\u1d62) P(h\u1d62 | D)\n\n');
+    o+=('Walk every hypothesis; ask how strongly it predicts the label;\n');
+    o+=('multiply by how much you believe it; add it up. Do that per label\n');
+    o+=('and take the winner.\n');
+    const hard = (pv[0]===1&&pv[1]===0&&pv[2]===0);
+    if(hard){
+      o+=('\nThese are the deck\u2019s HARD votes \u2014 each hypothesis is certain.\n');
+      o+=('The totals come out 0.4 and 0.6, exactly as slide 11 reports,\n');
+      o+=('and the answer is \u2212 while h_MAP (h\u2081) says +.\n');
+    } else {
+      o+=('\nNow the votes are SOFT: a hypothesis can be unsure, and its\n');
+      o+=('posterior mass splits between the labels instead of going wholly\n');
+      o+=('to one. Nothing about the formula changes \u2014 which is the point.\n');
+      o+=('The deck\u2019s 0/1 votes are just the special case where every\n');
+      o+=('hypothesis is certain.\n');
+    }
+    o+=('\nNo other method using this hypothesis space and this prior can\n');
+    o+=('beat this on average. That is what "optimal" means here \u2014 a\n');
+    o+=('theorem, not a brand name. It is also why you usually cannot run\n');
+    o+=('it: that sum is over EVERY hypothesis in H.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 7: Gibbs samples, it does not compute ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-gibbs'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null, draws=[0,0,0], n=0;
+  const r=mkrng(3);
+  const c=cv('gibbs',{w:820,h:300}); host.appendChild(c);
+  function draw1(){
+    const u=r(); let acc=0, pick=0;
+    for(let i=0;i<3;i++){acc+=HPOST[HN[i]]; if(u<acc){pick=i;break;} pick=i;}
+    draws[pick]++; n++;}
+  mkbtn(host,'draw ONE hypothesis',()=>{draw1();api.redraw();});
+  mkbtn(host,'draw 100',()=>{for(let i=0;i<100;i++)draw1();api.redraw();});
+  mkbtn(host,'draw 10,000',()=>{for(let i=0;i<10000;i++)draw1();api.redraw();});
+  mkbtn(host,'reset',()=>{draws=[0,0,0];n=0;api.redraw();});
+  host.appendChild(out);
+  const sc=scores();
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const L=60,R=790,T=48,B=236;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    for(let i=0;i<3;i++){
+      const hn=HN[i];
+      const x=L+(i+0.5)*(R-L)/3;
+      const want=HPOST[hn], got=n?draws[i]/n:0;
+      /* target, hollow */
+      ctx.strokeStyle=DIM;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+      ctx.strokeRect(x-62,B-want/0.52*(B-T),124,want/0.52*(B-T));
+      ctx.setLineDash([]);
+      /* measured, filled */
+      const col = HVOTE[hn]['+']===1?GRN:PINK;
+      ctx.fillStyle=col;ctx.fillRect(x-44,B-got/0.52*(B-T),88,got/0.52*(B-T));
+      ctx.fillStyle=col;ctx.font='bold 12px ui-monospace,monospace';
+      ctx.fillText(n?f(100*got,1)+'%':'--',x-20,B-got/0.52*(B-T)-8);
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText('target '+f(100*want,0)+'%',x-30,T-10);
+      ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText(hn+'  votes '+(HVOTE[hn]['+']===1?'+':'\u2212'),x-38,B+18);}
+    ctx.fillStyle=INK;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('dashed = the posterior Gibbs is drawing from;  filled = what it actually drew',L,T-28);
+    ctx.fillStyle=AMB;ctx.font='bold 13px ui-monospace,monospace';
+    ctx.fillText(com(n)+' draw'+(n===1?'':'s'),L,B+42);
+    let o='';
+    o+=('Gibbs: pick ONE hypothesis at random, ACCORDING TO the posterior,\n');
+    o+=('then use it to classify. That is the whole algorithm.\n\n');
+    if(n===0){
+      o+=('  Press "draw ONE hypothesis" to begin.\n\n');
+      o+=('  Watch for this: the draw is NOT uniform. h\u2081 should come up\n');
+      o+=('  about 40% of the time and h\u2082, h\u2083 about 30% each \u2014 in\n');
+      o+=('  proportion to the posterior, not one-third each.\n');
+    } else {
+      o+=('  after '+com(n)+' draw'+(n===1?'':'s')+':\n\n');
+      o+=('      h     drawn      target    label\n');
+      for(let i=0;i<3;i++){
+        o+=('     '+HN[i]+'    '+pad(f(100*draws[i]/n,2)+'%',8)+'   '+
+            pad(f(100*HPOST[HN[i]],0)+'%',6)+'    '+
+            (HVOTE[HN[i]]['+']===1?'+':'\u2212')+'\n');}
+      const plus=draws[0]/n;
+      o+=('\n  so the label Gibbs predicted:\n');
+      o+=('     \'+\'  '+f(100*plus,2)+'%   (the posterior says '+f(100*sc['+'],0)+'%)\n');
+      o+=('     \'\u2212\'  '+f(100*(1-plus),2)+'%   (the posterior says '+f(100*sc['-'],0)+'%)\n');
+      if(n<30)
+        o+=('\n  Too few draws to see the pattern yet. Press "draw 100".\n');
+      else if(n<3000)
+        o+=('\n  The bars are closing on the dashed targets. More draws,\n  tighter match. Press "draw 10,000".\n');
+      else
+        o+=('\n  The filled bars now sit on the dashed targets. Gibbs\n  REPRODUCES the posterior \u2014 it never computes it.\n');
+    }
+    o+=('\nThat is the whole difference from Bayes optimal. Bayes optimal\n');
+    o+=('SUMS over every hypothesis and reports the winner. Gibbs SAMPLES\n');
+    o+=('one and reports its vote. No sum, no weighting \u2014 one draw.\n');
+    o+=('\nScore them against a truth drawn from this same posterior:\n');
+    const accB=Math.max(sc['+'],sc['-']);
+    const accG=sc['+']*sc['+']+sc['-']*sc['-'];
+    o+=('   Bayes optimal always says \u2212, correct   '+f(100*accB,1)+'%\n');
+    o+=('   Gibbs samples, and agrees              '+f(100*accG,1)+'%\n');
+    o+=('     (= '+f(sc['+'],1)+'\u00b2 + '+f(sc['-'],1)+'\u00b2, the chance both draws land together)\n');
+    o+=('   so err_Bayes = '+f(1-accB,2)+',  err_Gibbs = '+f(1-accG,2)+
+        ',  ratio '+f((1-accG)/(1-accB),2)+'  \u2264 2\n');
+    o+=('\nNote what Bayes optimal does NOT do: it is not right every time.\n');
+    o+=('It is right '+f(100*accB,0)+'% here, which is simply the best anything can\n');
+    o+=('manage against this posterior.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* ===== demo 8: the factor-of-two bound, simulated ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bound'); if(!host)return;
+  const out=document.createElement('pre'); out.className='readout';
+  let api=null, rows=null, running=false;
+  const getT=makeSlider(host,{id:'m19tr',label:'trials per point (more = steadier)',
+    min:2000,max:20000,step:2000,value:8000},()=>{rows=null;if(api)api.redraw();});
+  const c=cv('bound',{w:820,h:320}); host.appendChild(c);
+  mkbtn(host,'run the simulation',()=>{
+    if(running)return; running=true;
+    const T=Math.round(getT());
+    rows=[];
+    for(const n of [1,2,3,4,6,8]){
+      const [eg,eb,seg,seb]=gibbsSweep(n,40,12,T,11+n);
+      const sed=Math.sqrt(seg*seg+seb*seb);
+      rows.push([n,eg,eb,eb>0?eg/eb:Infinity,sed,Math.abs(eg-eb)<2*sed]);}
+    running=false; api.redraw();});
+  mkbtn(host,'clear',()=>{rows=null;api.redraw();});
+  host.appendChild(out);
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const L=70,R=790,T=44,B=252;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;ctx.strokeRect(L,T,R-L,B-T);
+    const PX=n=>L+(n-1)/7*(R-L);
+    const PY=v=>B-(v-0.85)/1.6*(B-T);
+    /* the bound and the equality line */
+    ctx.strokeStyle=PINK;ctx.lineWidth=2.4;ctx.setLineDash([7,5]);
+    ctx.beginPath();ctx.moveTo(L,PY(2));ctx.lineTo(R,PY(2));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=PINK;ctx.font='bold 12px ui-monospace,monospace';
+    ctx.fillText('the theorem\u2019s bound: 2',L+320,PY(2)-8);
+    ctx.strokeStyle=GRN;ctx.lineWidth=1.8;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(L,PY(1));ctx.lineTo(R,PY(1));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=GRN;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('as good as Bayes optimal',L+8,PY(1)+16);
+    for(const g of [1.0,1.25,1.5,1.75,2.0,2.25]){
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(f(g,2),30,PY(g)+4);}
+    if(rows){
+      ctx.strokeStyle=VIO;ctx.lineWidth=3;ctx.beginPath();
+      rows.forEach((rw,i)=>{const X=PX(rw[0]),Y=PY(Math.min(2.3,rw[3]));
+        if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);});
+      ctx.stroke();
+      for(const rw of rows){
+        const X=PX(rw[0]),Y=PY(Math.min(2.3,rw[3]));
+        ctx.fillStyle=VIO;ctx.beginPath();ctx.arc(X,Y,6,0,2*Math.PI);ctx.fill();
+        ctx.fillStyle=VIO;ctx.font='bold 10px ui-monospace,monospace';
+        ctx.fillText(f(rw[3],2),X-11,Y-12);}
+    } else {
+      ctx.fillStyle=DIM;ctx.font='13px ui-monospace,monospace';
+      ctx.fillText('press "run the simulation"',L+250,(T+B)/2);}
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('training points seen  \u2192',L+300,B+22);
+    ctx.fillStyle=INK;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('E[err Gibbs] / E[err Bayes optimal]',L,T-12);
+    let o='';
+    o+=('The theorem\u2019s own setting: 40 hypotheses, a CORRECT uniform prior\n');
+    o+=('over them, noise-free data, Gibbs drawing uniformly from the\n');
+    o+=('version space, Bayes optimal taking the majority vote of it.\n\n');
+    if(!rows){
+      o+=('  Press "run the simulation".\n\n');
+      o+=('  Predict first: the bound says the ratio cannot exceed 2. Do\n');
+      o+=('  you expect it to sit near 2, or well below?\n');
+    } else {
+      o+=('  '+com(Math.round(getT()))+' trials per point\n\n');
+      o+=('    n_train   E[err Gibbs]   E[err Bayes]   ratio\n');
+      let ok=true, worst=0, noisy=0;
+      for(const rw of rows){
+        if(rw[3]>2.02)ok=false;
+        worst=Math.max(worst,rw[3]);
+        if(rw[5])noisy++;
+        o+=('    '+pad(rw[0],7)+'   '+pad(f(rw[1],5),12)+'   '+pad(f(rw[2],5),12)+
+            '   '+pad(f(rw[3],3),5)+(rw[3]<=2.02?'  \u2264 2 OK':'  OVER')+
+            (rw[5]?'   \u2190 within noise':'')+'\n');}
+      o+=('\n  bound held in every row: '+(ok?'YES':'NO')+'\n');
+      o+=('  worst ratio seen: '+f(worst,3)+'\n\n');
+      o+=('Two things to read off.\n\n');
+      o+=('  Gibbs is worse IN EXPECTATION. The true ratio cannot drop below\n');
+      o+=('  1, because Bayes optimal is optimal \u2014 throwing away every\n');
+      o+=('  hypothesis but one cannot help.\n\n');
+      if(noisy>0){
+        o+=('  But look at the row'+(noisy>1?'s':'')+' marked "within noise". There the two\n');
+        o+=('  errors are so small that the gap between them is less than the\n');
+        o+=('  sampling error of this simulation, so the measured ratio can\n');
+        o+=('  land anywhere nearby \u2014 even below 1. That is the SIMULATION\n');
+        o+=('  being unsure, not Gibbs beating the optimum.\n');
+        o+=('  Drag the trials slider up and watch those rows settle above 1.\n\n');
+      } else {
+        o+=('  At this many trials every row is resolved above 1, with no row\n');
+        o+=('  left inside the sampling error. Drag the trials slider DOWN and\n');
+        o+=('  watch the large-n rows become unreliable \u2014 their errors are so\n');
+        o+=('  small that the gap vanishes into the noise.\n\n');
+      }
+      o+=('  And it is never CLOSE to twice as bad. The worst row here is\n');
+      o+=('  '+f(worst,2)+'. The factor of 2 is a worst-case guarantee, and worst\n');
+      o+=('  cases are rare \u2014 which is exactly what makes Gibbs a good deal:\n');
+      o+=('  a tiny fraction of the work for a small, bounded loss.\n');
+      o+=('\n  Raise the trials slider and re-run: the early rows barely move\n');
+      o+=('  (their errors are large, so they resolve quickly), while the\n');
+      o+=('  large-n rows steady up. Reading a simulation means knowing which\n');
+      o+=('  of its digits you are entitled to believe.\n');
+    }
+    o+=('\nBUT the bound holds "under certain conditions" \u2014 the deck\u2019s own\n');
+    o+=('wording. Specifically a CORRECT prior, over a hypothesis space the\n');
+    o+=('truth actually lives in. That is the assumption you are least\n');
+    o+=('likely to be able to check in practice.');
+    out.textContent=o;
+  });
+  api.redraw();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

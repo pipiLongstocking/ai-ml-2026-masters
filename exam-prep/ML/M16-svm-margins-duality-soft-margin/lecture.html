@@ -1,0 +1,1481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M16 — SVM I: Margins, Duality and the Soft Margin</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>SVM I<small>margins, duality, soft margin</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">Infinitely many right answers</a>
+  <a href="#s2">Margin and 2/‖w‖</a>
+  <a href="#s3">The optimisation problem</a>
+  <a href="#s4">Lagrange and KKT</a>
+  <a href="#s5">The dual and sparsity</a>
+  <a href="#s6">The worked example</a>
+  <a href="#s7">Soft margin and C</a>
+  </nav>
+</aside>
+
+
+<section id="s1">
+<h2>1 &middot; Infinitely many right answers</h2>
+<p>Two classes of points on a page, separable by a straight line. Draw that
+line. You draw one, your neighbour draws another, and <em>both are correct</em>
+&mdash; every red point on one side, every blue on the other, zero training
+errors each. Tilt yours a degree: still correct. Slide it a millimetre: still
+correct.</p>
+<p>So training error cannot choose between them. There are infinitely many
+perfect answers and it scores all of them identically. Yet they are plainly
+not equally good.</p>
+<div class="demo" id="d-many"></div>
+<p class="note">Drag the slider to sweep through separating boundaries. Watch
+the training error stay stubbornly at zero while the clearance to the nearest
+point swings wildly. The SVM breaks the tie with a criterion the error count
+cannot see: <strong>clearance</strong>.</p>
+</section>
+
+<section id="s2">
+<h2>2 &middot; Margin, support vectors, and where 2/&#8214;w&#8214; comes from</h2>
+<p>A linear classifier is \(f(x)=\operatorname{sign}(w^\top x+b)\). Two facts
+about \(w\) carry the whole section:</p>
+<ul>
+<li><strong>\(w\) is perpendicular to the boundary.</strong> If \(x_a,x_b\) both
+sit on it then subtracting \(w^\top x_a+b=0\) from \(w^\top x_b+b=0\) gives
+\(w^\top(x_a-x_b)=0\).</li>
+<li><strong>\(\|w\|\) sets the scale, not the position.</strong> Tripling both
+\(w\) and \(b\) leaves the boundary exactly where it was &mdash; only the
+numbers \(f\) reports change.</li>
+</ul>
+<p>That second fact is a nuisance <em>and</em> an opportunity: we can spend the
+freedom to make the algebra clean. Fix the scaling so the nearest point of each
+class reads exactly \(\pm 1\). Then every point obeys</p>
+<p>\[ y_i\left(w^\top x_i+b\right)\;\ge\;1 \]</p>
+<p>with equality precisely at the closest points. The \(y_i\) out front is
+doing real work: for \(y_i=+1\) it says "be at least one unit positive", and
+for \(y_i=-1\) it flips to "be at least one unit negative". One inequality,
+both classes. That is why SVM labels are \(\pm1\) and not \(0/1\).</p>
+<div class="demo" id="d-margin"></div>
+<p class="note">Now measure the width. Project the gap between the two margin
+planes onto the unit normal \(w/\|w\|\): since \(w^\top x_+=1-b\) and
+\(w^\top x_-=-1-b\), the \(b\)'s cancel and the whole geometric question
+collapses to \(\;2/\|w\|\).</p>
+<p>The points sitting exactly on the margin planes are the <strong>support
+vectors</strong>. They hold the margin up like pillars under a roof &mdash; and
+Section 5 proves the boundary depends on them and on nothing else.</p>
+</section>
+
+<section id="s3">
+<h2>3 &middot; Writing it as an optimisation problem</h2>
+<p>Maximising \(2/\|w\|\) is awkward. But it is the same as minimising
+\(\|w\|\), which is the same as minimising \(\|w\|^2\) (squaring is monotone, so
+it cannot move <em>where</em> the minimum sits), and convention adds a
+\(\tfrac12\) so the derivative comes out as \(w\) rather than \(2w\):</p>
+<p>\[ \min_{w,b}\ \tfrac12\|w\|^2 \quad\text{s.t.}\quad
+     y_i\!\left(w^\top x_i+b\right)\ge 1\ \ \forall i \]</p>
+<p>Notice the direction reversed: we set out to <em>maximise</em> clearance and
+ended up <em>minimising</em> \(\|w\|^2\). Not an approximation &mdash; the same
+problem, because \(\|w\|\) sits in the margin's denominator.</p>
+<p>The objective is quadratic, every constraint linear. That makes it a
+<strong>convex quadratic program</strong>, which carries a guarantee worth
+stating plainly: one minimum, no local optima, same answer every time you fit.
+Emphatically untrue of a neural network or of <em>k</em>-means.</p>
+<div class="demo" id="d-convex"></div>
+<p class="note">But constraints can contradict each other, and then there is no
+answer at all. If the data is not linearly separable the feasible set is
+<em>empty</em> and this problem is simply broken &mdash; which is why Section 7
+exists.</p>
+</section>
+
+<section id="s4">
+<h2>4 &middot; Constrained to unconstrained: Lagrange and KKT</h2>
+<p>Ordinary calculus assumes you may move in any direction. Constraints forbid
+some, so the true minimum often sits where the derivative is <em>not</em>
+zero &mdash; you are pressed against a wall and would keep going if allowed.</p>
+<p>Lagrange multipliers fold the walls into the function. For an equality
+constraint the insight is geometric: walk along the constraint curve; you stop
+where \(f\) stops changing, which is where the two gradients align,
+\(\nabla f=\lambda\nabla g\).</p>
+<div class="demo" id="d-lagrange"></div>
+<p class="note">Inequalities need more. A wall you are pressed against and a
+wall ten metres away are not the same situation. The <strong>KKT
+conditions</strong> add two requirements beyond stationarity and
+feasibility:</p>
+<ul>
+<li>\(\mu_j \ge 0\) &mdash; a wall pushes from one side only. A negative
+multiplier would be a wall <em>sucking</em> you toward it.</li>
+<li>\(\mu_j h_j = 0\) &mdash; <strong>complementary slackness</strong>: for each
+constraint at least one of the two is zero. Either the wall touches you
+(\(h_j=0\), \(\mu_j>0\)) or it does nothing at all (\(h_j<0\),
+\(\mu_j=0\)). There is no in-between.</li>
+</ul>
+<p>Hold onto that last one. Applied to the SVM it becomes "a point is either a
+support vector or it is irrelevant", and all the sparsity falls straight
+out.</p>
+</section>
+
+<section id="s5">
+<h2>5 &middot; The dual, and why support vectors are the whole story</h2>
+<p>One multiplier \(\alpha_i\ge 0\) per training point:</p>
+<p>\[ L(w,b,\alpha)=\tfrac12\|w\|^2-\sum_i\alpha_i\left[y_i(w^\top x_i+b)-1\right] \]</p>
+<p>Setting \(\partial L/\partial w=0\) gives \(\;w=\sum_i\alpha_i y_i x_i\;\) and
+\(\partial L/\partial b=0\) gives \(\;\sum_i\alpha_i y_i=0\).</p>
+<p>That first one deserves a pause. The weight vector is a <em>weighted sum of
+the training points themselves</em> &mdash; not mysterious learned parameters, but
+a recipe saying "take these examples, weight them by \(\alpha_i\), flip the sign
+for negatives, add". Any point with \(\alpha_i=0\) contributes nothing.</p>
+<p>Substituting both back eliminates \(w\) and \(b\) entirely:</p>
+<p>\[ L=\sum_i\alpha_i-\tfrac12\sum_i\sum_j\alpha_i\alpha_j y_i y_j\,x_i^\top x_j \]</p>
+<div class="demo" id="d-dual"></div>
+<p class="note">Now apply complementary slackness. If a point sits strictly
+outside the margin the bracket is non-zero, so \(\alpha_i=0\) and it drops out
+of \(w\). If \(\alpha_i&gt;0\) the bracket must vanish, so the point lies exactly
+on a margin plane &mdash; a support vector. Every point is one or the other.</p>
+<p>And look where the data appears in that dual: only inside \(x_i^\top x_j\), a
+dot product between pairs. The dual never needs to know what \(x_i\)
+<em>is</em>, only how two points compare. That looks like a curiosity here. It
+is the door the entire kernel trick walks through next unit.</p>
+</section>
+
+<section id="s6">
+<h2>6 &middot; The worked example, start to finish</h2>
+<p>Eight points, three of them support vectors. The deck folds the bias into
+the feature vector by appending a \(1\), so \(x_1=(0,1)\) becomes
+\((0,1,1)\).</p>
+<div class="demo" id="d-example"></div>
+<p class="note">Step through it. For a support vector the margin condition holds
+with equality, giving one equation per support vector:
+\(\sum_j\alpha_j y_j\langle x_i,x_j\rangle=y_i\). Solve the \(3\times3\) system,
+recover \(w=\sum_i\alpha_i y_i x_i\), and read the boundary off.</p>
+<p><strong>A trap worth naming.</strong> Because the bias was folded into
+\(w\), there is no separate \(b\) to differentiate &mdash; so the constraint
+\(\sum_i\alpha_i y_i=0\) <em>does not apply here</em>. Check it on the answer
+and you get \(-2\), not \(0\), and nothing is wrong. Memorise that constraint
+without its origin and this example will look broken.</p>
+</section>
+
+<section id="s7">
+<h2>7 &middot; When the data will not cooperate: the soft margin</h2>
+<p>Almost no real dataset is linearly separable. One mislabelled example and the
+feasible set is empty &mdash; not hard to solve, <em>unsolvable</em>. And even
+when separation is possible, insisting on it lets one noisy point drag the
+boundary a long way, wrecking a fit that served the other hundred points
+perfectly well.</p>
+<p>So give each point a slack variable \(\xi_i\ge0\) and charge for it:</p>
+<p>\[ \min_{w,b,\xi}\ \tfrac12\|w\|^2+C\sum_i\xi_i \quad\text{s.t.}\quad
+     y_i(w^\top x_i+b)\ge 1-\xi_i,\ \ \xi_i\ge 0 \]</p>
+<p>At the optimum \(\xi_i=\max(0,\,1-y_i f(x_i))\) &mdash; the
+<strong>hinge loss</strong>.</p>
+<div class="demo" id="d-slack"></div>
+<p class="note">Three zones, not two. The penalty starts at the <em>margin
+edge</em>, not at the boundary, so a correctly-classified point sitting inside
+the band pays \(0&lt;\xi&lt;1\) without being a mistake. Only \(\xi&gt;1\) is
+genuinely misclassified.</p>
+<div class="demo" id="d-cparam"></div>
+<p class="note">And \(C\) is the price of a violation. The deck says large
+\(C\) "does a better job of getting training points classified correctly" &mdash;
+true only sometimes. \(C\) always trades margin width against total slack;
+whether that buys <em>accuracy</em> depends on whether the violating points are
+rescuable by a straight line at all.</p>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {t:"Infinitely many right answers",
+  d:"On separable data, infinitely many lines score zero training error. The error count cannot choose between them \u2014 but they are plainly not equally good."},
+ {t:"Clearance breaks the tie",
+  d:"Of all the separating roads, take the widest. Fix the scaling so the nearest point reads \u00b11, and the width is exactly 2/\u2016w\u2016."},
+ {t:"Maximise margin = minimise \u2016w\u2016\u00b2",
+  d:"A convex quadratic program: one minimum, no local optima, the same answer every time. But on non-separable data the feasible set is empty."},
+ {t:"Lagrange, then KKT",
+  d:"Fold the constraints into the objective with multipliers. For inequalities, add \u03bc \u2265 0 and complementary slackness: a wall either touches you or does nothing."},
+ {t:"The dual, and sparsity",
+  d:"w is a weighted sum of the training points. Complementary slackness zeroes every \u03b1 off the margin \u2014 so only support vectors survive. And the data enters only as dot products."},
+ {t:"Soft margin and C",
+  d:"Slack variables let points violate the margin; C prices the violation. It reliably buys margin width \u2014 accuracy only when a tighter line can rescue the offenders."},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){if(typeof v!=='number'||!isFinite(v))return '\u2014';
+  const x=Math.round(v*Math.pow(10,n))/Math.pow(10,n);
+  return (Object.is(x,-0)?0:x).toFixed(n);}
+function pad(s,n){s=''+s;while(s.length<n)s+=' ';return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+
+/* ---- the house palette. Every unit's DEMOS_HEAD defines these itself:
+   the template does not export them. ---- */
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff',
+      FILL='#1b2742';
+
+/* --- tiny linear algebra, used by several demos --- */
+function solve(A,b){                      /* Gaussian elimination with partial pivot */
+  const n=b.length, M=A.map((r,i)=>r.slice().concat([b[i]]));
+  for(let c=0;c<n;c++){
+    let p=c;for(let r=c+1;r<n;r++) if(Math.abs(M[r][c])>Math.abs(M[p][c])) p=r;
+    if(Math.abs(M[p][c])<1e-12) return null;
+    const t=M[c];M[c]=M[p];M[p]=t;
+    for(let r=0;r<n;r++){ if(r===c) continue;
+      const k=M[r][c]/M[c][c];
+      for(let q=c;q<=n;q++) M[r][q]-=k*M[c][q]; }
+  }
+  return M.map((r,i)=>r[n]/r[i]);          /* r is already row i */
+}
+function dot(a,b){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s;}
+function norm(a){return Math.sqrt(dot(a,a));}
+
+/* --- the deck's eight points, used in several demos --- */
+const PTS=[[0,1],[-1,3],[1,3],[-1,4],[1,4],[-1,0],[1,0],[0,-1]];
+const LAB=[-1,1,1,1,1,-1,-1,-1];
+
+/* Exhaustive max-margin solver: every boundary pinned by three points,
+   keep the feasible one with the smallest ||w||^2. Small n, so this is
+   exact and needs no QP solver. */
+function maxMargin(P,L){
+  let best=null;
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)for(let k=j+1;k<P.length;k++){
+    const A=[[L[i]*P[i][0],L[i]*P[i][1],L[i]],
+             [L[j]*P[j][0],L[j]*P[j][1],L[j]],
+             [L[k]*P[k][0],L[k]*P[k][1],L[k]]];
+    const s=solve(A,[1,1,1]); if(!s) continue;
+    const w=[s[0],s[1]], b=s[2];
+    let ok=true;
+    for(let q=0;q<P.length;q++) if(L[q]*(dot(P[q],w)+b) < 1-1e-9){ok=false;break;}
+    if(!ok) continue;
+    const n2=dot(w,w);
+    if(best===null||n2<best.n2-1e-12) best={w:w,b:b,n2:n2,sv:[i,j,k]};
+  }
+  return best;
+}
+/* Soft-margin fit by full-batch Pegasos. Our objective is
+   0.5||w||^2 + C*sum(hinge); dividing through by C*n puts it in Pegasos
+   form with lambda = 1/(C*n), and that 1/(lambda*t) step schedule is what
+   keeps the fit stable at large C -- a plain fixed-step sub-gradient
+   descent visibly diverges there. */
+function softFit(P,L,C,iters){
+  const n=P.length, lam=1/(C*n);
+  iters=iters||12000;
+  let w=[0,0], b=0;
+  for(let t=1;t<=iters;t++){
+    const eta=1/(lam*t);
+    let gw=[lam*w[0], lam*w[1]], gb=0;
+    for(let i=0;i<n;i++){
+      if(L[i]*(dot(P[i],w)+b) < 1){
+        gw[0]-=L[i]*P[i][0]/n; gw[1]-=L[i]*P[i][1]/n; gb-=L[i]/n;
+      }
+    }
+    w=[w[0]-eta*gw[0], w[1]-eta*gw[1]]; b-=eta*gb;
+    const nw=norm(w), lim=1/Math.sqrt(lam);     /* Pegasos projection step */
+    if(nw>lim){ const k=lim/nw; w=[w[0]*k,w[1]*k]; }
+  }
+  return {w:w,b:b};
+}
+function mkrng(seed){let s=seed>>>0;return function(){
+  s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-many');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('many',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const A=[[1.0,1.2],[1.6,0.6],[0.7,2.1],[2.1,1.5],[1.2,3.0]];
+  const B=[[3.4,3.3],[4.1,2.6],[3.0,4.1],[4.3,3.8],[3.6,2.4]];
+  const P=A.concat(B), L=[-1,-1,-1,-1,-1,1,1,1,1,1];
+  const opt=maxMargin(P,L);
+  /* The slider spans exactly the angles that SEPARATE this data
+     (-108 deg to -16 deg, computed offline); the maximum-margin angle is
+     -60, comfortably in the middle. So the demo's claim that every angle
+     here gives zero training error is literally true. */
+  const getA=makeSlider(ctl,{id:'ang',label:'boundary angle',min:-108,max:-16,
+                             step:1,value:-100},function(){if(api)api.redraw();});
+  /* For a given angle, slide the line to sit midway between the classes:
+     this keeps every candidate a genuine SEPARATOR, so training error
+     really does stay at zero across the whole sweep. */
+  function cand(){
+    const th=getA()*Math.PI/180;
+    const w=[-Math.sin(th),Math.cos(th)];
+    let lo=-1e9, hi=1e9;
+    for(let i=0;i<P.length;i++){
+      const p=dot(P[i],w);
+      if(L[i]>0){ if(p<hi) hi=p; } else { if(p>lo) lo=p; }
+    }
+    const b=-(lo+hi)/2;
+    let clear=1e9;
+    for(let i=0;i<P.length;i++) clear=Math.min(clear,Math.abs(dot(P[i],w)+b));
+    return {w:w,b:b,clear:clear,sep:(hi>lo)};
+  }
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const X0=-0.4,X1=5.4,Y0=-0.3,Y1=5.0;
+    const sx=v=>40+(v-X0)/(X1-X0)*(w0-70);
+    const sy=v=>h0-46-(v-Y0)/(Y1-Y0)*(h0-78);
+    const k=cand();
+    /* margin band of the OPTIMAL line, for reference */
+    ctx.save();ctx.globalAlpha=0.5;ctx.fillStyle=FILL;
+    ctx.beginPath();
+    for(const off of [1,-1]){
+      const pts=[];
+      for(let t=0;t<=1;t++){const x=X0+t*(X1-X0);
+        pts.push([sx(x),sy((off-opt.b-opt.w[0]*x)/opt.w[1])]);}
+      if(off===1){ctx.moveTo(pts[0][0],pts[0][1]);ctx.lineTo(pts[1][0],pts[1][1]);}
+      else {ctx.lineTo(pts[1][0],pts[1][1]);ctx.lineTo(pts[0][0],pts[0][1]);}
+    }
+    ctx.closePath();ctx.fill();ctx.restore();
+    /* the candidate line */
+    const yAt=x=>(-k.b-k.w[0]*x)/k.w[1];
+    ctx.strokeStyle=k.sep?INK:PINK;ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(sx(X0),sy(yAt(X0)));ctx.lineTo(sx(X1),sy(yAt(X1)));ctx.stroke();
+    /* clearance circle round the nearest point */
+    let ni=0,nd=1e9;
+    for(let i=0;i<P.length;i++){const d=Math.abs(dot(P[i],k.w)+k.b);
+      if(d<nd){nd=d;ni=i;}}
+    ctx.strokeStyle=AMB;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.arc(sx(P[ni][0]),sy(P[ni][1]),14,0,7);ctx.stroke();
+    ctx.setLineDash([]);
+    for(let i=0;i<P.length;i++){
+      ctx.fillStyle=L[i]>0?PINK:BLU;
+      ctx.beginPath();ctx.arc(sx(P[i][0]),sy(P[i][1]),6,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();
+    }
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('shaded = the maximum-margin band',46,20);
+    ctx.fillStyle=AMB;
+    ctx.fillText('circled = nearest point to YOUR line',46,34);
+  });
+  function render(){
+    const k=cand();
+    let o='';
+    o+='  your boundary angle      '+rpad(f(getA(),0)+'\u00b0',8)+'\n';
+    o+='  separates the classes    '+(k.sep?'YES':'no')+'\n';
+    o+='  TRAINING ERRORS          '+(k.sep?'0':'some')+'\n';
+    o+='  clearance to nearest pt  '+rpad(f(k.clear,4),8)+'\n';
+    o+='  the best possible        '+rpad(f(1/norm(opt.w),4),8)+'\n\n';
+    const ratio=k.clear/(1/norm(opt.w));
+    if(k.sep){
+      o+='  Every angle in this sweep separates the data, so the training\n';
+      o+='  error is 0 at ALL of them. It cannot tell these lines apart.\n\n';
+      if(ratio>0.985){
+        o+='  You are at (or beside) the widest road. This is the one the\n';
+        o+='  SVM picks \u2014 maximum clearance on BOTH sides at once.\n';
+      } else {
+        o+='  But your clearance is only '+f(100*ratio,0)+'% of what it could be.\n';
+        o+='  A new point near the circled one would be at risk of landing\n';
+        o+='  on the wrong side. Same zero error, much less room.\n';
+      }
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-margin');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('margin',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, scale=1;
+  const A=[[1.0,1.2],[1.6,0.6],[0.7,2.1],[2.1,1.5],[1.2,3.0]];
+  const B=[[3.4,3.3],[4.1,2.6],[3.0,4.1],[4.3,3.8],[3.6,2.4]];
+  const P=A.concat(B), L=[-1,-1,-1,-1,-1,1,1,1,1,1];
+  const opt=maxMargin(P,L);
+  const getS=makeSlider(ctl,{id:'scl',label:'rescale w and b by',min:0.25,max:4,
+                             step:0.25,value:1},function(){if(api)api.redraw();});
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const X0=-0.4,X1=5.4,Y0=-0.3,Y1=5.0;
+    const sx=v=>40+(v-X0)/(X1-X0)*(w0-70);
+    const sy=v=>h0-46-(v-Y0)/(Y1-Y0)*(h0-78);
+    const s=getS(), w=[opt.w[0]*s,opt.w[1]*s], b=opt.b*s;
+    const yAt=(x,off)=>(off-b-w[0]*x)/w[1];
+    ctx.save();ctx.globalAlpha=0.5;ctx.fillStyle=FILL;ctx.beginPath();
+    ctx.moveTo(sx(X0),sy(yAt(X0,1)));ctx.lineTo(sx(X1),sy(yAt(X1,1)));
+    ctx.lineTo(sx(X1),sy(yAt(X1,-1)));ctx.lineTo(sx(X0),sy(yAt(X0,-1)));
+    ctx.closePath();ctx.fill();ctx.restore();
+    for(const [off,st,col] of [[0,[],INK],[1,[5,4],DIM],[-1,[5,4],DIM]]){
+      ctx.strokeStyle=col;ctx.lineWidth=off===0?2.6:1.3;ctx.setLineDash(st);
+      ctx.beginPath();ctx.moveTo(sx(X0),sy(yAt(X0,off)));
+      ctx.lineTo(sx(X1),sy(yAt(X1,off)));ctx.stroke();ctx.setLineDash([]);
+    }
+    for(let i=0;i<P.length;i++){
+      const onm=Math.abs(Math.abs(dot(P[i],opt.w)+opt.b)-1)<1e-7;
+      ctx.fillStyle=L[i]>0?PINK:BLU;
+      ctx.beginPath();ctx.arc(sx(P[i][0]),sy(P[i][1]),6,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();
+      if(onm){ctx.strokeStyle=GRN;ctx.lineWidth=2.4;
+        ctx.beginPath();ctx.arc(sx(P[i][0]),sy(P[i][1]),12,0,7);ctx.stroke();}
+    }
+    ctx.fillStyle=GRN;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('circled = support vectors',46,20);
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('dashed = the two margin planes',46,34);
+  });
+  function render(){
+    const s=getS(), w=[opt.w[0]*s,opt.w[1]*s], b=opt.b*s;
+    const nw=norm(w);
+    let o='';
+    o+='  scaling factor applied   \u00d7'+f(s,2)+'\n';
+    o+='  w                        ['+f(w[0],4)+', '+f(w[1],4)+']\n';
+    o+='  b                        '+f(b,4)+'\n';
+    o+='  \u2016w\u2016                      '+f(nw,4)+'\n';
+    o+='  2/\u2016w\u2016                    '+f(2/nw,4)+'\n\n';
+    o+='  geometric band width     '+f(2/norm(opt.w),4)+'   (unchanged!)\n';
+    o+='  value at nearest point   '+f(Math.min.apply(null,
+        P.map((p,i)=>Math.abs(dot(p,w)+b))),4)+'\n\n';
+    if(Math.abs(s-1)<1e-9){
+      o+='  This is the CANONICAL scaling: the nearest point of each class\n';
+      o+='  reads exactly \u00b11. Only here does 2/\u2016w\u2016 equal the real\n';
+      o+='  geometric width of the band.\n';
+    } else if(s<1){
+      o+='  You shrank w. 2/\u2016w\u2016 has grown to '+f(2/nw,3)+' \u2014 but LOOK at the\n';
+      o+='  picture: the boundary has not moved a pixel, and the band on\n';
+      o+='  screen is exactly as wide as before. The formula is lying,\n';
+      o+='  because the constraint y(w\u00b7x+b) \u2265 1 no longer holds (the\n';
+      o+='  nearest point now reads '+f(Math.min.apply(null,
+          P.map((p,i)=>Math.abs(dot(p,w)+b))),3)+', not 1).\n\n';
+      o+='  That is the whole trap: shrink w without the constraint and you\n';
+      o+='  can drive "the margin" to infinity while changing nothing.\n';
+    } else {
+      o+='  You grew w. 2/\u2016w\u2016 has fallen to '+f(2/nw,3)+', yet the boundary\n';
+      o+='  and the drawn band are identical. Formula and constraint are a\n';
+      o+='  package \u2014 quoting 2/\u2016w\u2016 without y(w\u00b7x+b) \u2265 1 is meaningless.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-convex');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('convex',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, sep=true;
+  /* Two one-dimensional classes; the "boundary" is a single threshold t.
+     The feasible set of t is an interval -- or empty. */
+  const NEG=[0.4,0.9,1.3,1.8], POSsep=[3.2,3.7,4.3,4.9], POSmix=[1.1,3.7,4.3,4.9];
+  function pos(){return sep?POSsep:POSmix;}
+  const getT=makeSlider(ctl,{id:'thr',label:'threshold t',min:0,max:6,
+                             step:0.05,value:2.5},function(){if(api)api.redraw();});
+  mkbtn(ctl,'make it non-separable',function(){
+    sep=!sep;
+    this.textContent=sep?'make it non-separable':'make it separable again';
+    if(api)api.redraw();});
+  function feasible(){
+    const hiNeg=Math.max.apply(null,NEG), loPos=Math.min.apply(null,pos());
+    return {lo:hiNeg,hi:loPos,ok:loPos>hiNeg};
+  }
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const X0=0,X1=6, sx=v=>50+(v-X0)/(X1-X0)*(w0-90);
+    const yAx=118;
+    const fe=feasible();
+    if(fe.ok){
+      ctx.fillStyle=FILL;ctx.globalAlpha=0.65;
+      ctx.fillRect(sx(fe.lo),yAx-54,sx(fe.hi)-sx(fe.lo),108);ctx.globalAlpha=1;
+      ctx.fillStyle=GRN;ctx.font='bold 10px ui-monospace,monospace';
+      ctx.textAlign='center';
+      ctx.fillText('FEASIBLE SET',(sx(fe.lo)+sx(fe.hi))/2,yAx-60);
+      ctx.textAlign='left';
+    } else {
+      ctx.fillStyle=PINK;ctx.globalAlpha=0.14;
+      ctx.fillRect(sx(fe.hi),yAx-54,sx(fe.lo)-sx(fe.hi),108);ctx.globalAlpha=1;
+      ctx.fillStyle=PINK;ctx.font='bold 10px ui-monospace,monospace';
+      ctx.textAlign='center';
+      ctx.fillText('CONSTRAINTS OVERLAP \u2014 FEASIBLE SET IS EMPTY',
+                   (sx(fe.lo)+sx(fe.hi))/2,yAx-60);
+      ctx.textAlign='left';
+    }
+    ctx.strokeStyle=LINE;ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(sx(X0),yAx);ctx.lineTo(sx(X1),yAx);ctx.stroke();
+    for(const v of NEG){ctx.fillStyle=BLU;
+      ctx.beginPath();ctx.arc(sx(v),yAx,7,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();}
+    for(const v of pos()){ctx.fillStyle=PINK;
+      ctx.beginPath();ctx.arc(sx(v),yAx,7,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();}
+    const t=getT();
+    ctx.strokeStyle=INK;ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(sx(t),yAx-48);ctx.lineTo(sx(t),yAx+48);ctx.stroke();
+    ctx.fillStyle=INK;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.textAlign='center';ctx.fillText('t',sx(t),yAx+66);ctx.textAlign='left';
+    /* the objective, drawn as a curve: 1/2 w^2 where w = 2/(gap) */
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('blue = class \u22121    red = class +1',50,24);
+  });
+  function render(){
+    const t=getT(), fe=feasible();
+    let nerr=0;
+    for(const v of NEG) if(v>t) nerr++;
+    for(const v of pos()) if(v<t) nerr++;
+    let o='';
+    o+='  threshold t              '+f(t,2)+'\n';
+    o+='  misclassified points     '+nerr+'\n\n';
+    if(fe.ok){
+      o+='  feasible range for t     ['+f(fe.lo,2)+', '+f(fe.hi,2)+']\n';
+      o+='  width of that range      '+f(fe.hi-fe.lo,2)+'\n\n';
+      if(t>fe.lo&&t<fe.hi){
+        const mid=(fe.lo+fe.hi)/2;
+        o+='  You are inside the feasible set, so the constraints all hold.\n';
+        o+='  Every t in this range gives ZERO errors \u2014 and the objective\n';
+        o+='  \u00bd\u2016w\u2016\u00b2 picks out one of them: the midpoint t = '+f(mid,2)+',\n';
+        o+='  which is the widest the band can be.\n\n';
+        o+='  The problem is CONVEX: one minimum, no local traps. Fit it a\n';
+        o+='  hundred times and you get '+f(mid,2)+' a hundred times.\n';
+      } else {
+        o+='  You are OUTSIDE the feasible set \u2014 '+nerr+' constraint(s) violated.\n';
+        o+='  Slide t back into the shaded band.\n';
+      }
+    } else {
+      o+='  feasible range for t     EMPTY\n\n';
+      o+='  One red point now sits at '+f(Math.min.apply(null,pos()),2)+', to the LEFT of a blue\n';
+      o+='  point at '+f(Math.max.apply(null,NEG),2)+'. No threshold can put every blue below\n';
+      o+='  it and every red above it. The constraints contradict.\n\n';
+      o+='  This is not "hard to solve". The hard-margin problem has NO\n';
+      o+='  solution at all \u2014 like asking for x = 1 and x < 0 at once.\n';
+      o+='  The best any t manages is '+nerr+' error(s), and the optimiser\n';
+      o+='  is not allowed to settle for that. Section 7 fixes it by\n';
+      o+='  letting points pay to violate.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-lagrange');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('lagrange',{w:640,h:320});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  /* maximise xy subject to x+y=6 -- the deck's example, walked along
+     the constraint line. */
+  const getX=makeSlider(ctl,{id:'lx',label:'x (walk along x+y=6)',min:0.5,max:5.5,
+                             step:0.1,value:1.5},function(){if(api)api.redraw();});
+  mkbtn(ctl,'jump to the stationary point',function(){
+    const s=document.querySelector('#lx');s.value=3;
+    s.dispatchEvent(new Event('input',{bubbles:true}));});
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const X0=0,X1=6.4,Y0=0,Y1=6.4;
+    const sx=v=>46+(v-X0)/(X1-X0)*(w0-96);
+    const sy=v=>h0-46-(v-Y0)/(Y1-Y0)*(h0-80);
+    const x=getX(), y=6-x, val=x*y;
+    /* contours of f = xy */
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(const lv of [2,4,6,8,9,10,12]){
+      ctx.beginPath();let st=false;
+      for(let xx=0.35;xx<=X1;xx+=0.05){
+        const yy=lv/xx; if(yy>Y1) continue;
+        if(!st){ctx.moveTo(sx(xx),sy(yy));st=true;} else ctx.lineTo(sx(xx),sy(yy));
+      }
+      ctx.stroke();
+    }
+    /* the contour through the current point, highlighted */
+    ctx.strokeStyle=AMB;ctx.lineWidth=2;
+    ctx.beginPath();let st=false;
+    for(let xx=0.35;xx<=X1;xx+=0.05){
+      const yy=val/xx; if(yy>Y1) continue;
+      if(!st){ctx.moveTo(sx(xx),sy(yy));st=true;} else ctx.lineTo(sx(xx),sy(yy));
+    }
+    ctx.stroke();
+    /* the constraint line */
+    ctx.strokeStyle=INK;ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(sx(0.2),sy(5.8));ctx.lineTo(sx(5.8),sy(0.2));ctx.stroke();
+    /* gradients at the current point */
+    const gf=[y,x], gg=[1,1];
+    const sc=26/Math.max(1e-9,Math.sqrt(gf[0]*gf[0]+gf[1]*gf[1]));
+    function arr(v,col,k){
+      ctx.strokeStyle=col;ctx.lineWidth=2.4;
+      const x2=sx(x)+v[0]*k, y2=sy(y)-v[1]*k;
+      ctx.beginPath();ctx.moveTo(sx(x),sy(y));ctx.lineTo(x2,y2);ctx.stroke();
+      const a=Math.atan2(-(v[1]),v[0]);
+      ctx.fillStyle=col;ctx.beginPath();
+      ctx.moveTo(x2,y2);
+      ctx.lineTo(x2-9*Math.cos(a-0.4),y2-9*Math.sin(a-0.4));
+      ctx.lineTo(x2-9*Math.cos(a+0.4),y2-9*Math.sin(a+0.4));
+      ctx.closePath();ctx.fill();
+    }
+    arr(gf,VIO,sc); arr(gg,GRN,26/Math.SQRT2);
+    ctx.fillStyle=INK;
+    ctx.beginPath();ctx.arc(sx(x),sy(y),7,0,7);ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.font='10px ui-monospace,monospace';
+    ctx.fillStyle=VIO;ctx.fillText('\u2207f = (y, x)',w0-128,22);
+    ctx.fillStyle=GRN;ctx.fillText('\u2207g = (1, 1)',w0-128,36);
+    ctx.fillStyle=DIM;ctx.fillText('thin curves = contours of f = xy',46,22);
+    ctx.fillStyle=INK;ctx.fillText('thick line = constraint x + y = 6',46,36);
+  });
+  function render(){
+    const x=getX(), y=6-x, val=x*y;
+    const gf=[y,x];
+    const cosang=(gf[0]+gf[1])/(Math.sqrt(gf[0]*gf[0]+gf[1]*gf[1])*Math.SQRT2);
+    const ang=Math.acos(Math.max(-1,Math.min(1,cosang)))*180/Math.PI;
+    let o='';
+    o+='  x = '+f(x,2)+'    y = 6 \u2212 x = '+f(y,2)+'    f = xy = '+f(val,3)+'\n\n';
+    o+='  \u2207f = (y, x)      = ('+f(gf[0],2)+', '+f(gf[1],2)+')\n';
+    o+='  \u2207g = (1, 1)\n';
+    o+='  angle between them '+rpad(f(ang,2)+'\u00b0',9)+'\n\n';
+    if(ang<0.5){
+      o+='  The gradients now point the SAME WAY. That is the stationary\n';
+      o+='  condition \u2207f = \u03bb\u2207g, and here \u03bb = '+f(gf[0],2)+'.\n\n';
+      o+='  Read it off the picture: the amber contour of f is TANGENT to\n';
+      o+='  the constraint line. Walk a step either way along the line and\n';
+      o+='  you stay on the same contour \u2014 f stops changing. That is what\n';
+      o+='  "stationary" means, and why tangency is the right condition.\n\n';
+      o+='  x = y = 3, \u03bb = 3, xy = 9. Neighbours: (2,4)\u21928, (4,2)\u21928,\n';
+      o+='  (1,5)\u21925. All smaller. Confirmed.\n';
+    } else {
+      const dir=(gf[0]-gf[1]);
+      o+='  The gradients point in DIFFERENT directions, so you are not\n';
+      o+='  finished: moving along the constraint line still changes f.\n\n';
+      o+='  Walk '+(dir>0?'RIGHT (increase x)':'LEFT (decrease x)')+' and f will rise.\n';
+      o+='  Keep going until the amber contour just touches the line\n';
+      o+='  without crossing it.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-dual');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('dual',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, drag=-1, pts=PTS.map(p=>p.slice());
+  const getI=makeSlider(ctl,{id:'mvi',label:'which point to move',min:0,max:7,
+                             step:1,value:5},function(){if(api)api.redraw();});
+  const getD=makeSlider(ctl,{id:'mvd',label:'move it vertically by',min:-2.5,max:2.5,
+                             step:0.1,value:0},function(){if(api)api.redraw();});
+  mkbtn(ctl,'reset',function(){
+    for(const id of ['mvd']){const s=document.querySelector('#'+id);
+      s.value=0;s.dispatchEvent(new Event('input',{bubbles:true}));}});
+  function current(){
+    const q=pts.map(p=>p.slice()); const i=Math.round(getI());
+    q[i]=[q[i][0], PTS[i][1]+getD()];
+    return q;
+  }
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const q=current(), sol=maxMargin(q,LAB);
+    const X0=-2.3,X1=2.3,Y0=-2.6,Y1=5.4;
+    const sx=v=>58+(v-X0)/(X1-X0)*(w0-116);
+    const sy=v=>h0-40-(v-Y0)/(Y1-Y0)*(h0-70);
+    if(sol){
+      const yAt=(x,off)=>(off-sol.b-sol.w[0]*x)/sol.w[1];
+      ctx.save();ctx.globalAlpha=0.5;ctx.fillStyle=FILL;ctx.beginPath();
+      ctx.moveTo(sx(X0),sy(yAt(X0,1)));ctx.lineTo(sx(X1),sy(yAt(X1,1)));
+      ctx.lineTo(sx(X1),sy(yAt(X1,-1)));ctx.lineTo(sx(X0),sy(yAt(X0,-1)));
+      ctx.closePath();ctx.fill();ctx.restore();
+      for(const [off,dash,col,lw] of [[0,[],INK,2.6],[1,[5,4],DIM,1.3],[-1,[5,4],DIM,1.3]]){
+        ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.setLineDash(dash);
+        ctx.beginPath();ctx.moveTo(sx(X0),sy(yAt(X0,off)));
+        ctx.lineTo(sx(X1),sy(yAt(X1,off)));ctx.stroke();ctx.setLineDash([]);
+      }
+    }
+    const mi=Math.round(getI());
+    for(let i=0;i<q.length;i++){
+      const isSV=sol&&sol.sv.indexOf(i)>=0;
+      ctx.fillStyle=LAB[i]>0?PINK:BLU;
+      ctx.beginPath();ctx.arc(sx(q[i][0]),sy(q[i][1]),6.5,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();
+      if(isSV){ctx.strokeStyle=GRN;ctx.lineWidth=2.4;
+        ctx.beginPath();ctx.arc(sx(q[i][0]),sy(q[i][1]),13,0,7);ctx.stroke();}
+      if(i===mi){ctx.strokeStyle=AMB;ctx.lineWidth=2.2;ctx.setLineDash([3,3]);
+        ctx.beginPath();ctx.arc(sx(q[i][0]),sy(q[i][1]),18,0,7);ctx.stroke();
+        ctx.setLineDash([]);}
+    }
+    ctx.fillStyle=GRN;ctx.font='bold 10px ui-monospace,monospace';
+    ctx.fillText('green = support vectors (\u03b1 > 0)',58,20);
+    ctx.fillStyle=AMB;
+    ctx.fillText('amber dashes = the point you are moving',58,34);
+  });
+  function render(){
+    const q=current(), sol=maxMargin(q,LAB);
+    const mi=Math.round(getI());
+    const base=maxMargin(PTS,LAB);
+    let o='';
+    o+='  moving point '+mi+' at ('+f(q[mi][0],1)+', '+f(q[mi][1],1)+')\n';
+    o+='  it started at           ('+f(PTS[mi][0],1)+', '+f(PTS[mi][1],1)+')\n\n';
+    if(!sol){ ro.textContent=o+'  No separating boundary exists any more.\n'+
+      '  You have pushed this point across into the other class, and the\n'+
+      '  hard-margin problem now has NO feasible solution at all.\n'; return; }
+    o+='  w = ['+f(sol.w[0],4)+', '+f(sol.w[1],4)+']   b = '+f(sol.b,4)+'\n';
+    o+='  margin width            '+f(2/norm(sol.w),4)+'\n';
+    o+='  support vectors         {'+sol.sv.join(', ')+'}\n\n';
+    const wasSV=base.sv.indexOf(mi)>=0;
+    const same=Math.abs(sol.w[0]-base.w[0])<1e-6&&Math.abs(sol.w[1]-base.w[1])<1e-6
+               &&Math.abs(sol.b-base.b)<1e-6;
+    o+='  boundary unchanged from the start:  '+(same?'YES':'NO')+'\n\n';
+    if(Math.abs(getD())<1e-9){
+      o+='  Nothing moved yet. Point '+mi+' is '+(wasSV?'a SUPPORT VECTOR':'an ordinary point')+'.\n';
+      o+='  Drag the second slider and watch what happens.\n';
+    } else if(same){
+      o+='  You moved a point and the boundary did not budge. Point '+mi+'\n';
+      o+='  has \u03b1 = 0: it contributes NOTHING to w = \u03a3 \u03b1\u1d62 y\u1d62 x\u1d62. You could\n';
+      o+='  delete it entirely and refit, and get the same line.\n\n';
+      o+='  This is complementary slackness made visible. The point is\n';
+      o+='  strictly outside the margin, so its constraint is inactive,\n';
+      o+='  so its multiplier is exactly zero, so it has no vote.\n';
+    } else if(wasSV){
+      o+='  Point '+mi+' WAS a support vector, so moving it moved the line \u2014\n';
+      o+='  the margin went from '+f(2/norm(base.w),3)+' to '+f(2/norm(sol.w),3)+'. Pillars hold the\n';
+      o+='  roof up; move a pillar and the roof moves.\n';
+    } else {
+      o+='  You pushed an ordinary point far enough that it has BECOME a\n';
+      o+='  support vector: it now touches the margin, its constraint has\n';
+      o+='  gone active, and its \u03b1 has jumped off zero. The line moved.\n\n';
+      o+='  Nothing about the point changed except its position relative\n';
+      o+='  to the band. Membership of the support set is not a property\n';
+      o+='  of a point \u2014 it is a property of where the band ends up.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-example');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('example',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, step=0;
+  const SV=[[0,1,1],[-1,3,1],[1,3,1]], SVY=[-1,1,1];
+  function A(){return [0,1,2].map(i=>[0,1,2].map(j=>SVY[j]*dot(SV[i],SV[j])));}
+  const AL=solve(A(),SVY);
+  const W3=[0,1,2].reduce((acc,i)=>[acc[0]+AL[i]*SVY[i]*SV[i][0],
+                                    acc[1]+AL[i]*SVY[i]*SV[i][1],
+                                    acc[2]+AL[i]*SVY[i]*SV[i][2]],[0,0,0]);
+  const W=[W3[0],W3[1]], B=W3[2];
+  mkbtn(ctl,'next step',function(){step=(step+1)%6;if(api)api.redraw();});
+  mkbtn(ctl,'back to the start',function(){step=0;if(api)api.redraw();});
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const X0=-2.3,X1=2.3,Y0=-2.0,Y1=5.0;
+    const sx=v=>58+(v-X0)/(X1-X0)*(w0-116);
+    const sy=v=>h0-38-(v-Y0)/(Y1-Y0)*(h0-66);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(sx(X0),sy(0));ctx.lineTo(sx(X1),sy(0));ctx.stroke();
+    ctx.beginPath();ctx.moveTo(sx(0),sy(Y0));ctx.lineTo(sx(0),sy(Y1));ctx.stroke();
+    if(step>=4){
+      ctx.save();ctx.globalAlpha=0.5;ctx.fillStyle=FILL;
+      ctx.fillRect(sx(X0),sy(3),sx(X1)-sx(X0),sy(1)-sy(3));ctx.restore();
+      for(const [yv,dash,col,lw] of [[2,[],INK,2.6],[1,[5,4],DIM,1.3],[3,[5,4],DIM,1.3]]){
+        ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.setLineDash(dash);
+        ctx.beginPath();ctx.moveTo(sx(X0),sy(yv));ctx.lineTo(sx(X1),sy(yv));
+        ctx.stroke();ctx.setLineDash([]);
+      }
+    }
+    for(let i=0;i<PTS.length;i++){
+      const isSV=i<3;
+      ctx.fillStyle=LAB[i]>0?PINK:BLU;
+      ctx.beginPath();ctx.arc(sx(PTS[i][0]),sy(PTS[i][1]),6.5,0,7);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();
+      if(isSV&&step>=1){
+        ctx.strokeStyle=GRN;ctx.lineWidth=2.4;
+        ctx.beginPath();ctx.arc(sx(PTS[i][0]),sy(PTS[i][1]),13,0,7);ctx.stroke();
+        if(step>=3){
+          ctx.fillStyle=GRN;ctx.font='bold 10px ui-monospace,monospace';
+          ctx.textAlign='center';
+          ctx.fillText('\u03b1='+f(AL[i],2),sx(PTS[i][0]),sy(PTS[i][1])-19);
+          ctx.textAlign='left';
+        }
+      }
+    }
+    if(step>=5){
+      ctx.strokeStyle=VIO;ctx.lineWidth=2.4;
+      ctx.beginPath();ctx.moveTo(sx(1.75),sy(2));ctx.lineTo(sx(1.75),sy(3));ctx.stroke();
+      ctx.fillStyle=VIO;ctx.beginPath();
+      ctx.moveTo(sx(1.75),sy(3));ctx.lineTo(sx(1.75)-5,sy(3)+9);
+      ctx.lineTo(sx(1.75)+5,sy(3)+9);ctx.closePath();ctx.fill();
+      ctx.font='bold 10px ui-monospace,monospace';
+      ctx.fillText('w = [0,1]',sx(1.75)+9,sy(2.5));
+    }
+    const titles=['the eight points','which three are support vectors',
+                  'the 3\u00d73 system','solve for \u03b1',
+                  'recover w and b \u2192 the boundary','w is perpendicular to it'];
+    ctx.fillStyle=INK;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('step '+(step+1)+' of 6: '+titles[step],58,20);
+  });
+  function render(){
+    const M=A();
+    let o='';
+    if(step===0){
+      o+='  Eight points. Three of them will turn out to pin the margin,\n';
+      o+='  and the deck tells us which: x\u2081=(0,1) y=\u22121, x\u2082=(\u22121,3) y=+1,\n';
+      o+='  x\u2083=(1,3) y=+1.\n\n';
+      o+='  Press "next step" to work it through.\n';
+    } else if(step===1){
+      o+='  The deck appends a 1 to each support vector so the bias rides\n';
+      o+='  inside w:\n\n';
+      for(let i=0;i<3;i++)
+        o+='    x'+(i+1)+' = ['+SV[i].join(', ')+']      y = '+(SVY[i]>0?'+1':'\u22121')+'\n';
+      o+='\n  CAREFUL: with b folded into w there is no separate b to\n';
+      o+='  differentiate, so the constraint \u03a3 \u03b1\u1d62y\u1d62 = 0 does NOT apply in\n';
+      o+='  this formulation. We will check that at the end.\n';
+    } else if(step===2){
+      o+='  For a support vector the margin condition is an EQUALITY, so\n';
+      o+='    \u03a3\u2c7c \u03b1\u2c7c y\u2c7c \u27e8x\u1d62, x\u2c7c\u27e9 = y\u1d62     \u2014 one equation per support vector.\n\n';
+      o+='  The dot products:\n';
+      o+='    \u27e8x\u2081,x\u2081\u27e9=2   \u27e8x\u2081,x\u2082\u27e9=4   \u27e8x\u2081,x\u2083\u27e9=4\n';
+      o+='    \u27e8x\u2082,x\u2082\u27e9=11  \u27e8x\u2082,x\u2083\u27e9=9   \u27e8x\u2083,x\u2083\u27e9=11\n\n';
+      o+='  Multiply each by its y\u2c7c and the system is:\n';
+      for(let i=0;i<3;i++)
+        o+='    '+M[i].map((v,j)=>(v>=0?'+':'\u2212')+rpad(Math.abs(v),2)+'\u03b1'+(j+1)).join(' ')
+            +'  =  '+(SVY[i]>0?'+1':'\u22121')+'\n';
+    } else if(step===3){
+      o+='  Subtract row 3 from row 2:  2\u03b1\u2082 \u2212 2\u03b1\u2083 = 0, so \u03b1\u2082 = \u03b1\u2083.\n';
+      o+='  (The picture told us to expect that \u2014 x\u2082 and x\u2083 are mirror\n';
+      o+='   images about the y-axis.)\n\n';
+      o+='  Row 1 then gives \u22122\u03b1\u2081 + 8\u03b1\u2082 = \u22121, so \u03b1\u2081 = 4\u03b1\u2082 + \u00bd.\n';
+      o+='  Row 2 gives \u22124(4\u03b1\u2082+\u00bd) + 20\u03b1\u2082 = 1 \u2192 4\u03b1\u2082 = 3.\n\n';
+      o+='    \u03b1\u2081 = '+f(AL[0],4)+'    \u03b1\u2082 = '+f(AL[1],4)+'    \u03b1\u2083 = '+f(AL[2],4)+'\n';
+      o+='    the deck says  3.5,  0.75,  0.75\n';
+    } else if(step===4){
+      o+='  w = \u03a3 \u03b1\u1d62 y\u1d62 x\u1d62, remembering y\u2081 = \u22121:\n\n';
+      o+='    \u22123.5\u00b7(0,1,1) + 0.75\u00b7(\u22121,3,1) + 0.75\u00b7(1,3,1)\n\n';
+      o+='    first   :  0 \u2212 0.75 + 0.75   = '+f(W3[0],2)+'\n';
+      o+='    second  : \u22123.5 + 2.25 + 2.25 = '+f(W3[1],2)+'\n';
+      o+='    third   : \u22123.5 + 0.75 + 0.75 = '+f(W3[2],2)+'\n\n';
+      o+='  Unfolding the bias:  w = ['+f(W[0],0)+', '+f(W[1],0)+'],  b = '+f(B,0)+'\n';
+      o+='  Boundary:  0\u00b7x + 1\u00b7y \u2212 2 = 0   \u2192   y = 2\n';
+      o+='  Margin:    2/\u2016w\u2016 = 2/'+f(norm(W),0)+' = '+f(2/norm(W),0)+',  lines at y=1 and y=3\n';
+    } else {
+      o+='  Why horizontal? w = [0,1] points straight UP, and the boundary\n';
+      o+='  is always perpendicular to w. The x-component of w is zero\n';
+      o+='  because the data is symmetric left-to-right \u2014 there is no\n';
+      o+='  reason for the classifier to care about x, and it does not.\n\n';
+      o+='  Every point checked against f(x) = y \u2212 2:\n\n';
+      let nsv=0;
+      for(let i=0;i<PTS.length;i++){
+        const fx=dot(PTS[i],W)+B, m=LAB[i]*fx;
+        const sv=Math.abs(m-1)<1e-9; if(sv) nsv++;
+        o+='    ('+rpad(PTS[i][0],2)+','+rpad(PTS[i][1],2)+')  y='+(LAB[i]>0?'+1':'\u22121')+
+           '   f='+rpad(f(fx,0),3)+'   y\u00b7f='+rpad(f(m,0),2)+
+           (sv?'   \u2190 SUPPORT VECTOR':'')+'\n';
+      }
+      o+='\n  all margins \u2265 1: yes      support vectors: '+nsv+'\n\n';
+      const s=AL[0]*SVY[0]+AL[1]*SVY[1]+AL[2]*SVY[2];
+      o+='  And the promised check:  \u03a3 \u03b1\u1d62 y\u1d62 = '+f(s,2)+', not 0.\n';
+      o+='  Nothing is wrong. That constraint comes from \u2202L/\u2202b, and here\n';
+      o+='  b was folded into w, so there was no b to differentiate.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-slack');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('slack',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const getM=makeSlider(ctl,{id:'yf',label:'functional margin y\u00b7f(x)',min:-1.5,max:3,
+                             step:0.05,value:0.5},function(){if(api)api.redraw();});
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const X0=-1.5,X1=3,Y0=-0.15,Y1=2.6;
+    const sx=v=>52+(v-X0)/(X1-X0)*(w0-96);
+    const sy=v=>h0-42-(v-Y0)/(Y1-Y0)*(h0-72);
+    /* zone shading */
+    const zones=[[X0,0,PINK,'wrong side'],[0,1,AMB,'inside margin'],[1,X1,GRN,'safe']];
+    for(const [a,b,col,lbl] of zones){
+      ctx.fillStyle=col;ctx.globalAlpha=0.10;
+      ctx.fillRect(sx(a),sy(Y1),sx(b)-sx(a),sy(Y0)-sy(Y1));ctx.globalAlpha=1;
+      ctx.fillStyle=col;ctx.font='bold 9.5px ui-monospace,monospace';
+      ctx.textAlign='center';ctx.fillText(lbl,(sx(a)+sx(b))/2,sy(Y1)+14);
+      ctx.textAlign='left';
+    }
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(sx(X0),sy(0));ctx.lineTo(sx(X1),sy(0));ctx.stroke();
+    /* 0/1 loss */
+    ctx.strokeStyle=PINK;ctx.lineWidth=1.8;ctx.setLineDash([6,4]);
+    ctx.beginPath();ctx.moveTo(sx(X0),sy(1));ctx.lineTo(sx(0),sy(1));
+    ctx.lineTo(sx(0),sy(0));ctx.lineTo(sx(X1),sy(0));ctx.stroke();ctx.setLineDash([]);
+    /* hinge */
+    ctx.strokeStyle=BLU;ctx.lineWidth=2.8;
+    ctx.beginPath();ctx.moveTo(sx(X0),sy(1-X0));ctx.lineTo(sx(1),sy(0));
+    ctx.lineTo(sx(X1),sy(0));ctx.stroke();
+    /* the point */
+    const m=getM(), xi=Math.max(0,1-m);
+    ctx.strokeStyle=INK;ctx.lineWidth=1.6;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(sx(m),sy(0));ctx.lineTo(sx(m),sy(xi));ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=INK;ctx.beginPath();ctx.arc(sx(m),sy(xi),7,0,7);ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('solid = hinge   dashed = 0/1 loss',52,22);
+    ctx.fillStyle=INK;ctx.font='10px ui-monospace,monospace';
+    ctx.textAlign='center';
+    ctx.fillText('y\u00b7f(x)',(sx(X0)+sx(X1))/2,h0-14);ctx.textAlign='left';
+  });
+  function render(){
+    const m=getM(), xi=Math.max(0,1-m), z01=(m<0)?1:0;
+    let o='';
+    o+='  functional margin  y\u00b7f(x) = '+f(m,2)+'\n';
+    o+='  hinge loss         \u03be = max(0, 1 \u2212 y\u00b7f) = '+f(xi,2)+'\n';
+    o+='  0/1 loss                                = '+z01+'\n\n';
+    if(m>=1){
+      o+='  ZONE 3 \u2014 correct and comfortably outside the margin.\n';
+      o+='  \u03be = 0: this point pays nothing. If the fit leaves it here, its\n';
+      o+='  \u03b1 is 0 and it is not a support vector at all.\n';
+    } else if(m>=0){
+      o+='  ZONE 2 \u2014 correct side, but INSIDE the margin.\n';
+      o+='  \u03be = '+f(xi,2)+', strictly between 0 and 1. The 0/1 loss says 0: this\n';
+      o+='  point is NOT a mistake. The hinge still charges it, because the\n';
+      o+='  penalty starts at the margin EDGE, not at the boundary.\n\n';
+      o+='  This zone is the one people miss. Counting "\u03be > 0" as the error\n';
+      o+='  rate sweeps every point in here into the error column.\n';
+    } else {
+      o+='  ZONE 1 \u2014 genuinely on the WRONG side.\n';
+      o+='  \u03be = '+f(xi,2)+' > 1, and the 0/1 loss agrees: this is a real mistake.\n\n';
+      o+='  \u03be > 1 is exactly the condition for misclassification. Not \u03be > 0.\n';
+    }
+    o+='\n  Why the hinge and not the dashed step? The step is flat on both\n';
+    o+='  sides of its jump, so its gradient is 0 almost everywhere and\n';
+    o+='  undefined at the jump \u2014 nothing for an optimiser to follow, and\n';
+    o+='  minimising it exactly is intractable. The hinge is the closest\n';
+    o+='  CONVEX function lying above it, and convexity is what buys back\n';
+    o+='  the single-global-optimum guarantee.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cparam');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('cparam',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, regime='A';
+  /* Build both datasets once, so the numbers are stable across redraws. */
+  function build(kind){
+    const r=mkrng(kind==='A'?4:11), X=[], Y=[];
+    const spread=kind==='A'?0.62:0.92, centre=kind==='A'?1.8:1.15;
+    for(let i=0;i<40;i++){X.push([-centre+spread*gauss(r),spread*gauss(r)]);Y.push(-1);}
+    for(let i=0;i<40;i++){X.push([ centre+spread*gauss(r),spread*gauss(r)]);Y.push( 1);}
+    if(kind==='A'){            /* four points planted deep in the wrong class */
+      X[1]=[1.7,0.5];X[5]=[1.2,-0.7];X[42]=[-1.7,0.4];X[46]=[-1.3,-0.5];
+    }
+    return {X:X,Y:Y};
+  }
+  const DATA={A:build('A'),B:build('B')};
+  const CS=[0.1,1,10,100];
+  const FIT={A:[],B:[]};
+  for(const k of ['A','B']) for(const C of CS){
+    const d=DATA[k], s=softFit(d.X,d.Y,C,12000);
+    let err=0, sl=0, nsv=0;
+    for(let i=0;i<d.X.length;i++){
+      const m=d.Y[i]*(dot(d.X[i],s.w)+s.b);
+      if(m<0) err++;
+      sl+=Math.max(0,1-m);
+      if(m<1+1e-6) nsv++;
+    }
+    FIT[k].push({C:C,w:s.w,b:s.b,margin:2/norm(s.w),err:err,slack:sl,nsv:nsv});
+  }
+  const getC=makeSlider(ctl,{id:'cix',label:'C (log steps)',min:0,max:3,
+                             step:1,value:0},function(){if(api)api.redraw();});
+  mkbtn(ctl,'switch to overlapping clusters',function(){
+    regime=(regime==='A')?'B':'A';
+    this.textContent=(regime==='A')?'switch to overlapping clusters'
+                                   :'back to planted wrong-side points';
+    if(api)api.redraw();});
+  api=setupCanvas(c,function(ctx,w0,h0){
+    ctx.clearRect(0,0,w0,h0);
+    const d=DATA[regime], r=FIT[regime][Math.round(getC())];
+    const X0=-4.4,X1=4.4,Y0=-3.2,Y1=3.2;
+    const sx=v=>46+(v-X0)/(X1-X0)*(w0-92);
+    const sy=v=>h0-40-(v-Y0)/(Y1-Y0)*(h0-70);
+    const yAt=(x,off)=>(off-r.b-r.w[0]*x)/r.w[1];
+    ctx.save();ctx.globalAlpha=0.45;ctx.fillStyle=FILL;ctx.beginPath();
+    ctx.moveTo(sx(X0),sy(yAt(X0,1)));ctx.lineTo(sx(X1),sy(yAt(X1,1)));
+    ctx.lineTo(sx(X1),sy(yAt(X1,-1)));ctx.lineTo(sx(X0),sy(yAt(X0,-1)));
+    ctx.closePath();ctx.fill();ctx.restore();
+    for(const [off,dash,col,lw] of [[0,[],INK,2.6],[1,[5,4],DIM,1.2],[-1,[5,4],DIM,1.2]]){
+      ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.setLineDash(dash);
+      ctx.beginPath();ctx.moveTo(sx(X0),sy(yAt(X0,off)));
+      ctx.lineTo(sx(X1),sy(yAt(X1,off)));ctx.stroke();ctx.setLineDash([]);
+    }
+    for(let i=0;i<d.X.length;i++){
+      const m=d.Y[i]*(dot(d.X[i],r.w)+r.b);
+      ctx.fillStyle=d.Y[i]>0?PINK:BLU;
+      ctx.globalAlpha=(m<0)?1:0.78;
+      ctx.beginPath();ctx.arc(sx(d.X[i][0]),sy(d.X[i][1]),4.6,0,7);ctx.fill();
+      ctx.globalAlpha=1;
+      if(m<0){ctx.strokeStyle=VIO;ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(sx(d.X[i][0]),sy(d.X[i][1]),9,0,7);ctx.stroke();}
+    }
+    ctx.fillStyle=VIO;ctx.font='bold 10px ui-monospace,monospace';
+    ctx.fillText('circled = misclassified',46,20);
+    ctx.fillStyle=INK;
+    ctx.fillText(regime==='A'?'regime A: 4 planted wrong-side points'
+                            :'regime B: genuinely overlapping clusters',46,34);
+  });
+  function render(){
+    const rows=FIT[regime], r=rows[Math.round(getC())];
+    let o='';
+    o+='      C      margin     SVs    errors   sum(\u03be)\n';
+    for(const q of rows){
+      const mark=(q.C===r.C)?' \u2190':'';
+      o+='  '+rpad(f(q.C,2),7)+'  '+rpad(f(q.margin,3),8)+'  '+rpad(q.nsv,5)+'  '
+        +rpad(q.err,7)+'  '+rpad(f(q.slack,2),8)+mark+'\n';
+    }
+    const lo=rows[0], hi=rows[rows.length-1];
+    o+='\n';
+    o+='  margin  '+f(lo.margin,2)+' \u2192 '+f(hi.margin,2)+'      support vectors  '
+      +lo.nsv+' \u2192 '+hi.nsv+'\n';
+    o+='  errors  '+lo.err+' \u2192 '+hi.err+'\n\n';
+    if(regime==='A'){
+      if(lo.err===hi.err){
+        o+='  Look at the error column: it does not move. Raising C by a\n';
+        o+='  factor of ten thousand narrowed the margin and shed support\n';
+        o+='  vectors, and bought exactly ZERO accuracy.\n\n';
+        o+='  Those four points were planted deep inside the opposite\n';
+        o+='  class. No straight line rescues them at any price, so there\n';
+        o+='  is no accuracy for C to buy here.\n\n';
+        o+='  The deck says large C "does a better job of getting training\n';
+        o+='  points classified correctly". This is the case where that is\n';
+        o+='  false. Press the button to see the case where it is true.\n';
+      } else {
+        o+='  The errors moved from '+lo.err+' to '+hi.err+' across the sweep.\n';
+      }
+    } else {
+      if(hi.err<lo.err){
+        o+='  Here the errors DO fall, from '+lo.err+' to '+hi.err+'. These clusters\n';
+        o+='  genuinely overlap, so the violating points sit near the\n';
+        o+='  boundary and a tighter line really can rescue some of them.\n\n';
+        o+='  So the honest rule is: C ALWAYS trades margin width against\n';
+        o+='  total slack. Whether that purchases ACCURACY depends on\n';
+        o+='  whether the offending points are rescuable by a straight\n';
+        o+='  line at all. Tune C expecting the error count to respond and\n';
+        o+='  you may watch it sit perfectly still, as in regime A.\n';
+      } else {
+        o+='  Errors went from '+lo.err+' to '+hi.err+' here.\n';
+      }
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};
+  render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

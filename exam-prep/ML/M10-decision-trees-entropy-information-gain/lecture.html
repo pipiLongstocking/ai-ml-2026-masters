@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M10 — Decision Trees: Entropy, Information Gain and ID3</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML · M10<small>Decision Trees</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-flow">1 · A model you can read aloud</a>
+  <a href="#s-hunt">2 · Hunt's algorithm</a>
+  <a href="#s-ent">3 · Entropy: measuring mess</a>
+  <a href="#s-bug">4 · The number the deck gets wrong</a>
+  <a href="#s-gain">5 · Information gain</a>
+  <a href="#s-root">6 · Choosing the root</a>
+  <a href="#s-grow">7 · Growing the whole tree</a>
+  <a href="#s-break">8 · Where ID3 breaks</a>
+  </nav>
+</aside>
+
+
+<section id="s-flow">
+<h2>1 &middot; A model you can read aloud</h2>
+
+<p>Every model so far has been a <em>formula</em>. Linear regression gave you
+\(\hat y = \theta_0 + \theta_1 x_1 + \dots\); logistic regression wrapped that
+same weighted sum in a sigmoid. To predict, you multiply and add. To explain a
+prediction, you have to talk about coefficients.</p>
+
+<p>This unit builds something different: a model whose output you can say out
+loud.</p>
+
+<div class="callout everyday">
+<p>A doctor triaging a patient does not compute
+\(0.42 \times \text{age} + 1.17 \times \text{temp} - 3.9\). They ask a
+question, and the answer picks the next question. <em>Fever? Yes. Cough? No.
+Recent travel? Yes.</em> A handful of questions and they have a working
+diagnosis &mdash; and they can tell you exactly how they got there, because the
+path <em>is</em> the reasoning.</p>
+</div>
+
+<p>A <b>decision tree</b> is a flowchart. Each internal node asks about one
+attribute, each branch is one answer, each leaf is a prediction. Classify a new
+case by starting at the top and walking down, answering as you go, until you
+fall into a leaf.</p>
+
+<p>Two consequences, both important. First, <b>the model is the
+explanation</b> &mdash; there is no separate interpretability step. Second, the
+tree can only make <b>axis-parallel</b> cuts: every question involves exactly
+one attribute, so every boundary it draws is perpendicular to one axis.</p>
+
+<p>Drag the slider below to tilt the true boundary and watch what each model
+has to do about it.</p>
+
+<div class="demo" id="d-flow"></div>
+</section>
+
+<section id="s-hunt">
+<h2>2 &middot; Hunt's algorithm</h2>
+
+<p>Here is the surprise: growing a tree takes three lines, and only one of
+them is interesting.</p>
+
+<ol>
+<li><b>Are all the rows the same class?</b> Make a leaf with that class. Stop.
+This is the case you want &mdash; the node is <b>pure</b>.</li>
+<li><b>Out of attributes, or out of rows?</b> Make a leaf with the
+<b>majority</b> class. Stop. The consolation case.</li>
+<li><b>Otherwise, pick an attribute and split.</b> One branch per value,
+recurse into each &mdash; with that attribute removed from the pool.</li>
+</ol>
+
+<p>Steps 1 and 2 are bookkeeping. Step 3 holds the only real question in this
+entire unit: <b>which attribute?</b> Everything that follows exists to answer
+it.</p>
+
+<div class="callout watchout">
+<p>Notice what step 3 does <em>not</em> do. It picks the best attribute
+<em>right now</em>, splits, and never looks back. It never asks whether a
+different choice at the root would lead somewhere better three levels down.
+The algorithm is <b>greedy</b>.</p>
+<p>That is a real limitation, not a technicality. Finding the genuinely optimal
+tree is NP-complete, so everybody is greedy and everybody knows it.</p>
+</div>
+
+<p>Step through the algorithm below and watch a tree assemble itself one node
+at a time.</p>
+
+<div class="demo" id="d-hunt"></div>
+</section>
+
+<section id="s-ent">
+<h2>3 &middot; Entropy: measuring mess</h2>
+
+<p>To choose an attribute we need to score it, and to score it we need to
+measure something. What?</p>
+
+<p>Think about what a good split <em>does</em>. Before, you have a node with a
+jumble of Yes and No. After, several smaller nodes. The split is good if those
+children are each <em>more uniform</em> than the parent &mdash; ideally all-Yes
+or all-No, because then you are done.</p>
+
+<p>So we want a number that says <em>how mixed is this set?</em> High when
+jumbled, low when uniform, zero when pure.</p>
+
+<div class="callout intuition">
+<p>Three bags of marbles.</p>
+<p><b>Bag A</b>: ten red. Pull one &mdash; you knew it would be red. You
+learned nothing.</p>
+<p><b>Bag B</b>: five red, five blue. Pull one &mdash; you genuinely had no
+idea. You learned a full bit.</p>
+<p><b>Bag C</b>: nine red, one blue. A little surprise, not much.</p>
+<p><b>Entropy</b> is exactly that: the average surprise of drawing one item,
+measured in <em>bits</em> &mdash; literally "how many yes/no questions would I
+need, on average, to pin down the answer?"</p>
+</div>
+
+<p>\[ H(S) = -\sum_{c} p(c)\,\log_2 p(c) \]</p>
+
+<p>The leading minus sign confuses people. Since \(p(c) \le 1\), every
+\(\log_2 p(c)\) is negative or zero; the minus flips it so \(H(S)\) comes out
+positive. It is a sign correction, not a subtraction.</p>
+
+<p>One convention to nail down: when \(p(c) = 0\), the term \(0 \cdot \log_2 0\)
+is defined to be <b>0</b>. Taken literally \(\log_2 0\) is \(-\infty\), but the
+product tends to zero, and the intuition agrees &mdash; a class that never
+occurs contributes no surprise. <b>Empty classes drop out of the sum.</b></p>
+
+<div class="demo" id="d-ent"></div>
+</section>
+
+<section id="s-bug">
+<h2>4 &middot; The number the deck gets wrong</h2>
+
+<p>Your lecture slides work a small example: four rows, three Yes and one No.
+They write:</p>
+
+<p>\[ E(3,1) = -\tfrac34 \log_2 \tfrac34 - \tfrac14 \log_2 \tfrac14
+         = 0.4421 + 0.5 = 0.94 \]</p>
+
+<p>The setup is right. The second term is right. <b>The first term is
+not</b> &mdash; and therefore neither is the total.</p>
+
+<div class="demo" id="d-bug"></div>
+
+<div class="callout watchout">
+<p>The correct answer is <b>0.8113</b>.</p>
+<p>Where did 0.94 come from? It is \(E(9,5)\) &mdash; the entropy of the 14-row
+PlayTennis set that appears later in the <em>same deck</em>. The number was
+carried over from a different example and the first term back-filled to make
+the sum work.</p>
+<p>Two reasons this matters beyond pedantry. One: 0.8113 is the answer, so
+reproduce <em>that</em>. Two: it is a free lesson in sanity-checking. A
+four-row set at 75/25 cannot possibly be as mixed as a set that is nearly
+50/50. One glance at the entropy curve and 0.94 looks wrong immediately.</p>
+</div>
+</section>
+
+<section id="s-gain">
+<h2>5 &middot; Information gain</h2>
+
+<p>Now we can answer step 3. We have a node with entropy \(H(S)\) and we are
+considering splitting on attribute \(A\). What do we get?</p>
+
+<p>Splitting replaces one set with several, each with its own entropy. To
+compare "after" with "before" we need one number for the collection &mdash; and
+the sensible one is the <em>weighted</em> average, each child weighted by how
+many rows landed in it. A child holding one row out of fourteen should barely
+count; a child holding ten should dominate.</p>
+
+<p>\[ \text{Gain}(S, A) = H(S) - \sum_{v} \frac{|S_v|}{|S|}\, H(S_v) \]</p>
+
+<p>Information gain is literally the <b>reduction in entropy</b> the split
+buys you, in bits. Three properties worth internalising:</p>
+
+<ul>
+<li><b>Gain is never negative.</b> The weighted average of the children can
+never exceed the parent. Splitting can fail to help; it cannot make things
+worse.</li>
+<li><b>Gain equals \(H(S)\) exactly when every child is pure.</b> The second
+term is zero and you have eliminated all the uncertainty in one move.</li>
+<li><b>Gain is zero when the split tells you nothing</b> &mdash; every child
+has the parent's class mix.</li>
+</ul>
+
+<p>The demo below lets you build a split by hand and watch the weighted
+average move.</p>
+
+<div class="demo" id="d-gain"></div>
+</section>
+
+<section id="s-root">
+<h2>6 &middot; Choosing the root</h2>
+
+<p>The deck's running example is the classic 14-day PlayTennis table: four
+attributes &mdash; Outlook, Temperature, Humidity, Wind &mdash; and the
+question of whether to play. Nine days Yes, five No, so
+\(H(S) = 0.9403\) bits.</p>
+
+<p>Score all four and take the largest. Click each attribute below to see its
+split worked out in full.</p>
+
+<div class="demo" id="d-root"></div>
+
+<div class="callout watchout">
+<p><b>A second slip in the deck.</b> It lists the root gains as Outlook 0.246,
+Humidity 0.151, Wind 0.084, Temperature 0.029. Three are right to three
+decimals. <b>Wind is not &mdash; the correct value is 0.048</b>, with the
+digits transposed.</p>
+<p>What makes this one instructive is that it is <em>invisible from the
+conclusion</em>. Both 0.048 and 0.084 sit third in the ranking, so Outlook wins
+the root either way and the tree built is identical. The error changes nothing
+downstream, which is exactly why nobody caught it.</p>
+</div>
+</section>
+
+<section id="s-grow">
+<h2>7 &middot; Growing the whole tree</h2>
+
+<p>Outlook is at the root and Overcast is already a pure leaf. Two branches
+remain, and each is a smaller copy of the same problem &mdash; with Outlook
+removed from the pool, because every row in the branch now shares its
+value.</p>
+
+<p>Build the tree one split at a time below, and watch where ID3 stops.</p>
+
+<div class="demo" id="d-grow"></div>
+
+<div class="callout intuition">
+<p><b>Temperature vanished, and that is worth a moment.</b></p>
+<p>It was the weakest attribute at the root (0.0292). But it did not lose
+because it is useless &mdash; it lost a <em>race</em>. By the time ID3 had
+split on Outlook, then Humidity and Wind in the two remaining branches, every
+node was pure. There was nothing left for Temperature to explain.</p>
+<p>The tree is not a ranking of which attributes matter. It is a record of
+which questions happened to get asked first.</p>
+</div>
+</section>
+
+<section id="s-break">
+<h2>8 &middot; Where ID3 breaks</h2>
+
+<p>Three real limitations, each one the subject of the next unit.</p>
+
+<p><b>It cannot handle continuous attributes.</b> Every formula above assumed
+\(A\) has a small set of discrete values. Hand ID3 a column of salaries and it
+makes one branch per distinct salary &mdash; hundreds of branches, one row
+each, all perfectly pure, and a tree that has memorised the data.</p>
+
+<p><b>Information gain is biased towards many-valued attributes.</b> That
+failure is the general tendency in its extreme form. The demo below shows it
+with the cleanest possible example.</p>
+
+<div class="demo" id="d-break"></div>
+
+<p><b>Nothing stops it from overfitting.</b> ID3 grows until every leaf is
+pure. On noisy data that means growing until it has memorised the noise. The
+cure is <b>pruning</b> &mdash; deliberately cutting the tree back after growing
+it &mdash; and that, with gain ratio and continuous splits, is M11.</p>
+
+<div class="callout keytake">
+<p><b>The five things worth drilling.</b></p>
+<p><b>1.</b> Both formulas, cold:
+\(H(S) = -\sum_c p(c)\log_2 p(c)\) and
+\(\text{Gain}(S,A) = H(S) - \sum_v \frac{|S_v|}{|S|}H(S_v)\).</p>
+<p><b>2.</b> Sanity-check every entropy against the curve. Two classes: never
+above 1. Pure: 0. Even split: 1. A 75/25 split: about 0.81.</p>
+<p><b>3.</b> Show the weighting explicitly. An unweighted average of child
+entropies is the most common mistake on this material.</p>
+<p><b>4.</b> Know the PlayTennis numbers: \(H(S) = 0.9403\); Outlook 0.2467,
+Humidity 0.1518, Wind <b>0.0481</b>, Temperature 0.0292. In the Sunny branch
+\(H = 0.9710\) and Humidity gains the full 0.9710.</p>
+<p><b>5.</b> Be ready to say why gain alone is not enough. The row-ID argument
+is the cleanest answer.</p>
+</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {id:"s-flow",  t:"A model you can read aloud",
+  s:"Not a formula \u2014 a flowchart. The path from root to leaf IS the explanation. But every cut must be parallel to an axis."},
+ {id:"s-hunt",  t:"Hunt's algorithm",
+  s:"Three lines. Pure? Leaf. Out of attributes? Majority leaf. Otherwise split and recurse. Only step 3 is interesting."},
+ {id:"s-ent",   t:"Entropy",
+  s:"How mixed is this set, in bits? Zero when pure, one when a two-class set is even, at most log\u2082k for k classes."},
+ {id:"s-bug",   t:"The deck's error",
+  s:"E(3,1) is 0.8113, not the 0.94 the slides print. 0.94 is E(9,5), pasted in from a different example."},
+ {id:"s-gain",  t:"Information gain",
+  s:"The reduction in entropy a split buys. Weight each child by its share of the rows \u2014 forgetting that weight is the classic mistake."},
+ {id:"s-root",  t:"Choosing the root",
+  s:"Outlook wins at 0.2467, on the strength of one pure branch. And the deck's Wind figure has its digits transposed."},
+ {id:"s-grow",  t:"Growing the tree",
+  s:"Recurse into each branch with the used attribute removed. Every leaf comes out pure, and Temperature never appears at all."},
+ {id:"s-break", t:"Where ID3 breaks",
+  s:"No continuous attributes, a bias towards many-valued ones, and no defence against overfitting. All three are M11."},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff';
+function f(v,n){if(typeof v!=='number'||!isFinite(v))return '\u2014';
+  const x=Math.round(v*Math.pow(10,n))/Math.pow(10,n);
+  return (Object.is(x,-0)?0:x).toFixed(n);}
+const com=v=>Math.round(v).toLocaleString('en-US');
+
+/* the 14-day PlayTennis table */
+const COLS=['Outlook','Temperature','Humidity','Wind'];
+const DATA=[
+ ['Sunny','Hot','High','Weak','No'],      ['Sunny','Hot','High','Strong','No'],
+ ['Overcast','Hot','High','Weak','Yes'],  ['Rain','Mild','High','Weak','Yes'],
+ ['Rain','Cool','Normal','Weak','Yes'],   ['Rain','Cool','Normal','Strong','No'],
+ ['Overcast','Cool','Normal','Strong','Yes'],['Sunny','Mild','High','Weak','No'],
+ ['Sunny','Cool','Normal','Weak','Yes'],  ['Rain','Mild','Normal','Weak','Yes'],
+ ['Sunny','Mild','Normal','Strong','Yes'],['Overcast','Mild','High','Strong','Yes'],
+ ['Overcast','Hot','Normal','Weak','Yes'],['Rain','Mild','High','Strong','No']];
+
+function cnt(rows){const y=rows.filter(r=>r[4]==='Yes').length;return [y,rows.length-y];}
+function H2(y,n){const t=y+n;if(!t)return 0;let h=0;
+  for(const c of [y,n]) if(c>0){const p=c/t; h-=p*Math.log2(p);} return h+0;}
+function ent(rows){const c=cnt(rows);return H2(c[0],c[1]);}
+function splitOn(rows,i){const d={};
+  for(const r of rows){(d[r[i]]=d[r[i]]||[]).push(r);}
+  return Object.keys(d).sort().map(k=>[k,d[k]]);}
+function gain(rows,i){let after=0;
+  for(const [,s] of splitOn(rows,i)) after+=(s.length/rows.length)*ent(s);
+  return ent(rows)-after;}
+
+/* draw a stacked Yes/No bar */
+function stack(g,x,y,w,h,yes,no,showN){
+  const t=yes+no; if(!t)return;
+  const hy=h*(yes/t);
+  g.fillStyle=GRN;g.globalAlpha=0.80;g.fillRect(x,y+h-hy,w,hy);g.globalAlpha=1;
+  g.fillStyle=PINK;g.globalAlpha=0.80;g.fillRect(x,y,w,h-hy);g.globalAlpha=1;
+  g.strokeStyle=LINE;g.lineWidth=0.9;g.strokeRect(x,y,w,h);
+  if(showN){g.fillStyle=INK;g.font='bold 8.6px system-ui';g.textAlign='center';
+    if(hy>13)g.fillText(yes,x+w/2,y+h-hy/2+3);
+    if(h-hy>13)g.fillText(no,x+w/2,y+(h-hy)/2+3);}
+}
+/* a rounded node box */
+function nbox(g,x,y,w,h,col,title,sub,fill){
+  g.fillStyle=fill||'#111a2e';
+  g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,6);g.fill();
+  g.strokeStyle=col;g.lineWidth=1.8;
+  g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,6);g.stroke();
+  g.fillStyle=col;g.textAlign='center';g.font='bold 10px system-ui';
+  g.fillText(title,x,y+(sub?-2:3.5));
+  if(sub){g.fillStyle=DIM;g.font='8px system-ui';g.fillText(sub,x,y+9);}
+}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-flow');if(!host)return;
+  const c=cv('flow',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getA=makeSlider(host,{id:'fl-a',label:'tilt of the true boundary (degrees)',
+    min:0,max:60,step:1,value:40},()=>{if(api)api.redraw();});
+  const getD=makeSlider(host,{id:'fl-d',label:'how deep the tree may grow',
+    min:1,max:8,step:1,value:5},()=>{if(api)api.redraw();});
+  /* a fixed point cloud */
+  const P=[]; (function(){let s=99991;
+    const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+    for(let i=0;i<170;i++)P.push([rnd()*10,rnd()*10]);})();
+  const lab=(p,a)=>{const m=Math.tan(a*Math.PI/180);
+    return p[1] > m*p[0] + (5-m*5) ? 1 : 0;};
+  /* grow an axis-parallel tree on the labelled cloud */
+  function grow(pts,depth,bounds,cuts,maxd){
+    if(depth>=maxd||pts.length<6)return;
+    const ys=pts.map(p=>p[2]);
+    if(ys.every(v=>v===ys[0]))return;
+    const h=a=>{if(!a.length)return 0;const p=a.reduce((x,y)=>x+y,0)/a.length;
+      return (p===0||p===1)?0:-(p*Math.log2(p)+(1-p)*Math.log2(1-p));};
+    const base=h(ys); let best=null;
+    for(let d=0;d<2;d++){
+      const vs=[...new Set(pts.map(p=>p[d]))].sort((a,b)=>a-b);
+      for(let k=0;k<vs.length-1;k++){
+        const t=(vs[k]+vs[k+1])/2;
+        const L=pts.filter(p=>p[d]<=t), R=pts.filter(p=>p[d]>t);
+        if(L.length<3||R.length<3)continue;
+        const g=base-(L.length/pts.length)*h(L.map(p=>p[2]))
+                    -(R.length/pts.length)*h(R.map(p=>p[2]));
+        if(!best||g>best.g)best={g,d,t,L,R};
+      }}
+    if(!best||best.g<=1e-9)return;
+    const [lo,hi]=bounds;
+    cuts.push([best.d,best.t,lo.slice(),hi.slice()]);
+    if(best.d===0){
+      grow(best.L,depth+1,[lo,[best.t,hi[1]]],cuts,maxd);
+      grow(best.R,depth+1,[[best.t,lo[1]],hi],cuts,maxd);
+    }else{
+      grow(best.L,depth+1,[lo,[hi[0],best.t]],cuts,maxd);
+      grow(best.R,depth+1,[[lo[0],best.t],hi],cuts,maxd);
+    }
+  }
+  let NCUT=0, ERR=0;
+  api=setupCanvas(c,(g,w,h)=>{
+    const A=getA(), D=getD();
+    g.clearRect(0,0,w,h);
+    const pts=P.map(p=>[p[0],p[1],lab(p,A)]);
+    const pad=34, size=Math.min(h-56,(w-3*pad)/2);
+    const panels=[[pad,20],[pad*2+size,20]];
+    const X=(v,ox)=>ox+v/10*size, Y=v=>20+size-v/10*size;
+    const m=Math.tan(A*Math.PI/180), b=5-m*5;
+    panels.forEach((p,k)=>{
+      g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(p[0],20,size,size);
+      pts.forEach(q=>{
+        g.fillStyle=q[2]?GRN:PINK;g.globalAlpha=0.85;
+        g.beginPath();g.arc(X(q[0],p[0]),Y(q[1]),2.6,0,7);g.fill();g.globalAlpha=1;});
+    });
+    /* left: the one slanted cut */
+    g.strokeStyle=BLU;g.lineWidth=2.6;g.beginPath();
+    let first=true;
+    for(let x=0;x<=10;x+=0.1){const yv=m*x+b;
+      if(yv<0||yv>10)continue;
+      const px=X(x,panels[0][0]),py=Y(yv);
+      if(first){g.moveTo(px,py);first=false;}else g.lineTo(px,py);}
+    g.stroke();
+    /* right: the staircase */
+    const cuts=[]; grow(pts.map(q=>q.slice()),0,[[0,0],[10,10]],cuts,D);
+    NCUT=cuts.length;
+    g.strokeStyle=AMB;g.lineWidth=1.9;
+    cuts.forEach(cu=>{const [d,t,lo,hi]=cu;
+      g.beginPath();
+      if(d===0){g.moveTo(X(t,panels[1][0]),Y(lo[1]));g.lineTo(X(t,panels[1][0]),Y(hi[1]));}
+      else{g.moveTo(X(lo[0],panels[1][0]),Y(t));g.lineTo(X(hi[0],panels[1][0]),Y(t));}
+      g.stroke();});
+    g.textAlign='center';
+    g.fillStyle=BLU;g.font='bold 10px system-ui';
+    g.fillText('one slanted cut',panels[0][0]+size/2,14);
+    g.fillStyle=AMB;
+    g.fillText(NCUT+' axis-parallel cuts',panels[1][0]+size/2,14);
+    g.fillStyle=DIM;g.font='8.6px system-ui';
+    g.fillText('a linear model (M8)',panels[0][0]+size/2,20+size+16);
+    g.fillText('a decision tree',panels[1][0]+size/2,20+size+16);
+    g.fillStyle=A<4?GRN:DIM;g.font='bold 9.4px system-ui';
+    g.fillText(A<4?'the boundary is axis-parallel \u2014 the tree needs just one cut'
+                 :'tilt '+A+'\u00b0',w/2,h-8);
+  });
+  function render(){
+    const A=getA(), D=getD();
+    let s='ONE BOUNDARY, TWO WAYS OF DRAWING IT\n\n';
+    s+='  true boundary tilted '+A+'\u00b0\n';
+    s+='  tree depth limit    '+D+'\n\n';
+    s+='  linear model   1 cut\n';
+    s+='  decision tree  '+NCUT+' cut'+(NCUT===1?'':'s')+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(A<4){
+      s+='  *** DRAG THE TILT TO 0 AND THE TREE WINS ***\n\n';
+      s+='  At 0\u00b0 the true boundary IS axis-parallel \u2014 a horizontal\n';
+      s+='  line. The tree draws it with a single cut, exactly, and\n';
+      s+='  the result reads as one sentence: "if x\u2082 > 5, green."\n\n';
+      s+='  This is the case trees are built for. Real rules often\n';
+      s+='  look like this: approve if income > 50k AND age > 25.\n';
+      s+='  A linear model has to approximate THAT with a slant.\n';
+    } else if(A>35){
+      s+='  At '+A+'\u00b0 the tree is building a staircase. Each step is a\n';
+      s+='  yes/no question, and it takes '+NCUT+' of them to approximate\n';
+      s+='  what one straight line does exactly.\n\n';
+      s+='  Every extra cut is a node, and every node is fitted to a\n';
+      s+='  smaller slice of the data. That is how the staircase and\n';
+      s+='  OVERFITTING turn out to be the same phenomenon.\n';
+    } else {
+      s+='  A modest tilt and the staircase is already forming.\n';
+      s+='  Push the tilt higher, or raise the depth limit, and\n';
+      s+='  watch the cut count climb.\n';
+    }
+    s+='\n  Lower the depth limit and the staircase gets coarser: the\n';
+    s+='  tree stops before it can trace the line. That single slider\n';
+    s+='  is the crudest form of PRUNING, which is M11\u2019s subject.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-hunt');if(!host)return;
+  const c=cv('hunt',{w:640,h:300});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, step=0;
+  /* precompute the build order: a queue of nodes ID3 would expand */
+  const NODES=[];
+  (function build(rows,avail,depth,path){
+    const [y,n]=cnt(rows);
+    if(n===0){NODES.push({kind:'leaf',label:'Yes',rows,depth,path,why:'pure'});return;}
+    if(y===0){NODES.push({kind:'leaf',label:'No',rows,depth,path,why:'pure'});return;}
+    if(!avail.length){NODES.push({kind:'leaf',label:y>=n?'Yes':'No',rows,depth,path,
+      why:'no attributes left'});return;}
+    let best=avail[0];
+    for(const i of avail) if(gain(rows,i)>gain(rows,best)) best=i;
+    NODES.push({kind:'node',attr:best,rows,depth,path,g:gain(rows,best)});
+    for(const [v,s] of splitOn(rows,best))
+      build(s,avail.filter(i=>i!==best),depth+1,path.concat([[COLS[best],v]]));
+  })(DATA,[0,1,2,3],0,[]);
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const vis=NODES.slice(0,step);
+    g.textAlign='left';
+    vis.forEach((nd,k)=>{
+      const y=24+k*21, x=28+nd.depth*26;
+      const [yy,nn]=cnt(nd.rows);
+      if(nd.kind==='node'){
+        g.fillStyle=BLU;g.font='bold 10px system-ui';
+        g.fillText('['+COLS[nd.attr]+'?]',x,y);
+        g.fillStyle=DIM;g.font='8.6px system-ui';
+        g.fillText(yy+'Y/'+nn+'N   H='+f(ent(nd.rows),4)+'   gain='+f(nd.g,4),x+92,y);
+      }else{
+        const col=nd.label==='Yes'?GRN:PINK;
+        g.fillStyle=col;g.font='bold 10px system-ui';
+        g.fillText('\u2192 '+nd.label.toUpperCase(),x,y);
+        g.fillStyle=DIM;g.font='8.6px system-ui';
+        g.fillText('('+nd.rows.length+' rows, '+nd.why+')',x+58,y);
+      }
+      if(nd.path.length){
+        g.fillStyle='#55658a';g.font='8px system-ui';
+        g.fillText(nd.path.map(p=>p[1]).join(' \u00b7 '),x+300,y);
+      }
+      if(k===vis.length-1){
+        g.strokeStyle=AMB;g.lineWidth=1.4;g.globalAlpha=0.55;
+        g.beginPath();g.roundRect(20,y-13,w-40,18,4);g.stroke();g.globalAlpha=1;
+      }
+    });
+    g.textAlign='center';g.fillStyle=step>=NODES.length?GRN:DIM;
+    g.font='bold 10px system-ui';
+    g.fillText(step>=NODES.length?'every leaf is pure \u2014 ID3 halts'
+      :'step '+step+' of '+NODES.length, w/2, h-10);
+  });
+  function render(){
+    let s='HUNT\u2019S ALGORITHM, ONE NODE AT A TIME\n\n';
+    if(step===0){
+      s+='  Nothing yet. Press STEP.\n\n';
+      s+='  ID3 will be handed all 14 rows and no decisions made.\n';
+      s+='  At each node it asks the three questions in order:\n\n';
+      s+='    1. all one class?        \u2192 leaf, that class\n';
+      s+='    2. out of attributes?    \u2192 leaf, majority class\n';
+      s+='    3. otherwise             \u2192 split on the best gain\n';
+    } else {
+      const nd=NODES[step-1], [y,n]=cnt(nd.rows);
+      s+='  step '+step+' of '+NODES.length+'\n\n';
+      if(nd.path.length) s+='  path:  '+nd.path.map(p=>p[0]+'='+p[1]).join('  \u00b7  ')+'\n';
+      else s+='  path:  (the root \u2014 all 14 rows)\n';
+      s+='  rows:  '+nd.rows.length+'   ('+y+' Yes, '+n+' No)\n';
+      s+='  H   :  '+f(ent(nd.rows),4)+'\n\n';
+      if(nd.kind==='leaf'){
+        s+='  RULE 1 FIRES'+(nd.why==='pure'?'':' \u2014 well, RULE 2')+'.\n\n';
+        if(nd.why==='pure'){
+          s+='  Every row here is "'+nd.label+'". Entropy is 0, there is\n';
+          s+='  nothing left to decide, so this becomes a LEAF and the\n';
+          s+='  recursion stops on this branch.\n';
+        } else {
+          s+='  Still mixed, but no attributes remain. Label it with\n';
+          s+='  the majority and stop \u2014 the consolation case.\n';
+        }
+      } else {
+        s+='  RULE 3 FIRES. Scoring every remaining attribute:\n\n';
+        const avail=[0,1,2,3].filter(i=>!nd.path.some(p=>p[0]===COLS[i]));
+        avail.map(i=>[gain(nd.rows,i),i]).sort((a,b)=>b[0]-a[0])
+          .forEach(([g,i],k)=>{
+            s+='      '+(i===nd.attr?'\u2192 ':'  ')+COLS[i].padEnd(12)+
+               ' '+f(g,4)+(k===0?'   WINS':'')+'\n';});
+        s+='\n  Split on '+COLS[nd.attr]+', then recurse into each branch\n';
+        s+='  with '+COLS[nd.attr]+' REMOVED from the pool \u2014 every row in\n';
+        s+='  a branch now shares its value, so it can say nothing more.\n';
+      }
+    }
+    if(step>=NODES.length){
+      s+='\n'+'-'.repeat(62)+'\n\n';
+      s+='  DONE. Every leaf is pure, so rule 1 fired everywhere and\n';
+      s+='  ID3 halted on its own \u2014 nothing told it to stop.\n\n';
+      s+='  Count the attributes used: Outlook, Humidity, Wind.\n';
+      s+='  TEMPERATURE NEVER APPEARS. It did not lose because it is\n';
+      s+='  useless; it lost a race. By the time ID3 got to the\n';
+      s+='  branches where it might have helped, they were pure.\n\n';
+      s+='  And notice the termination argument: every recursive call\n';
+      s+='  has one fewer attribute than its parent, so with 4\n';
+      s+='  attributes you cannot recurse deeper than 4 levels.\n';
+      s+='  ID3 cannot loop forever.\n';
+    }
+    out.textContent=s;
+  }
+  mkbtn(bar,'step',()=>{if(step<NODES.length)step++;api.redraw();render();});
+  mkbtn(bar,'run to the end',()=>{step=NODES.length;api.redraw();render();});
+  mkbtn(bar,'reset',()=>{step=0;api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ent');if(!host)return;
+  const c=cv('ent',{w:640,h:280});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null;
+  const getY=makeSlider(host,{id:'en-y',label:'how many Yes (out of 20)',
+    min:0,max:20,step:1,value:10},()=>{if(api)api.redraw();});
+  const getK=makeSlider(host,{id:'en-k',label:'classes, all equally likely (right panel)',
+    min:2,max:12,step:1,value:2},()=>{if(api)api.redraw();});
+  api=setupCanvas(c,(g,w,h)=>{
+    const Y=getY(), N=20-Y, K=getK();
+    g.clearRect(0,0,w,h);
+    /* LEFT: the entropy curve */
+    const x0=42,x1=350,y0=24,y1=186;
+    const X=p=>x0+p*(x1-x0), YY=v=>y1-v/1.05*(y1-y0);
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    g.beginPath();
+    for(let i=0;i<=400;i++){const p=i/400, v=H2(p*100,(1-p)*100);
+      const px=X(p),py=YY(v); if(i===0)g.moveTo(px,py);else g.lineTo(px,py);}
+    g.strokeStyle=BLU;g.lineWidth=2.4;g.stroke();
+    g.strokeStyle=DIM;g.setLineDash([3,3]);g.lineWidth=0.9;
+    g.beginPath();g.moveTo(x0,YY(1));g.lineTo(x1,YY(1));g.stroke();g.setLineDash([]);
+    g.fillStyle=DIM;g.font='7.6px system-ui';g.textAlign='right';
+    g.fillText('1 bit',x0-4,YY(1)+3);g.fillText('0',x0-4,YY(0)+3);
+    const p=Y/20, Hv=H2(Y,N);
+    g.strokeStyle=AMB;g.lineWidth=1.2;g.setLineDash([2,3]);
+    g.beginPath();g.moveTo(X(p),y1);g.lineTo(X(p),YY(Hv));g.lineTo(x0,YY(Hv));
+    g.stroke();g.setLineDash([]);
+    g.fillStyle=AMB;g.beginPath();g.arc(X(p),YY(Hv),5,0,7);g.fill();
+    g.textAlign='center';g.font='bold 10px system-ui';
+    g.fillText(f(Hv,4)+' bits',X(p),YY(Hv)-11);
+    g.fillStyle=DIM;g.font='8.2px system-ui';
+    g.fillText('fraction Yes \u2192',(x0+x1)/2,y1+14);
+    /* the marbles */
+    for(let i=0;i<20;i++){
+      const cx=x0+10+(i%10)*18, cy=206+Math.floor(i/10)*20;
+      g.fillStyle=i<Y?GRN:PINK;g.globalAlpha=0.9;
+      g.beginPath();g.arc(cx,cy,6.5,0,7);g.fill();g.globalAlpha=1;}
+    g.fillStyle=DIM;g.font='8px system-ui';g.textAlign='left';
+    g.fillText(Y+' Yes, '+N+' No',x0+10,258);
+    /* RIGHT: log2 k */
+    const bx0=392,bx1=w-26,by0=24,by1=160;
+    g.strokeStyle=LINE;g.strokeRect(bx0,by0,bx1-bx0,by1-by0);
+    const mx=Math.log2(12);
+    for(let k=2;k<=12;k++){
+      const bw=(bx1-bx0)/11*0.72, px=bx0+(k-2)/11*(bx1-bx0)+4;
+      const bh=(Math.log2(k)/mx)*(by1-by0-10);
+      g.fillStyle=k===K?VIO:'#2f3d5e';g.globalAlpha=k===K?0.9:0.55;
+      g.fillRect(px,by1-bh,bw,bh);g.globalAlpha=1;}
+    g.fillStyle=VIO;g.textAlign='center';g.font='bold 10.4px system-ui';
+    g.fillText('max entropy = log\u2082 '+K+' = '+f(Math.log2(K),4)+' bits',
+               (bx0+bx1)/2,by1+20);
+    g.fillStyle=DIM;g.font='8px system-ui';
+    g.fillText('number of classes, 2 \u2026 12',(bx0+bx1)/2,by1+36);
+    g.font='8.4px system-ui';g.fillStyle=DIM;g.textAlign='left';
+    const notes=['entropy is 0 when the set is PURE','and maximal when every class',
+                 'is equally likely'];
+    notes.forEach((t,i)=>g.fillText(t,bx0,by1+58+i*14));
+  });
+  function render(){
+    const Y=getY(), N=20-Y, Hv=H2(Y,N), K=getK();
+    let s='HOW MIXED IS THIS SET?\n\n';
+    s+='  '+Y+' Yes, '+N+' No   (out of 20)\n\n';
+    if(Y===0||Y===20){
+      s+='  H = 0.0000 bits\n\n';
+      s+='  PURE. Every term in the sum vanishes:\n';
+      s+='    the class that is present has p = 1, and log\u2082(1) = 0\n';
+      s+='    the class that is absent has p = 0, and 0\u00b7log\u20820 = 0\n';
+      s+='      by convention \u2014 an empty class contributes no surprise\n\n';
+      s+='  THIS IS THE NUMBER ID3 IS CHASING. A pure node is a leaf.\n';
+    } else {
+      const p=Y/20, q=N/20;
+      s+='  H = -'+f(p,4)+'\u00b7log\u2082('+f(p,4)+') - '+f(q,4)+'\u00b7log\u2082('+f(q,4)+')\n';
+      s+='    = '+f(-p*Math.log2(p),6)+' + '+f(-q*Math.log2(q),6)+'\n';
+      s+='    = '+f(Hv,4)+' bits\n\n';
+      if(Y===10) s+='  EXACTLY 1 BIT \u2014 the maximum for two classes. A coin\n  flip. One yes/no question settles it.\n\n';
+      else if(Hv>0.95) s+='  Close to a coin flip.\n\n';
+      else if(Hv<0.4) s+='  Nearly pure \u2014 little surprise left in a draw.\n\n';
+      else s+='  Mixed, but leaning.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  Drag the slider through and watch the curve. Two things:\n\n';
+    s+='  SYMMETRIC. '+Y+' Yes / '+N+' No has exactly the same entropy as\n';
+    s+='  '+N+' Yes / '+Y+' No. Mixedness should not care which label you\n';
+    s+='  happened to call positive, and it does not.\n\n';
+    s+='  CAPPED AT 1. For two classes you can never exceed one bit.\n';
+    s+='  If you ever compute a two-class entropy above 1.0, you have\n';
+    s+='  made an arithmetic error \u2014 and in the next section you will\n';
+    s+='  see exactly that happen in your own lecture slides.\n\n';
+    s+='  With '+K+' equally likely classes the ceiling rises to\n';
+    s+='  log\u2082 '+K+' = '+f(Math.log2(K),4)+' bits. More classes, more room to be confused.\n';
+    out.textContent=s;
+  }
+  [['pure (20 / 0)',20],['a coin flip (10 / 10)',10],['the deck\u2019s E(3,1) \u2192 15/5',15]]
+    .forEach(q=>mkbtn(bar,q[0],()=>{
+      const e=document.querySelector('#en-y');e.value=q[1];
+      e.dispatchEvent(new Event('input'));}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bug');if(!host)return;
+  const c=cv('bug',{w:640,h:220});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, show='deck';
+  const T1=-0.75*Math.log2(0.75), T2=-0.25*Math.log2(0.25);
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const rows=[['first term','-\u00be log\u2082 \u00be', show==='deck'?0.4421:T1,
+                 show==='deck'?PINK:GRN, show==='deck'?'the deck':'correct'],
+                ['second term','-\u00bc log\u2082 \u00bc', 0.5, GRN, 'correct either way']];
+    const tot=show==='deck'?0.9421:T1+T2;
+    g.textAlign='left';
+    rows.forEach((r,i)=>{
+      const y=46+i*46;
+      g.fillStyle=DIM;g.font='9.4px system-ui';g.fillText(r[0],30,y-12);
+      g.fillStyle=INK;g.font='11px system-ui';g.fillText(r[1],30,y+6);
+      const bw=250;
+      g.fillStyle='#16203a';g.fillRect(170,y-10,bw,18);
+      g.fillStyle=r[3];g.globalAlpha=0.75;g.fillRect(170,y-10,bw*(r[2]/1.0),18);
+      g.globalAlpha=1;
+      g.strokeStyle=r[3];g.lineWidth=1.1;g.strokeRect(170,y-10,bw,18);
+      g.fillStyle=r[3];g.font='bold 11px system-ui';
+      g.fillText(f(r[2],4),430,y+4);
+      g.fillStyle=DIM;g.font='8.2px system-ui';g.fillText(r[4],490,y+4);
+    });
+    g.strokeStyle=LINE;g.lineWidth=1;
+    g.beginPath();g.moveTo(30,142);g.lineTo(w-30,142);g.stroke();
+    const col=show==='deck'?PINK:GRN;
+    g.fillStyle=DIM;g.font='9.4px system-ui';g.fillText('E(3,1)',30,164);
+    g.fillStyle=col;g.font='bold 15px system-ui';g.fillText(f(tot,4),170,166);
+    g.font='9px system-ui';
+    g.fillText(show==='deck'?'\u2190 what the slides print (as 0.94)'
+                            :'\u2190 the correct value',245,166);
+    g.textAlign='center';
+    g.fillStyle=show==='deck'?PINK:GRN;g.font='bold 10px system-ui';
+    g.fillText(show==='deck'
+      ? 'a 75/25 split cannot be as mixed as a near-even one \u2014 0.94 fails the eye test'
+      : '0.8113 \u2014 and it sits exactly where the entropy curve says it should',
+      w/2,h-12);
+  });
+  function render(){
+    let s='THE SLIDE, AND WHAT IT SHOULD SAY\n\n';
+    s+='  The deck writes, for four rows \u2014 three Yes, one No:\n\n';
+    s+='    E(3,1) = -(3/4)log\u2082(3/4) - (1/4)log\u2082(1/4)\n';
+    s+='           = 0.4421 + 0.5\n';
+    s+='           = 0.94\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  Check the first term yourself:\n\n';
+    s+='    3/4          = 0.750000\n';
+    s+='    log\u2082(0.75)   = '+f(Math.log2(0.75),6)+'\n';
+    s+='    -0.75 \u00d7 that = '+f(T1,6)+'\n\n';
+    s+='  The deck says 0.4421. It is '+f(T1,4)+'.\n\n';
+    s+='  The second term IS right: log\u2082(1/4) = -2 exactly, so\n';
+    s+='  -0.25 \u00d7 -2 = 0.5.\n\n';
+    s+='    CORRECT TOTAL:  '+f(T1,6)+' + 0.5 = '+f(T1+T2,4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  SO WHERE DID 0.94 COME FROM?\n\n';
+    s+='  It is E(9,5) = '+f(H2(9,5),4)+' \u2014 the entropy of the 14-row\n';
+    s+='  PlayTennis set that shows up later in the SAME deck. The\n';
+    s+='  number was pasted from a different example and the first\n';
+    s+='  term back-filled so the sum would work.\n\n';
+    s+='  Two reasons to care beyond pedantry.\n\n';
+    s+='  ONE. If an exam asks for E(3,1), the answer is 0.8113.\n\n';
+    s+='  TWO. This is a free lesson in sanity-checking. Go back to\n';
+    s+='  the curve in section 3 and look at where p = 0.75 sits:\n';
+    s+='  comfortably below the peak, around 0.81. A 75/25 split\n';
+    s+='  CANNOT be as mixed as one that is nearly 50/50. A single\n';
+    s+='  glance at the curve and 0.94 looks wrong.\n\n';
+    s+='  Get in the habit. Every entropy you compute, check it\n';
+    s+='  against the shape before you trust it.\n';
+    out.textContent=s;
+  }
+  mkbtn(bar,'what the deck prints',()=>{show='deck';api.redraw();render();});
+  mkbtn(bar,'what it should be',()=>{show='fix';api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-gain');if(!host)return;
+  const c=cv('gain',{w:640,h:260});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const gA=makeSlider(host,{id:'gn-a',label:'left branch: Yes out of 10',
+    min:0,max:10,step:1,value:9},()=>{if(api)api.redraw();});
+  const gB=makeSlider(host,{id:'gn-b',label:'right branch: Yes out of 10',
+    min:0,max:10,step:1,value:1},()=>{if(api)api.redraw();});
+  const gS=makeSlider(host,{id:'gn-s',label:'how the 20 rows divide (left branch size)',
+    min:1,max:19,step:1,value:10},()=>{if(api)api.redraw();});
+  function state(){
+    const nL=gS(), nR=20-nL;
+    const yL=Math.round(gA()/10*nL), yR=Math.round(gB()/10*nR);
+    const Y=yL+yR, N=20-Y;
+    const HP=H2(Y,N), HL=H2(yL,nL-yL), HR=H2(yR,nR-yR);
+    const wavg=(nL/20)*HL+(nR/20)*HR;
+    return {nL,nR,yL,yR,Y,N,HP,HL,HR,wavg,g:HP-wavg};
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const S=state();
+    g.clearRect(0,0,w,h);
+    /* parent */
+    g.textAlign='center';
+    stack(g,w/2-30,24,60,46,S.Y,S.N,true);
+    g.fillStyle=INK;g.font='bold 9.4px system-ui';
+    g.fillText('parent',w/2,18);
+    g.fillStyle=AMB;g.font='bold 10px system-ui';
+    g.fillText('H = '+f(S.HP,4),w/2+78,50);
+    /* arrows */
+    [[-1,S.nL],[1,S.nR]].forEach(q=>{
+      g.strokeStyle=LINE;g.lineWidth=1.4;
+      g.beginPath();g.moveTo(w/2+q[0]*8,72);g.lineTo(w/2+q[0]*96,104);g.stroke();
+      g.fillStyle=DIM;g.font='8px system-ui';
+      g.fillText(q[1]+'/20',w/2+q[0]*58,92);
+    });
+    /* children */
+    [[-1,S.yL,S.nL,S.HL],[1,S.yR,S.nR,S.HR]].forEach(q=>{
+      const x=w/2+q[0]*126;
+      const bh=20+q[2]*2.6;
+      stack(g,x-26,110,52,bh,q[1],q[2]-q[1],true);
+      g.fillStyle=q[3]<1e-9?GRN:INK;
+      g.font=q[3]<1e-9?'bold 9.6px system-ui':'9.4px system-ui';
+      g.fillText('H = '+f(q[3],4)+(q[3]<1e-9?'  PURE':''),x,110+bh+14);
+      g.fillStyle=DIM;g.font='8px system-ui';
+      g.fillText('weight '+f(q[2]/20,3),x,110+bh+27);
+    });
+    /* the bar */
+    const y=h-44, bw=w-120, x0=60;
+    g.fillStyle='#16203a';g.fillRect(x0,y,bw,18);
+    g.fillStyle=PINK;g.globalAlpha=0.6;g.fillRect(x0,y,bw*(S.wavg/1.0),18);g.globalAlpha=1;
+    g.fillStyle=GRN;g.globalAlpha=0.55;
+    g.fillRect(x0+bw*(S.wavg/1.0),y,bw*(S.g/1.0),18);g.globalAlpha=1;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y,bw,18);
+    g.strokeStyle=AMB;g.lineWidth=2;
+    g.beginPath();g.moveTo(x0+bw*S.HP,y-4);g.lineTo(x0+bw*S.HP,y+22);g.stroke();
+    g.fillStyle=AMB;g.font='8px system-ui';g.textAlign='center';
+    g.fillText('H(parent)',x0+bw*S.HP,y-8);
+    g.textAlign='left';g.fillStyle=PINK;g.font='8.6px system-ui';
+    g.fillText('mess left over  '+f(S.wavg,4),x0,y+32);
+    g.textAlign='right';g.fillStyle=GRN;g.font='bold 9.4px system-ui';
+    g.fillText('GAIN  '+f(S.g,4),x0+bw,y+32);
+  });
+  function render(){
+    const S=state();
+    let s='BUILD A SPLIT AND WATCH THE GAIN\n\n';
+    s+='  parent      '+S.Y+' Yes / '+S.N+' No      H = '+f(S.HP,4)+'\n\n';
+    s+='  left   '+String(S.nL).padStart(2)+' rows  '+S.yL+'Y/'+(S.nL-S.yL)+'N   '+
+       'H = '+f(S.HL,4)+'   weight '+f(S.nL/20,4)+'\n';
+    s+='  right  '+String(S.nR).padStart(2)+' rows  '+S.yR+'Y/'+(S.nR-S.yR)+'N   '+
+       'H = '+f(S.HR,4)+'   weight '+f(S.nR/20,4)+'\n\n';
+    s+='  weighted average of the children\n';
+    s+='    = '+f(S.nL/20,4)+'\u00d7'+f(S.HL,4)+' + '+f(S.nR/20,4)+'\u00d7'+f(S.HR,4)+'\n';
+    s+='    = '+f(S.wavg,4)+'\n\n';
+    s+='  GAIN = '+f(S.HP,4)+' - '+f(S.wavg,4)+' = '+f(S.g,4)+' bits\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(S.HL<1e-9&&S.HR<1e-9){
+      s+='  *** BOTH CHILDREN PURE ***\n\n';
+      s+='  The weighted average is 0, so the gain equals the PARENT\u2019S\n';
+      s+='  ENTIRE ENTROPY. You have eliminated all the uncertainty in\n';
+      s+='  a single move. This is the best a split can possibly do,\n';
+      s+='  and it is exactly what happens in the Sunny branch of the\n';
+      s+='  PlayTennis tree.\n';
+    } else if(S.g<1e-4){
+      s+='  *** GAIN IS ZERO ***\n\n';
+      s+='  Both children have the same class mix as the parent, so\n';
+      s+='  the split told you nothing at all. You partitioned the\n';
+      s+='  rows and learned exactly as much as before.\n\n';
+      s+='  Note it is zero, not negative. The weighted average of the\n';
+      s+='  children can never EXCEED the parent\u2019s entropy, so a split\n';
+      s+='  can fail to help but cannot actively make things worse.\n';
+    } else {
+      s+='  The green part of the bar is what the split bought you.\n';
+      s+='  The pink part is the mess still to be sorted out further\n';
+      s+='  down the tree.\n\n';
+      s+='  Push the two branch sliders apart \u2014 one to 10, one to 0 \u2014\n';
+      s+='  and watch the gain jump to the parent\u2019s whole entropy.\n';
+    }
+    s+='\n  NOW DRAG THE THIRD SLIDER, which changes only how the rows\n';
+    s+='  divide, not their purity. The gain moves, because each\n';
+    s+='  child is weighted by its SHARE of the rows. A branch\n';
+    s+='  holding 1 row of 20 barely counts; one holding 19 dominates.\n\n';
+    s+='  Forgetting that weight \u2014 taking a plain average of the\n';
+    s+='  child entropies \u2014 is the single most common mistake on\n';
+    s+='  this material. It gives answers that look plausible and\n';
+    s+='  are wrong. Write the fraction down every time.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-root');if(!host)return;
+  const c=cv('root',{w:640,h:260});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, pick=0;
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const parts=splitOn(DATA,pick);
+    const n=parts.length, slot=(w-80)/n;
+    g.textAlign='center';
+    g.fillStyle=INK;g.font='bold 11px system-ui';
+    g.fillText(COLS[pick],w/2,18);
+    g.fillStyle=AMB;g.font='bold 10px system-ui';
+    g.fillText('gain = '+f(gain(DATA,pick),4),w/2,34);
+    parts.forEach(([v,sub],i)=>{
+      const x=48+slot*i+slot/2, [y,nn]=cnt(sub);
+      const bh=sub.length*13;
+      stack(g,x-28,56,56,bh,y,nn,true);
+      const e=ent(sub);
+      g.fillStyle=e<1e-9?GRN:INK;
+      g.font=e<1e-9?'bold 9.6px system-ui':'9.2px system-ui';
+      g.fillText('H = '+f(e,4),x,56+bh+15);
+      if(e<1e-9){g.fillStyle=GRN;g.font='bold 8.6px system-ui';
+        g.fillText('PURE',x,56+bh+28);}
+      g.fillStyle=DIM;g.font='8.6px system-ui';
+      g.fillText(v,x,56+bh+(e<1e-9?42:30));
+      g.fillStyle='#55658a';g.font='7.8px system-ui';
+      g.fillText(sub.length+' rows \u00b7 w='+f(sub.length/14,3),x,56+bh+(e<1e-9?54:42));
+    });
+    /* the ranking strip */
+    const gs=[0,1,2,3].map(i=>[gain(DATA,i),i]).sort((a,b)=>b[0]-a[0]);
+    g.textAlign='left';
+    gs.forEach((q,k)=>{
+      const y=h-56+k*13;
+      const win=k===0;
+      g.fillStyle=q[1]===pick?AMB:(win?GRN:DIM);
+      g.font=(q[1]===pick||win)?'bold 8.6px system-ui':'8.4px system-ui';
+      g.fillText((win?'\u2605 ':'   ')+COLS[q[1]].padEnd(13)+f(q[0],4),
+                 w/2-110,y);
+      const bw=200;
+      g.fillStyle='#16203a';g.fillRect(w/2+10,y-7,bw,8);
+      g.fillStyle=q[1]===pick?AMB:(win?GRN:'#3a4a70');
+      g.fillRect(w/2+10,y-7,bw*(q[0]/0.25),8);
+    });
+  });
+  function render(){
+    let s='WHICH ATTRIBUTE GOES AT THE ROOT?\n\n';
+    s+='  Entropy of all 14 days: '+f(ent(DATA),4)+'   (9 Yes, 5 No)\n\n';
+    const parts=splitOn(DATA,pick);
+    s+='  '+COLS[pick].toUpperCase()+' splits them '+parts.length+' ways:\n\n';
+    let wa=0;
+    parts.forEach(([v,sub])=>{
+      const [y,n]=cnt(sub), e=ent(sub), wt=sub.length/14;
+      wa+=wt*e;
+      s+='    '+v.padEnd(9)+String(sub.length).padStart(2)+' rows  '+y+'Y/'+n+'N'+
+         '   H = '+f(e,4)+(e<1e-9?'   PURE':'')+'\n';
+    });
+    s+='\n  weighted average  = '+f(wa,4)+'\n';
+    s+='  GAIN              = '+f(ent(DATA),4)+' - '+f(wa,4)+' = '+f(gain(DATA,pick),4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    const gs=[0,1,2,3].map(i=>[gain(DATA,i),i]).sort((a,b)=>b[0]-a[0]);
+    s+='  ALL FOUR, RANKED\n\n';
+    gs.forEach(q=>{s+='    '+(q[1]===gs[0][1]?'\u2192 ':'  ')+COLS[q[1]].padEnd(13)+
+      f(q[0],4)+(q[1]===gs[0][1]?'   WINS THE ROOT':'')+'\n';});
+    s+='\n  Outlook takes it by a wide margin \u2014 more than 60% clear\n';
+    s+='  of its nearest rival.\n\n';
+    if(pick===0){
+      s+='  AND LOOK AT WHY.\n\n';
+      s+='  Outlook\u2019s branches are not individually tidier than\n';
+      s+='  Humidity\u2019s. Sunny and Rain both sit at 0.9710, which is\n';
+      s+='  MESSIER than Humidity\u2019s Normal branch at 0.5917.\n\n';
+      s+='  Outlook wins on OVERCAST alone: 4 days, all Yes, entropy\n';
+      s+='  exactly 0. That branch contributes nothing at all to the\n';
+      s+='  weighted average, and four of fourteen days are settled\n';
+      s+='  permanently in one move. A pure branch is a branch you\n';
+      s+='  never have to think about again.\n';
+    } else {
+      s+='  Click Outlook to see why it wins \u2014 it is not what you\n';
+      s+='  would guess from the branch entropies alone.\n';
+    }
+    if(pick===3){
+      s+='\n  *** THE DECK\u2019S SECOND ERROR IS HERE ***\n\n';
+      s+='  The slides list Gain(S, Wind) as 0.084. You can see it is\n';
+      s+='  '+f(gain(DATA,3),4)+' \u2014 the digits are transposed.\n\n';
+      s+='  What makes this one instructive is that it is INVISIBLE\n';
+      s+='  FROM THE CONCLUSION. Both 0.048 and 0.084 sit third in\n';
+      s+='  the ranking, so Outlook wins the root either way and the\n';
+      s+='  tree that gets built is identical. The error changes\n';
+      s+='  nothing downstream, which is exactly why nobody caught it.\n';
+    }
+    out.textContent=s;
+  }
+  COLS.forEach((nm,i)=>mkbtn(bar,nm,()=>{pick=i;api.redraw();render();}));
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-grow');if(!host)return;
+  const c=cv('grow',{w:640,h:300});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const bar=document.createElement('div');bar.className='btnrow';host.appendChild(bar);
+  let api=null, lvl=0;   /* 0 = nothing, 1 = root, 2 = second level, 3 = leaves */
+  const SUN=DATA.filter(r=>r[0]==='Sunny'), RAI=DATA.filter(r=>r[0]==='Rain'),
+        OVE=DATA.filter(r=>r[0]==='Overcast');
+  api=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    if(lvl===0){
+      nbox(g,w/2,60,150,40,DIM,'all 14 days','9 Yes / 5 No   H = '+f(ent(DATA),4));
+      g.fillStyle=DIM;g.font='9.4px system-ui';
+      g.fillText('press GROW',w/2,h/2+20);
+      return;
+    }
+    nbox(g,w/2,42,130,38,BLU,'Outlook?','9Y/5N   H = '+f(ent(DATA),4));
+    const kids=[[w/2-200,'Sunny',SUN],[w/2,'Overcast',OVE],[w/2+200,'Rain',RAI]];
+    kids.forEach(k=>{
+      g.strokeStyle=LINE;g.lineWidth=1.3;
+      g.beginPath();g.moveTo(w/2,61);g.lineTo(k[0],120);g.stroke();
+      g.fillStyle=INK;g.font='8.4px system-ui';
+      g.fillText(k[1],(w/2+k[0])/2,88);
+    });
+    /* overcast is a pure leaf immediately */
+    g.fillStyle=GRN;g.globalAlpha=0.16;
+    g.beginPath();g.roundRect(w/2-54,122,108,36,6);g.fill();g.globalAlpha=1;
+    nbox(g,w/2,140,108,36,GRN,'YES','4 rows, pure','rgba(0,0,0,0)');
+    if(lvl===1){
+      [[w/2-200,SUN],[w/2+200,RAI]].forEach(k=>{
+        const [y,n]=cnt(k[1]);
+        nbox(g,k[0],140,122,36,AMB,'? \u2014 still mixed',
+             y+'Y/'+n+'N   H = '+f(ent(k[1]),4));});
+      g.fillStyle=AMB;g.font='bold 9.4px system-ui';
+      g.fillText('two branches still mixed \u2014 recurse into each, Outlook removed',w/2,h-12);
+      return;
+    }
+    [[w/2-200,SUN,2,'Humidity'],[w/2+200,RAI,3,'Wind']].forEach(k=>{
+      const [y,n]=cnt(k[1]);
+      nbox(g,k[0],140,122,36,AMB,k[3]+'?',
+           y+'Y/'+n+'N   gain = '+f(gain(k[1],k[2]),4));
+      if(lvl>=3){
+        splitOn(k[1],k[2]).forEach(([v,sub],i)=>{
+          const x=k[0]+(i===0?-52:52), [yy,nn]=cnt(sub);
+          const lab=nn===0?'YES':'NO', col=nn===0?GRN:PINK;
+          g.strokeStyle=LINE;g.lineWidth=1.2;
+          g.beginPath();g.moveTo(k[0],159);g.lineTo(x,206);g.stroke();
+          g.fillStyle=INK;g.font='7.8px system-ui';
+          g.fillText(v,(k[0]+x)/2+(i===0?-6:6),184);
+          g.fillStyle=col;g.globalAlpha=0.16;
+          g.beginPath();g.roundRect(x-44,208,88,34,6);g.fill();g.globalAlpha=1;
+          nbox(g,x,225,88,34,col,lab,sub.length+' rows, pure','rgba(0,0,0,0)');
+        });
+      }
+    });
+    if(lvl>=3){
+      g.fillStyle=GRN;g.font='bold 10px system-ui';
+      g.fillText('every leaf is pure \u2014 ID3 halts. Temperature never appeared.',w/2,h-10);
+    } else {
+      g.fillStyle=AMB;g.font='bold 9.4px system-ui';
+      g.fillText('both gains equal the parent\u2019s whole entropy \u2014 press GROW again',w/2,h-12);
+    }
+  });
+  function render(){
+    let s='GROWING THE TREE\n\n';
+    if(lvl===0){
+      s+='  14 days. 9 Yes, 5 No. H = '+f(ent(DATA),4)+'.\n\n';
+      s+='  Nothing decided yet. Press GROW.\n';
+    } else if(lvl===1){
+      s+='  LEVEL 1 \u2014 the root\n\n';
+      s+='  Outlook wins with gain '+f(gain(DATA,0),4)+', and splits three ways:\n\n';
+      s+='    Sunny      5 rows  2Y/3N   H = '+f(ent(SUN),4)+'\n';
+      s+='    Overcast   4 rows  4Y/0N   H = '+f(ent(OVE),4)+'   PURE \u2192 LEAF\n';
+      s+='    Rain       5 rows  3Y/2N   H = '+f(ent(RAI),4)+'\n\n';
+      s+='  Overcast is finished. Rule 1 fired: every row says Yes,\n';
+      s+='  so it becomes a leaf and that branch is done forever.\n\n';
+      s+='  The other two are still mixed, so we recurse into each \u2014\n';
+      s+='  and OUTLOOK COMES OUT OF THE POOL. Every row inside the\n';
+      s+='  Sunny branch has Outlook = Sunny, so splitting on it again\n';
+      s+='  would produce one branch holding everything. It can say\n';
+      s+='  nothing more. Gain would be exactly 0.\n';
+    } else if(lvl===2){
+      s+='  LEVEL 2 \u2014 inside each branch\n\n';
+      s+='  SUNNY (5 rows, H = '+f(ent(SUN),4)+'), choosing among the three\n';
+      s+='  attributes left:\n\n';
+      [1,2,3].map(i=>[gain(SUN,i),i]).sort((a,b)=>b[0]-a[0]).forEach((q,k)=>{
+        s+='    '+(k===0?'\u2192 ':'  ')+COLS[q[1]].padEnd(13)+f(q[0],4)+
+           (k===0?'   WINS':'')+'\n';});
+      s+='\n  Humidity gains '+f(gain(SUN,2),4)+' \u2014 which is the PARENT\u2019S ENTIRE\n';
+      s+='  ENTROPY. That only happens when every child is pure, and\n';
+      s+='  it is the best outcome a split can have.\n\n';
+      s+='  RAIN (5 rows, H = '+f(ent(RAI),4)+'):\n\n';
+      [1,2,3].map(i=>[gain(RAI,i),i]).sort((a,b)=>b[0]-a[0]).forEach((q,k)=>{
+        s+='    '+(k===0?'\u2192 ':'  ')+COLS[q[1]].padEnd(13)+f(q[0],4)+
+           (k===0?'   WINS':'')+'\n';});
+      s+='\n  Wind, same story: gain '+f(gain(RAI,3),4)+', both children pure.\n\n';
+      s+='  Press GROW once more to put the leaves down.\n';
+    } else {
+      s+='  DONE \u2014 and ID3 stopped on its own.\n\n';
+      s+='  Outlook?\n';
+      s+='      Overcast  \u2192 YES   (4 rows)\n';
+      s+='      Sunny     \u2192 Humidity?   High \u2192 NO (3)   Normal \u2192 YES (2)\n';
+      s+='      Rain      \u2192 Wind?       Strong \u2192 NO (2)  Weak \u2192 YES (3)\n\n';
+      s+='  Five leaves, all pure. 4+3+2+2+3 = 14 rows, every one of\n';
+      s+='  them classified correctly.\n\n';
+      s+='-'.repeat(62)+'\n\n';
+      s+='  *** TEMPERATURE NEVER APPEARS ***\n\n';
+      s+='  It was the weakest attribute at the root ('+f(gain(DATA,1),4)+'). But\n';
+      s+='  that is not why it is missing. It did not lose because it\n';
+      s+='  is useless \u2014 IT LOST A RACE.\n\n';
+      s+='  By the time ID3 had split on Outlook, and then Humidity\n';
+      s+='  and Wind in the two remaining branches, every node was\n';
+      s+='  pure. There was nothing left for Temperature to explain.\n\n';
+      s+='  Inside the Sunny branch Temperature would have gained\n';
+      s+='  '+f(gain(SUN,1),4)+' \u2014 respectable! It simply came second to\n';
+      s+='  Humidity\u2019s '+f(gain(SUN,2),4)+', and second place gets you nothing.\n\n';
+      s+='  THE LESSON. A tree is not a ranking of which attributes\n';
+      s+='  matter. It is a record of which questions happened to be\n';
+      s+='  asked first. Change a few rows and Temperature could sit\n';
+      s+='  at the root.\n\n';
+      s+='  This is greedy search showing its character \u2014 the same\n';
+      s+='  greediness that makes ID3 fast makes its output a little\n';
+      s+='  arbitrary.\n';
+    }
+    out.textContent=s;
+  }
+  mkbtn(bar,'grow',()=>{if(lvl<3)lvl++;api.redraw();render();});
+  mkbtn(bar,'the whole tree',()=>{lvl=3;api.redraw();render();});
+  mkbtn(bar,'reset',()=>{lvl=0;api.redraw();render();});
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-break');if(!host)return;
+  const c=cv('break',{w:640,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let api=null;
+  const getV=makeSlider(host,{id:'bk-v',label:'how many distinct values the new attribute has',
+    min:2,max:14,step:1,value:2},()=>{if(api)api.redraw();});
+  /* split the 14 rows into k roughly equal buckets, in table order */
+  function buckets(k){
+    const out=[];
+    for(let i=0;i<k;i++)out.push([]);
+    DATA.forEach((r,i)=>out[i%k].push(r));
+    return out;
+  }
+  function gainOf(k){
+    const bs=buckets(k);
+    return ent(DATA)-bs.reduce((a,s)=>a+(s.length/14)*ent(s),0);
+  }
+  api=setupCanvas(c,(g,w,h)=>{
+    const K=getV();
+    g.clearRect(0,0,w,h);
+    const bs=buckets(K), slot=(w-70)/K;
+    g.textAlign='center';
+    bs.forEach((sub,i)=>{
+      const x=40+slot*i+slot/2, [y,n]=cnt(sub);
+      const bw=Math.min(slot-5,42), bh=sub.length*15;
+      stack(g,x-bw/2,46,bw,bh,y,n,slot>36);
+      const e=ent(sub);
+      if(slot>30){
+        g.fillStyle=e<1e-9?GRN:DIM;g.font=e<1e-9?'bold 8px system-ui':'7.6px system-ui';
+        g.fillText(e<1e-9?'PURE':f(e,3),x,46+bh+12);
+      }
+    });
+    const pure=bs.filter(s=>ent(s)<1e-9).length;
+    g.fillStyle=INK;g.font='bold 10px system-ui';
+    g.fillText(K+' branches \u00b7 '+pure+' of them pure',w/2,26);
+    /* gain curve */
+    const y0=h-78, y1=h-26, x0=60, x1=w-60;
+    g.strokeStyle=LINE;g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    g.beginPath();
+    for(let k=2;k<=14;k++){
+      const px=x0+(k-2)/12*(x1-x0), py=y1-(gainOf(k)/ent(DATA))*(y1-y0);
+      if(k===2)g.moveTo(px,py);else g.lineTo(px,py);}
+    g.strokeStyle=PINK;g.lineWidth=2.2;g.stroke();
+    const px=x0+(K-2)/12*(x1-x0), py=y1-(gainOf(K)/ent(DATA))*(y1-y0);
+    g.fillStyle=AMB;g.beginPath();g.arc(px,py,5,0,7);g.fill();
+    /* the Outlook reference line */
+    const oy=y1-(gain(DATA,0)/ent(DATA))*(y1-y0);
+    g.strokeStyle=GRN;g.setLineDash([4,3]);g.lineWidth=1.3;
+    g.beginPath();g.moveTo(x0,oy);g.lineTo(x1,oy);g.stroke();g.setLineDash([]);
+    g.fillStyle=GRN;g.font='8px system-ui';g.textAlign='left';
+    g.fillText('Outlook '+f(gain(DATA,0),4),x1+2,oy+3);
+    g.fillStyle=DIM;g.font='7.8px system-ui';g.textAlign='center';
+    g.fillText('branches  2 \u2192 14',(x0+x1)/2,y1+13);
+    g.fillStyle=AMB;g.font='bold 9.4px system-ui';
+    g.fillText('gain '+f(gainOf(K),4),px,py-10);
+  });
+  function render(){
+    const K=getV(), g0=gainOf(K), bs=buckets(K);
+    const pure=bs.filter(s=>ent(s)<1e-9).length;
+    let s='WHY GAIN ALONE IS NOT ENOUGH\n\n';
+    s+='  Invent an attribute with '+K+' values and give the 14 rows\n';
+    s+='  out among them. It means NOTHING \u2014 it is a label, not a\n';
+    s+='  property of the weather.\n\n';
+    s+='    branches     '+K+'\n';
+    s+='    pure ones    '+pure+' of '+K+'\n';
+    s+='    GAIN         '+f(g0,4)+'\n\n';
+    s+='    for comparison, Outlook  '+f(gain(DATA,0),4)+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    if(K>=14){
+      s+='  *** DRAG IT ALL THE WAY: 14 BRANCHES, ONE ROW EACH ***\n\n';
+      s+='  Gain = '+f(g0,4)+' \u2014 the ENTIRE entropy of the set. The\n';
+      s+='  highest score any attribute could possibly achieve.\n\n';
+      s+='  This is a row ID. A serial number. It has no predictive\n';
+      s+='  content whatsoever, and information gain ranks it FIRST,\n';
+      s+='  ahead of Outlook, ahead of everything.\n\n';
+      s+='  Why? Every branch holds exactly one row, so every branch\n';
+      s+='  is trivially pure, so the weighted average of the child\n';
+      s+='  entropies is 0, so the gain is the whole of H(S).\n\n';
+      s+='  And it is useless on a day it has never seen, because\n';
+      s+='  every new day gets a new ID and falls down no branch at\n';
+      s+='  all.\n\n';
+      s+='  THE FIX: gain ratio, which divides the gain by how much\n';
+      s+='  information the SPLIT ITSELF carries \u2014 penalising an\n';
+      s+='  attribute for merely having many values. That is M11.\n';
+    } else if(K<=2){
+      s+='  Two branches, and the gain is modest. Now drag the\n';
+      s+='  slider right and watch what happens as the attribute\n';
+      s+='  gets more values \u2014 without ever becoming more MEANINGFUL.\n';
+    } else {
+      s+='  '+pure+' of the '+K+' branches are already pure, purely because\n';
+      s+='  they are small. Keep dragging.\n\n';
+      s+='  Nothing about this attribute is getting more informative.\n';
+      s+='  It is only getting more SPLIT. And the gain climbs\n';
+      s+='  anyway \u2014 which is the whole problem.\n';
+    }
+    s+='\n  The same mechanism is why ID3 cannot take a continuous\n';
+    s+='  attribute. Hand it a column of salaries and it makes one\n';
+    s+='  branch per distinct salary: hundreds of branches, one row\n';
+    s+='  each, all perfectly pure, maximum gain, zero\n';
+    s+='  generalisation. The continuous-attribute problem and the\n';
+    s+='  many-values bias are the same problem wearing two hats.\n';
+    out.textContent=s;
+  }
+  const _r=api.redraw; api.redraw=function(){_r();render();}; render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

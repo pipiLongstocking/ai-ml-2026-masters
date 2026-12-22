@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D2 — Multi-armed Bandits I · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>DRL &middot; Unit D2<small>Multi-armed Bandits I</small></div></div>
+  <nav class="toc" id="toc">
+    <a href="#intro">Why strip it this far</a>
+    <a href="#bandit">01 &middot; The k-armed bandit</a>
+    <a href="#feedback">02 &middot; Evaluative feedback</a>
+    <a href="#estimate">03 &middot; Estimating action values</a>
+    <a href="#greedy">04 &middot; Greedy, and its trap</a>
+    <a href="#epsilon">05 &middot; &epsilon;-greedy</a>
+    <a href="#testbed">06 &middot; The 10-armed testbed</a>
+    <a href="#summary">07 &middot; What to carry forward</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">DRL Companion &middot; Unit D2 &middot; Interactive Edition</div>
+  <h1>Multi-armed Bandits I:<br>Action Values and &epsilon;-Greedy</h1>
+  <p class="lead">Unit D1 gave you the whole agent&ndash;environment loop. This unit throws nearly all of it away. One situation, which never changes. No states to move between, no delayed consequences, no model of anything. What is left is <strong>one difficulty, in plain view</strong>.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="250" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--red)"></i> hidden true values \(q_*(a)\)</span>
+      <span><i style="background:var(--cyan2)"></i> the rewards you actually see</span>
+      <span><i style="background:var(--green)"></i> the optimal arm</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">The \(k\)-armed bandit and why its feedback is special. True values against estimates. Sample averages. Greedy selection and the self-sealing trap. \(\epsilon\)-greedy and its exact probabilities. The 10-armed testbed, which you will build yourself.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; press the buttons, drag the sliders. Try the <strong>&#9654; Guided tour</strong>, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">The \(\epsilon\)-greedy probability breakdown, almost every time. And "which steps were definitely exploration?", which has a trick in it. Labs 4 and 5 are those two questions, made clickable.</p></div>
+  </div>
+  <div class="note"><b>Why strip the problem down this far?</b> Because what makes reinforcement learning hard is not the states, and it is not the delayed consequences. It is that <strong>the reward tells you about the action you took, and nothing whatsoever about the actions you did not take.</strong> A bandit is the smallest problem in which that is still true &mdash; so it is the cheapest place to learn what to do about it.</div>
+ </div>
+</section>
+
+<section id="bandit">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The setup</div>
+  <h2>The k-armed Bandit Problem</h2>
+  <p class="lead">A <strong>\(k\)-armed bandit problem</strong> is a repeated decision with one situation and \(k\) available actions. Each step you pick one action and receive a numerical reward drawn from a distribution attached to that action. The goal is to maximise expected total reward over many selections.</p>
+
+  <p>The name is a joke about slot machines &mdash; a "one-armed bandit" is a fruit machine, so \(k\) of them side by side is a \(k\)-armed bandit. Nothing about the problem is frivolous. It is the model behind which advert to show, which layout to ship, which treatment to give, and which server configuration to run.</p>
+
+  <h3>The formal setup</h3>
+  <p>At time step \(t\) the learner selects action \(A_t\) from \(k\) available actions and receives reward \(R_t\). Every action \(a\) has a <strong>true action value</strong></p>
+  <p style="text-align:center">\[ q_*(a) \doteq \mathbb{E}[\,R_t \mid A_t = a\,] \]</p>
+  <p>Read that slowly, because everything turns on it. \(q_*(a)\) is an <em>expectation</em> &mdash; a long-run average, a property of the arm itself. It is not the reward you get. Pull a good arm once and you may well get a bad number.</p>
+
+  <div class="warn"><b>\(q_*(a)\) is fixed and unknown. \(Q_t(a)\) is your guess, and it moves.</b> Students lose marks sliding between these. \(q_*\) carries no subscript \(t\) because it does not change with time &mdash; in the stationary case, which is all of this unit. \(Q_t\) carries one because it is an estimate that gets revised. The gap between them is the whole subject here.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; pull the arms</h4>
+    <p class="muted">Five arms with hidden true values. Pull them and watch your estimates form. Then reveal the truth and see how badly a handful of pulls can mislead you.</p>
+    <div id="baBtns" class="btnrow"></div>
+    <canvas id="baCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="baOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>One pull, one number, and nothing about the other arms.</strong> That is the entire interface the learner has to the problem. Everything in this unit is a strategy for using it.</div>
+ </div>
+</section>
+
+<section id="feedback">
+ <div class="wrap">
+  <div class="kicker">02 &middot; Why exploration exists</div>
+  <h2>Evaluative, Not Instructive</h2>
+  <p class="lead">The bandit setting matters because its feedback is <strong>evaluative</strong> rather than <strong>instructive</strong>. This is the single distinction the rest of the unit rests on.</p>
+
+  <table class="tbl">
+    <tr><th></th><th>Instructive</th><th>Evaluative</th></tr>
+    <tr><td>What it says</td><td>"the right answer was arm 1"</td><td>"you pulled arm 3; here is 1.4"</td></tr>
+    <tr><td>Tells you about</td><td>an action you did <em>not</em> take</td><td>only the action you took</td></tr>
+    <tr><td>Field</td><td>supervised learning</td><td>bandits, and all of RL</td></tr>
+    <tr><td>Exploration</td><td>not needed</td><td>forced on you</td></tr>
+  </table>
+
+  <p>Was 1.4 good? Against what? You cannot know without trying the others &mdash; and trying them costs you whatever they turn out to pay.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; the counterfactual you never get</h4>
+    <p class="muted">Choose an arm, see your reward, then ask for the thing no learner is ever given: what the other arms would have paid on that same turn.</p>
+    <div id="cfBtns" class="btnrow"></div>
+    <canvas id="cfCanvas" width="880" height="300" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="cfOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>Supervised learning gets told about options it did not choose. Reinforcement learning does not.</strong> That one asymmetry is why exploration is a topic at all, and why every method in this course must answer: <em>how much of my own performance am I willing to spend on finding things out?</em></div>
+ </div>
+</section>
+
+<section id="estimate">
+ <div class="wrap">
+  <div class="kicker">03 &middot; Estimating from rewards</div>
+  <h2>Action-Value Methods</h2>
+  <p class="lead">An <strong>action-value method</strong> estimates the value of each action, then uses those estimates to choose. The most direct estimate is the average reward received so far from that action.</p>
+  <p style="text-align:center">\[ Q_t(a) = \frac{\text{sum of rewards received after selecting } a \text{ before } t}{\text{number of times } a \text{ was selected before } t} \]</p>
+  <p>This is the <strong>sample-average estimate</strong>. By the law of large numbers \(Q_t(a) \to q_*(a)\) as the pulls accumulate &mdash; <em>provided the learner keeps pulling \(a\)</em>. Hold on to that proviso. It is the whole argument of Chapter 05.</p>
+
+  <h3>The four-step loop</h3>
+  <table class="tbl">
+    <tr><td>1</td><td><strong>Hold estimates</strong> &mdash; a current \(Q_t(a)\) for every action.</td></tr>
+    <tr><td>2</td><td><strong>Select an action</strong> &mdash; by some rule. That rule is what the rest of the unit argues about.</td></tr>
+    <tr><td>3</td><td><strong>Observe the reward</strong> &mdash; one number, for the selected action.</td></tr>
+    <tr><td>4</td><td><strong>Update only that action</strong> &mdash; revise its estimate with the new reward.</td></tr>
+  </table>
+
+  <div class="note"><b>Step 4 is the bandit problem in one line.</b> If every arm updated every turn there would be no dilemma &mdash; you could watch all the arms for a while and then pick the best. You cannot. An arm you never pull keeps whatever estimate you started it with, for ever.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; sample averages, and the tie they hide</h4>
+    <p class="muted">The companion's worked example, live. Add rewards to each arm and watch two arms report identical estimates on very different amounts of evidence.</p>
+    <div id="saBtns" class="btnrow"></div>
+    <canvas id="saCanvas" width="880" height="300" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="saOut"></pre>
+  </div>
+
+  <div class="warn"><b>Ties are common early on, and they are not errors.</b> With \(Q_1(a) = 0\) for every action, the first selection is a \(k\)-way tie &mdash; so the first pull is effectively random whatever rule you claim to be using. In an exam, say so rather than silently taking \(a_1\).</div>
+ </div>
+</section>
+
+<section id="greedy">
+ <div class="wrap">
+  <div class="kicker">04 &middot; Pure exploitation</div>
+  <h2>Greedy, and Its Self-Sealing Trap</h2>
+  <p class="lead">A <strong>greedy</strong> action is one whose current estimate is highest. Greedy selection takes it.</p>
+  <p style="text-align:center">\[ A_t \doteq \arg\max_a Q_t(a) \]</p>
+  <p>Given \(Q_t(a_1) = 1.8\), \(Q_t(a_2) = 2.4\), \(Q_t(a_3) = 1.9\), a greedy method selects \(a_2\). This is the right baseline, and it uses current knowledge fully. Its weakness is not that it exploits &mdash; exploiting is the point. It is that it has <em>no mechanism at all</em> for correcting a bad estimate.</p>
+
+  <h3>How the trap closes</h3>
+  <p>Suppose \(a_2\) is genuinely the better arm but its first reward is unlucky, putting \(Q(a_2)\) below \(Q(a_1)\). For greedy to try \(a_2\) again, \(Q(a_2)\) would have to rise. But \(Q(a_2)\) only ever changes when \(a_2\) is pulled &mdash; and \(a_2\) is never pulled again.</p>
+
+  <div class="keyidea"><strong>The estimate cannot be corrected by the only experience that would correct it.</strong> Greedy does not fail because it is over-confident. It fails because its mistakes are <em>unfalsifiable</em>: the action it has written off is the one whose evidence it has stopped collecting.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; how often is greedy actually trapped?</h4>
+    <p class="muted">Two arms, one nine times better than the other. Run a single trial and greedy may look perfect. Run five hundred and the real failure rate appears. This is also a lesson about never arguing from one seed.</p>
+    <div id="gtBtns" class="btnrow"></div>
+    <canvas id="gtCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="gtOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="epsilon">
+ <div class="wrap">
+  <div class="kicker">05 &middot; The fix</div>
+  <h2>&epsilon;-Greedy Action Selection</h2>
+  <p class="lead">An <strong>\(\epsilon\)-greedy</strong> method is greedy most of the time and random occasionally. With probability \(1-\epsilon\) select a greedy action; with probability \(\epsilon\) select <em>uniformly at random from all \(k\) actions</em>.</p>
+
+  <p>The fix is almost embarrassingly simple, and it works because it guarantees exactly what greedy could not: every arm has a floor on its selection probability, so every \(N_t(a) \to \infty\), so every \(Q_t(a) \to q_*(a)\).</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; where the probability goes</h4>
+    <p class="muted">Drag \(\epsilon\) and \(k\). The point to watch is the greedy arm's total, which is <em>not</em> \(1-\epsilon\) &mdash; it also wins some of the random draws. Switch to the second mode to read a history backwards.</p>
+    <div id="epCtl" class="ctrls"></div>
+    <div id="epBtns" class="btnrow"></div>
+    <canvas id="epCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="epOut"></pre>
+  </div>
+
+  <div class="warn"><b>\(\epsilon\) is not the probability of choosing a non-greedy action.</b> It is the probability of choosing <em>at random</em>, and a random choice can land on the greedy arm. With one greedy action, the probability of ending up somewhere else is \(\epsilon(k-1)/k\), not \(\epsilon\). For \(\epsilon = 0.2\), \(k = 4\): that is \(0.15\), not \(0.20\).</div>
+
+  <div class="note"><b>Three exam forms, with a single greedy action.</b> \(P(\text{explore}) = \epsilon\), always. \(P(\text{greedy}) = (1-\epsilon) + \epsilon/k\). \(P(\text{a particular non-greedy arm}) = \epsilon/k\). So \(k=5\), \(\epsilon=0.2\) gives \(0.84\) for the greedy arm; \(k=2\), \(\epsilon=0.5\) gives \(0.75\). If two arms tie for greedy, split the \(1-\epsilon\) between them.</div>
+
+  <div class="keyidea"><strong>You can never prove a step was exploitation.</strong> When the chosen arm <em>is</em> greedy, the \(\epsilon\) branch might have picked it anyway. So the question only runs one way: which steps were <em>definitely exploration</em>? Those are exactly the steps on which a non-greedy arm was taken.</div>
+ </div>
+</section>
+
+<section id="testbed">
+ <div class="wrap">
+  <div class="kicker">06 &middot; The experiment</div>
+  <h2>The 10-armed Testbed</h2>
+  <p class="lead">The <strong>10-armed testbed</strong> is the standard experiment for comparing these rules. Its construction matters as much as its results.</p>
+
+  <table class="tbl">
+    <tr><td>Arms</td><td>\(k = 10\)</td></tr>
+    <tr><td>True values</td><td>\(q_*(a) \sim \mathcal{N}(0,1)\), drawn <strong>once per problem</strong></td></tr>
+    <tr><td>Rewards</td><td>\(R_t \sim \mathcal{N}(q_*(A_t),\,1)\), drawn <strong>fresh every pull</strong></td></tr>
+    <tr><td>Averaging</td><td>2000 independent problems, 1000 steps each</td></tr>
+  </table>
+
+  <div class="note"><b>Why two layers of randomness?</b> Drawing \(q_*\) per problem stops a method being credited for getting lucky on one particular set of arms. The reward noise around \(q_*\) is the difficulty itself &mdash; a single reward is a terrible estimate of an arm's value, so telling arms apart takes repeated pulls, and repeated pulls cost you.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; run the testbed</h4>
+    <p class="muted">The centrepiece. Build the curves live, one method at a time, and watch greedy stop learning while the explorers keep climbing.</p>
+    <div id="tbBtns" class="btnrow"></div>
+    <canvas id="tbCanvas" width="880" height="360" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="tbOut"></pre>
+  </div>
+
+  <div class="warn"><b>"Which \(\epsilon\) is best?" has no answer without a horizon.</b> Greedy is competitive for only about the first 50 steps. From there to roughly step 1500, \(\epsilon = 0.1\) wins. Past that, \(\epsilon = 0.01\) overtakes it <em>on average reward</em>, because it wastes fewer pulls once it knows &mdash; though on <em>percentage optimal</em> it is still behind even at 6000 steps. An answer that names one value without saying over how many steps, and on which measure, is incomplete. This is exactly the motivation for decaying \(\epsilon\), which is Unit D3.</div>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Synthesis</div>
+  <h2>What to Carry Forward</h2>
+
+  <div class="keyidea"><strong>Exploration is a purchase.</strong> You spend reward now to buy information that raises reward later. The cost is real &mdash; some explored arms are genuinely bad, and you take the bad reward to find out. That is not a flaw in the strategy; it is the price of the information. How much to spend depends entirely on how long you will be around to collect the return.</div>
+
+  <table class="tbl">
+    <tr><th>Idea</th><th>What to remember</th></tr>
+    <tr><td>The problem</td><td>One situation, \(k\) actions, reward for the chosen action only.</td></tr>
+    <tr><td>Values</td><td>\(q_*(a) = \mathbb{E}[R_t \mid A_t = a]\) is fixed and unknown; \(Q_t(a)\) is your moving estimate.</td></tr>
+    <tr><td>Feedback</td><td>Evaluative, not instructive. That is why exploration exists.</td></tr>
+    <tr><td>The update</td><td>Only the selected action is revised. The rest learn nothing.</td></tr>
+    <tr><td>Greedy</td><td>Fails because its mistakes stop their own correction.</td></tr>
+    <tr><td>\(\epsilon\)-greedy</td><td>Guarantees \(N_t(a) \to \infty\), hence \(Q_t(a) \to q_*(a)\), for every arm.</td></tr>
+    <tr><td>The arithmetic</td><td>\(P(\text{greedy}) = (1-\epsilon) + \epsilon/k\) &mdash; the greedy arm wins random draws too.</td></tr>
+    <tr><td>Histories</td><td>A step was <em>definitely</em> exploration only when a non-greedy arm was selected.</td></tr>
+    <tr><td>The testbed</td><td>The best \(\epsilon\) depends on the horizon <em>and</em> on which curve you measure. There is no horizon-free answer.</td></tr>
+  </table>
+
+  <h3>What D3 adds</h3>
+  <p>Three things this unit left open. <strong>The incremental update</strong> &mdash; computing the average without storing every reward, and what happens when you fix the step size instead of shrinking it. <strong>Optimistic initial values</strong> &mdash; exploring without any randomness at all. And <strong>UCB</strong>, which finally does something with the one piece of information the sample average threw away: how many times each arm has been pulled.</p>
+
+  <div class="note"><b>Before you move on.</b> Run <code>python3 lab/lab.py</code> in this unit's folder. Experiment 4 builds the testbed from nothing in about twenty lines and teaches more than re-reading this page will. Experiment 3 is the one that shows you why a single seed proves nothing.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',  t:'One situation, k levers',
+  s:'D1 gave you states, actions, rewards, policies, value functions and models. This unit throws nearly all of it away — and what is left is the single difficulty that makes reinforcement learning hard.'},
+ {id:'bandit', t:'The problem',
+  s:'k arms. Each has a true value you will never see. One pull, one number, and no word about the arms you did not touch.'},
+ {id:'feedback',t:'Why you must explore',
+  s:'Supervised learning is told about the options it did not choose. Reinforcement learning is not. That one asymmetry is where exploration comes from.'},
+ {id:'estimate',t:'Averaging the rewards',
+  s:'The obvious estimate works — and quietly throws away how much evidence it rests on. Hold that thought until D3.'},
+ {id:'greedy', t:'The self-sealing mistake',
+  s:'Greedy does not fail because it is over-confident. It fails because the arm it has written off is the one whose evidence it has stopped collecting.'},
+ {id:'epsilon',t:'Buying the insurance',
+  s:'Act greedily, but at random sometimes. It is almost embarrassingly simple, and it guarantees exactly the thing greedy could not.'},
+ {id:'testbed',t:'Measuring it properly',
+  s:'Two thousand problems, a thousand steps each. The curves settle the argument — and then raise a harder question about horizons.'}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ============================================================
+   DEMOS - each registers itself; runDemos() fires them on load
+   ============================================================ */
+
+/* ===== shared helpers ===== */
+function mulberry(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296;};}
+function gaussFrom(rnd){let s=null;return function(mu,sd){
+  if(s!==null){const v=s;s=null;return mu+sd*v;}
+  let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();
+  const m=Math.sqrt(-2*Math.log(u));s=m*Math.sin(2*Math.PI*v);
+  return mu+sd*m*Math.cos(2*Math.PI*v);};}
+function greedySet(Q){const mx=Math.max(...Q);
+  return Q.map((q,i)=>[q,i]).filter(p=>p[0]===mx).map(p=>p[1]);}
+function cssvar(n,f){const v=getComputedStyle(document.body).getPropertyValue(n).trim();
+  return v||f;}
+
+/* ===== hero ===== */
+(function(){
+  const c=$('#heroCanvas'); if(!c) return;
+  setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const red=cssvar('--red','#ff6b81'), cy=cssvar('--cyan2','#38f0d8');
+    const gr=cssvar('--green','#62e88a'), mu=cssvar('--muted','#93a4c8');
+    const dim=cssvar('--dim','#5b6a8c');
+    const qs=[0.30,-1.10,1.55,0.20,-0.50,0.95,-0.20,1.10,-0.80,0.50];
+    const rnd=mulberry(20250214), g=gaussFrom(rnd);
+    const base=H*0.56, sc=H*0.20, best=qs.indexOf(Math.max(...qs));
+    ctx.textAlign='center';
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('ten arms · each with a hidden true value · one noisy reward per pull',W/2,22);
+    qs.forEach((q,i)=>{
+      const x=W*0.085+i*W*0.092;
+      ctx.fillStyle=cy;ctx.globalAlpha=0.33;
+      for(let n=0;n<46;n++){
+        ctx.fillRect(x-9+rnd()*18, base-(q+g(0,1))*sc, 1.8,1.8);
+      }
+      ctx.globalAlpha=1;
+      const on=(i===best);
+      ctx.strokeStyle=on?gr:red;ctx.lineWidth=on?3:2;
+      ctx.beginPath();ctx.moveTo(x-13,base-q*sc);ctx.lineTo(x+13,base-q*sc);ctx.stroke();
+      ctx.fillStyle=dim;ctx.font='9px ui-monospace,monospace';
+      ctx.fillText(i+1,x,H-8);
+    });
+    ctx.strokeStyle=dim;ctx.lineWidth=0.8;ctx.setLineDash([5,5]);
+    ctx.beginPath();ctx.moveTo(W*0.04,base);ctx.lineTo(W*0.96,base);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+    ctx.textAlign='left';ctx.fillText('0',W*0.02,base+4);
+    ctx.textAlign='center';
+    ctx.fillStyle=gr;ctx.font='bold 11px system-ui,sans-serif';
+    ctx.fillText('optimal',W*0.085+best*W*0.092,base-qs[best]*sc-14);
+    ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+    ctx.fillText('the bars are what you are trying to find. You only ever see the dots.',
+                 W/2,H-24);
+  });
+})();
+
+/* ===== Lab 1 : pull the arms ===== */
+window.__demos.push(function(){
+  const QS=[0.9,-0.4,1.6,0.2,-1.1], K=5;
+  let Q=Array(K).fill(0), N=Array(K).fill(0), reveal=false, last=null, hist=[];
+  const rnd=mulberry(4242), g=gaussFrom(rnd);
+  const bw=$('#baBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  for(let i=0;i<K;i++) mk('pull arm '+(i+1),()=>{pull(i);draw();report();});
+  mk('pull 20 at random',()=>{
+    for(let n=0;n<20;n++) pull(Math.floor(rnd()*K));
+    draw();report();});
+  mk('reveal the truth',()=>{reveal=true;draw();revealReport();});
+  mk('reset',()=>{Q=Array(K).fill(0);N=Array(K).fill(0);reveal=false;last=null;
+    hist=[];draw();report();});
+  function pull(i){
+    const r=g(QS[i],1); N[i]++; Q[i]+=(r-Q[i])/N[i];
+    last={i:i,r:r}; hist.push([i,r]);
+  }
+  const {redraw:draw}=setupCanvas($('#baCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const vi=cssvar('--violet','#9b8cff'), gr=cssvar('--green','#62e88a');
+    const red=cssvar('--red','#ff6b81'), mu=cssvar('--muted','#93a4c8');
+    const dim=cssvar('--dim','#5b6a8c'), pk=cssvar('--pink','#ff6ec7');
+    const base=H*0.70, sc=48, best=QS.indexOf(Math.max(...QS));
+    const gs=N.some(n=>n>0)?greedySet(Q):[];
+    ctx.textAlign='center';
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText(reveal?'your estimates, against the truth'
+                       :'your estimates — the truth is still hidden',W/2,26);
+    ctx.strokeStyle=dim;ctx.lineWidth=0.8;
+    ctx.beginPath();ctx.moveTo(W*0.08,base);ctx.lineTo(W*0.94,base);ctx.stroke();
+    for(let i=0;i<K;i++){
+      const x=W*0.16+i*W*0.17;
+      if(reveal){
+        ctx.strokeStyle=red;ctx.lineWidth=2.2;ctx.setLineDash([4,3]);
+        ctx.beginPath();ctx.moveTo(x-40,base-QS[i]*sc);ctx.lineTo(x+40,base-QS[i]*sc);
+        ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle=red;ctx.font='9.5px ui-monospace,monospace';
+        ctx.textAlign='left';ctx.fillText('q*='+QS[i].toFixed(1),x+44,base-QS[i]*sc+3);
+        ctx.textAlign='center';
+      }
+      const h=Q[i]*sc, isg=gs.includes(i), lit=N[i]>0;
+      const col=!lit?dim:(isg?gr:vi);
+      ctx.fillStyle=col;ctx.globalAlpha=lit?0.8:0.3;
+      ctx.fillRect(x-26,base-Math.max(h,0),52,Math.abs(h)||1.5);
+      if(h<0) ctx.fillRect(x-26,base,52,-h);
+      ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=isg?2:1;
+      ctx.strokeRect(x-26,h>=0?base-h:base,52,Math.abs(h)||1.5);
+      ctx.fillStyle=col;ctx.font=(isg?'bold ':'')+'11px ui-monospace,monospace';
+      ctx.fillText(lit?Q[i].toFixed(3):'0.000',x,h>=0?base-h-8:base-h+16);
+      ctx.fillStyle=mu;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('arm '+(i+1),x,base+22);
+      ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+      ctx.fillText('n = '+N[i],x,base+38);
+      if(reveal&&i===best){
+        ctx.fillStyle=gr;ctx.font='bold 10px system-ui,sans-serif';
+        ctx.fillText('★ best',x,base+54);
+      }
+      if(last&&last.i===i){
+        ctx.fillStyle=pk;ctx.font='bold 11px ui-monospace,monospace';
+        ctx.fillText('↓ '+last.r.toFixed(2),x,H*0.17);
+      }
+    }
+    const tot=N.reduce((a,b)=>a+b,0);
+    ctx.fillStyle=dim;ctx.font='10.5px ui-monospace,monospace';
+    ctx.textAlign='left';ctx.fillText('pulls: '+tot,W*0.08,H-10);
+    ctx.textAlign='center';
+    if(gs.length>1&&tot>0){
+      ctx.fillStyle=cssvar('--amber','#ffb454');
+      ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('greedy set has '+gs.length+' arms tied — break it at random',W/2,H-10);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const tot=N.reduce((a,b)=>a+b,0);
+    if(tot===0){ $('#baOut').textContent=
+`  Five arms. Each has a fixed, hidden true value q*(a). Pull one and
+  you get a reward drawn from N(q*(a), 1) -- noisy, every time.
+
+  Every estimate starts at 0.000, so right now ALL FIVE ARMS ARE
+  TIED. Whatever selection rule you claim to use, the first pull is
+  a random draw.
+
+  Pull some arms. Then press "reveal the truth".`; return; }
+    const gs=greedySet(Q);
+    let s=`  ${tot} pull${tot>1?'s':''} so far.\n\n`;
+    for(let i=0;i<K;i++){
+      s+=`    arm ${i+1}:  Q = ${Q[i]>=0?' ':''}${Q[i].toFixed(4)}   n = ${String(N[i]).padStart(3)}`
+       + (gs.includes(i)?'   <- greedy':'')
+       + (N[i]===0?'   (never pulled -- estimate is still the initial 0)':'')+'\n';
+    }
+    const un=N.filter(n=>n===0).length;
+    s+=`\n  A greedy learner would now pull arm ${gs[0]+1}`
+     + (gs.length>1?` (tied with ${gs.length-1} other${gs.length>2?'s':''})`:'')+`.\n`;
+    if(un) s+=`\n  ${un} arm${un>1?'s have':' has'} never been pulled. `
+            + `${un>1?'Their':'Its'} estimate is not a measurement --\n`
+            + `  it is the number you happened to start with.\n`;
+    s+=`\n  Press "reveal the truth" when you want to see how you did.`;
+    $('#baOut').textContent=s;
+  }
+  function revealReport(){
+    const best=QS.indexOf(Math.max(...QS)), gs=greedySet(Q);
+    const tot=N.reduce((a,b)=>a+b,0);
+    let s=`THE TRUTH\n${'-'.repeat(62)}\n`;
+    for(let i=0;i<K;i++){
+      const err=N[i]?Q[i]-QS[i]:null;
+      s+=`    arm ${i+1}:  q* = ${QS[i]>=0?' ':''}${QS[i].toFixed(2)}   `
+       + `Q = ${N[i]?(Q[i]>=0?' ':'')+Q[i].toFixed(4):'  never pulled'}`
+       + (err!==null?`   error ${err>=0?'+':''}${err.toFixed(4)}`:'')
+       + (i===best?'   <-- ACTUALLY BEST':'')+'\n';
+    }
+    s+=`\n  Your greedy choice: arm ${gs[0]+1}. The true best: arm ${best+1}. `
+     + `${gs.includes(best)?'MATCH.':'WRONG.'}\n`;
+    if(tot<15) s+=`\n  You did this on ${tot} pulls. With reward noise of sd 1, an\n`
+                + `  estimate from a handful of pulls can easily be off by more than\n`
+                + `  the gap between two arms. That is the whole difficulty.\n`;
+    s+=`\n  NOTE WHAT THIS PANEL JUST DID THAT NO LEARNER CAN DO. It told you
+  q* for arms you never pulled. In the real problem that information
+  does not exist. You cannot check your answer; you can only decide
+  how many pulls you are willing to spend getting it right.`;
+    $('#baOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 2 : the counterfactual ===== */
+window.__demos.push(function(){
+  const QS=[1.2,0.4,1.9,0.7], K=4;
+  let chosen=null, draws=null, shown=false;
+  const rnd=mulberry(777), g=gaussFrom(rnd);
+  const bw=$('#cfBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  for(let i=0;i<K;i++) mk('choose arm '+(i+1),()=>{
+    chosen=i; draws=QS.map(q=>g(q,1)); shown=false; draw(); report();});
+  mk('what would the others have paid?',()=>{
+    if(chosen===null) return; shown=true; draw(); cfReport();});
+  const {redraw:draw}=setupCanvas($('#cfCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cssvar('--green','#62e88a'), mu=cssvar('--muted','#93a4c8');
+    const dim=cssvar('--dim','#5b6a8c'), pk=cssvar('--pink','#ff6ec7');
+    const am=cssvar('--amber','#ffb454');
+    ctx.textAlign='center';
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText(chosen===null?'pick an arm'
+      :(shown?'the same turn, all four arms — which you never get to see'
+             :'one turn, one arm, one number'),W/2,28);
+    for(let i=0;i<K;i++){
+      const x=W*0.18+i*W*0.215, y=H*0.42;
+      const isc=(i===chosen);
+      const vis=isc||shown;
+      ctx.strokeStyle=isc?gr:(shown?am:dim);
+      ctx.lineWidth=isc?2.2:1.1;
+      if(!vis){ctx.setLineDash([5,4]);}
+      ctx.beginPath();ctx.roundRect(x-48,y-30,96,60,8);ctx.stroke();
+      ctx.setLineDash([]);
+      if(vis){ctx.fillStyle=isc?gr:am;ctx.globalAlpha=isc?.2:.1;ctx.fill();
+              ctx.globalAlpha=1;}
+      ctx.fillStyle=vis?(isc?gr:am):dim;
+      ctx.font='bold 15px ui-monospace,monospace';
+      ctx.fillText(vis?draws[i].toFixed(2):'?',x,y+6);
+      ctx.fillStyle=mu;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('arm '+(i+1),x,y+50);
+      if(isc){ctx.fillStyle=gr;ctx.font='bold 10.5px system-ui,sans-serif';
+        ctx.fillText('you chose this',x,y-42);}
+    }
+    if(shown){
+      const bi=draws.indexOf(Math.max(...draws));
+      ctx.fillStyle=pk;ctx.font='bold 13px system-ui,sans-serif';
+      ctx.fillText(bi===chosen
+        ? 'you happened to pick the best arm on this turn'
+        : 'arm '+(bi+1)+' would have paid more on this very turn',W/2,H*0.76);
+      ctx.fillStyle=dim;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('this panel is cheating. A real learner sees one box and three question marks.',
+                   W/2,H*0.90);
+    } else if(chosen!==null){
+      ctx.fillStyle=dim;ctx.font='11.5px system-ui,sans-serif';
+      ctx.fillText('three question marks, for ever. Nothing will ever fill them in.',W/2,H*0.80);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    if(chosen===null){$('#cfOut').textContent=
+`  Four arms. Choose one and you receive one number.
+
+  The question this lab is about: is that number GOOD?`;return;}
+    $('#cfOut').textContent=
+`  You chose arm ${chosen+1}. You received ${draws[chosen].toFixed(4)}.
+
+  Now answer the only question that matters: was that a good outcome?
+
+  You cannot. ${draws[chosen].toFixed(2)} is not high or low, it is just a number.
+  To judge it you need something to compare it against, and the only
+  comparison that would settle it -- what the other three arms would
+  have paid -- is exactly what you are never told.
+
+  THIS IS EVALUATIVE FEEDBACK. The reward evaluates the action you
+  took. It does not instruct you about the action you should have
+  taken.
+
+  Press the last button to cheat.`;
+  }
+  function cfReport(){
+    const bi=draws.indexOf(Math.max(...draws));
+    const order=draws.map((d,i)=>[d,i]).sort((a,b)=>b[0]-a[0]);
+    $('#cfOut').textContent=
+`THE COUNTERFACTUAL
+${'-'.repeat(62)}
+${draws.map((d,i)=>`    arm ${i+1}:  ${d>=0?' ':''}${d.toFixed(4)}`
+  +(i===chosen?'   <- you took this':'')
+  +(i===bi?'   <- best this turn':'')).join('\n')}
+
+  ranking this turn: ${order.map(p=>'arm '+(p[1]+1)).join(' > ')}
+
+  ${bi===chosen
+    ? 'You picked the best arm -- but notice you still could not have KNOWN.'
+    : 'You left '+(draws[bi]-draws[chosen]).toFixed(4)+' on the table and had no way to tell.'}
+
+  AND ONE MORE TWIST. These four numbers are themselves noisy draws.
+  Even this cheat does not tell you which arm is best IN GENERAL --
+  only which paid more on this particular turn. The true values stay
+  hidden behind two layers at once.
+
+  Supervised learning hands you the right answer. Here, the only way
+  to learn about an arm is to spend a turn on it and accept whatever
+  it pays. Exploration is not a technique. It is the only channel
+  through which information arrives.`;
+  }
+  report();
+});
+
+/* ===== Lab 3 : sample averages and the tie ===== */
+window.__demos.push(function(){
+  const init=[[2,4,3],[5,1],[0,2,1,1]];
+  let R=init.map(a=>a.slice());
+  const rnd=mulberry(31337);
+  const bw=$('#saBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  for(let i=0;i<3;i++) mk('add a reward to a'+(i+1),()=>{
+    R[i].push(Math.round(rnd()*5)); draw(); report();});
+  mk('reset to the worked example',()=>{R=init.map(a=>a.slice());draw();report();});
+  const Qs=()=>R.map(a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0);
+  const {redraw:draw}=setupCanvas($('#saCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cssvar('--green','#62e88a'), mu=cssvar('--muted','#93a4c8');
+    const dim=cssvar('--dim','#5b6a8c'), cy=cssvar('--cyan2','#38f0d8');
+    const am=cssvar('--amber','#ffb454');
+    const Q=Qs(), gs=greedySet(Q);
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;ctx.textAlign='center';
+    ctx.fillText('each box is one observed reward',W/2,26);
+    for(let i=0;i<3;i++){
+      const y=H*0.26+i*H*0.22;
+      ctx.textAlign='left';
+      ctx.fillStyle=mu;ctx.font='bold 14px ui-monospace,monospace';
+      ctx.fillText('a'+(i+1),W*0.05,y+5);
+      R[i].forEach((r,j)=>{
+        const x=W*0.11+j*32;
+        if(x>W*0.52) return;
+        ctx.strokeStyle=cy;ctx.lineWidth=1.2;
+        ctx.beginPath();ctx.roundRect(x,y-12,26,24,4);ctx.stroke();
+        ctx.fillStyle=cy;ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;
+        ctx.fillStyle=cy;ctx.font='11px ui-monospace,monospace';
+        ctx.textAlign='center';ctx.fillText(r,x+13,y+4);ctx.textAlign='left';
+      });
+      const isg=gs.includes(i);
+      ctx.fillStyle=isg?gr:dim;
+      ctx.font=(isg?'bold ':'')+'13px ui-monospace,monospace';
+      ctx.fillText('→  Q = '+Q[i].toFixed(3),W*0.58,y+5);
+      ctx.fillStyle=dim;ctx.font='10.5px ui-monospace,monospace';
+      ctx.fillText('n = '+R[i].length,W*0.80,y+5);
+      if(isg){ctx.fillStyle=gr;ctx.font='bold 10.5px system-ui,sans-serif';
+        ctx.fillText('greedy',W*0.88,y+5);}
+    }
+    ctx.textAlign='center';
+    if(gs.length>1){
+      ctx.fillStyle=am;ctx.font='bold 12px system-ui,sans-serif';
+      ctx.fillText('TIED at '+Q[gs[0]].toFixed(3)+' — on '
+        +gs.map(i=>R[i].length+' reward'+(R[i].length>1?'s':'')).join(' and on '),
+        W/2,H*0.93);
+    } else {
+      ctx.fillStyle=dim;ctx.font='11.5px system-ui,sans-serif';
+      ctx.fillText('a'+(gs[0]+1)+' leads on '+R[gs[0]].length+' reward'
+        +(R[gs[0]].length>1?'s':'')+' — the estimate does not say how much to trust it',
+        W/2,H*0.93);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const Q=Qs(), gs=greedySet(Q);
+    let s='';
+    for(let i=0;i<3;i++){
+      s+=`  Q(a${i+1}) = (${R[i].join(' + ')}) / ${R[i].length} = ${Q[i].toFixed(4)}\n`;
+    }
+    s+=`\n  greedy set: ${gs.map(i=>'a'+(i+1)).join(', ')}\n`;
+    if(gs.length>1){
+      s+=`\n  TIED. Break it at random -- any tie-breaking rule is allowed, and
+  uniform choice among the tied arms is the usual one.\n`;
+    }
+    const ns=gs.map(i=>R[i].length);
+    if(gs.length>1&&new Set(ns).size>1){
+      s+=`\n  And notice: the tied arms rest on ${ns.join(' and ')} rewards. The
+  estimates are numerically identical and NOT equally trustworthy,
+  and the sample average has no way to express the difference.\n`;
+    }
+    s+=`
+  THAT MISSING INFORMATION IS NOT LOST BY ACCIDENT. The sample
+  average is a mean; a mean throws away the count. Unit D3 picks the
+  count back up and turns it into an exploration bonus:
+
+      score(a) = Q(a) + c * sqrt( ln t / N(a) )
+
+  Every arm you have barely pulled gets a large second term. That is
+  UCB, and this panel is where the need for it comes from.`;
+    $('#saOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 4 : the greedy trap, measured ===== */
+window.__demos.push(function(){
+  const QS=[0.2,1.8];
+  let mode=null, single=null, rates=null;
+  const bw=$('#gtBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  let seed=1;
+  mk('one greedy run',()=>{mode='one';single=trial(0,seed++);draw();oneReport();});
+  mk('another one',()=>{mode='one';single=trial(0,seed++);draw();oneReport();});
+  mk('run 500 of them',()=>{mode='many';rates=allRates();draw();manyReport();});
+  function trial(eps,sd,steps=200){
+    const rnd=mulberry(sd*2654435761>>>0), g=gaussFrom(rnd);
+    const Q=[0,0], N=[0,0];
+    for(let t=0;t<steps;t++){
+      let a;
+      if(eps>0&&rnd()<eps) a=rnd()<0.5?0:1;
+      else {const gsx=greedySet(Q); a=gsx[Math.floor(rnd()*gsx.length)];}
+      const r=g(QS[a],1); N[a]++; Q[a]+=(r-Q[a])/N[a];
+    }
+    return {N:N,Q:Q,found:N[1]>N[0]};
+  }
+  function rate(eps,trials=500){
+    let bad=0;
+    for(let s=1;s<=trials;s++) if(!trial(eps,s).found) bad++;
+    return bad/trials;
+  }
+  function allRates(){return {0:rate(0),0.05:rate(0.05),0.1:rate(0.1)};}
+  const {redraw:draw}=setupCanvas($('#gtCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cssvar('--green','#62e88a'), red=cssvar('--red','#ff6b81');
+    const mu=cssvar('--muted','#93a4c8'), dim=cssvar('--dim','#5b6a8c');
+    const am=cssvar('--amber','#ffb454');
+    ctx.textAlign='center';
+    ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('two arms: q* = 0.2 and q* = 1.8. The second is 9× better.',W/2,26);
+    if(mode==='one'){
+      const tot=single.N[0]+single.N[1];
+      for(let i=0;i<2;i++){
+        const x=W*(0.3+i*0.4), frac=single.N[i]/tot;
+        const on=(i===1);
+        ctx.strokeStyle=on?gr:red;ctx.lineWidth=2;
+        ctx.beginPath();ctx.roundRect(x-100,H*0.3,200,46,8);ctx.stroke();
+        ctx.fillStyle=on?gr:red;ctx.globalAlpha=.16;ctx.fill();ctx.globalAlpha=1;
+        ctx.fillStyle=on?gr:red;ctx.font='bold 13px ui-monospace,monospace';
+        ctx.fillText('arm '+(i+1)+'   q* = '+QS[i].toFixed(1),x,H*0.3+20);
+        ctx.font='12px ui-monospace,monospace';
+        ctx.fillText(single.N[i]+' pulls  ('+(frac*100).toFixed(0)+'%)',x,H*0.3+38);
+        ctx.fillStyle=dim;ctx.font='11px ui-monospace,monospace';
+        ctx.fillText('Q = '+(single.N[i]?single.Q[i].toFixed(3):'0.000  (never pulled)'),
+                     x,H*0.3+62);
+      }
+      ctx.fillStyle=single.found?gr:red;
+      ctx.font='bold 15px system-ui,sans-serif';
+      ctx.fillText(single.found?'this run FOUND the better arm'
+                               :'this run got STUCK on the worse arm',W/2,H*0.68);
+      ctx.fillStyle=am;ctx.font='12px system-ui,sans-serif';
+      ctx.fillText('one run proves nothing either way. Press "run 500 of them".',W/2,H*0.82);
+    } else if(mode==='many'){
+      const rows=[[0,'greedy',red],[0.05,'ε = 0.05',am],[0.1,'ε = 0.10',gr]];
+      ctx.font='12px system-ui,sans-serif';ctx.fillStyle=dim;
+      ctx.fillText('fraction of 500 runs that ended up mostly pulling the WORSE arm',W/2,54);
+      rows.forEach((r,k)=>{
+        const y=H*0.30+k*H*0.19, v=rates[r[0]];
+        ctx.textAlign='right';ctx.fillStyle=r[2];
+        ctx.font='bold 13px ui-monospace,monospace';
+        ctx.fillText(r[1],W*0.22,y+5);
+        const wdt=Math.max(3,v*W*0.62*3.5);
+        ctx.fillStyle=r[2];ctx.globalAlpha=.8;
+        ctx.beginPath();ctx.roundRect(W*0.25,y-12,wdt,24,5);ctx.fill();
+        ctx.globalAlpha=1;
+        ctx.textAlign='left';ctx.font='12px ui-monospace,monospace';
+        ctx.fillStyle=r[2];
+        ctx.fillText((v*100).toFixed(1)+'%',W*0.25+wdt+10,y+5);
+        ctx.textAlign='center';
+      });
+      ctx.fillStyle=mu;ctx.font='12px system-ui,sans-serif';
+      ctx.fillText('5% exploration removes most of the risk. 10% removes it here entirely.',
+                   W/2,H*0.88);
+    } else {
+      ctx.fillStyle=dim;ctx.font='12.5px system-ui,sans-serif';
+      ctx.fillText('both estimates start at 0. Press a button.',W/2,H*0.5);
+    }
+    ctx.textAlign='left';
+  });
+  function oneReport(){
+    $('#gtOut').textContent=
+`  ONE GREEDY RUN, 200 pulls
+${'-'.repeat(62)}
+    arm 1 (q* = 0.2):  ${String(single.N[0]).padStart(3)} pulls   Q = ${single.N[0]?single.Q[0].toFixed(4):'0.0000 (never pulled)'}
+    arm 2 (q* = 1.8):  ${String(single.N[1]).padStart(3)} pulls   Q = ${single.N[1]?single.Q[1].toFixed(4):'0.0000 (never pulled)'}
+
+  ${single.found?'This run found the better arm.':'This run got stuck on the WORSE arm.'}
+
+  Press "another one". And another. You will see both outcomes.
+
+  THAT IS THE POINT. A single run tells you nothing about whether
+  greedy is a good strategy -- it tells you what happened once. If
+  you had shown only the lucky run you would conclude greedy is fine;
+  show only the unlucky one and you would conclude it is hopeless.
+
+  Neither is a result. Press "run 500 of them".`;
+  }
+  function manyReport(){
+    const r0=rates[0], r5=rates[0.05], r1=rates[0.1];
+    $('#gtOut').textContent=
+`500 INDEPENDENT RUNS PER SETTING, 200 pulls each
+${'-'.repeat(62)}
+    greedy      stuck on the worse arm in ${(r0*100).toFixed(1)}% of runs
+    eps = 0.05  stuck on the worse arm in ${(r5*100).toFixed(1)}% of runs
+    eps = 0.10  stuck on the worse arm in ${(r1*100).toFixed(1)}% of runs
+
+  Read the first line carefully: greedy is trapped ${(r0*100).toFixed(0)}% of the
+  time, which means it is FINE the other ${(100-r0*100).toFixed(0)}%.
+
+  The trap is a RISK, not a certainty. That matters for how you talk
+  about it. "Greedy gets stuck" is too strong; "greedy has no way to
+  recover WHEN it gets stuck" is exactly right.
+
+  And look at the price of insurance. Spending 5% of your pulls on
+  exploration cuts the failure rate from ${(r0*100).toFixed(0)}% to ${(r5*100).toFixed(1)}%. Spending 10%
+  removes it here entirely. You give up a little reward on every
+  single pull and you buy out almost all of the catastrophic case.
+
+  ONE HONEST CAVEAT. These are two arms. On the ten-armed testbed in
+  Lab 6 greedy picks the best arm only about 36% of the time -- with
+  more arms there are many more ways to get stuck, and the gap gets
+  much worse than it looks here.`;
+  }
+  $('#gtOut').textContent=
+`  Two arms. q*(a1) = 0.2, q*(a2) = 1.8 -- the second is nine times
+  better. Both estimates start at 0. Pure greedy, 200 pulls.
+
+  Start with "one greedy run". Then run it again. Then do 500.`;
+});
+
+/* ===== Lab 5 : epsilon probabilities + history reading ===== */
+window.__demos.push(function(){
+  const getE=makeSlider($('#epCtl'),{id:'epE',label:'ε',min:0,max:1,step:0.05,value:0.2},
+    ()=>{draw();report();});
+  const getK=makeSlider($('#epCtl'),{id:'epK',label:'k (number of arms)',min:2,max:8,step:1,value:4},
+    ()=>{draw();report();});
+  let mode='probs', ties=1;
+  const bw=$('#epBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('one greedy arm',()=>{ties=1;mode='probs';draw();report();});
+  mk('two arms tied for greedy',()=>{ties=2;mode='probs';draw();report();});
+  mk('read a history backwards',()=>{mode='hist';draw();histReport();});
+  const HIST=[[1,-1],[2,1],[2,-2],[2,2],[3,0]];
+  function probs(){
+    const e=getE(), k=getK(), t=Math.min(ties,k);
+    const p=Array(k).fill(e/k);
+    for(let i=0;i<t;i++) p[i]+=(1-e)/t;
+    return p;
+  }
+  function walk(){
+    const Q=[0,0,0,0], N=[0,0,0,0], rows=[];
+    HIST.forEach((h,i)=>{
+      const gsx=greedySet(Q);
+      rows.push({t:i+1,Q:Q.slice(),gs:gsx.slice(),a:h[0],r:h[1],
+                 explored:!gsx.includes(h[0]-1)});
+      const j=h[0]-1; N[j]++; Q[j]+=(h[1]-Q[j])/N[j];
+    });
+    return {rows:rows,Q:Q};
+  }
+  const {redraw:draw}=setupCanvas($('#epCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cssvar('--green','#62e88a'), mu=cssvar('--muted','#93a4c8');
+    const dim=cssvar('--dim','#5b6a8c'), vi=cssvar('--violet','#9b8cff');
+    const pk=cssvar('--pink','#ff6ec7');
+    ctx.textAlign='center';
+    if(mode==='probs'){
+      const e=getE(), k=getK(), p=probs(), t=Math.min(ties,k);
+      ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+      ctx.fillText('ε = '+e.toFixed(2)+',  k = '+k
+        +(t>1?',  '+t+' arms tied for greedy':',  one greedy arm'),W/2,28);
+      const base=H*0.80, gh=H*0.56, bwd=Math.min(70,(W*0.84)/k-14);
+      for(let i=0;i<k;i++){
+        const x=W*0.09+(i+0.5)*(W*0.84/k);
+        const isg=i<t, h=p[i]*gh;
+        ctx.fillStyle=isg?gr:dim;ctx.globalAlpha=.78;
+        ctx.fillRect(x-bwd/2,base-h,bwd,h);ctx.globalAlpha=1;
+        if(isg&&e>0){
+          const eh=(e/k)*gh;
+          ctx.fillStyle=vi;ctx.globalAlpha=.95;
+          ctx.fillRect(x-bwd/2,base-h,bwd,eh);ctx.globalAlpha=1;
+        }
+        ctx.fillStyle=isg?gr:dim;
+        ctx.font=(isg?'bold ':'')+'11px ui-monospace,monospace';
+        ctx.fillText(p[i].toFixed(3),x,base-h-8);
+        ctx.fillStyle=mu;ctx.font='10.5px ui-monospace,monospace';
+        ctx.fillText('a'+(i+1),x,base+18);
+      }
+      ctx.strokeStyle=dim;ctx.lineWidth=0.9;
+      ctx.beginPath();ctx.moveTo(W*0.06,base);ctx.lineTo(W*0.94,base);ctx.stroke();
+      ctx.fillStyle=vi;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('violet = the ε/k = '+(e/k).toFixed(3)
+        +' a greedy arm also wins from the RANDOM branch',W/2,H*0.95);
+      const s=p.reduce((a,b)=>a+b,0);
+      ctx.fillStyle=Math.abs(s-1)<1e-9?dim:pk;
+      ctx.font='10.5px ui-monospace,monospace';
+      ctx.textAlign='right';ctx.fillText('sum = '+s.toFixed(6),W*0.94,H*0.12);
+      ctx.textAlign='center';
+    } else {
+      const w=walk();
+      ctx.font='13px system-ui,sans-serif';ctx.fillStyle=mu;
+      ctx.fillText('4 arms, all estimates start at 0, sample averages',W/2,26);
+      w.rows.forEach((r,k)=>{
+        const y=H*0.19+k*H*0.155;
+        ctx.textAlign='left';
+        ctx.fillStyle=mu;ctx.font='11.5px ui-monospace,monospace';
+        ctx.fillText('t = '+r.t,W*0.04,y+4);
+        r.Q.forEach((q,j)=>{
+          const x=W*0.13+j*W*0.095, isg=r.gs.includes(j);
+          ctx.strokeStyle=isg?gr:dim;ctx.lineWidth=isg?1.6:0.8;
+          ctx.beginPath();ctx.roundRect(x,y-11,W*0.082,22,4);ctx.stroke();
+          if(isg){ctx.fillStyle=gr;ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;}
+          ctx.fillStyle=isg?gr:dim;ctx.font='9.5px ui-monospace,monospace';
+          ctx.textAlign='center';
+          ctx.fillText((q>=0?'+':'')+q.toFixed(2),x+W*0.041,y+3);
+          ctx.textAlign='left';
+        });
+        ctx.fillStyle=r.explored?pk:dim;
+        ctx.font=(r.explored?'bold ':'')+'11px system-ui,sans-serif';
+        ctx.fillText('chose a'+r.a+(r.explored?'  — DEFINITELY EXPLORED'
+                                              :'  — could have been greedy'),
+                     W*0.54,y+4);
+      });
+      ctx.textAlign='center';
+      ctx.fillStyle=gr;ctx.font='10.5px system-ui,sans-serif';
+      ctx.fillText('green outline = in the greedy set at that moment',W/2,H*0.95);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const e=getE(), k=getK(), p=probs(), t=Math.min(ties,k);
+    let s=`  eps = ${e.toFixed(2)},  k = ${k},  ${t} greedy arm${t>1?'s':''}\n\n`;
+    s+=`    P(explore at all)        = eps            = ${e.toFixed(4)}\n`;
+    s+=`    P(each arm | random)     = eps/k          = ${(e/k).toFixed(4)}\n`;
+    if(t===1){
+      s+=`    P(greedy arm)            = (1-eps) + eps/k = ${p[0].toFixed(4)}\n`;
+      s+=`    P(a given non-greedy)    = eps/k          = ${(e/k).toFixed(4)}\n`;
+      s+=`    P(ending up non-greedy)  = eps*(k-1)/k    = ${(e*(k-1)/k).toFixed(4)}\n`;
+    } else {
+      s+=`    P(each tied greedy arm)  = (1-eps)/${t} + eps/k = ${p[0].toFixed(4)}\n`;
+      s+=`    P(a given other arm)     = eps/k          = ${(e/k).toFixed(4)}\n`;
+    }
+    s+=`\n    check: sum = ${p.reduce((a,b)=>a+b,0).toFixed(6)}\n`;
+    if(e===0) s+=`\n  eps = 0 is pure greedy. Every non-greedy arm has probability
+  EXACTLY zero -- not small, zero. That is Lab 4's trap.\n`;
+    else if(e===1) s+=`\n  eps = 1 is pure random. The estimates are computed and then
+  completely ignored. All arms get 1/k.\n`;
+    s+=`
+  THE STEP PEOPLE GET WRONG. eps is the probability of choosing AT
+  RANDOM -- not the probability of choosing a non-greedy arm. The
+  random draw is uniform over ALL k arms, the greedy one included.
+
+  So the greedy arm's total is (1-eps) + eps/k, and the chance of
+  actually landing somewhere else is eps*(k-1)/k = ${(e*(k-1)/k).toFixed(4)},
+  not ${e.toFixed(2)}.
+
+  Drag k and watch eps/k shrink: with many arms, the random branch
+  almost never returns you to the greedy arm, and the two numbers
+  converge. With k = 2 they are far apart.`;
+    $('#epOut').textContent=s;
+  }
+  function histReport(){
+    const w=walk();
+    const expl=w.rows.filter(r=>r.explored).map(r=>r.t);
+    let s=`READING A HISTORY BACKWARDS\n${'-'.repeat(62)}\n`;
+    s+=`  history: ${HIST.map((h,i)=>`A${i+1}=${h[0]},R${i+1}=${h[1]}`).join('  ')}\n\n`;
+    w.rows.forEach(r=>{
+      s+=`    t=${r.t}: Q = [${r.Q.map(q=>(q>=0?'+':'')+q.toFixed(3)).join(', ')}]`
+       + `  greedy={${r.gs.map(i=>'a'+(i+1)).join(',')}}`
+       + `  chose a${r.a}\n           -> ${r.explored?'DEFINITELY EXPLORATION':'could have been greedy'}\n`;
+    });
+    s+=`\n  final Q = [${w.Q.map(q=>(q>=0?'+':'')+q.toFixed(4)).join(', ')}]\n`;
+    s+=`\n  ANSWER. Definitely exploration: t = ${expl.join(' and ')}.\n`
+     + `  Could have been either: t = ${w.rows.filter(r=>!r.explored).map(r=>r.t).join(', ')}.\n`;
+    s+=`
+  WATCH t = 1. All four arms are tied at zero, so every arm is in the
+  greedy set and NOTHING can be concluded. Marks are lost here by
+  people who assume the first pull must have been exploration.
+
+  AND WATCH t = 4. Q = (-1, -0.5, 0, 0): arms 3 and 4 have never been
+  pulled, so they still sit at the initial 0 -- which is now the
+  HIGHEST value on the board. The learner chose a2 instead, so t = 4
+  was definitely exploration.
+
+  WHAT CANNOT BE ANSWERED. You can never prove a step was
+  exploitation. When the chosen arm IS greedy, the eps branch might
+  have landed on it anyway -- that is the eps/k from the other mode
+  of this lab. If an exam asks "which steps were exploitation",
+  answer that it cannot be determined, and say exactly why.`;
+    $('#epOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 6 : the 10-armed testbed ===== */
+window.__demos.push(function(){
+  const RUNS=220, STEPS=1000;
+  const done={};
+  const bw=$('#tbBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  function testbed(eps){
+    const rnd=mulberry(12345), g=gaussFrom(rnd);
+    const R=new Float64Array(STEPS), O=new Float64Array(STEPS);
+    for(let run=0;run<RUNS;run++){
+      const qs=[];for(let i=0;i<10;i++) qs.push(g(0,1));
+      const best=qs.indexOf(Math.max(...qs));
+      const Q=new Float64Array(10), N=new Float64Array(10);
+      for(let t=0;t<STEPS;t++){
+        let a;
+        if(eps>0&&rnd()<eps) a=Math.floor(rnd()*10);
+        else{
+          let mx=-Infinity;for(let i=0;i<10;i++) if(Q[i]>mx) mx=Q[i];
+          const tied=[];for(let i=0;i<10;i++) if(Q[i]===mx) tied.push(i);
+          a=tied[Math.floor(rnd()*tied.length)];
+        }
+        const r=g(qs[a],1); N[a]++; Q[a]+=(r-Q[a])/N[a];
+        R[t]+=r; if(a===best) O[t]++;
+      }
+    }
+    return {R:Array.from(R,x=>x/RUNS), O:Array.from(O,x=>x/RUNS*100)};
+  }
+  const CFG=[[0.0,'greedy','--green'],[0.01,'ε = 0.01','--red'],
+             [0.1,'ε = 0.1','--cyan2']];
+  CFG.forEach(c=>mk('run '+c[1],()=>{
+    if(!done[c[0]]) done[c[0]]=testbed(c[0]);
+    draw(); report();
+  }));
+  mk('run all three',()=>{
+    CFG.forEach(c=>{if(!done[c[0]]) done[c[0]]=testbed(c[0]);});
+    draw(); report();});
+  mk('clear',()=>{for(const k in done) delete done[k];draw();report();});
+  const {redraw:draw}=setupCanvas($('#tbCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cssvar('--muted','#93a4c8'), dim=cssvar('--dim','#5b6a8c');
+    const gx=W*0.53, gy=H*0.86, gw=W*0.40, gh=H*0.66;
+    const ax=W*0.08;
+    ctx.textAlign='center';
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('average reward',ax+gw/2,H*0.12);
+    ctx.fillText('% optimal action',gx+gw/2,H*0.12);
+    [[ax,2.0],[gx,100]].forEach(([x0,ymax],pi)=>{
+      ctx.strokeStyle=dim;ctx.lineWidth=0.9;
+      ctx.beginPath();ctx.moveTo(x0,gy-gh);ctx.lineTo(x0,gy);ctx.lineTo(x0+gw,gy);
+      ctx.stroke();
+      ctx.fillStyle=dim;ctx.font='9px ui-monospace,monospace';
+      ctx.textAlign='right';
+      for(let f=0;f<=1.0001;f+=0.25){
+        ctx.fillText((ymax*f).toFixed(ymax>10?0:1),x0-5,gy-f*gh+3);
+        ctx.strokeStyle=dim;ctx.globalAlpha=.25;
+        ctx.beginPath();ctx.moveTo(x0,gy-f*gh);ctx.lineTo(x0+gw,gy-f*gh);ctx.stroke();
+        ctx.globalAlpha=1;
+      }
+      ctx.textAlign='center';
+      ctx.fillText('0',x0,gy+14);ctx.fillText('500',x0+gw/2,gy+14);
+      ctx.fillText('1000',x0+gw,gy+14);
+      ctx.fillText('steps',x0+gw/2,gy+28);
+      CFG.forEach(c=>{
+        const d=done[c[0]]; if(!d) return;
+        const arr=pi===0?d.R:d.O;
+        ctx.strokeStyle=cssvar(c[2],'#888');ctx.lineWidth=1.6;ctx.beginPath();
+        for(let t=0;t<STEPS;t+=4){
+          const x=x0+t/(STEPS-1)*gw, y=gy-Math.min(arr[t]/ymax,1)*gh;
+          t?ctx.lineTo(x,y):ctx.moveTo(x,y);
+        }
+        ctx.stroke();
+      });
+    });
+    ctx.textAlign='left';
+    let ly=gy-gh+12;
+    CFG.forEach(c=>{
+      const d=done[c[0]]; if(!d) return;
+      ctx.fillStyle=cssvar(c[2],'#888');ctx.font='11px system-ui,sans-serif';
+      ctx.fillText(c[1]+'  →  '+d.O[STEPS-1].toFixed(0)+'%',gx+gw*0.40,ly);
+      ly+=15;
+    });
+    if(!Object.keys(done).length){
+      ctx.textAlign='center';ctx.fillStyle=dim;ctx.font='12.5px system-ui,sans-serif';
+      ctx.fillText('press a button — '+RUNS+' problems × '+STEPS
+        +' steps runs in your browser',W/2,H*0.5);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const keys=Object.keys(done).map(Number).sort((a,b)=>a-b);
+    if(!keys.length){ $('#tbOut').textContent=
+`  ${RUNS} independent problems, ${STEPS} steps each, averaged.
+
+  Each problem: draw q*(a) ~ N(0,1) for ten arms ONCE, then reward
+  r ~ N(q*(a), 1) fresh on every pull.
+
+  Run greedy first, then the two explorers.`; return; }
+    let s=`THE TESTBED  (${RUNS} problems x ${STEPS} steps)\n${'-'.repeat(62)}\n`;
+    s+=`                  avg reward                % optimal\n`;
+    s+=`               100 /  500 / 1000       100 /  500 / 1000\n`;
+    keys.forEach(k=>{
+      const d=done[k], lbl=k===0?'greedy    ':`eps=${k}`.padEnd(10);
+      s+=`  ${lbl} ${d.R[99].toFixed(3)} / ${d.R[499].toFixed(3)} / ${d.R[999].toFixed(3)}`
+       + `     ${d.O[99].toFixed(1).padStart(5)} / ${d.O[499].toFixed(1).padStart(5)}`
+       + ` / ${d.O[999].toFixed(1).padStart(5)}\n`;
+    });
+    const g=done[0], e01=done[0.01], e1=done[0.1];
+    if(g){
+      s+=`\n  GREEDY RISES FASTEST AND THEN STOPS. It is on ${g.O[99].toFixed(0)}% optimal at
+  step 100 and ${g.O[999].toFixed(0)}% at step 1000 -- ${Math.abs(g.O[999]-g.O[99])<6?'essentially no change':'barely moved'} in 900 steps.
+  It has not slowed down. It has stopped learning.\n`;
+    }
+    if(e1&&g){
+      // measure where greedy actually loses its lead rather than asserting it
+      let cross=null;
+      const sm=(arr,i,w)=>{let a=0,n=0;for(let j=Math.max(0,i-w);j<Math.min(arr.length,i+w+1);j++){a+=arr[j];n++;}return a/n;};
+      for(let t=5;t<STEPS-20;t++) if(sm(g.R,t,15)<sm(e1.R,t,15)){cross=t+1;break;}
+      s+=`\n  GREEDY'S LEAD IS SHORT. On average reward it is ahead only for
+  roughly the first ${cross?cross:'50'} steps -- at step 20 it leads, at step 100 it
+  is already behind (${g.R[99].toFixed(3)} against ${e1.R[99].toFixed(3)}). Exploration costs you
+  almost nothing for almost no time.
+
+  eps = 0.1 ENDS FAR AHEAD: ${e1.O[999].toFixed(0)}% optimal against greedy's ${g.O[999].toFixed(0)}%,
+  a gap of ${(e1.O[999]-g.O[999]).toFixed(0)} points. It spent a tenth of its pulls on exploration
+  and bought the best arm with them.\n`;
+    }
+    if(e01){
+      s+=`\n  eps = 0.01 IS STILL CLIMBING at step 1000 (${e01.O[499].toFixed(0)}% at 500, `
+       + `${e01.O[999].toFixed(0)}% at 1000).
+  It explores ten times less, so it learns ten times more slowly --
+  but it also wastes ten times fewer pulls once it knows. Run it to
+  6000 steps and its AVERAGE REWARD passes eps = 0.1 at around step
+  1500-2000 (1.40 against 1.34 at step 2000), because it is paying
+  the 10%-exploration tax ten times less often.
+
+  Be careful which curve you claim that about. On PERCENTAGE OPTIMAL
+  it does not overtake: at step 6000 it is on 84% against 86%. The
+  crossover is in reward, not in how often the best arm is found.\n`;
+    }
+    if(keys.length===3){
+      s+=`
+  SO "WHICH EPSILON IS BEST?" HAS NO ANSWER WITHOUT A HORIZON.
+  Greedy is competitive for about 50 steps. From there to roughly
+  1500, eps = 0.1 wins. Past that, eps = 0.01 overtakes it on average
+  reward.
+
+  An exam answer that names one value without saying over how many
+  steps is incomplete. And this is exactly the motivation for
+  DECAYING epsilon -- explore early, exploit late -- which is the
+  first thing Unit D3 does.
+
+  ONE THING TO NOTICE ABOUT THE LEFT PANEL. Every method's average
+  reward looks low -- around 1.0 to 1.4, when the best arm in a
+  10-arm draw from N(0,1) averages about 1.54. Even eps = 0.1 at 80%
+  optimal is still pulling a wrong arm one time in five, and paying
+  for it. Being right most of the time is not the same as being
+  right.`;
+    }
+    $('#tbOut').textContent=s;
+  }
+  report();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

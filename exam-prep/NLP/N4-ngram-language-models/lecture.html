@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N4 — N-gram Language Models · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>NLP &middot; Unit N4<small>N-gram Language Models</small></div></div>
+  <nav class="toc" id="toc">
+    <div class="grp">Start here</div>
+    <a href="#intro"><span class="n">00</span> Overview</a>
+    <div class="grp">The idea</div>
+    <a href="#whatlm"><span class="n">01</span> What a Language Model Is</a>
+    <a href="#chain"><span class="n">02</span> Chain Rule &amp; Markov</a>
+    <div class="grp">Building it</div>
+    <a href="#estimate"><span class="n">03</span> Estimating</a>
+    <a href="#zeros"><span class="n">04</span> One Zero Ruins Everything</a>
+    <div class="grp">Repair &amp; measure</div>
+    <a href="#smooth"><span class="n">05</span> Smoothing</a>
+    <a href="#perplexity"><span class="n">06</span> Perplexity</a>
+    <div class="grp">Wrap up</div>
+    <a href="#summary"><span class="n">07</span> Key Takeaways</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">NLP Companion &middot; Unit N4 &middot; Interactive Edition</div>
+  <h1>N-gram<br>Language Models</h1>
+  <p class="lead">Units N2 and N3 asked <em>what does this word mean?</em> This one asks a different question &mdash; <strong>what word comes next?</strong> Six chapters, six live labs: watch the chain rule become unestimable in front of you, slide the Markov window and trade exactness for arithmetic you can actually do, count real Berkeley Restaurant bigrams, break a sentence with a single zero, pay the bill that add-1 smoothing sends, and finish by discovering that perplexity is just a number of choices.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="220" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> the history a model is allowed to see</span>
+      <span><i style="background:var(--pink)"></i> the word it must predict</span>
+      <span><i style="background:var(--violet)"></i> everything thrown away</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">Language models and their three applications; the chain rule; the Markov assumption and n-gram orders; MLE; zeros; Laplace smoothing and reconstituted counts; backoff and interpolation; unknown words; and perplexity.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; drag the controls. Try the <strong>&#9654; Guided tour</strong> for a narrated walkthrough, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">Chapter 05. Four different denominators, and examiners know exactly which one you will get wrong. Lab 5 makes you compute all of them, including the reconstituted counts that show what smoothing cost.</p></div>
+  </div>
+  <div class="note" style="margin-top:24px"><b>Pair this with the companion.</b> The PDF and the Kindle EPUB carry the full written treatment &mdash; every slide detail, every worked example in granular steps. This page is where you <em>play</em> with the same ideas. Finish with <code>lab/lab.py</code>, which builds a bigram model on the real Berkeley counts and checks your answers against the slides.</div>
+ </div>
+</section>
+
+<section id="whatlm">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The job</div>
+  <h2>What a Language Model Is</h2>
+  <p class="lead">A model that computes either of these is a <strong>language model</strong>: the probability of a sentence \(P(W)\), or the probability of an upcoming word \(P(w_n \mid w_1 w_2 \ldots w_{n-1})\).</p>
+
+  <div class="keyidea">Simply: <strong>a language model learns to predict the probability of a sequence of words.</strong> The two forms are the same object seen from two angles &mdash; the sentence probability is built out of next-word probabilities, and nothing else.</div>
+
+  <h3>Three places this matters</h3>
+  <p>Each application reduces to a single inequality the model must get right:</p>
+
+  <table class="tbl">
+    <tr><th>Task</th><th>The inequality</th></tr>
+    <tr><td><b>Machine translation</b></td><td>P(<em>high</em> winds tonight) &gt; P(<em>large</em> winds tonight)</td></tr>
+    <tr><td><b>Spell correction</b></td><td>P(about fifteen <em>minutes</em> from) &gt; P(about fifteen <em>minuets</em> from)</td></tr>
+    <tr><td><b>Speech recognition</b></td><td>P(I saw a van) &gt;&gt; P(eyes awe of an)</td></tr>
+  </table>
+
+  <div class="note"><b>Notice what all three share.</b> In each case something else &mdash; a translation engine, a spell checker, an acoustic model &mdash; has produced several candidates it cannot choose between. The language model's whole job is to say <em>which sequence of words is more likely to be English</em>. It never looks at meaning, only at sequence.<br><br>And note the spell-correction case in particular: <em>minuets</em> is <strong>correctly spelled</strong> &mdash; it is a dance. No dictionary can flag it. Only context can.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; be the language model</h4>
+    <p class="muted">Three ambiguous inputs, two candidate readings each. Pick the one you think is more likely, then reveal what a bigram model trained on real text says.</p>
+    <div id="pickBtns" class="btnrow"></div>
+    <canvas id="pickCanvas" width="880" height="250" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="pickOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="chain">
+ <div class="wrap">
+  <div class="kicker">02 &middot; Exact, and useless</div>
+  <h2>The Chain Rule and the Markov Assumption</h2>
+  <p class="lead">How do you compute the probability of a whole sentence? Start from the definition of conditional probability and chain it.</p>
+
+  <div class="eqbox">
+    $$P(B\mid A)=\frac{P(A,B)}{P(A)} \qquad\Longrightarrow\qquad P(A,B)=P(A)P(B\mid A)$$
+    $$P(w_1\ldots w_n)=P(w_1)P(w_2|w_1)P(w_3|w_1w_2)\cdots P(w_n|w_1\ldots w_{n-1})$$
+  </div>
+
+  <div class="warn"><b>So why not just do this?</b> Because of the last factors. To estimate \(P(w_n \mid w_1\ldots w_{n-1})\) by counting, you must have seen that exact \((n-1)\)-word string in your corpus &mdash; and enough times to divide by. You almost certainly have not, and the longer the sentence the more certain that becomes.<br><br>The chain rule is <strong>exact and unusable</strong>. Correct probability theory that you can never estimate.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; watch the counts run out</h4>
+    <p class="muted">Slide the history length. The bars show roughly how many times a string of that length appears in a large corpus &mdash; and where the count hits zero, the estimate dies.</p>
+    <div id="chainCtl" class="ctrls"></div>
+    <canvas id="chainCanvas" width="880" height="280" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="chainOut"></pre>
+  </div>
+
+  <h3>The fix: truncate the history</h3>
+  <p>Named for Andrei Markov, the <strong>Markov assumption</strong> limits the history to a fixed number of words:</p>
+  <div class="eqbox">
+    $$P(w_n \mid w_1\ldots w_{n-1}) \;\approx\; P(w_n \mid w_{n-N+1}\ldots w_{n-1})$$
+  </div>
+  <p>In words: <em>the next word depends only on the last few, not on everything.</em></p>
+
+  <div class="keyidea">Be clear that this assumption is <strong>false</strong>, and known to be false. It is a trade. The chain rule is exact but unestimable; the Markov assumption is approximate but estimable. <strong>You give up correctness to get numbers you can actually compute.</strong><br><br>This is the same bargain as the independence assumption in N3's skip-gram window, and the same one as in Naive Bayes. The pattern is worth naming: <em>when exact probability is out of reach, assume away the dependencies you cannot afford.</em></div>
+
+  <div class="warn"><b>And the ceiling.</b> Language has <strong>long-distance dependencies</strong>:<br><br><em>"The computer(s) which I had just put into the machine room on the fifth floor <strong>is (are)</strong> crashing."</em><br><br>The verb's number is governed by <em>computer(s)</em>, <strong>thirteen words earlier</strong>. A bigram sees one word of history, a trigram two. You would need a 14-gram &mdash; \(|V|^{14}\) parameters, essentially all unseen. The slides' verdict: <em>"in general this is an insufficient model of language."</em></div>
+ </div>
+</section>
+
+<section id="estimate">
+ <div class="wrap">
+  <div class="kicker">03 &middot; Count and divide</div>
+  <h2>Estimating the Probabilities</h2>
+  <p class="lead">The estimate is the obvious one. Formally it is the <strong>maximum likelihood estimate</strong>:</p>
+
+  <div class="eqbox">
+    $$P(w_i \mid w_{i-1}) = \frac{C(w_{i-1},\,w_i)}{C(w_{i-1})}$$
+  </div>
+
+  <div class="warn"><b>The denominator is the count of the CONTEXT word.</b> Not the corpus size. Not the number of sentences. Not the number of bigram types. This is the commonest numerical slip in the whole topic, and it is worth saying out loud every time you write the fraction.</div>
+
+  <div class="note"><b>What "maximum likelihood" actually claims.</b> If <em>bagel</em> occurs 400 times in a million words, the MLE is 400/1,000,000 = .0004. This may be a <em>bad</em> estimate for another corpus &mdash; a baking blog would disagree. But it is the estimate that makes it <strong>most likely</strong> that <em>bagel</em> occurs exactly 400 times in a million words. That is all the name claims: optimal <em>for the data you have</em>, which is precisely why it generalises badly.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; the real Berkeley Restaurant matrix</h4>
+    <p class="muted">The actual bigram counts from 9222 sentences of restaurant queries. Click a cell to see the division worked out. Toggle to probabilities and watch which cells are red.</p>
+    <div id="matBtns" class="btnrow"></div>
+    <canvas id="matCanvas" width="880" height="400" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="matOut"></pre>
+  </div>
+
+  <h3>What the model has learned</h3>
+  <table class="tbl">
+    <tr><th>Probability</th><th>Value</th><th>What it encodes</th></tr>
+    <tr><td>P(to | want)</td><td>.66</td><td><em>grammar</em> &mdash; <em>want</em> takes an infinitive</td></tr>
+    <tr><td>P(eat | to)</td><td>.28</td><td><em>grammar</em> &mdash; <em>to</em> is followed by a verb</td></tr>
+    <tr><td>P(chinese | want)</td><td>.0065</td><td><em>the world</em> &mdash; six times more than english (.0011)</td></tr>
+    <tr><td>P(i | &lt;s&gt;)</td><td>.25</td><td><em>discourse</em> &mdash; a quarter of queries open with "i"</td></tr>
+    <tr><td>P(food | to)</td><td>0</td><td>a hole, not a fact</td></tr>
+  </table>
+
+  <div class="keyidea">Nobody wrote a grammar rule saying <em>want</em> takes an infinitive. It fell out of counting. A model that knows nothing but adjacency has absorbed <strong>syntax, world knowledge and discourse convention</strong> &mdash; all as frequencies.</div>
+
+  <div class="warn"><b>Why everything is done in log space.</b> P(&lt;s&gt; I want english food &lt;/s&gt;) = .25 &times; .33 &times; .0011 &times; .5 &times; .68 = <strong>.000031</strong>. Five words, already \(3\times10^{-5}\). Thirty words reaches \(10^{-90}\), which double-precision floating point <strong>underflows to zero</strong> &mdash; and then every sentence scores the same.<br><br>So: \(\log(p_1p_2p_3)=\log p_1+\log p_2+\log p_3\). Two reasons, both on the slides: it <strong>avoids underflow</strong>, and <strong>adding is faster than multiplying</strong>. Log is monotonic, so comparisons are unaffected.</div>
+ </div>
+</section>
+
+<section id="zeros">
+ <div class="wrap">
+  <div class="kicker">04 &middot; The catastrophe</div>
+  <h2>One Zero Ruins Everything</h2>
+  <p class="lead">N-grams work well only if the <strong>test corpus looks like the training corpus</strong>. In real life it often doesn't &mdash; and the sharpest failure is the <strong>zero</strong>.</p>
+
+  <table class="tbl">
+    <tr><th>Training set</th><th>Test set</th></tr>
+    <tr><td>… denied the allegations</td><td>… denied the <b>offer</b></td></tr>
+    <tr><td>… denied the reports</td><td>… denied the <b>loan</b></td></tr>
+    <tr><td>… denied the claims</td><td></td></tr>
+    <tr><td>… denied the request</td><td></td></tr>
+  </table>
+
+  <div class="eqbox">$$P(\text{offer}\mid\text{denied the})=\frac{0}{4}=0$$</div>
+
+  <div class="warn"><b>Why this is a catastrophe, not an inconvenience.</b> Sentence probability is a <strong>product</strong>. One zero factor makes the whole product zero, so:<br>&bull; the test sentence gets probability <strong>0</strong>;<br>&bull; therefore the whole test set gets <strong>0</strong>;<br>&bull; therefore <strong>perplexity is undefined</strong> &mdash; you cannot even measure how bad the model is.<br><br>And it is not rare. Most cells of a bigram matrix are zero. Any realistic sentence hits one.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; build a sentence and break it</h4>
+    <p class="muted">Assemble a sentence word by word from the Berkeley vocabulary. The running log-probability is shown live &mdash; and collapses the instant you pick a word whose bigram was never seen.</p>
+    <div id="buildBtns" class="btnrow"></div>
+    <canvas id="buildCanvas" width="880" height="300" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="buildOut"></pre>
+  </div>
+ </div>
+</section>
+
+<section id="smooth">
+ <div class="wrap">
+  <div class="kicker">05 &middot; Where the marks are</div>
+  <h2>Smoothing, and What It Costs</h2>
+  <p class="lead">Every smoothing method does the same thing: <strong>take a little probability mass from the things you did see, and give it to the things you didn't.</strong> Nothing is ever allowed to be exactly zero.</p>
+
+  <h3>Laplace (add-1) smoothing</h3>
+  <p><em>Pretend we saw each word one more time than we did. Just add one to all the counts.</em></p>
+  <div class="eqbox">
+    $$P_{\mathrm{MLE}}(w_i\mid w_{i-1})=\frac{C(w_{i-1},w_i)}{C(w_{i-1})}
+      \qquad
+      P_{\mathrm{Add\text{-}1}}(w_i\mid w_{i-1})=\frac{C(w_{i-1},w_i)+1}{C(w_{i-1})+V}$$
+  </div>
+
+  <div class="warn"><b>Why \(+V\) and not \(+1\)?</b> This is the single most common error in the topic.<br><br>You added 1 to the count of <strong>every one of the \(V\) possible next words</strong>, so the total added to the denominator is \(1 \times V = V\). With \(+1\) your probabilities would not sum to 1 over the vocabulary, and the result would not be a probability distribution at all.<br><br>For the Berkeley corpus, \(V = 1446\) &mdash; the number of <strong>unique</strong> words, not word tokens.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; turn the smoothing knob and read the bill</h4>
+    <p class="muted">Drag \(k\) from 0 (no smoothing) upward. Watch the zeros fill in, and watch the well-attested bigrams lose their evidence at the same time. The discount column is what smoothing actually cost you.</p>
+    <div id="smCtl" class="ctrls"></div>
+    <canvas id="smCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="smOut"></pre>
+  </div>
+
+  <div class="keyidea"><b>Read the discount against the context count.</b> <em>chinese food</em> keeps \(d = 0.10\) of its evidence &mdash; a 10&times; reduction &mdash; while <em>i want</em> keeps 0.64. Why? Because \(C(chinese) = 158\) is small, so the \(+V = +1446\) utterly dominates it. <strong>Add-1 damages rare contexts most</strong>, which are exactly the contexts with least to spare.</div>
+
+  <div class="note"><b>The slides' verdict.</b> <em>Add-1 estimation is a blunt instrument, so add-1 isn't used for n-grams.</em> But it <strong>is</strong> used to smooth other NLP models &mdash; text classification, and domains where the number of zeros isn't so huge.<br><br>And the honest case for smoothing is <em>not</em> that it improves your score. On data the raw model already covers, it usually makes perplexity worse (the lab measures this). The case is that <strong>without it you have no score at all</strong> the moment the test set steps outside the training data &mdash; which every real test set does.</div>
+
+  <h3>Backoff and interpolation</h3>
+  <p>Smoothing spreads mass blindly across all \(V\) words. There is a smarter source: <strong>sometimes it helps to use <em>less</em> context</strong>. If you have never seen "denied the offer" you have probably seen "the offer", and certainly "offer".</p>
+
+  <div class="grid2">
+    <div class="card"><h4>Backoff</h4><p class="muted" style="font-size:14px">Use the trigram if you have good evidence; otherwise the bigram; otherwise the unigram. <strong>Pick one level.</strong></p></div>
+    <div class="card"><h4>Interpolation</h4><p class="muted" style="font-size:14px">Mix unigram, bigram and trigram together, always. <strong>Use every level.</strong> The slides: <em>interpolation works better.</em></p></div>
+  </div>
+
+  <div class="eqbox">
+    $$\hat{P}(w_n|w_{n-2}w_{n-1})=\lambda_1 P(w_n|w_{n-2}w_{n-1})+\lambda_2 P(w_n|w_{n-1})+\lambda_3 P(w_n),\qquad \sum_i \lambda_i=1$$
+  </div>
+
+  <div class="warn">The constraint \(\sum_i\lambda_i=1\) is not decoration &mdash; it is what keeps \(\hat{P}\) a probability distribution. An answer that writes the interpolation formula without it is incomplete.</div>
+
+  <div class="note"><b>Setting the lambdas: use a held-out corpus.</b> The data splits three ways &mdash; <strong>training</strong> (estimate the n-gram probabilities), <strong>held-out</strong> (choose the \(\lambda\)s), <strong>test</strong> (final evaluation, touched once). Fix the probabilities on the training data, then search for the \(\lambda\)s maximising the probability of the held-out set.<br><br><em>Why a third split?</em> The \(\lambda\)s are parameters too. Tuning them on the test set would measure your tuning rather than your generalisation.</div>
+ </div>
+</section>
+
+<section id="perplexity">
+ <div class="wrap">
+  <div class="kicker">06 &middot; Measuring it</div>
+  <h2>Perplexity</h2>
+  <p class="lead">Does our language model prefer good sentences to bad ones? To find out we need a number.</p>
+
+  <div class="grid2">
+    <div class="card"><h4>Extrinsic (in-vivo)</h4><p class="muted" style="font-size:14px">Put each model into a real task &mdash; spell corrector, speech recogniser, MT &mdash; and compare accuracy. <strong>The best evaluation</strong>. But <strong>time-consuming: days or weeks</strong>.</p></div>
+    <div class="card"><h4>Intrinsic</h4><p class="muted" style="font-size:14px">Measure a property of the model itself, with no task: <strong>perplexity</strong>. Fast, and computable on every parameter change.</p></div>
+  </div>
+
+  <div class="warn"><b>The caveat the slides attach, worth quoting.</b> Perplexity is a <strong>bad approximation unless the test data looks <em>just</em> like the training data</strong>. So it is <em>generally only useful in pilot experiments</em> &mdash; though it is helpful to think about. An answer presenting perplexity as the proper way to evaluate a language model has missed the point of the slide.</div>
+
+  <h3>The intuition: the Shannon game</h3>
+  <p><em>"I always order pizza with cheese and ___"</em> &rarr; mushrooms 0.1, pepperoni 0.1, anchovies 0.01, … fried rice 0.0001, … and \(10^{-100}\).</p>
+
+  <div class="keyidea"><strong>A better model of a text is one which assigns a higher probability to the word that actually occurs.</strong> That single sentence is the whole justification for perplexity.<br><br><em>Why are unigrams terrible at this game?</em> Because a unigram ignores everything to the left. Asked to complete that sentence it answers with whatever word is commonest in English &mdash; <em>the</em> &mdash; since the context does not exist as far as it is concerned. It cannot be surprised, and it cannot be right.</div>
+
+  <div class="eqbox">
+    $$PP(W)=P(w_1 w_2 \ldots w_N)^{-\frac{1}{N}}=\sqrt[N]{\frac{1}{P(w_1 w_2\ldots w_N)}}$$
+    $$PP(W)=\sqrt[N]{\prod_{i=1}^{N}\frac{1}{P(w_i\mid w_{i-1})}}\quad\text{(bigram)}$$
+  </div>
+
+  <p>Read it in three pieces: <strong>inverse</strong>, so higher probability gives lower perplexity; <strong>normalised by \(N\)</strong>, so a long test set is not punished for length; therefore <strong>minimising perplexity is the same as maximising probability</strong>.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; perplexity is a number of choices</h4>
+    <p class="muted">Set how many symbols a uniform model must choose between, then skew the distribution and watch perplexity fall below the alphabet size. This is the lab that turns the formula into a meaning.</p>
+    <div id="ppCtl" class="ctrls"></div>
+    <canvas id="ppCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ppOut"></pre>
+  </div>
+
+  <h3>The numbers</h3>
+  <table class="tbl">
+    <tr><th>N-gram order</th><th>Unigram</th><th>Bigram</th><th>Trigram</th></tr>
+    <tr><td><b>Perplexity</b></td><td>962</td><td>170</td><td>109</td></tr>
+  </table>
+  <p class="muted" style="font-size:13px">Wall Street Journal: 38 million words training, 1.5 million test.</p>
+
+  <div class="keyidea"><b>Lower perplexity = better model</b> &mdash; but read the <em>shape</em>. Unigram&rarr;bigram cuts perplexity 5.7&times;; bigram&rarr;trigram only a further 1.6&times;. The first word of context is worth far more than the second, and the returns keep diminishing while the parameter count keeps multiplying.</div>
+
+  <div class="warn"><b>Two rules examiners test.</b><br><b>1.</b> Only compare perplexities on the <strong>same test set with the same vocabulary</strong>. A smaller vocabulary looks better without being better.<br><b>2.</b> Perplexity is <strong>undefined if any test n-gram has probability 0</strong>. So you cannot report it at all for an unsmoothed model &mdash; smoothing is a prerequisite for evaluation, not a refinement.</div>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Wrap up</div>
+  <h2>Key Takeaways</h2>
+
+  <div class="grid2">
+    <div class="card"><h4>The chain of reasoning</h4><ol class="muted" style="font-size:14px;padding-left:18px">
+      <li>An LM gives \(P(W)\) or \(P(w_n|w_1\ldots w_{n-1})\) — MT, spell correction, ASR.</li>
+      <li>The <strong>chain rule</strong> is exact but unestimable.</li>
+      <li>The <strong>Markov assumption</strong> truncates the history. False, but estimable.</li>
+      <li><strong>MLE</strong> = count/divide; denominator is the <em>context</em> count.</li>
+      <li>Work in <strong>log space</strong> — underflow, and speed.</li>
+      <li><strong>One zero</strong> zeroes the test set and makes perplexity undefined.</li>
+      <li><strong>Add-1</strong>: \((C+1)/(C(w_{i-1})+V)\). The \(+V\) is the trick and the problem.</li>
+      <li>Reconstituted counts expose the damage: <em>chinese food</em> down 10×.</li>
+      <li><strong>Interpolation</strong> beats backoff; \(\lambda\)s on a <strong>held-out</strong> set.</li>
+      <li><strong>Perplexity</strong> = inverse probability, normalised = branching factor.</li>
+    </ol></div>
+    <div class="card"><h4>Numbers worth remembering</h4><ul class="muted" style="font-size:14px;padding-left:18px">
+      <li>Berkeley: \(V=1446\), C(i)=2533, C(want)=927, C(to)=2417.</li>
+      <li>P(to|want): <strong>.66</strong> raw &rarr; <strong>.26</strong> add-1.</li>
+      <li>\(c^{*}(want,to)=238\) from a raw 608; \(d=0.39\).</li>
+      <li><em>chinese food</em>: \(d=0.10\), a 10× reduction.</li>
+      <li>P(&lt;s&gt; I want english food &lt;/s&gt;) = <strong>.000031</strong>.</li>
+      <li>WSJ perplexity: <strong>962 / 170 / 109</strong>.</li>
+      <li>Uniform over 10 digits: <strong>PP = 10</strong>.</li>
+    </ul></div>
+  </div>
+
+  <h3>Questions you should be able to answer cold</h3>
+  <ul>
+    <li><strong>Why can't the chain rule be used directly?</strong> The long histories were never observed, so the later factors cannot be estimated.</li>
+    <li><strong>Why \(+V\) in add-1?</strong> You added 1 to each of \(V\) possible next words.</li>
+    <li><strong>Why is perplexity undefined for an unsmoothed model?</strong> A zero probability means dividing by zero.</li>
+    <li><strong>What does perplexity 170 mean?</strong> As uncertain as choosing uniformly among 170 words at each step.</li>
+    <li><strong>Why a held-out set as well as a test set?</strong> The \(\lambda\)s are parameters; tuning them on test would measure tuning, not generalisation.</li>
+  </ul>
+
+  <div class="keyidea"><b>The one-sentence version.</b> Approximate an unestimable exact probability by truncating the history, then spend the rest of your effort repairing the zeros that truncation leaves behind.</div>
+
+  <div class="note"><b>Next.</b> Every weakness here traces to one cause: n-grams treat words as <strong>atoms</strong>. <em>cat</em> and <em>dog</em> share nothing, so what the model learns about one transfers nothing to the other &mdash; exactly the problem Unit N3 solved with embeddings. Unit N5 puts the halves together: <strong>neural language models</strong>, which represent words as dense vectors and learn the prediction function with a network instead of a count table.</div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>lab/lab.py</code> &mdash; the self-check replays the Sam/ham fractions, the Berkeley probabilities and the reconstituted counts, so it will tell you if any denominator is wrong. Then take the flashcard deck (29 cards, eight groups) and attempt the seven exam questions in the companion on paper.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',t:'Welcome',x:'Unit N4 asks a new question: what word comes next? Six chapters, six live labs. Use prev / next or the arrow keys; press space to pause.'},
+ {id:'whatlm',t:'What a language model is',x:'Translation, spell correction and speech recognition all reduce to one inequality. In Lab 1 you play the language model yourself.'},
+ {id:'chain',t:'Chain rule and Markov',x:'The chain rule is exact and unusable. Lab 2 shows you why - watch the corpus counts fall to zero as the history grows.'},
+ {id:'estimate',t:'Count and divide',x:'Lab 3 is the real Berkeley Restaurant matrix, 9222 sentences. Click any cell and see the division worked out.'},
+ {id:'zeros',t:'One zero ruins everything',x:'In Lab 4 you build a sentence word by word and watch its probability collapse to exactly zero the moment you hit an unseen pair.'},
+ {id:'smooth',t:'Smoothing, and what it costs',x:'Lab 5 is the smoothing knob. Turn it up and the zeros fill in - and your well-attested evidence drains away at the same time.'},
+ {id:'perplexity',t:'Perplexity',x:'Lab 6 turns the formula into a meaning: perplexity is a number of choices. Then on to neural language models in N5.'},
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ============================================================
+   DEMOS - each registers itself; runDemos() fires them on load
+   ============================================================ */
+
+/* shared: the real Berkeley Restaurant Project counts (slides) */
+const BWORDS=['i','want','to','eat','chinese','food','lunch','spend'];
+const BUNI={i:2533,want:927,to:2417,eat:746,chinese:158,food:1093,lunch:341,spend:278};
+const BBI={
+ 'i|i':5,'i|want':827,'i|to':0,'i|eat':9,'i|chinese':0,'i|food':0,'i|lunch':0,'i|spend':2,
+ 'want|i':2,'want|want':0,'want|to':608,'want|eat':1,'want|chinese':6,'want|food':6,'want|lunch':5,'want|spend':1,
+ 'to|i':2,'to|want':0,'to|to':4,'to|eat':686,'to|chinese':2,'to|food':0,'to|lunch':6,'to|spend':211,
+ 'eat|i':0,'eat|want':0,'eat|to':2,'eat|eat':0,'eat|chinese':16,'eat|food':2,'eat|lunch':42,'eat|spend':0,
+ 'chinese|i':1,'chinese|want':0,'chinese|to':0,'chinese|eat':0,'chinese|chinese':0,'chinese|food':82,'chinese|lunch':1,'chinese|spend':0,
+ 'food|i':15,'food|want':0,'food|to':15,'food|eat':0,'food|chinese':1,'food|food':4,'food|lunch':0,'food|spend':0,
+ 'lunch|i':2,'lunch|want':0,'lunch|to':0,'lunch|eat':0,'lunch|chinese':0,'lunch|food':1,'lunch|lunch':0,'lunch|spend':0,
+ 'spend|i':1,'spend|want':0,'spend|to':1,'spend|eat':0,'spend|chinese':0,'spend|food':0,'spend|lunch':0,'spend|spend':0};
+const BV=1446;
+const bc=(a,b)=>BBI[a+'|'+b]||0;
+const bmle=(a,b)=>bc(a,b)/BUNI[a];
+const badd=(a,b,k)=>(bc(a,b)+k)/(BUNI[a]+k*BV);
+
+/* ---- hero: the window sliding along, history kept vs thrown away ---- */
+window.__demos.push(function(){
+  const c=$('#heroCanvas'); if(!c)return; const ctx=c.getContext('2d');
+  const S=['the','computer','which','I','put','in','the','room','is','crashing'];
+  let t=0;
+  function draw(){
+    const W=c.width,H=c.height;
+    ctx.clearRect(0,0,W,H);
+    const tgt=S.length-1;
+    const win=1+Math.floor((Math.sin(t/90)+1)/2*4);   /* 1..5 */
+    ctx.font='bold 17px ui-monospace,monospace';
+    const wd=S.map(s=>ctx.measureText(s).width+18);
+    const tot=wd.reduce((a,b)=>a+b,0)+(S.length-1)*7;
+    let x=(W-tot)/2;
+    S.forEach((s,i)=>{
+      const isT=(i===tgt), inWin=(!isT&&tgt-i<=win);
+      const col=isT?'#ff6ec7':(inWin?'#38f0d8':'#3b4a6b');
+      ctx.fillStyle=col;ctx.globalAlpha=isT?.26:(inWin?.18:.06);
+      ctx.beginPath();ctx.roundRect(x,H*0.40,wd[i],36,8);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=isT?2:1.1;
+      ctx.beginPath();ctx.roundRect(x,H*0.40,wd[i],36,8);ctx.stroke();
+      ctx.fillStyle=col;ctx.textAlign='center';
+      ctx.fillText(s,x+wd[i]/2,H*0.40+24);
+      x+=wd[i]+7;
+    });
+    ctx.font='13px ui-monospace,monospace';ctx.textAlign='center';
+    ctx.fillStyle='#38f0d8';
+    ctx.fillText('N = '+(win+1)+'   ·   history kept: '+win+' word'+(win>1?'s':''),W/2,H*0.26);
+    ctx.fillStyle='#9b8cff';ctx.font='12px ui-monospace,monospace';
+    ctx.fillText('"is" or "are"?  governed by "computer", '+(tgt-1)+' words back',W/2,H*0.85);
+    t++;requestAnimationFrame(draw);
+  }
+  draw();
+});
+
+/* ---- Lab 1: be the language model ---- */
+window.__demos.push(function(){
+  const cv=$('#pickCanvas'), host=$('#pickBtns'), out=$('#pickOut');
+  if(!cv||!host)return;
+  const CASES=[
+    {task:'Machine translation', src:'acoustic / source is ambiguous',
+     a:'high winds tonight', b:'large winds tonight', win:0,
+     why:'Both are grammatical English. Only one is IDIOMATIC English, and\nthe only evidence for that is how often the words have been seen\ntogether. "high winds" is a fixed collocation; "large winds" is not.'},
+    {task:'Spell correction', src:'both spellings are real words',
+     a:'about fifteen minutes from', b:'about fifteen minuets from', win:0,
+     why:'"minuets" is CORRECTLY SPELLED - it is a dance. A dictionary\ncheck passes it without complaint. Only context catches the error,\nand context means a language model.'},
+    {task:'Speech recognition', src:'the two sound nearly identical',
+     a:'I saw a van', b:'eyes awe of an', win:0,
+     why:'The acoustic signal cannot separate these. The language model\ncan: "I saw a van" is a sentence people say, and "eyes awe of an"\nis a sequence of words that never co-occur.'}
+  ];
+  let ci=0, picked=-1, api=null;
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const C=CASES[ci];
+    ctx.font='bold 15px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';ctx.fillText(C.task,W/2,28);
+    ctx.font='12px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#8fa7d8';
+    ctx.fillText(C.src,W/2,48);
+    [[C.a,0],[C.b,1]].forEach(([txt,k])=>{
+      const y=86+k*68;
+      const revealed=(picked>=0);
+      const isWin=(k===C.win);
+      const col=!revealed?'#5b6a8c':(isWin?'#62e88a':'#ff6b81');
+      ctx.fillStyle=col;ctx.globalAlpha=.13;
+      ctx.beginPath();ctx.roundRect(W*0.16,y-24,W*0.68,48,10);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=(picked===k)?2.4:1.2;
+      ctx.beginPath();ctx.roundRect(W*0.16,y-24,W*0.68,48,10);ctx.stroke();
+      ctx.font='bold 17px ui-monospace,monospace';ctx.fillStyle=col;
+      ctx.fillText('"'+txt+'"',W/2,y+6);
+      if(revealed){
+        ctx.font='bold 11px ui-sans-serif,system-ui,sans-serif';
+        ctx.fillText(isWin?'HIGHER P':'lower P',W*0.885,y+5);
+      }
+      if(picked===k){
+        ctx.font='10px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+        ctx.fillText('your pick',W*0.105,y+5);
+      }
+    });
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const C=CASES[ci];
+    out.textContent = picked<0
+      ? C.task.toUpperCase()+'\n\n  Which reading does a language model assign higher probability?\n  Pick one above.\n\n  Note: something else - a translation engine, a spell checker, an\n  acoustic model - has already produced BOTH candidates. It cannot\n  choose between them. That choice is the language model\'s entire job.'
+      : C.task.toUpperCase()+'\n\n  P("'+C.a+'")  >  P("'+C.b+'")\n\n  '+(picked===C.win?'Correct.':'Not quite - the first one wins.')+'\n\n'+C.why+'\n\n  The model never looks at MEANING. Only at sequence.';
+    if(api)api.redraw();
+  }
+  CASES.forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=c.task;
+    b.addEventListener('click',()=>{ci=i;picked=-1;refresh();});
+    host.appendChild(b);
+  });
+  ['Pick the first','Pick the second'].forEach((t,k)=>{
+    const b=document.createElement('button');
+    b.className='btn primary';b.textContent=t;
+    b.addEventListener('click',()=>{picked=k;refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 2: the counts run out ---- */
+window.__demos.push(function(){
+  const cv=$('#chainCanvas'), out=$('#chainOut'), ctl=$('#chainCtl');
+  if(!cv||!ctl)return;
+  let api=null;
+  const PHRASE=['its','water','is','so','transparent','that'];
+  /* plausible web-scale counts, falling off a cliff */
+  /* counts fall off a cliff: the full 6-word string is never attested */
+  const COUNTS=[9.0e8, 2.1e6, 1.9e5, 3.4e4, 42, 0];
+  const getN=makeSlider(ctl,{id:'cn',label:'length of the history string',min:1,max:6,step:1,value:1},()=>refresh());
+
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const n=getN();
+    ctx.font='bold 12px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';
+    ctx.fillText('how often does this exact string appear in a large corpus?',W/2,22);
+    /* the phrase, with the first n words highlighted */
+    ctx.font='bold 15px ui-monospace,monospace';
+    const wd=PHRASE.map(s=>ctx.measureText(s).width+16);
+    const tot=wd.reduce((a,b)=>a+b,0)+(PHRASE.length-1)*6;
+    let x=(W-tot)/2;
+    PHRASE.forEach((s,i)=>{
+      const on=i<n;
+      const col=on?'#38f0d8':'#3b4a6b';
+      ctx.fillStyle=col;ctx.globalAlpha=on?.20:.06;
+      ctx.beginPath();ctx.roundRect(x,42,wd[i],30,6);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=1.1;
+      ctx.beginPath();ctx.roundRect(x,42,wd[i],30,6);ctx.stroke();
+      ctx.fillStyle=col;ctx.fillText(s,x+wd[i]/2,62);
+      x+=wd[i]+6;
+    });
+    /* bars, log scale */
+    const bx=W*0.12, bw=W*0.76, by=110, bh=H-150;
+    const top=Math.log10(1e9);
+    COUNTS.slice(0,6).forEach((c,i)=>{
+      const cw=bw/6, cx=bx+i*cw;
+      const h=c<=0?0:Math.max(2,(Math.log10(c)/top)*bh);
+      const cur=(i===n-1);
+      const col=c<=0?'#ff6b81':(cur?'#ff6ec7':'#38f0d8');
+      ctx.fillStyle=col;ctx.globalAlpha=cur?0.95:0.45;
+      ctx.beginPath();ctx.roundRect(cx+8,by+bh-h,cw-16,h,4);ctx.fill();ctx.globalAlpha=1;
+      ctx.font=(cur?'bold ':'')+'11px ui-monospace,monospace';
+      ctx.fillStyle=col;ctx.textAlign='center';
+      ctx.fillText(c<=0?'0':(c>=1e6?(c/1e6).toFixed(1)+'M':(c>=1e3?(c/1e3).toFixed(0)+'k':String(c))),
+                   cx+cw/2, by+bh-h-7);
+      ctx.font='10px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+      ctx.fillText((i+1)+(i?' words':' word'),cx+cw/2,by+bh+16);
+    });
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(bx,by+bh);ctx.lineTo(bx+bw,by+bh);ctx.stroke();
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const n=getN(), c=COUNTS[n-1];
+    const str=PHRASE.slice(0,n).join(' ');
+    out.textContent=
+      'history = "'+str+'"   ('+n+' word'+(n>1?'s':'')+')\n'+
+      'count in corpus ~ '+(c<=0?'0':c.toLocaleString())+'\n\n'+
+      (n<=2
+        ? 'Plenty of evidence. Dividing by this gives a stable estimate.\n\nThis is the regime a BIGRAM model lives in - and the reason it\nworks at all.'
+        : (c>=1000
+          ? 'Still usable, but notice the fall: each extra word of history\ncuts the count by one to two orders of magnitude. The estimate\nis getting noisier fast.'
+          : (c>0
+            ? 'Now you are dividing by '+c+'. One more observation either way\nwould swing the estimate wildly. This is no longer measurement;\nit is anecdote.'
+            : 'ZERO.\n\nAnd this is the whole problem with the chain rule. To use it\nhonestly you would need P(that | its water is so transparent),\nwhich requires having seen the full string - and you have not.\nNot once.\n\nThe chain rule is EXACT and UNESTIMABLE. The Markov assumption\nis the deliberate decision to stop asking for what you cannot\nhave, and use a short history you CAN count.')));
+    if(api)api.redraw();
+  }
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 3: the Berkeley matrix ---- */
+window.__demos.push(function(){
+  const cv=$('#matCanvas'), host=$('#matBtns'), out=$('#matOut');
+  if(!cv||!host)return;
+  let mode=0;              /* 0 counts, 1 probabilities */
+  let sel=[0,1], api=null; /* i want */
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const n=BWORDS.length;
+    const left=W*0.17, top=68, cw=(W*0.72)/n, ch=(H-110)/n;
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';
+    ctx.fillText(mode?'MLE   P(second | first) = C(first, second) / C(first)'
+                     :'Raw bigram counts C(first, second) — 9222 sentences',W/2,24);
+    ctx.font='11px ui-monospace,monospace';
+    BWORDS.forEach((w,j)=>{
+      ctx.fillStyle='#8fa7d8';ctx.textAlign='center';
+      ctx.fillText(w,left+j*cw+cw/2,top-10);
+    });
+    BWORDS.forEach((w,i)=>{
+      ctx.fillStyle='#8fa7d8';ctx.textAlign='right';
+      ctx.fillText(w,left-8,top+i*ch+ch/2+4);
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#48587a';
+      ctx.fillText('('+BUNI[w]+')',left-8,top+i*ch+ch/2+16);
+      ctx.font='11px ui-monospace,monospace';
+    });
+    let maxv=0;
+    BWORDS.forEach(a=>BWORDS.forEach(b=>{
+      const v=mode?bmle(a,b):bc(a,b); if(v>maxv)maxv=v;}));
+    BWORDS.forEach((a,i)=>BWORDS.forEach((b,j)=>{
+      const v=mode?bmle(a,b):bc(a,b);
+      const zero=(bc(a,b)===0);
+      const t=maxv>0?Math.sqrt(v/maxv):0;
+      const isSel=(sel[0]===i&&sel[1]===j);
+      ctx.fillStyle=zero?'#2a1420':(mode?'#2E7D52':'#2C5AA0');
+      ctx.globalAlpha=zero?0.55:(0.18+0.82*t);
+      ctx.fillRect(left+j*cw+1,top+i*ch+1,cw-2,ch-2);
+      ctx.globalAlpha=1;
+      if(isSel){ctx.strokeStyle='#ff6ec7';ctx.lineWidth=2.4;
+        ctx.strokeRect(left+j*cw+1,top+i*ch+1,cw-2,ch-2);}
+      ctx.font=(zero?'bold ':'')+'10px ui-monospace,monospace';
+      ctx.fillStyle=zero?'#ff6b81':(t>0.55?'#ffffff':'#c3cee4');
+      ctx.textAlign='center';
+      ctx.fillText(zero?'0':(mode?v.toFixed(2).replace(/^0/,''):String(v)),
+                   left+j*cw+cw/2,top+i*ch+ch/2+4);
+    }));
+    ctx.font='10px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#48587a';
+    ctx.textAlign='left';ctx.fillText('rows = first word (with its unigram count)',left-W*0.16,H-12);
+    ctx.fillStyle='#ff6b81';ctx.textAlign='right';
+    ctx.fillText('red = never observed',W*0.92,H-12);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const a=BWORDS[sel[0]], b=BWORDS[sel[1]];
+    const c=bc(a,b), p=bmle(a,b);
+    out.textContent=
+      'P('+b+' | '+a+')  =  C('+a+', '+b+') / C('+a+')\n'+
+      '            =  '+c+' / '+BUNI[a]+'\n'+
+      '            =  '+(c===0?'0':p.toFixed(4))+'\n\n'+
+      (c===0
+        ? 'A ZERO.\n\nNot "these words never go together" - just "this corpus never\nhappened to contain that pair". "'+a+' '+b+'" is perfectly\nordinary English.\n\nAnd because sentence probability is a PRODUCT, this one cell\nsets the probability of any sentence containing it to exactly\nzero. Chapter 04.'
+        : 'The denominator is C('+a+') = '+BUNI[a]+' - the unigram count of\nthe CONTEXT word. Not the corpus size, not the number of\nsentences, not the number of bigram types.\n\n'+
+          (p>0.2 ? 'A high probability. Notice what it encodes: this is not a fact\nsomeone wrote down, it is grammar and world knowledge that fell\nout of counting adjacency.' : 'A small but genuine probability - the pair was observed '+c+'\ntime'+(c>1?'s':'')+'.'));
+    if(api)api.redraw();
+  }
+  [['Show counts',()=>{mode=0;}],['Show probabilities',()=>{mode=1;}]].forEach(p=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=p[0];
+    b.addEventListener('click',()=>{p[1]();refresh();});
+    host.appendChild(b);
+  });
+  [['i want',[0,1]],['want to',[1,2]],['to eat',[2,3]],
+   ['chinese food',[4,5]],['i to  (a zero)',[0,2]]].forEach(p=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent=p[0];
+    b.addEventListener('click',()=>{sel=p[1];refresh();});
+    host.appendChild(b);
+  });
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 4: build a sentence and break it ---- */
+window.__demos.push(function(){
+  const cv=$('#buildCanvas'), host=$('#buildBtns'), out=$('#buildOut');
+  if(!cv||!host)return;
+  let sent=['i'], api=null;
+  function steps(){
+    const r=[];
+    for(let k=1;k<sent.length;k++){
+      const a=sent[k-1], b=sent[k], c=bc(a,b), p=bmle(a,b);
+      r.push({a,b,c,p,lp:p>0?Math.log(p):-Infinity});
+    }
+    return r;
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const st=steps();
+    const dead=st.some(s=>s.p===0);
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle=dead?'#ff6b81':'#62e88a';
+    ctx.fillText(dead?'log P = −∞    ·    P = 0':'running log P = '+
+      fmt(st.reduce((a,s)=>a+s.lp,0),3),W/2,24);
+    /* the sentence */
+    ctx.font='bold 18px ui-monospace,monospace';
+    const wd=sent.map(s=>ctx.measureText(s).width+20);
+    const tot=wd.reduce((a,b)=>a+b,0)+(sent.length-1)*10;
+    let x=(W-tot)/2;
+    sent.forEach((s,i)=>{
+      const bad=(i>0&&st[i-1].p===0);
+      const col=bad?'#ff6b81':'#38f0d8';
+      ctx.fillStyle=col;ctx.globalAlpha=.16;
+      ctx.beginPath();ctx.roundRect(x,48,wd[i],38,8);ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=bad?2.2:1.2;
+      ctx.beginPath();ctx.roundRect(x,48,wd[i],38,8);ctx.stroke();
+      ctx.fillStyle=col;ctx.textAlign='center';
+      ctx.fillText(s,x+wd[i]/2,73);
+      if(i>0){
+        const s2=st[i-1];
+        ctx.font='10px ui-monospace,monospace';
+        ctx.fillStyle=s2.p===0?'#ff6b81':'#5b6a8c';
+        ctx.fillText(s2.p===0?'C = 0':fmt(s2.p,3),x-5,104);
+        ctx.font='bold 18px ui-monospace,monospace';
+      }
+      x+=wd[i]+10;
+    });
+    /* the running product as bars */
+    const by=146, bh=H-190;
+    ctx.font='10px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='left';
+    ctx.fillStyle='#5b6a8c';ctx.fillText('log probability of each bigram',W*0.10,by-8);
+    st.forEach((s,i)=>{
+      const cw=(W*0.80)/Math.max(6,st.length), cx=W*0.10+i*cw;
+      const h=s.p===0?bh:Math.min(bh,(-s.lp/9)*bh);
+      const col=s.p===0?'#ff6b81':'#38f0d8';
+      ctx.fillStyle=col;ctx.globalAlpha=s.p===0?0.9:0.55;
+      ctx.beginPath();ctx.roundRect(cx+5,by,cw-12,h,4);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle=col;ctx.textAlign='center';
+      ctx.fillText(s.a+'→'+s.b,cx+cw/2,by+bh+16);
+      ctx.fillText(s.p===0?'−∞':fmt(s.lp,2),cx+cw/2,by+bh+28);
+    });
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const st=steps(), dead=st.some(s=>s.p===0);
+    let t='sentence: '+sent.join(' ')+'\n\n';
+    st.forEach(s=>{
+      t+='  P('+s.b+' | '+s.a+') = '+s.c+'/'+BUNI[s.a]+' = '+
+         (s.p===0?'0':s.p.toFixed(4))+(s.p===0?'   <-- NEVER SEEN':'')+'\n';
+    });
+    t+='\n';
+    t+=dead
+      ? 'log P = −∞,  P = 0\n\nOne unseen bigram and the whole product is zero. Not small —\nzero. The sentence is ordinary English; the corpus simply never\ncontained that pair.\n\nNote what this is NOT: the model is not rejecting nonsense. It\nhas no opinion about this sentence at all. A product cannot\nrecover from a zero factor.\n\nThis is why perplexity is UNDEFINED for an unsmoothed model —\nyou would be dividing by zero. Chapter 05 repairs it.'
+      : 'log P = '+fmt(st.reduce((a,s)=>a+s.lp,0),4)+'    P = '+
+        st.reduce((a,s)=>a*s.p,1).toExponential(3)+'\n\n'+
+        'Still alive. Note how fast P falls — five words already reach\n10⁻⁵, which is exactly why real systems sum logs instead of\nmultiplying probabilities.\n\nNow try adding a word that makes an unseen pair.';
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  BWORDS.forEach(w=>{
+    const b=document.createElement('button');
+    b.className='btn';b.textContent='+ '+w;
+    b.addEventListener('click',()=>{if(sent.length<7)sent.push(w);refresh();});
+    host.appendChild(b);
+  });
+  const r=document.createElement('button');
+  r.className='btn primary';r.textContent='Reset';
+  r.addEventListener('click',()=>{sent=['i'];refresh();});
+  host.appendChild(r);
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 5: the smoothing knob and the bill ---- */
+window.__demos.push(function(){
+  const cv=$('#smCanvas'), out=$('#smOut'), ctl=$('#smCtl');
+  if(!cv||!ctl)return;
+  let api=null;
+  const getK=makeSlider(ctl,{id:'smk',label:'add-k  (k = 0 is no smoothing, k = 1 is Laplace)',
+                             min:0,max:1,step:0.05,value:1},()=>refresh());
+  const ROWS=[['i','want'],['to','eat'],['want','to'],['eat','lunch'],['chinese','food'],['i','to']];
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const k=getK();
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';
+    ctx.fillText('P* = (C + k) / (C(context) + k·V)      V = 1446',W/2,24);
+    const x0=W*0.07, y0=62, rh=(H-110)/ROWS.length;
+    const cols=[['bigram',0],['C(ctx)',0.22],['raw C',0.33],['P raw',0.44],
+                ['P add-k',0.58],['c*',0.72],['discount',0.84]];
+    ctx.font='bold 10px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.textAlign='left';
+    cols.forEach(c=>ctx.fillText(c[0],x0+c[1]*W*0.88,y0-10));
+    ROWS.forEach((r,i)=>{
+      const [a,b]=r, c=bc(a,b), y=y0+14+i*rh;
+      const pr=bmle(a,b), ps=badd(a,b,k);
+      const cs=(c+k)*BUNI[a]/(BUNI[a]+k*BV);
+      const d=c>0?cs/c:null;
+      const col=c===0?'#ff6b81':(d!==null&&d<0.45?'#ffb454':'#62e88a');
+      ctx.fillStyle=col;ctx.globalAlpha=.08;
+      ctx.beginPath();ctx.roundRect(x0-8,y-15,W*0.90,rh-6,6);ctx.fill();ctx.globalAlpha=1;
+      ctx.font='12px ui-monospace,monospace';ctx.textAlign='left';
+      ctx.fillStyle=col;ctx.fillText(a+' '+b,x0,y);
+      ctx.fillStyle='#8fa7d8';
+      ctx.fillText(String(BUNI[a]),x0+0.22*W*0.88,y);
+      ctx.fillText(String(c),x0+0.33*W*0.88,y);
+      ctx.fillStyle=c===0?'#ff6b81':'#8fa7d8';
+      ctx.fillText(c===0?'0  ✗':pr.toFixed(4),x0+0.44*W*0.88,y);
+      ctx.fillStyle=(k>0&&c===0)?'#62e88a':'#8fa7d8';
+      ctx.fillText(ps.toFixed(5),x0+0.58*W*0.88,y);
+      ctx.fillStyle='#8fa7d8';
+      ctx.fillText(cs.toFixed(1),x0+0.72*W*0.88,y);
+      if(d!==null){
+        const bw=d*W*0.11;
+        ctx.fillStyle=col;ctx.globalAlpha=.7;
+        ctx.beginPath();ctx.roundRect(x0+0.84*W*0.88,y-9,Math.max(2,bw),12,3);ctx.fill();
+        ctx.globalAlpha=1;
+        ctx.font='bold 11px ui-monospace,monospace';ctx.fillStyle=col;
+        ctx.fillText(d.toFixed(2),x0+0.84*W*0.88+bw+6,y);
+      }
+    });
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle=k===0?'#ff6b81':'#93a4c8';
+    ctx.fillText(k===0?'k = 0 : the zero is still a zero'
+      :'rows are sorted by C(context), largest first — watch the discount fall with it',W/2,H-14);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const k=getK();
+    let t='k = '+fmt(k,2)+'\n\n';
+    if(k===0){
+      t+='No smoothing. P(to | i) = 0/2533 = 0, and any sentence\ncontaining "i to" has probability exactly zero.\n\nPerplexity cannot be computed at all. Push k above 0.';
+    } else {
+      const d=[];
+      ROWS.forEach(([a,b])=>{const c=bc(a,b);
+        if(c>0) d.push([a+' '+b,BUNI[a],c,((c+k)*BUNI[a]/(BUNI[a]+k*BV))/c]);});
+      t+='the zero is repaired:\n'+
+         '  P(to | i) = (0 + '+fmt(k,2)+') / (2533 + '+fmt(k,2)+'×1446) = '+
+         badd('i','to',k).toFixed(6)+'\n\n'+
+         'and here is the bill:\n';
+      d.forEach(r=>{t+='  '+r[0].padEnd(14)+'C(ctx)='+String(r[1]).padStart(5)+
+        '   discount '+r[3].toFixed(2)+'\n';});
+      t+='\n';
+      if(Math.abs(k-1)<0.03){
+        t+='At k = 1 (Laplace) this is exactly the slides\' table.\n\n'+
+           '"chinese food" keeps a TENTH of its evidence: 82 real\nobservations treated as 8. Why it and not "i want"?\nBecause C(chinese) = 158 is small, so the +V = +1446 in the\ndenominator utterly dominates it.\n\nADD-1 DAMAGES RARE CONTEXTS MOST — exactly the contexts with\nleast evidence to spare. That is why the slides call it a blunt\ninstrument, and why it is not used for n-grams (though it is\nfine for text classification, where the zeros are far fewer).';
+      } else {
+        t+='Lower k is gentler on the evidence you have, but gives less\nmass to the unseen events. There is no setting that is good at\nboth — which is the whole case for backoff and interpolation,\nwhere the mass comes from LOWER-ORDER MODELS instead of from\nnowhere.';
+      }
+    }
+    out.textContent=t;
+    if(api)api.redraw();
+  }
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+/* ---- Lab 6: perplexity is a number of choices ---- */
+window.__demos.push(function(){
+  const cv=$('#ppCanvas'), out=$('#ppOut'), ctl=$('#ppCtl');
+  if(!cv||!ctl)return;
+  let api=null;
+  const getK=makeSlider(ctl,{id:'ppk',label:'how many symbols the model chooses between',min:2,max:26,step:1,value:10},()=>refresh());
+  const getS=makeSlider(ctl,{id:'pps',label:'skew  (0 = uniform, 1 = very peaked)',min:0,max:1,step:0.02,value:0},()=>refresh());
+  function dist(){
+    const k=getK(), s=getS();
+    const raw=[];
+    for(let i=0;i<k;i++) raw.push(Math.exp(-s*4*i/k));
+    const z=raw.reduce((a,b)=>a+b,0);
+    return raw.map(v=>v/z);
+  }
+  function pp(){
+    /* perplexity of a long sequence drawn from p itself = exp(entropy) */
+    const p=dist();
+    const H=-p.reduce((a,v)=>a+(v>0?v*Math.log(v):0),0);
+    return Math.exp(H);
+  }
+  function draw(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const p=dist(), k=getK(), P=pp();
+    ctx.font='bold 13px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    ctx.fillStyle='#9b8cff';
+    ctx.fillText(k+' possible symbols',W*0.28,24);
+    const bx=W*0.06, bw=W*0.44, by=46, bh=H-100;
+    const mx=Math.max(...p);
+    p.forEach((v,i)=>{
+      const cw=bw/k, cx=bx+i*cw, h=(v/mx)*bh;
+      ctx.fillStyle='#38f0d8';ctx.globalAlpha=0.35+0.6*(v/mx);
+      ctx.beginPath();ctx.roundRect(cx+1,by+bh-h,Math.max(1.5,cw-2),h,2);ctx.fill();
+      ctx.globalAlpha=1;
+    });
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(bx,by+bh);ctx.lineTo(bx+bw,by+bh);ctx.stroke();
+    ctx.font='10px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.fillText('probability of each symbol',bx+bw/2,by+bh+18);
+    /* the answer */
+    ctx.font='bold 46px ui-monospace,monospace';
+    ctx.fillStyle=Math.abs(P-k)<0.05?'#62e88a':'#ff6ec7';
+    ctx.fillText(P.toFixed(2),W*0.76,H*0.46);
+    ctx.font='bold 14px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#9b8cff';
+    ctx.fillText('perplexity',W*0.76,H*0.46-48);
+    ctx.font='12px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText(Math.abs(P-k)<0.05
+      ? '= '+k+', the alphabet size'
+      : 'below '+k+' — the skew helps',W*0.76,H*0.46+28);
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+    ctx.fillText('"as uncertain as choosing uniformly',W*0.76,H*0.46+54);
+    ctx.fillText('among '+P.toFixed(0)+' options at every step"',W*0.76,H*0.46+70);
+    ctx.textAlign='left';
+  }
+  function refresh(){
+    const k=getK(), s=getS(), P=pp();
+    out.textContent=
+      'symbols k = '+k+'    skew = '+fmt(s,2)+'\n'+
+      'perplexity = '+P.toFixed(4)+'\n\n'+
+      (s<0.02
+        ? 'UNIFORM. Every symbol has P = 1/'+k+', so\n'+
+          '  PP = ((1/'+k+')^N)^(−1/N) = '+k+'\n\n'+
+          'The perplexity equals the alphabet size, exactly. Try k = 10\nto reproduce the slides\' digit example.\n\nTHAT is what the formula means: perplexity is the weighted\naverage BRANCHING FACTOR. A model with perplexity 170 on the\nWSJ is as uncertain as if it were choosing uniformly among 170\nwords at every position.'
+        : 'SKEWED. Perplexity has fallen to '+P.toFixed(2)+', below the alphabet\nsize of '+k+'.\n\nThe model still has '+k+' options, but it is no longer equally\nunsure about them — and perplexity measures UNCERTAINTY, not\ncount. The "weighted" in "weighted average branching factor" is\nexactly this.\n\nThis is what a better language model does: same vocabulary,\nfewer EFFECTIVE choices. Unigram 962 → bigram 170 → trigram 109\non the WSJ, with the vocabulary unchanged throughout.');
+    if(api)api.redraw();
+  }
+  api=setupCanvas(cv,draw);
+  refresh();
+});
+
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACI A10 — Neural Architecture Search and CoDeepNEAT · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ACI &middot; Unit A10<small>Neural Architecture Search</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-wh">1 · Nobody designed this by hand</a>
+  <a href="#s-tr">2 · Three algorithms, each fixing the last</a>
+  <a href="#s-bp">3 · Blueprints, modules, assembly</a>
+  <a href="#s-sh">4 · Shared fitness</a>
+  <a href="#s-cr">5 · Who gets the credit?</a>
+  <a href="#s-pa">6 · Does the decomposition pay?</a>
+  <a href="#s-se">7 · The slides' selection step</a>
+  <a href="#s-xo">8 · The crossover that does nothing</a>
+  <a href="#s-ex">9 · Exam checklist</a>
+  </nav>
+</aside>
+
+<section id="s-wh"><h2>1 · Nobody designed this by hand</h2>
+<p>Every deep network you have ever read about was designed by a person. Someone chose three convolution layers and not four, a \(3\times3\) kernel and not \(5\times5\), a skip connection from here to there. They chose it by trying things.</p>
+<p><b>CoDeepNEAT</b> — Co-evolving Deep NeuroEvolution of Augmenting Topologies — replaces that with evolutionary search. It uses a <b>bilevel</b> strategy: evolution designs the architecture, gradient descent learns the weights.</p>
+<div id="d-wh"></div></section>
+
+<section id="s-tr"><h2>2 · Three algorithms, each fixing the last</h2>
+<p>CoDeepNEAT did not arrive from nowhere. The cleanest way to understand it is to see exactly what each predecessor got wrong.</p>
+<div id="d-tr"></div></section>
+
+<section id="s-bp"><h2>3 · Blueprints, modules, assembly</h2>
+<p>Two populations. <b>Modules</b> are reusable sub-networks — the micro-architecture. <b>Blueprints</b> say how modules connect — the macro-architecture. Assemble one yourself and watch what the species indirection buys.</p>
+<div id="d-bp"></div></section>
+
+<section id="s-sh"><h2>4 · Shared fitness</h2>
+<p>You cannot train a module on its own — a convolution block has no accuracy. So the assembled network's score is distributed back to the blueprint <i>and</i> to every module that took part. It is the only credit signal available.</p>
+<div id="d-sh"></div></section>
+
+<section id="s-cr"><h2>5 · Who gets the credit?</h2>
+<p>A module is judged by the networks it happened to land in — so by the blueprint and the other modules it was paired with. A good module in a bad blueprint scores badly, and nothing can tell which was at fault.</p>
+<div id="d-cr"></div></section>
+
+<section id="s-pa"><h2>6 · Does the decomposition pay?</h2>
+<p>The arithmetic says the search space collapses from a product to a sum. Section 5 says the fitness signal gets noisier. Those pull opposite ways, so run both methods against each other.</p>
+<div id="d-pa"></div></section>
+
+<section id="s-se"><h2>7 · The slides' selection step</h2>
+<p>Three candidate networks, scored by BLEU. Fitness-proportionate selection. Every number recomputed — and then one conclusion that does not follow from them.</p>
+<div id="d-se"></div></section>
+
+<section id="s-xo"><h2>8 · The crossover that does nothing</h2>
+<p>The slides apply one-point crossover to the two selected parents and report two children. The arithmetic is right. Look at the children next to the parents.</p>
+<div id="d-xo"></div></section>
+
+<section id="s-ex"><h2>9 · Exam checklist</h2>
+<p>What you should be able to produce without hesitating, and the one trap that appears three times in this module.</p>
+<div id="d-ex"></div></section>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-wh",k:"Idea",t:"Nobody designed this by hand",
+  s:"Every architecture you have read about was chosen by a person trying things. Neural architecture search hands that job to an algorithm."},
+ {id:"s-tr",k:"Lineage",t:"Three algorithms, each fixing the last",
+  s:"NEAT, DeepNEAT, CoDeepNEAT. Each exists because of one specific thing the previous one could not do."},
+ {id:"s-bp",k:"Build",t:"Blueprints, modules, assembly",
+  s:"A blueprint node names a SPECIES, not a layer. Assemble one and see why that gives reuse for free."},
+ {id:"s-sh",k:"Fitness",t:"Shared fitness",
+  s:"The assembled network's score goes back to the blueprint and to every module that took part."},
+ {id:"s-cr",k:"Cost",t:"Who gets the credit?",
+  s:"A good module in a bad blueprint scores badly. Measure how badly, and why blueprints fare better than modules."},
+ {id:"s-pa",k:"Payoff",t:"Does the decomposition pay?",
+  s:"Product versus sum says yes. Credit-assignment noise says no. Run both and find out where the line is."},
+ {id:"s-se",k:"Worked",t:"The slides' selection step",
+  s:"Every probability recomputed — and the one conclusion the slides draw that does not follow."},
+ {id:"s-xo",k:"Worked",t:"The crossover that does nothing",
+  s:"The slides' crossover hands back the two parents unchanged. Here is why it was never going to do anything else."},
+ {id:"s-ex",k:"Exam",t:"Exam checklist",
+  s:"Ten things to be able to do without hesitating, and the trap."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rng(seed){let x=seed>>>0||1;return function(){x^=x<<13;x>>>=0;
+  x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+function mean(a){return a.reduce(function(x,y){return x+y;},0)/a.length;}
+function spear(tr,es){const n=tr.length;
+  const ri=function(a){const idx=a.map(function(v,i){return i;});
+    idx.sort(function(p,q){return a[p]-a[q];});
+    const r=new Array(n); idx.forEach(function(v,k){r[v]=k;}); return r;};
+  const A=ri(tr),B=ri(es); let d2=0;
+  for(let i=0;i<n;i++) d2+=(A[i]-B[i])*(A[i]-B[i]);
+  return 1-6*d2/(n*(n*n-1));}
+
+/* ===== 1. the bilevel split ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-wh');if(!host)return;
+  const c=cv('bilevel',{w:620,h:190});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.strokeStyle='#38f0d8';g.lineWidth=1.6;
+    g.beginPath();g.roundRect(24,26,w/2-44,54,6);g.stroke();
+    g.fillStyle='#38f0d8';g.font='bold 11px system-ui';g.textAlign='center';
+    g.fillText('ARCHITECTURE  (the DNA)',24+(w/2-44)/2,48);
+    g.fillStyle='#93a4c8';g.font='10px system-ui';
+    g.fillText('evolutionary algorithm',24+(w/2-44)/2,63);
+    g.fillText('HIGH-level search',24+(w/2-44)/2,75);
+    g.strokeStyle='#ffb454';
+    g.beginPath();g.roundRect(w/2+20,26,w/2-44,54,6);g.stroke();
+    g.fillStyle='#ffb454';g.font='bold 11px system-ui';
+    g.fillText('WEIGHTS  (learned)',w/2+20+(w/2-44)/2,48);
+    g.fillStyle='#93a4c8';g.font='10px system-ui';
+    g.fillText('gradient descent',w/2+20+(w/2-44)/2,63);
+    g.fillText('LOW-level learning',w/2+20+(w/2-44)/2,75);
+    g.fillStyle='#e8eeff';g.font='bold 10px system-ui';
+    g.fillText('evolution explores the structure  ·  '+
+               'learning optimizes within it',w/2,104);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(24,118);g.lineTo(w-24,118);g.stroke();
+    g.fillStyle='#ff6b81';g.font='bold 10px system-ui';
+    g.fillText('why each one can only do its own half:',w/2,138);
+    g.fillStyle='#93a4c8';g.font='9.6px system-ui';
+    g.fillText('evolution on millions of continuous weights: hopeless',
+               w/2,155);
+    g.fillText('gradient descent on "how many layers": '+
+               'not differentiable',w/2,170);
+  });
+  let s='THE HUMAN BOTTLENECK\n\n';
+  s+='  Designing deep networks by hand is hard because:\n\n';
+  s+='    - the search space of architectures and hyperparameters\n';
+  s+='      is ENORMOUS;\n';
+  s+='    - human experts work by TRIAL AND ERROR and prior\n';
+  s+='      knowledge, which limits how much gets explored;\n';
+  s+='    - as networks get more complex, hand-tuning stops being\n';
+  s+='      merely slow and becomes IMPRACTICAL.\n\n';
+  s+='  NEURAL ARCHITECTURE SEARCH hands the job to an algorithm.\n';
+  s+='  CoDeepNEAT is one way of doing it.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  THE BILEVEL SPLIT, which is the key design decision:\n\n';
+  s+='      ARCHITECTURE   evolutionary algorithm   high-level\n';
+  s+='      WEIGHTS        gradient descent         low-level\n\n';
+  s+='  >>> AND IT IS NOT ARBITRARY. Each method is pointed at the\n';
+  s+='      part of the problem it can actually do.\n\n';
+  s+='      Evolution is a terrible way to find weights: there are\n';
+  s+='      millions of them and they are continuous. Gradient\n';
+  s+='      descent is very good at exactly that.\n\n';
+  s+='      But gradient descent CANNOT choose the number of\n';
+  s+='      layers, because the number of layers is not something\n';
+  s+='      you can take a derivative with respect to.\n\n';
+  s+='  GRADIENT DESCENT IN ONE LINE (the slides give it as a\n';
+  s+='  footnote): start from a random point and repeatedly move in\n';
+  s+='  the direction where the function decreases most rapidly,\n';
+  s+='  until you reach a minimum. It needs the function to be\n';
+  s+='  DIFFERENTIABLE -- which is exactly why it cannot choose the\n';
+  s+='  architecture.';
+  out.textContent=s;
+});
+
+/* ===== 2. the lineage ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-tr');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('lineage',{w:620,h:215});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let sel=0;
+  const A=[{n:'NEAT',c:'#93a4c8',node:'node = ONE NEURON',
+    w:['a network is a GRAPH: nodes are neurons, edges connections',
+       'starts MINIMAL and gradually ADDS nodes and connections',
+       'every new connection gets an INNOVATION NUMBER',
+       'similar networks grouped into SPECIES, competing separately'],
+    f:'evolves topology AND weights',
+    bad:'evolves individual NEURONS, not LAYERED architectures.\nCNNs and LSTMs are built layer by layer. Asking NEAT to\ndiscover a convolution layer one neuron at a time is the\nwrong question.'},
+   {n:'DeepNEAT',c:'#ffb454',node:'node = ONE LAYER',
+    w:['each node stores a layer TYPE (Conv, Dense, LSTM)',
+       'and HYPERPARAMETERS: filters, kernel size, activation',
+       'edges define data flow -- and store NO weights',
+       'several inputs: concatenate or sum. size mismatch: pool'],
+    f:'evolves topology; weights come from gradient descent',
+    bad:'its networks come out RANDOM, COMPLEX and UNSTRUCTURED.\nResNet and GoogLeNet use repeated, well-organised blocks.\nDeepNEAT cannot reuse structures or create repeating\npatterns, because every node evolves independently.'},
+   {n:'CoDeepNEAT',c:'#62e88a',node:'TWO populations',
+    w:['MODULES: reusable components. the micro-architecture',
+       'BLUEPRINTS: how modules connect. the macro-architecture',
+       'a blueprint node names a SPECIES, not a layer',
+       'shared fitness scores the blueprint AND every module'],
+    f:'adds COOPERATIVE COEVOLUTION to DeepNEAT',
+    bad:null}];
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    A.forEach((a,i)=>{
+      const y=16+i*44, on=(i===sel);
+      g.strokeStyle=a.c;g.lineWidth=on?2.4:1.2;
+      g.beginPath();g.roundRect(20,y,130,34,5);g.stroke();
+      if(on){g.fillStyle=a.c+'22';g.fill();}
+      g.fillStyle=a.c;g.font='bold 12px system-ui';g.textAlign='center';
+      g.fillText(a.n,85,y+15);
+      g.fillStyle='#93a4c8';g.font='9.4px ui-monospace';
+      g.fillText(a.node,85,y+27);
+      if(i<2){g.strokeStyle='#5b6a8c';g.lineWidth=1.3;
+        g.beginPath();g.moveTo(85,y+35);g.lineTo(85,y+42);g.stroke();
+        g.fillStyle='#ff6b81';g.font='9px system-ui';g.textAlign='left';
+        g.fillText(i?'too messy, no reuse':'too shallow for deep nets',
+                   156,y+41);}
+      g.textAlign='left';
+      g.fillStyle=on?'#e8eeff':'#5b6a8c';g.font='9.6px system-ui';
+      g.fillText(a.f,160,y+16);
+    });
+    const a=A[sel];
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(20,152);g.lineTo(w-20,152);g.stroke();
+    g.fillStyle=a.c;g.font='bold 10px system-ui';g.textAlign='left';
+    g.fillText(a.n+':',24,168);
+    g.fillStyle='#93a4c8';g.font='9.2px system-ui';
+    a.w.forEach((l,k)=>g.fillText('· '+l,76,168+k*12));
+  });
+  A.forEach((a,i)=>mkbtn(row,a.n,(function(k){
+    return function(){sel=k;draw.redraw();show();};})(i)));
+  function show(){
+    const a=A[sel];
+    let s='THE FAMILY TREE -- a very likely exam question.\n\n';
+    s+='      NEAT         evolves the TOPOLOGY and the WEIGHTS of a\n';
+    s+='                   neural network.\n\n';
+    s+='      DeepNEAT     extends NEAT to DEEP architectures, where\n';
+    s+='                   a node is a LAYER.\n\n';
+    s+='      CoDeepNEAT   extends DeepNEAT using COOPERATIVE\n';
+    s+='                   COEVOLUTION, evolving modules and\n';
+    s+='                   blueprints separately.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  '+a.n.toUpperCase()+'\n\n';
+    a.w.forEach(l=>{s+='      - '+l+'\n';});
+    s+='\n';
+    if(a.bad){
+      s+='  WHERE IT RUNS OUT:\n\n';
+      a.bad.split('\n').forEach(l=>{s+='      '+l+'\n';});
+      s+='\n';
+    }
+    if(sel===0){
+      s+='  WHY INNOVATION NUMBERS EXIST AT ALL:\n\n';
+      s+='      To cross two networks you must know which part of one\n';
+      s+='      corresponds to which part of the other. Two networks\n';
+      s+='      that both grew a connection between their 3rd and 5th\n';
+      s+='      neuron may have grown it at different times for\n';
+      s+='      different reasons.\n\n';
+      s+='      An innovation number is a TIMESTAMP on a structural\n';
+      s+='      change. Same number means same historical mutation,\n';
+      s+='      so the genes can be ALIGNED. Without them you would\n';
+      s+='      be splicing arbitrary pieces together.\n';
+    }
+    if(sel===1){
+      s+='  THE TRAP: EDGES IN DeepNEAT DO NOT STORE WEIGHTS.\n\n';
+      s+='      This catches people coming from NEAT. The weights are\n';
+      s+='      not evolved at all -- they are learned by gradient\n';
+      s+='      descent after the architecture is built. An edge says\n';
+      s+='      only "data goes from here to there".\n';
+    }
+    if(sel===2){
+      s+='  WHAT WAS MISSING, in one sentence: REUSABLE BUILDING\n';
+      s+='  BLOCKS. That is the whole motivation for CoDeepNEAT, and\n';
+      s+='  if you can say it you can derive the rest of the method.\n';
+    }
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 3. assembly ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-bp');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('assembly',{w:620,h:230});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const BP=['A','B','A'];
+  const MOD={A:['Conv3x3+ReLU+Pool','Conv3x3+ReLU'],
+             B:['Conv5x5+ReLU','LSTM-128']};
+  let R=rng(5), cur=null, hist={}, n=0;
+  function build(){
+    cur=BP.map(s=>MOD[s][Math.floor(R()*MOD[s].length)]);
+    const k=cur.join(' | '); hist[k]=(hist[k]||0)+1; n++;
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    g.fillStyle='#38f0d8';g.font='bold 10px system-ui';
+    g.fillText('BLUEPRINT',66,16);
+    g.fillStyle='#ffb454';g.fillText('MODULE POPULATION',w/2+6,16);
+    g.fillStyle='#62e88a';g.fillText('PHENOTYPE',w-86,16);
+    BP.forEach((s,i)=>{const y=30+i*48;
+      g.strokeStyle='#38f0d8';g.lineWidth=1.4;
+      g.beginPath();g.roundRect(20,y,92,34,4);g.stroke();
+      g.fillStyle='#e8eeff';g.font='bold 10px system-ui';
+      g.fillText('node '+(i+1),66,y+14);
+      g.fillStyle='#38f0d8';g.font='9.4px ui-monospace';
+      g.fillText('species '+s,66,y+27);
+      if(i<2){g.strokeStyle='#38f0d8';
+        g.beginPath();g.moveTo(66,y+35);g.lineTo(66,y+45);g.stroke();}});
+    ['A','B'].forEach((s,i)=>{const y=42+i*70;
+      g.strokeStyle='#ffb454';g.lineWidth=1.3;
+      g.beginPath();g.roundRect(136,y,150,56,4);g.stroke();
+      g.fillStyle='#ffb454';g.font='bold 10px system-ui';
+      g.fillText('species '+s,211,y+14);
+      MOD[s].forEach((m,k)=>{
+        const picked=cur&&BP.some((b,bi)=>b===s&&cur[bi]===m);
+        g.fillStyle=picked?'#62e88a':'#5b6a8c';
+        g.font=(picked?'bold ':'')+'9px ui-monospace';
+        g.fillText(m,211,y+30+k*13);});});
+    if(cur){
+      cur.forEach((m,i)=>{const y=28+i*44;
+        g.strokeStyle='#62e88a';g.lineWidth=1.4;
+        g.beginPath();g.roundRect(w-176,y,160,32,4);g.stroke();
+        g.fillStyle='#62e88a';g.font='bold 9.4px ui-monospace';
+        g.fillText(m,w-96,y+19);
+        g.strokeStyle='#62e88a';
+        g.beginPath();g.moveTo(w-96,y+33);g.lineTo(w-96,y+43);g.stroke();});
+      g.strokeStyle='#5b6a8c';g.lineWidth=1.3;
+      g.beginPath();g.roundRect(w-176,160,160,28,4);g.stroke();
+      g.fillStyle='#93a4c8';g.font='bold 9.4px ui-monospace';
+      g.fillText('Dense + Softmax',w-96,178);
+    } else {
+      g.fillStyle='#5b6a8c';g.font='10px system-ui';
+      g.fillText('press "assemble"',w-96,100);
+    }
+    g.fillStyle=(cur&&cur[0]===cur[2])?'#62e88a':'#ffb454';
+    g.font='bold 9.6px system-ui';
+    g.fillText(cur?((cur[0]===cur[2])
+        ?'nodes 1 and 3 drew the SAME module — a repeated block'
+        :'nodes 1 and 3 drew DIFFERENT members of species A')
+      :'nodes 1 and 3 both point at species A',w/2,h-8);
+  });
+  mkbtn(row,'assemble',()=>{build();draw.redraw();show();});
+  mkbtn(row,'assemble 40',()=>{for(let i=0;i<40;i++)build();
+    draw.redraw();show();});
+  mkbtn(row,'reset',()=>{R=rng(5);cur=null;hist={};n=0;draw.redraw();show();});
+  function show(){
+    let s='PHENOTYPE CONSTRUCTION -- the five steps\n\n';
+    s+='    1. select a BLUEPRINT from the blueprint population;\n';
+    s+='    2. for each node, RANDOMLY SELECT A MODULE from the\n';
+    s+='       corresponding module SPECIES;\n';
+    s+='    3. replace each node with its module -- each node\n';
+    s+='       expands into a small sub-network;\n';
+    s+='    4. CONNECT them following the blueprint’s edges;\n';
+    s+='    5. train the result and evaluate it.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE MOST MISUNDERSTOOD THING IN CoDeepNEAT:\n\n';
+    s+='      A BLUEPRINT NODE DOES NOT NAME A MODULE.\n';
+    s+='      IT NAMES A SPECIES.\n\n';
+    s+='      The blueprint says "at this position, put something\n';
+    s+='      from species A" -- not "put module number 17". Which\n';
+    s+='      member gets used is decided AT ASSEMBLY TIME, and can\n';
+    s+='      be different every single time.\n\n';
+    if(n===0){
+      s+='  Press "assemble" a few times and watch the phenotype\n';
+      s+='  change while the blueprint stays identical.\n';
+    } else {
+      const ks=Object.keys(hist).sort(function(a,b){return hist[b]-hist[a];});
+      s+='  YOU HAVE ASSEMBLED THE SAME BLUEPRINT '+n+' TIME'
+        +(n>1?'S':'')+',\n  AND GOT '+ks.length+' DISTINCT NETWORK'
+        +(ks.length>1?'S':'')+':\n\n';
+      ks.forEach(function(k){
+        const parts=k.split(' | ');
+        s+='      '+pad(hist[k],4)+'x   '+parts.join('  ->  ')+'\n';});
+      s+='\n';
+      if(ks.length>1){
+        s+='  >>> ONE BLUEPRINT, SEVERAL NETWORKS. That indirection is\n';
+        s+='      what makes the two populations genuinely\n';
+        s+='      INDEPENDENT: the blueprint can be evaluated against\n';
+        s+='      many different module choices, and a module can be\n';
+        s+='      tried in many different blueprints.\n\n';
+      }
+      const reuse=ks.filter(function(k){const p=k.split(' | ');
+        return p[0]===p[2];});
+      let rn=0; reuse.forEach(function(k){rn+=hist[k];});
+      s+='  NODES 1 AND 3 BOTH POINT AT SPECIES A.\n\n';
+      s+='      assemblies where they drew the SAME module: '
+        +rn+' of '+n+'\n';
+      s+='      ('+(100*rn/n).toFixed(0)+'%, and with 2 members in\n';
+      s+='      species A you would expect 50%)\n\n';
+    }
+    s+='  >>> AND THAT IS WHERE REUSE COMES FROM. The same KIND of\n';
+    s+='      block appears at two positions -- exactly the repeated\n';
+    s+='      structure that ResNet and GoogLeNet have and that\n';
+    s+='      DeepNEAT could not produce.\n\n';
+    s+='      NOTHING SPECIAL HAD TO BE ADDED TO GET THIS. It falls\n';
+    s+='      out of the fact that a blueprint node names a species\n';
+    s+='      rather than a layer.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 4. shared fitness ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sh');if(!host)return;
+  const c=cv('shared',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const T=[['B1',['M1','M2','M3'],0.90],
+           ['B2',['M1','M1','M3'],0.60],
+           ['B1',['M4','M2','M3'],0.70]];
+  function share(){
+    const om={},ob={};
+    T.forEach(function(t){
+      const seen={};
+      t[1].forEach(function(m){if(!seen[m]){seen[m]=1;
+        (om[m]=om[m]||[]).push(t[2]);}});
+      (ob[t[0]]=ob[t[0]]||[]).push(t[2]);});
+    const M={},B={};
+    for(const k in om) M[k]=mean(om[k]);
+    for(const k in ob) B[k]=mean(ob[k]);
+    return {M:M,B:B,om:om,ob:ob};
+  }
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const r=share();
+    g.textAlign='left';
+    g.fillStyle='#93a4c8';g.font='bold 10px system-ui';
+    g.fillText('three assembled networks',20,16);
+    T.forEach(function(t,i){
+      const y=32+i*26;
+      g.fillStyle='#38f0d8';g.font='bold 10px ui-monospace';
+      g.fillText(t[0],24,y+12);
+      g.fillStyle='#ffb454';g.font='10px ui-monospace';
+      g.fillText(t[1].join(' + '),60,y+12);
+      g.fillStyle=t[2]>0.8?'#62e88a':(t[2]<0.65?'#ff6b81':'#93a4c8');
+      g.font='bold 11px ui-monospace';
+      g.fillText(t[2].toFixed(2),178,y+12);
+      g.strokeStyle='#2a3a5c';g.lineWidth=1;
+      g.beginPath();g.moveTo(214,y+8);g.lineTo(246,y+8);g.stroke();
+      g.beginPath();g.moveTo(240,y+4);g.lineTo(247,y+8);g.lineTo(240,y+12);
+      g.stroke();});
+    g.fillStyle='#ffb454';g.font='bold 10px system-ui';
+    g.fillText('module scores',262,16);
+    Object.keys(r.M).sort().forEach(function(k,i){
+      g.fillStyle='#ffb454';g.font='10px ui-monospace';
+      g.fillText(k+'  '+r.M[k].toFixed(4)+'   ('+r.om[k].length+' net'
+        +(r.om[k].length>1?'s':'')+')',266,34+i*16);});
+    g.fillStyle='#38f0d8';g.font='bold 10px system-ui';
+    g.fillText('blueprint scores',440,16);
+    Object.keys(r.B).sort().forEach(function(k,i){
+      g.fillStyle='#38f0d8';g.font='10px ui-monospace';
+      g.fillText(k+'  '+r.B[k].toFixed(4)+'   ('+r.ob[k].length+')',
+                 444,34+i*16);});
+    g.strokeStyle='#ff6b81';g.lineWidth=1.3;g.setLineDash([3,3]);
+    g.beginPath();g.roundRect(262,92,120,20,3);g.stroke();g.setLineDash([]);
+    g.fillStyle='#ff6b81';g.font='bold 9.4px system-ui';g.textAlign='left';
+    g.fillText('M4: one network only',266,106);
+    g.textAlign='center';
+    g.fillStyle='#ff6b81';g.font='bold 9.6px system-ui';
+    g.fillText('is M4 a good module, or did it just get a decent '+
+               'blueprint?',w/2,h-20);
+    g.fillStyle='#5b6a8c';g.font='9.2px system-ui';
+    g.fillText('the algorithm cannot tell. that is section 5.',w/2,h-7);
+  });
+  const r=share();
+  let s='THE SHARED-FITNESS RULE (slide 71), exactly as stated:\n\n';
+  s+='    "Fitness is assigned based on the performance of the\n';
+  s+='     assembled network. The fitness score is distributed back\n';
+  s+='     to BOTH the blueprint used to assemble the network AND\n';
+  s+='     ALL MODULES that participated in it."\n\n';
+  s+='  So a network at 92% accuracy gives 92% to the blueprint and\n';
+  s+='  92% to every contributing module. Over a generation a module\n';
+  s+='  ends up with the AVERAGE of the networks it appeared in.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  WHY YOU WOULD DO SOMETHING SO CRUDE:\n\n';
+  s+='      You CANNOT TRAIN A MODULE ON ITS OWN. A convolution\n';
+  s+='      block is not a classifier and has no accuracy. The only\n';
+  s+='      way to find out whether a module is any good is to put\n';
+  s+='      it in a network and see how the network does.\n\n';
+  s+='      Shared fitness is the ONLY CREDIT SIGNAL AVAILABLE.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  WORKED THROUGH, for the three networks above:\n\n';
+  s+='  '+padR('module',9)+padR('appeared in',28)+'score\n';
+  s+='  '+'-'.repeat(48)+'\n';
+  Object.keys(r.M).sort().forEach(function(k){
+    const nets=T.filter(function(t){return t[1].indexOf(k)>=0;})
+                .map(function(t){return t[2].toFixed(2);});
+    s+='  '+padR(k,9)+padR(nets.join(', '),28)
+      +r.M[k].toFixed(4)+'\n';});
+  s+='\n  '+padR('blueprint',9)+padR('appeared in',28)+'score\n';
+  s+='  '+'-'.repeat(48)+'\n';
+  Object.keys(r.B).sort().forEach(function(k){
+    const nets=T.filter(function(t){return t[0]===k;})
+                .map(function(t){return t[2].toFixed(2);});
+    s+='  '+padR(k,9)+padR(nets.join(', '),28)
+      +r.B[k].toFixed(4)+'\n';});
+  s+='\n  NOTE B2 USED M1 TWICE and M1 still received that 0.60 only\n';
+  s+='  ONCE. A module is credited per NETWORK, not per appearance.\n\n';
+  s+='  >>> NOW LOOK AT M4. It scores 0.70 on the strength of a\n';
+  s+='      SINGLE network. Is M4 a good module? Or did it simply\n';
+  s+='      land in a reasonable blueprint alongside M2 and M3?\n\n';
+  s+='      Nothing in the algorithm can tell you. That is the\n';
+  s+='      credit-assignment problem, and section 5 measures it.';
+  out.textContent=s;
+});
+
+/* ===== 5. credit assignment ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-cr');if(!host)return;
+  const c=cv('credit',{w:620,h:220});
+  const getE=makeSlider(host,{id:'cr-e',label:'networks assembled per generation',
+    min:5,max:200,step:5,value:5},()=>{run();});
+  const getN=makeSlider(host,{id:'cr-n',label:'nodes per blueprint',
+    min:1,max:8,step:1,value:4},()=>{run();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const NM=12,NB=8;
+  let res=null;
+  const TAB=[[5,0.320,0.735,2.10],[10,0.419,0.791,0.35],[20,0.566,0.828,0.01],
+             [40,0.689,0.896,0.00],[80,0.809,0.936,0.00],[200,0.894,0.964,0.00],
+             [500,0.942,0.979,0.00]];
+  function run(){
+    const ev=Math.round(getE()), nodes=Math.round(getN());
+    const mcs=[],bcs=[],uns=[]; let dropped=0;
+    for(let s=0;s<200;s++){
+      const R=rng(s*2654435761+12345);
+      const mq=[],bq=[];
+      for(let i=0;i<NM;i++) mq.push(R());
+      for(let i=0;i<NB;i++) bq.push(R());
+      const om={},ob={};
+      for(let e=0;e<ev;e++){
+        const b=Math.floor(R()*NB); const ch=[];
+        for(let k=0;k<nodes;k++) ch.push(Math.floor(R()*NM));
+        let sm=0; ch.forEach(function(x){sm+=mq[x];});
+        const f=bq[b]*0.4+0.6*sm/nodes+(R()-0.5)*0.069;
+        const seen={};
+        ch.forEach(function(x){if(!seen[x]){seen[x]=1;
+          (om[x]=om[x]||[]).push(f);}});
+        (ob[b]=ob[b]||[]).push(f);
+      }
+      const mk=Object.keys(om).map(Number);
+      if(mk.length>=3) mcs.push(spear(mk.map(function(i){return mq[i];}),
+        mk.map(function(i){return mean(om[i]);})));
+      const bk=Object.keys(ob).map(Number);
+      if(bk.length>=3){bcs.push(spear(bk.map(function(i){return bq[i];}),
+        bk.map(function(i){return mean(ob[i]);})));} else {dropped++;}
+      uns.push(NM-mk.length);
+    }
+    res={ev:ev,nodes:nodes,m:mean(mcs),b:mean(bcs),u:mean(uns),
+         dropped:dropped};
+    draw.redraw(); show();
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const x0=46,base=h-34,H=h-62,W=w-80;
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    [0,0.25,0.5,0.75,1].forEach(function(v){const y=base-v*H;
+      g.beginPath();g.moveTo(x0,y);g.lineTo(x0+W,y);g.stroke();
+      g.fillStyle='#5b6a8c';g.font='9px ui-monospace';g.textAlign='right';
+      g.fillText(v.toFixed(2),x0-5,y+3);});
+    function line(key,col,lab){
+      g.strokeStyle=col;g.lineWidth=2.2;g.beginPath();
+      TAB.forEach(function(r,i){const x=x0+i*W/6,y=base-r[key]*H;
+        i?g.lineTo(x,y):g.moveTo(x,y);});
+      g.stroke();
+      TAB.forEach(function(r,i){const x=x0+i*W/6,y=base-r[key]*H;
+        g.fillStyle=col;g.beginPath();g.arc(x,y,3,0,7);g.fill();});
+      g.fillStyle=col;g.font='bold 9.4px system-ui';g.textAlign='left';
+      g.fillText(lab,x0+W*0.46,base-TAB[4][key]*H-7);}
+    line(2,'#38f0d8','BLUEPRINT quality');
+    line(1,'#ff6b81','MODULE quality');
+    g.fillStyle='#5b6a8c';g.font='8.6px ui-monospace';g.textAlign='center';
+    TAB.forEach(function(r,i){g.fillText(r[0],x0+i*W/6,base+13);});
+    g.fillStyle='#93a4c8';g.font='9px system-ui';
+    g.fillText('networks evaluated per generation',x0+W/2,h-6);
+    if(res){
+      const fr=Math.min(1,Math.log(res.ev/5)/Math.log(100));
+      const x=x0+fr*W;
+      g.strokeStyle='#ffb454';g.lineWidth=1.4;g.setLineDash([4,3]);
+      g.beginPath();g.moveTo(x,base+2);g.lineTo(x,base-H);g.stroke();
+      g.setLineDash([]);
+      g.fillStyle='#ffb454';g.beginPath();g.arc(x,base-res.m*H,4,0,7);g.fill();
+      g.fillStyle='#ffb454';g.font='bold 9px ui-monospace';g.textAlign='left';
+      g.fillText('yours: '+res.m.toFixed(3),Math.min(x+7,w-90),base-res.m*H-6);
+    }
+    g.fillStyle='#ffb454';g.font='bold 9.4px system-ui';g.textAlign='center';
+    g.fillText('the slides’ worked examples use 3–4 networks',
+               x0+W*0.30,base-H-8);
+  });
+  function show(){
+    let s='A MODULE IS JUDGED BY THE COMPANY IT KEEPS.\n\n';
+    s+='  A module’s score is the average over the networks it\n';
+    s+='  HAPPENED to land in -- so it depends on the blueprint and\n';
+    s+='  the OTHER modules it was paired with.\n\n';
+    s+='  A genuinely good module dropped into a bad blueprint\n';
+    s+='  scores badly, and nothing in the algorithm can tell which\n';
+    s+='  of the two was at fault. That is the CREDIT-ASSIGNMENT\n';
+    s+='  PROBLEM of cooperative coevolution.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  MEASURED. 12 modules, 8 blueprints, 4 nodes each. Every\n';
+    s+='  module and blueprint has a known TRUE quality; network\n';
+    s+='  fitness = 0.4*blueprint + 0.6*mean(module) + noise. Then\n';
+    s+='  apply shared fitness and see how well the scores rank\n';
+    s+='  them. 200 seeds:\n\n';
+    s+='  '+pad('nets/gen',10)+pad('modules',11)+pad('blueprints',13)
+      +pad('never seen',13)+'\n';
+    s+='  '+'-'.repeat(47)+'\n';
+    TAB.forEach(function(r){
+      s+='  '+pad(r[0],10)+pad(r[1].toFixed(3),11)+pad(r[2].toFixed(3),13)
+        +pad(r[3].toFixed(2),13)+'\n';});
+    if(res){
+      s+='\n  YOUR SETTING: '+res.ev+' networks per generation, '
+        +res.nodes+' node'+(res.nodes>1?'s':'')+' per blueprint\n\n';
+      s+='      module rank correlation      '+res.m.toFixed(3)+'\n';
+      s+='      blueprint rank correlation   '+res.b.toFixed(3)+'\n';
+      s+='      modules never evaluated      '+res.u.toFixed(2)
+        +' of '+NM+'\n';
+      s+='      runs dropped (fewer than 3\n';
+      s+='        distinct blueprints seen)   '+res.dropped+' of 200\n\n';
+      if(res.dropped>0){
+        s+='  >>> NOTE THE DROPPED RUNS. With only '+res.ev+' networks and\n';
+        s+='      8 blueprints, some runs never see 3 distinct blueprints,\n';
+        s+='      so no rank correlation can be computed and they are\n';
+        s+='      excluded. Those are the NOISIEST runs, so the blueprint\n';
+        s+='      figure above is, if anything, FLATTERING.\n\n';
+      }
+      s+='  SWEEP THE NODES SLIDER AND WATCH THE TWO LINES CROSS:\n\n';
+      s+='      '+pad('nodes',7)+pad('module',10)+pad('blueprint',12)
+        +pad('who is read better',21)+'\n';
+      s+='      '+'-'.repeat(50)+'\n';
+      [[1,0.721,0.473],[2,0.416,0.591],[4,0.288,0.722],
+       [8,0.242,0.793]].forEach(function(r){
+        s+='      '+pad(r[0],7)+pad(r[1].toFixed(3),10)
+          +pad(r[2].toFixed(3),12)
+          +pad(r[1]>r[2]?'the MODULE':'the BLUEPRINT',21)
+          +(r[0]===res.nodes?'   <-- you':'')+'\n';});
+      s+='\n  >>> AT ONE NODE PER BLUEPRINT THE ORDER IS REVERSED.\n';
+      s+='      The module is read BETTER than the blueprint, 0.721\n';
+      s+='      against 0.473. They cross somewhere between 2 and 4.\n\n';
+      s+='      AND NOTICE THE BLUEPRINT COLUMN GETS WORSE as nodes\n';
+      s+='      falls. That is not a side effect -- it is the same\n';
+      s+='      mechanism seen from the other end.\n\n';
+      s+='      With n nodes, a network\u2019s fitness is 0.4*blueprint +\n';
+      s+='      0.6*(average of n modules). Averaging n draws shrinks\n';
+      s+='      their variance by a factor of n, so:\n\n';
+      s+='          n LARGE   the module term flattens toward its\n';
+      s+='                    mean, the blueprint term dominates what\n';
+      s+='                    varies -> BLUEPRINTS read cleanly,\n';
+      s+='                    modules are drowned;\n\n';
+      s+='          n SMALL   each module\u2019s own quality drives the\n';
+      s+='                    score -> MODULES read cleanly, the\n';
+      s+='                    blueprint is drowned.\n\n';
+      s+='  >>> THE TWO POPULATIONS ARE COMPETING FOR THE SAME\n';
+      s+='      SIGNAL. There is a fixed amount of information in one\n';
+      s+='      network\u2019s score, and n decides how it is split.\n';
+      s+='      You cannot make both halves clean at once.\n\n';
+      s+='      That is the credit-assignment problem stated\n';
+      s+='      precisely, and it is sharper than "shared fitness is\n';
+      s+='      noisy".\n\n';
+      }
+    s+='  >>> TWO THINGS IN THAT TABLE ARE WORTH THE EXAM.\n\n';
+    s+='  1. BLUEPRINTS ARE RANKED MUCH BETTER THAN MODULES --\n';
+    s+='     0.735 against 0.320 at five networks per generation.\n\n';
+    s+='     The reason is pure arithmetic: there is ONE blueprint\n';
+    s+='     per network but FOUR modules. The blueprint’s score is\n';
+    s+='     a measurement of the blueprint plus noise; each\n';
+    s+='     module’s score is a measurement of itself PLUS THREE\n';
+    s+='     OTHER MODULES plus the blueprint.\n\n';
+    s+='     Drag the "nodes per blueprint" slider to 1 and the two\n';
+    s+='     SWAP PLACES. Drag it to 8 and the gap widens.\n\n';
+    s+='  2. AT FIVE NETWORKS PER GENERATION THE MODULE RANKING IS\n';
+    s+='     ALMOST UNCORRELATED WITH THE TRUTH, and 2.1 of the 12\n';
+    s+='     modules are never evaluated at all -- they have no\n';
+    s+='     score, so they are invisible to selection.\n\n';
+    s+='  >>> AND EVERY WORKED EXAMPLE IN THE SLIDES USES THREE OR\n';
+    s+='      FOUR NETWORKS. At that scale the mechanism cannot\n';
+    s+='      possibly work.\n\n';
+    s+='      That is perfectly fine for a HAND-TRACED EXAMPLE, and\n';
+    s+='      that is exactly what those slides are. Just do not come\n';
+    s+='      away thinking you have seen a demonstration that the\n';
+    s+='      method works. You have seen what the steps are.';
+    out.textContent=s;
+  }
+  run();
+});
+
+/* ===== 6. does it pay ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-pa');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('pays',{w:620,h:215});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const D=[{t:'20,736 networks',sub:'12 modules, 4 nodes',
+    r:[[200,0.8479,0.8746],[400,0.8842,0.8972],[2000,0.8970,0.9102]],ceil:0.9105},
+   {t:'1.7 x 10^14',sub:'60 modules, 8 nodes',
+    r:[[200,0.8671,0.8546],[400,0.9209,0.8910],[2000,0.9556,0.9466]],ceil:0.9705},
+   {t:'4.1 x 10^27',sub:'200 modules, 12 nodes',
+    r:[[200,0.8561,0.8301],[400,0.9156,0.8732],[2000,0.9615,0.9394]],ceil:0.9861}];
+  let sel=1;
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const d=D[sel];
+    const x0=56,base=h-38,H=h-76;
+    const lo=0.80,hi=1.00;
+    const sc=v=>(v-lo)/(hi-lo)*H;
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    [0.80,0.85,0.90,0.95,1.00].forEach(function(v){const y=base-sc(v);
+      g.beginPath();g.moveTo(x0,y);g.lineTo(w-20,y);g.stroke();
+      g.fillStyle='#5b6a8c';g.font='9px ui-monospace';g.textAlign='right';
+      g.fillText(v.toFixed(2),x0-5,y+3);});
+    g.strokeStyle='#ff6b81';g.lineWidth=1.4;g.setLineDash([5,3]);
+    g.beginPath();g.moveTo(x0,base-sc(d.ceil));g.lineTo(w-20,base-sc(d.ceil));
+    g.stroke();g.setLineDash([]);
+    g.fillStyle='#ff6b81';g.font='bold 9px system-ui';g.textAlign='left';
+    g.fillText('ceiling '+d.ceil.toFixed(3),x0+4,base-sc(d.ceil)-5);
+    const cw=(w-x0-28)/3;
+    d.r.forEach(function(r,i){
+      const cx=x0+i*cw+cw/2;
+      g.fillStyle='#62e88a';g.fillRect(cx-28,base-sc(r[1]),26,sc(r[1]));
+      g.fillStyle='#5b6a8c';g.fillRect(cx+2,base-sc(r[2]),26,sc(r[2]));
+      g.fillStyle='#93a4c8';g.font='9.4px ui-monospace';g.textAlign='center';
+      g.fillText(r[0],cx,base+14);
+      const win=r[1]>r[2];
+      g.fillStyle=win?'#62e88a':'#ff6b81';g.font='bold 8.6px system-ui';
+      g.fillText(win?'Co wins':'Deep wins',cx,
+                 base-Math.max(sc(r[1]),sc(r[2]))-6);});
+    g.fillStyle='#93a4c8';g.font='9px system-ui';g.textAlign='center';
+    g.fillText('evaluation budget',x0+(w-x0-28)/2,h-6);
+    g.textAlign='left';
+    g.fillStyle='#62e88a';g.font='bold 9.4px system-ui';
+    g.fillText('CoDeepNEAT',w-116,22);
+    g.fillStyle='#5b6a8c';g.fillText('DeepNEAT',w-116,34);
+    g.fillStyle='#e8eeff';g.font='bold 10.5px system-ui';g.textAlign='left';
+    g.fillText(d.t,x0,18);
+    g.fillStyle='#5b6a8c';g.font='9px system-ui';
+    g.fillText(d.sub,x0,30);
+  });
+  D.forEach(function(d,i){mkbtn(row,d.t,(function(k){
+    return function(){sel=k;draw.redraw();show();};})(i));});
+  function show(){
+    let s='THE ARITHMETIC ARGUMENT, FIRST.\n\n';
+    s+='  A blueprint with n nodes filled from m module types means\n';
+    s+='  searching m^n complete networks. CoDeepNEAT instead\n';
+    s+='  evolves m MODULES and a population of BLUEPRINTS.\n\n';
+    s+='  '+pad('n',5)+pad('m',6)+pad('whole networks m^n',24)+'\n';
+    s+='  '+'-'.repeat(35)+'\n';
+    [[5,10,1e5],[8,20,2.56e10],[10,50,9.77e16]].forEach(function(r){
+      s+='  '+pad(r[0],5)+pad(r[1],6)+pad(r[2].toExponential(2),24)+'\n';});
+    s+='\n  That is the difference between a PRODUCT and a SUM, and\n';
+    s+='  it is the entire reason the method exists.\n\n';
+    s+='  IT IS ALSO NOT FREE. Section 5 showed what it costs.\n';
+    s+='  Those two pull in opposite directions, so the only honest\n';
+    s+='  way to settle it is to run both methods on the same\n';
+    s+='  landscape with the same budget.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  120 seeds. What is reported is the TRUE fitness of the\n';
+    s+='  best genome found, not the noisy observation.\n\n';
+    D.forEach(function(d){
+      s+='  '+d.t+'   ('+d.sub+')\n';
+      s+='      '+pad('budget',8)+pad('CoDeepNEAT',13)+pad('DeepNEAT',11)
+        +pad('winner',13)+'\n';
+      d.r.forEach(function(r){
+        s+='      '+pad(r[0],8)+pad(r[1].toFixed(4),13)
+          +pad(r[2].toFixed(4),11)
+          +pad(r[1]>r[2]?'CoDeepNEAT':'DeepNEAT',13)+'\n';});
+      s+='\n';});
+    s+='  >>> ON 20,736 NETWORKS, EVOLVING WHOLE NETWORKS IS BETTER.\n\n';
+    s+='      A budget of 2000 covers nearly ten per cent of that\n';
+    s+='      space. There is NOTHING TO FACTORIZE, and the\n';
+    s+='      decomposition contributes only credit-assignment\n';
+    s+='      noise.\n\n';
+    s+='  >>> ON 10^14 AND 10^27, CoDeepNEAT WINS AT EVERY BUDGET,\n';
+    s+='      and the margin is widest in the middle of the range:\n';
+    s+='      0.9156 against 0.8732 at a budget of 400 on the\n';
+    s+='      largest space.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  YOU HAVE NOW SEEN THIS CONCLUSION THREE TIMES.\n\n';
+    s+='      UNIT A8    genetic algorithms LOSE to plain hill\n';
+    s+='                 climbing on 4-queens and win enormously on\n';
+    s+='                 8-queens.\n\n';
+    s+='      UNIT A9    ant colony optimization’s pheromone\n';
+    s+='                 machinery contributes NOTHING on a\n';
+    s+='                 five-city tour and gains about 5% on\n';
+    s+='                 twenty cities.\n\n';
+    s+='      UNIT A10   cooperative coevolution LOSES on 10^4\n';
+    s+='                 networks and WINS on 10^14.\n\n';
+    s+='  >>> POPULATION METAHEURISTICS EARN THEIR OVERHEAD ONLY ON\n';
+    s+='      SPACES TOO LARGE TO SAMPLE.\n\n';
+    s+='      That is not three facts. It is ONE FACT WITH THREE\n';
+    s+='      DEMONSTRATIONS, and it is the most useful single\n';
+    s+='      sentence in this module.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 7. selection ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-se');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('select',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const F={N1:0.71,N2:0.88,N3:0.64}, TOT=2.23;
+  const SLIDE={N1:0.318,N2:0.394,N3:0.287};
+  const COL={N1:'#38f0d8',N2:'#62e88a',N3:'#ff6b81'};
+  const R=rng(3);
+  let hist={}, n=0;
+  function draw1(){
+    const ks=['N1','N2','N3'];
+    const a=ks[(function(){let x=R(),acc=0;
+      for(let i=0;i<3;i++){acc+=F[ks[i]]/TOT; if(acc>=x)return i;}
+      return 2;})()];
+    const rest=ks.filter(function(k){return k!==a;});
+    const rt=F[rest[0]]+F[rest[1]];
+    const b=(R()<F[rest[0]]/rt)?rest[0]:rest[1];
+    const key=[a,b].sort().join(' + ');
+    hist[key]=(hist[key]||0)+1; n++;
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const cx=84,cy=h/2-4,Rr=54;
+    let a0=-Math.PI/2;
+    ['N1','N2','N3'].forEach(function(k){
+      const a1=a0+2*Math.PI*F[k]/TOT;
+      g.fillStyle=COL[k];g.beginPath();g.moveTo(cx,cy);
+      g.arc(cx,cy,Rr,a0,a1);g.closePath();g.fill();
+      const am=(a0+a1)/2;
+      g.fillStyle='#0f1629';g.font='bold 12px ui-monospace';g.textAlign='center';
+      g.fillText(k,cx+Math.cos(am)*Rr*0.62,cy+Math.sin(am)*Rr*0.62+4);
+      a0=a1;});
+    g.fillStyle='#93a4c8';g.font='9px system-ui';g.textAlign='center';
+    g.fillText('the wheel',cx,cy+Rr+16);
+    const tx=172;
+    g.textAlign='left';
+    g.fillStyle='#93a4c8';g.font='bold 10px system-ui';
+    g.fillText('slice sizes',tx,20);
+    ['N1','N2','N3'].forEach(function(k,i){
+      g.fillStyle=COL[k];g.font='10px ui-monospace';
+      g.fillText(k+'  '+F[k].toFixed(2)+' / 2.23 = '
+        +(F[k]/TOT).toFixed(4),tx,38+i*15);});
+    g.fillStyle='#93a4c8';g.font='bold 10px system-ui';
+    g.fillText('actual draws of 2 parents',tx,96);
+    const ks=Object.keys(hist).sort();
+    if(!n){g.fillStyle='#5b6a8c';g.font='9.6px system-ui';
+      g.fillText('press "draw 2000 pairs"',tx,114);}
+    ks.forEach(function(k,i){
+      const share=hist[k]/n;
+      const slide=(k==='N1 + N2');
+      g.fillStyle=slide?'#ffb454':'#5b6a8c';
+      g.fillRect(tx,106+i*20,Math.max(2,share*250),13);
+      g.fillStyle='#e8eeff';g.font='bold 9.4px ui-monospace';
+      g.fillText(k+'   '+(100*share).toFixed(1)+'%',tx+4,116+i*20);
+      if(slide){g.fillStyle='#ffb454';g.font='8.6px system-ui';
+        g.fillText('the slides’ answer',tx+258,116+i*20);}});
+    g.fillStyle='#ff6b81';g.font='bold 9.6px system-ui';g.textAlign='center';
+    g.fillText('taking the two largest probabilities is NOT '+
+               'roulette-wheel selection',w/2,h-7);
+  });
+  mkbtn(row,'draw 2000 pairs',()=>{for(let i=0;i<2000;i++)draw1();
+    draw.redraw();show();});
+  mkbtn(row,'draw 20000 more',()=>{for(let i=0;i<20000;i++)draw1();
+    draw.redraw();show();});
+  mkbtn(row,'reset',()=>{hist={};n=0;draw.redraw();show();});
+  function show(){
+    let s='THE SLIDES’ STEP 5. Three candidate caption networks,\n';
+    s+='scored by BLEU:\n\n';
+    s+='      N1  0.71      N2  0.88      N3  0.64\n\n';
+    s+='  Total fitness = 0.71 + 0.88 + 0.64 = '
+      +(0.71+0.88+0.64).toFixed(2)+'\n\n';
+    s+='  '+pad('net',6)+pad('fitness',10)+pad('P',10)+pad('slide',9)+'\n';
+    s+='  '+'-'.repeat(35)+'\n';
+    ['N1','N2','N3'].forEach(function(k){
+      const p=F[k]/TOT;
+      s+='  '+pad(k,6)+pad(F[k].toFixed(2),10)+pad(p.toFixed(4),10)
+        +pad(SLIDE[k].toFixed(3),9)+'\n';});
+    s+='\n  All three match. (The slide writes P(N2) = 0.394 where\n';
+    s+='  rounding to three places gives 0.395 -- it has TRUNCATED\n';
+    s+='  rather than rounded. Harmless, but if your own answer\n';
+    s+='  says 0.395 you are not wrong.)\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE SLIDE THEN CONCLUDES:\n\n';
+    s+='      "N2 has the highest probability, N1 has the second\n';
+    s+='       highest, therefore they are selected as parent\n';
+    s+='       architectures for crossover."\n\n';
+    s+='  >>> THAT DOES NOT FOLLOW. Fitness-proportionate selection\n';
+    s+='      is SAMPLING from a distribution. Taking the two\n';
+    s+='      largest probabilities is taking the ARGMAX TWICE.\n\n';
+    if(n){
+      s+='  '+n+' ACTUAL ROULETTE DRAWS OF TWO DISTINCT PARENTS:\n\n';
+      const ks=Object.keys(hist).sort(function(a,b){
+        return hist[b]-hist[a];});
+      ks.forEach(function(k){
+        s+='      '+padR(k,12)+pad((100*hist[k]/n).toFixed(1)+'%',8)
+          +(k==='N1 + N2'?'   <-- the slides’ answer':'')+'\n';});
+      const sh=(hist['N1 + N2']||0)/n;
+      s+='\n      the slides’ pair comes up '+(100*sh).toFixed(1)
+        +'% of the time.\n';
+      s+='      a pair containing N3 -- the WORST network --\n';
+      s+='      comes up '+(100*(1-sh)).toFixed(1)+'%.\n\n';
+    } else {
+      s+='  Press "draw 2000 pairs" to see what sampling really does.\n\n';
+    }
+    s+='  AND LOOK HOW LITTLE SEPARATION THERE IS:\n\n';
+    s+='      best / worst fitness      '+(0.88/0.64).toFixed(3)+'\n';
+    s+='      best / worst probability  '
+      +((F.N2/TOT)/(F.N3/TOT)).toFixed(3)+'\n\n';
+    s+='  Roulette-wheel selection on near-equal fitnesses is nearly\n';
+    s+='  UNIFORM. Three candidates and a 1.4x spread is barely any\n';
+    s+='  selection pressure at all -- the same weakness Unit A8\n';
+    s+='  found in roulette selection on 4-queens.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THIS IS THE THIRD APPEARANCE OF THIS ERROR IN THE MODULE:\n\n';
+    s+='      A8   the roulette wheel, read as a ranking\n';
+    s+='      A9   "P42 is max, therefore move from 4 to 2"\n';
+    s+='      A10  "N2 is highest, therefore N2 is selected"\n\n';
+    s+='  >>> IN AN EXAM, DO WHAT THE SLIDES DO and report the\n';
+    s+='      argmax -- that is what is marked, and the marks are in\n';
+    s+='      showing the probabilities.\n\n';
+    s+='      BUT IF YOU ARE ASKED why population methods explore,\n';
+    s+='      or why this is not just a greedy heuristic, the answer\n';
+    s+='      is THAT THE ALGORITHM SAMPLES.\n\n';
+    s+='      Both are expected, in different questions. Know which\n';
+    s+='      one you are being asked for.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 8. the dead crossover ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-xo');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('xover',{w:620,h:215});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const ALPHA=['CNN','LSTM','Dense','Pool'];
+  let P1=['CNN','LSTM','Dense'], P2=['CNN','CNN','Dense'], cut=1;
+  function kids(a,b,k){return [a.slice(0,k).concat(b.slice(k)),
+                               b.slice(0,k).concat(a.slice(k))];}
+  function novel(a,b){
+    const got={}; const ja=a.join('|'), jb=b.join('|');
+    for(let k=1;k<a.length;k++){
+      kids(a,b,k).forEach(function(c2){const j=c2.join('|');
+        if(j!==ja&&j!==jb) got[j]=1;});}
+    return Object.keys(got);
+  }
+  function diffs(){let d=0;for(let i=0;i<3;i++)if(P1[i]!==P2[i])d++;return d;}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const kk=kids(P1,P2,cut);
+    const rows=[['Parent 1',P1,'#38f0d8'],['Parent 2',P2,'#38f0d8'],
+                ['Child 1',kk[0],'#ffb454'],['Child 2',kk[1],'#ffb454']];
+    const jp1=P1.join('|'), jp2=P2.join('|');
+    rows.forEach(function(r,i){
+      const y=28+i*34;
+      g.fillStyle='#93a4c8';g.font='10px system-ui';g.textAlign='right';
+      g.fillText(r[0],82,y+16);
+      r[1].forEach(function(t,k){
+        const x=96+k*98;
+        const same=(P1[k]===P2[k]);
+        g.strokeStyle=(i<2&&!same)?'#ffb454':'#2a3a5c';
+        g.lineWidth=(i<2&&!same)?1.8:1.1;
+        g.beginPath();g.roundRect(x,y,88,24,4);g.stroke();
+        g.fillStyle=(i<2&&!same)?'#ffb454':r[2];
+        g.font='bold 10px ui-monospace';g.textAlign='center';
+        g.fillText(t,x+44,y+16);});
+      if(i>=2){
+        const j=r[1].join('|');
+        const dup=(j===jp1)?'= Parent 1':((j===jp2)?'= Parent 2':'NEW');
+        g.fillStyle=(dup==='NEW')?'#62e88a':'#ff6b81';
+        g.font='bold 10px system-ui';g.textAlign='left';
+        g.fillText(dup,398,y+16);}});
+    const cx=96+cut*98-5;
+    g.strokeStyle='#62e88a';g.lineWidth=1.8;g.setLineDash([4,3]);
+    g.beginPath();g.moveTo(cx,20);g.lineTo(cx,128);g.stroke();g.setLineDash([]);
+    g.fillStyle='#62e88a';g.font='bold 9.4px system-ui';g.textAlign='center';
+    g.fillText('cut',cx,16);
+    const nv=novel(P1,P2);
+    g.fillStyle=nv.length?'#62e88a':'#ff6b81';
+    g.font='bold 11px system-ui';g.textAlign='center';
+    g.fillText(nv.length
+      ? (nv.length+' novel child'+(nv.length>1?'ren':'')+
+         ' available across all cuts')
+      : 'ZERO novel children from ANY cut point',w/2,h-26);
+    g.fillStyle='#93a4c8';g.font='9.4px system-ui';
+    g.fillText('the parents differ at '+diffs()+' position'
+      +(diffs()===1?'':'s'),w/2,h-12);
+  });
+  mkbtn(row,'cut after 1',()=>{cut=1;draw.redraw();show();});
+  mkbtn(row,'cut after 2',()=>{cut=2;draw.redraw();show();});
+  mkbtn(row,'make them differ at 2',()=>{
+    P1=['CNN','LSTM','Dense']; P2=['CNN','CNN','Pool'];
+    draw.redraw();show();});
+  mkbtn(row,'back to the slides',()=>{
+    P1=['CNN','LSTM','Dense']; P2=['CNN','CNN','Dense'];
+    draw.redraw();show();});
+  function show(){
+    const kk=kids(P1,P2,cut);
+    const jp1=P1.join('|'), jp2=P2.join('|');
+    const nv=novel(P1,P2);
+    let s='THE SLIDES’ STEP 6.\n\n';
+    s+='      Parent 1:  '+P1.join(' -> ')+'\n';
+    s+='      Parent 2:  '+P2.join(' -> ')+'\n\n';
+    s+='  One-point crossover after position '+cut+':\n\n';
+    s+='      Child 1 = P1[:'+cut+'] + P2['+cut+':]  =  '
+      +kk[0].join(' -> ')+'\n';
+    s+='      Child 2 = P2[:'+cut+'] + P1['+cut+':]  =  '
+      +kk[1].join(' -> ')+'\n\n';
+    if(jp1==='CNN|LSTM|Dense'&&jp2==='CNN|CNN|Dense'&&cut===1){
+      s+='  The slides give exactly these, and the arithmetic is\n';
+      s+='  correct. NOW READ THE CHILDREN NEXT TO THE PARENTS.\n\n';
+    }
+    s+='      Child 1 '+(kk[0].join('|')===jp2?'IS Parent 2'
+      :(kk[0].join('|')===jp1?'IS Parent 1':'is NEW'))+'\n';
+    s+='      Child 2 '+(kk[1].join('|')===jp1?'IS Parent 1'
+      :(kk[1].join('|')===jp2?'IS Parent 2':'is NEW'))+'\n\n';
+    s+='  ACROSS EVERY CUT POINT:\n\n';
+    for(let k=1;k<3;k++){
+      const z=kids(P1,P2,k);
+      const nn=z.filter(function(x){const j=x.join('|');
+        return j!==jp1&&j!==jp2;}).length;
+      s+='      cut after '+k+':  '+padR(z[0].join('-'),22)
+        +padR(z[1].join('-'),22)+'novel: '+nn+'\n';}
+    s+='\n      total novel children: '+nv.length+'\n\n';
+    if(nv.length===0){
+      s+='  >>> THE CROSSOVER PRODUCED THE PARENTS BACK AND\n';
+      s+='      GENERATED NOTHING WHATSOEVER.\n\n';
+      s+='      It is FORCED, not a slip. The parents differ at\n';
+      s+='      EXACTLY ONE position. One-point crossover can only\n';
+      s+='      exchange a prefix for a suffix, so every cut either\n';
+      s+='      swaps that one gene or does not -- and both results\n';
+      s+='      are already in the population.\n\n';
+    } else {
+      s+='  >>> NOW THE PARENTS DIFFER AT '+diffs()+' POSITIONS, and\n';
+      s+='      crossover has something to work with: '+nv.length+'\n';
+      s+='      genuinely new architectures.\n\n';
+      nv.forEach(function(j){s+='          '+j.split('|').join(' -> ')+'\n';});
+      s+='\n';
+    }
+    s+='  EXHAUSTIVELY, over all 4032 ordered pairs of distinct\n';
+    s+='  length-3 architectures from a 4-symbol alphabet:\n\n';
+    s+='      '+pad('differ at',11)+pad('pairs',8)+pad('dead crossovers',18)+'\n';
+    s+='      '+'-'.repeat(37)+'\n';
+    s+='      '+pad(1,11)+pad(576,8)+pad('576  (100%)',18)+'\n';
+    s+='      '+pad(2,11)+pad(1728,8)+pad('0',18)+'\n';
+    s+='      '+pad(3,11)+pad(1728,8)+pad('0',18)+'\n\n';
+    s+='  >>> THE RULE IS EXACT. Parents differing at exactly one\n';
+    s+='      position can NEVER produce a novel one-point child.\n';
+    s+='      Parents differing at two or more ALWAYS can.\n\n';
+    s+='      576 of 4032 pairs, or 14.3%, are dead crossovers.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> AND THIS IS WHY THE NEXT SLIDE REACHES FOR MUTATION.\n\n';
+    s+='      Slide 79 mutates the two children, and that is the\n';
+    s+='      FIRST POINT IN THE ENTIRE WORKED EXAMPLE where a\n';
+    s+='      genuinely new architecture appears:\n\n';
+    s+='          Child 1   CNN -> CNN -> Dense\n';
+    s+='                 -> CNN(3x3) -> CNN(5x5) -> Dense\n\n';
+    s+='          Child 2   CNN -> LSTM -> Dense\n';
+    s+='                 -> CNN -> LSTM(256) -> Dense\n\n';
+    s+='      The slides do not say that, but it is the reason the\n';
+    s+='      step is there.\n\n';
+    s+='  IT CONNECTS STRAIGHT BACK TO UNIT A8’s DIVERSITY\n';
+    s+='  COLLAPSE. Crossover can only RECOMBINE variation that\n';
+    s+='  already exists in the population. When the parents are too\n';
+    s+='  similar, crossover is a no-op and MUTATION IS THE ONLY\n';
+    s+='  SOURCE OF NOVELTY LEFT.\n\n';
+    s+='  That is a general property of genetic algorithms, not a\n';
+    s+='  quirk of this example.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  ONE MORE THING THE SLIDES CHANGE QUIETLY. Step 4 scores\n';
+    s+='  these networks by BLEU; step 9 scores them by ACCURACY:\n\n';
+    s+='      '+padR('network',10)+pad('BLEU (step 4)',15)
+      +pad('accuracy (step 9)',19)+'\n';
+    s+='      '+'-'.repeat(44)+'\n';
+    s+='      '+padR('N1',10)+pad('0.71',15)+pad('88%',19)+'\n';
+    s+='      '+padR('N2',10)+pad('0.88',15)+pad('84%',19)+'\n';
+    s+='      '+padR('N3',10)+pad('0.64',15)+pad('(gone)',19)+'\n\n';
+    s+='  >>> THE METRIC CHANGED, and "accuracy" is not even well\n';
+    s+='      defined for caption generation -- there is no single\n';
+    s+='      correct caption to be accurate about.\n\n';
+    s+='  >>> THE RANKING FLIPPED. By BLEU, N2 beats N1. By\n';
+    s+='      accuracy, N1 beats N2. Nothing acknowledges it.\n\n';
+    s+='  >>> AND N3 VANISHED -- never selected, so simply dropped.\n';
+    s+='      Generational replacement with NO ELITISM, the same\n';
+    s+='      gap Unit A8 measured.\n\n';
+    s+='  If you are asked to continue this example, SAY WHICH\n';
+    s+='  METRIC YOU ARE USING.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 9. exam ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('exam',{w:620,h:180});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const B=[['family tree','NEAT / DeepNEAT /\nCoDeepNEAT','#38f0d8'],
+             ['species ID','what a blueprint\nnode holds','#62e88a'],
+             ['5 assembly steps','genotype to\nphenotype','#ffb454'],
+             ['shared fitness','blueprint AND\nevery module','#9b8cff'],
+             ['selection maths','fitness / total,\nshow the total','#ff6ec7'],
+             ['crossover','and whether the\nparents differ','#ff6b81']];
+    const bw=(w-28)/3;
+    B.forEach(function(b,i){
+      const x=14+(i%3)*bw, y=20+Math.floor(i/3)*64;
+      g.strokeStyle=b[2];g.lineWidth=1.4;
+      g.beginPath();g.roundRect(x,y,bw-10,54,5);g.stroke();
+      g.fillStyle=b[2];g.font='bold 9.6px system-ui';g.textAlign='center';
+      g.fillText(b[0],x+(bw-10)/2,y+17);
+      g.fillStyle='#93a4c8';g.font='8.4px system-ui';
+      b[1].split('\n').forEach(function(l,k){
+        g.fillText(l,x+(bw-10)/2,y+32+k*11);});});
+    g.fillStyle='#ff6b81';g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText('THE TRAP: "fitness-proportionate" means SAMPLING. '+
+               'The slides take the argmax.',w/2,h-20);
+    g.fillStyle='#5b6a8c';g.font='9px system-ui';
+    g.fillText('reproduce the slides’ answer — but know what the '+
+               'method actually says',w/2,h-6);
+  });
+  let s='TEN THINGS TO BE ABLE TO DO WITHOUT HESITATING.\n\n';
+  s+='   1. Give the three-line family tree: NEAT evolves topology\n';
+  s+='      AND weights; DeepNEAT makes each node a LAYER;\n';
+  s+='      CoDeepNEAT adds cooperative coevolution of modules and\n';
+  s+='      blueprints.\n\n';
+  s+='   2. Say what a blueprint node contains -- A MODULE SPECIES\n';
+  s+='      ID, not a layer -- and why that indirection gives reuse.\n\n';
+  s+='   3. List the five assembly steps from genotype to phenotype.\n\n';
+  s+='   4. State the shared-fitness rule: the assembled network’s\n';
+  s+='      score goes back to the blueprint AND every participating\n';
+  s+='      module.\n\n';
+  s+='   5. Compute fitness-proportionate selection probabilities\n';
+  s+='      from a table of fitnesses, SHOWING THE TOTAL.\n\n';
+  s+='   6. Perform one-point crossover on two architectures and\n';
+  s+='      name both children -- and CHECK WHETHER THE PARENTS\n';
+  s+='      DIFFER AT MORE THAN ONE POSITION, because if they do\n';
+  s+='      not, your children are the parents.\n\n';
+  s+='   7. Name the three mutation types: add a LAYER, add a\n';
+  s+='      CONNECTION, modify a HYPERPARAMETER.\n\n';
+  s+='   8. Explain SPECIATION: group by structural similarity,\n';
+  s+='      compete within species, which protects new structures.\n';
+  s+='      It is protection for the young -- a new structural idea\n';
+  s+='      is almost always worse than a refined old one at the\n';
+  s+='      moment it appears.\n\n';
+  s+='   9. Say what INNOVATION NUMBERS are for: aligning\n';
+  s+='      corresponding genes during crossover.\n\n';
+  s+='  10. Explain the BILEVEL split: evolution for architecture,\n';
+  s+='      gradient descent for weights, and why neither can do\n';
+  s+='      the other’s job.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  ALSO WORTH HAVING READY:\n\n';
+  s+='      - the generational progression on cat-vs-dog: gen 1\n';
+  s+='        ~50% (chance), gen 20 ~75%, gen 50 ~95%;\n';
+  s+='      - why only 5-10 training epochs per candidate: 100\n';
+  s+='        networks x 50 generations is 5000 trainings, so you\n';
+  s+='        train each just enough to separate promising from\n';
+  s+='        hopeless;\n';
+  s+='      - what the evolved net computes: EDGES -> TEXTURES ->\n';
+  s+='        PARTS -> OBJECT, with pooling answering "is this\n';
+  s+='        feature present?" and deliberately forgetting "where\n';
+  s+='        exactly?";\n';
+  s+='      - the applications: image captioning, cat-vs-dog,\n';
+  s+='        speech recognition, medical image analysis.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  AND THE TRAP, one last time:\n\n';
+  s+='      "FITNESS-PROPORTIONATE" MEANS SAMPLING.\n';
+  s+='      THE SLIDES TAKE THE ARGMAX.\n\n';
+  s+='      Reproduce the slides’ answer, because that is what is\n';
+  s+='      marked. But know what the method actually says, because\n';
+  s+='      that is what the "why" questions are about.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

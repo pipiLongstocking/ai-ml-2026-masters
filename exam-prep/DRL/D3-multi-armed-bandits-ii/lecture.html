@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D3 — Multi-armed Bandits II · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>DRL &middot; Unit D3<small>Multi-armed Bandits II</small></div></div>
+  <nav class="toc" id="toc">
+    <a href="#intro">What D2 left open</a>
+    <a href="#stationary">01 &middot; Stationary or not</a>
+    <a href="#incremental">02 &middot; The incremental update</a>
+    <a href="#stepsize">03 &middot; Step sizes and tracking</a>
+    <a href="#optimism">04 &middot; Optimistic initial values</a>
+    <a href="#ucb">05 &middot; Upper confidence bounds</a>
+    <a href="#gradient">06 &middot; Gradient bandits</a>
+    <a href="#contextual">07 &middot; Contextual bandits</a>
+    <a href="#summary">08 &middot; What to carry forward</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">DRL Companion &middot; Unit D3 &middot; Interactive Edition</div>
+  <h1>Multi-armed Bandits II:<br>Tracking, Optimism and UCB</h1>
+  <p class="lead">Unit D2 left three things unfinished. Its sample average needed every reward it had ever seen. Its \(\epsilon\)-greedy explored <em>blindly</em>, picking uniformly at random including arms it already knew perfectly well. And it assumed the arms sit still. This unit is those three problems.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="250" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> the estimate \(Q(a)\)</span>
+      <span><i style="background:var(--amber)"></i> the uncertainty bonus</span>
+      <span><i style="background:var(--green)"></i> what UCB actually selects</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">Stationary against nonstationary. The incremental update, derived. The general update form that recurs all course. Step sizes and exponential recency weighting. Optimistic initial values. UCB. Gradient bandits and contextual bandits.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live. Try the <strong>&#9654; Guided tour</strong>, or <strong>&#9728; / &#127769;</strong> to switch light and dark.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">The derivation in Chapter 02, written out line by line. UCB score tables in Chapter 05 &mdash; mechanical and worth easy marks. And the bandit / contextual / full-RL distinction, which is asked directly.</p></div>
+  </div>
+  <div class="note"><b>The thread running through all of it.</b> D2's sample average throws away one piece of information: <strong>how many times each arm has been pulled</strong>. It reports \(3.00\) whether that rests on two rewards or two thousand. Almost everything here is a way of picking that number back up &mdash; optimistic initialisation uses it implicitly, UCB uses it explicitly. Keep asking as you read: <em>what is this method doing with the count?</em></div>
+ </div>
+</section>
+
+<section id="stationary">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The assumption</div>
+  <h2>Stationary and Nonstationary Problems</h2>
+  <p class="lead">A reward distribution is <strong>stationary</strong> when it does not change over time and <strong>nonstationary</strong> when it does. D2 assumed stationary throughout, and never said so.</p>
+
+  <table class="tbl">
+    <tr><th>Setting</th><th>Stationary if&hellip;</th><th>Nonstationary because&hellip;</th></tr>
+    <tr><td>Advertising</td><td>the audience and the adverts are fixed</td><td>audiences change, novelty wears off, competitors move</td></tr>
+    <tr><td>Treatment choice</td><td>the patient population is comparable</td><td>the population drifts, so old evidence should not dominate for ever</td></tr>
+    <tr><td>Cloud configuration</td><td>workload and hardware are fixed</td><td>traffic mix and contention vary; the morning's best is not the peak-load best</td></tr>
+  </table>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; does the arm sit still?</h4>
+    <p class="muted">Set how fast the arms drift and watch what a full-history average is actually describing. At zero drift it is exactly right; turn the drift up and it becomes a description of nothing.</p>
+    <div id="stCtl" class="ctrls"></div>
+    <canvas id="stCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="stOut"></pre>
+  </div>
+
+  <div class="warn"><b>In real deployments, assume some nonstationarity.</b> User populations change, systems get upgraded, demand fluctuates. So practical methods usually need to <em>track</em> action values rather than converge once and stop adapting. <strong>"Converged" is only a virtue when the thing you converged to has stayed put.</strong></div>
+ </div>
+</section>
+
+<section id="incremental">
+ <div class="wrap">
+  <div class="kicker">02 &middot; The algebra that matters</div>
+  <h2>The Incremental Update</h2>
+  <p class="lead">Focus on one action. Let \(R_1, \dots, R_n\) be the rewards it has produced, and \(Q_n\) the estimate <em>before</em> \(R_n\) arrives &mdash; the average of the first \(n-1\). The direct sample average \(Q_{n+1} = \frac{1}{n}\sum_{i=1}^{n} R_i\) requires storing every reward. It does not have to.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; derive it, then check it</h4>
+    <p class="muted">Step through the five lines one at a time, then run both versions side by side on the same rewards and watch them agree to the last decimal.</p>
+    <div id="deBtns" class="btnrow"></div>
+    <canvas id="deCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="deOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>The learner no longer stores the rewards &mdash; only \(Q_n\) and the count \(n\).</strong> Two numbers per arm, for ever, however long it runs.</div>
+
+  <h3>The general update form</h3>
+  <p>That last line has a shape which recurs for the rest of this course:</p>
+  <p style="text-align:center">\[ \text{NewEstimate} \leftarrow \text{OldEstimate} + \text{StepSize}\left[\text{Target} - \text{OldEstimate}\right] \]</p>
+  <p>For the bandit sample average: \(\text{OldEstimate} = Q_n\), \(\text{Target} = R_n\), \(\text{StepSize} = 1/n\). The bracketed term is an <strong>estimation error</strong>; the step size says how far to move toward the target.</p>
+
+  <div class="note"><b>Why "move toward the target" rather than "set to the target"?</b> Because the target is noisy. \(R_n\) is one draw from a distribution; setting \(Q \leftarrow R_n\) would throw away everything you had learned and replace it with a single sample. <strong>The step size is how much you are willing to believe one observation.</strong></div>
+
+  <div class="note"><b>Learn this shape here.</b> In TD learning the target becomes \(R_{t+1} + \gamma V(S_{t+1})\); in DQN it becomes a bootstrapped network output; in policy gradients the "error" becomes an advantage. The shape does not change at all.</div>
+ </div>
+</section>
+
+<section id="stepsize">
+ <div class="wrap">
+  <div class="kicker">03 &middot; How much to believe one reward</div>
+  <h2>Step Sizes and Tracking</h2>
+
+  <table class="tbl">
+    <tr><th>Choice</th><th>Rule</th><th>Interpretation</th></tr>
+    <tr><td>Sample-average</td><td>\(Q_{n+1} = Q_n + \frac{1}{n}[R_n - Q_n]\)</td><td>Every reward contributes equally. Natural when stationary.</td></tr>
+    <tr><td>Constant</td><td>\(Q_{n+1} = Q_n + \alpha[R_n - Q_n]\)</td><td>Recent rewards keep noticeable influence, so the estimate can track.</td></tr>
+  </table>
+
+  <h3>What a constant step size really computes</h3>
+  <p>Unrolling \(Q_{n+1} = Q_n + \alpha[R_n - Q_n]\) all the way back gives</p>
+  <p style="text-align:center">\[ Q_{n+1} = (1-\alpha)^n Q_1 + \sum_{i=1}^{n} \alpha(1-\alpha)^{\,n-i} R_i \]</p>
+  <p>This is a weighted average: the weights sum to exactly \(1\), and the weight on \(R_i\) decays <em>exponentially</em> the further back it is. Hence <strong>exponential recency-weighted average</strong>.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; the weights, and what they sum to</h4>
+    <p class="muted">Drag \(\alpha\) and the number of rewards. Watch the weights decay, check that they total exactly one, and notice how much weight is still sitting on the initial guess.</p>
+    <div id="wtCtl" class="ctrls"></div>
+    <canvas id="wtCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="wtOut"></pre>
+  </div>
+
+  <div class="warn"><b>The two methods can give identical answers at one step, which proves nothing.</b> With \(Q = 5.0\), \(R = 9.0\), \(n = 4\) and \(\alpha = 0.25\), both give \(6.0\) &mdash; because \(1/4 = 0.25\). Exam questions use exactly this pairing. The methods differ in their <em>trajectory</em>: at the next reward \(1/n\) becomes \(0.2\) while \(\alpha\) stays \(0.25\), and they part company for ever.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; tracking a moving target</h4>
+    <p class="muted">An arm whose true value jumps twice. Run both estimators against it and measure how far behind the sample average ends up &mdash; then turn the drift off and watch the verdict reverse.</p>
+    <div id="trCtl" class="ctrls"></div>
+    <div id="trBtns" class="btnrow"></div>
+    <canvas id="trCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="trOut"></pre>
+  </div>
+
+  <div class="warn"><b>A constant \(\alpha\) does not converge, and that is deliberate.</b> It keeps responding to the newest reward for ever, so it fluctuates around the true value instead of settling. On a stationary problem that is a defect; on a nonstationary one it is the whole point. Formally, \(1/n\) satisfies the Robbins&ndash;Monro conditions and constant \(\alpha\) <em>fails</em> them &mdash; which is exactly why one converges and the other does not.</div>
+ </div>
+</section>
+
+<section id="optimism">
+ <div class="wrap">
+  <div class="kicker">04 &middot; Exploring without randomness</div>
+  <h2>Optimistic Initial Values</h2>
+  <p class="lead">Here is exploration with <strong>no randomness in it at all</strong>. Instead of starting the estimates at a neutral value, start them far higher than any reward you expect to see.</p>
+
+  <table class="tbl">
+    <tr><td>1</td><td>Initialise every arm optimistically &mdash; say \(Q_1(a) = 5\) when rewards average zero. Every arm looks wonderful.</td></tr>
+    <tr><td>2</td><td>Select <strong>greedily</strong>. No \(\epsilon\), no coin flips.</td></tr>
+    <tr><td>3</td><td>Whatever arm you pick returns far less than \(5\). You are disappointed.</td></tr>
+    <tr><td>4</td><td>That arm's estimate is revised <em>downward</em>, below the untried arms still sitting at \(5\).</td></tr>
+    <tr><td>5</td><td>Greedy selection therefore moves elsewhere &mdash; and the same thing happens again.</td></tr>
+  </table>
+
+  <div class="note"><b>Why does disappointment produce exploration?</b> Greedy chases the highest estimate, and an untried arm's estimate is <em>a fiction you chose</em>. Make that fiction attractive and "untried" and "attractive" become the same thing &mdash; so a rule with no interest in exploring explores anyway. <strong>If you are going to act greedily, at least be optimistic.</strong></div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; optimism, and how long it lasts</h4>
+    <p class="muted">Set the initial value and watch a purely greedy learner cycle through every arm. Then measure how many steps the optimism takes to burn off &mdash; which is longer than the story suggests.</p>
+    <div id="opCtl" class="ctrls"></div>
+    <div id="opBtns" class="btnrow"></div>
+    <canvas id="opCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="opOut"></pre>
+  </div>
+
+  <div class="warn"><b>Four limitations, and the fourth is the important one.</b> It is a <em>transient</em>, so once the estimates are corrected nothing drives further exploration &mdash; useless if an arm becomes good later. Set \(Q_1\) too high and the burn-off is very long. Set it <em>below</em> the true maximum and the method is not optimistic at all; it is plain greedy. And it is a hyperparameter standing in for <strong>uncertainty</strong>, which ought to be computed from the data rather than tuned by hand. That last objection is what UCB answers.</div>
+ </div>
+</section>
+
+<section id="ucb">
+ <div class="wrap">
+  <div class="kicker">05 &middot; Realistic optimism</div>
+  <h2>Upper-Confidence-Bound Action Selection</h2>
+  <p class="lead">Optimistic initialisation is optimism applied blindly. <strong>UCB</strong> applies it where it is actually warranted.</p>
+  <p style="text-align:center">\[ A_t \doteq \arg\max_a \left[\, Q_t(a) + c\sqrt{\frac{\ln t}{N_t(a)}} \,\right] \]</p>
+  <p>Here \(N_t(a)\) is the number of times \(a\) has been selected before \(t\), and \(c > 0\) controls how much exploration. If \(N_t(a) = 0\) the arm is treated as a maximising candidate, so every arm gets tried once.</p>
+
+  <h3>Reading the formula</h3>
+  <p>\(Q_t(a)\) is exploitation: arms that look good are attractive. The second term is the <strong>exploration bonus</strong> &mdash; a measure of how uncertain the estimate is. It has exactly the dynamics you want:</p>
+  <table class="tbl">
+    <tr><td>\(N_t(a)\) is in the <strong>denominator</strong></td><td>pulling an arm shrinks its own bonus &mdash; confidence grows with evidence</td></tr>
+    <tr><td>\(t\) is in the <strong>numerator</strong></td><td>every turn spent elsewhere raises every <em>other</em> arm's bonus, so a neglected arm becomes competitive again by itself</td></tr>
+    <tr><td>\(\ln\) and \(\sqrt{\ }\)</td><td>make that growth slow and the decay gentle, so neglected arms come back &mdash; but less and less often</td></tr>
+  </table>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; UCB scores, and who wins</h4>
+    <p class="muted">Both worked examples, live. Drag \(c\) and \(t\) and watch the ordering of the scores come apart from the ordering of the estimates.</p>
+    <div id="ucCtl" class="ctrls"></div>
+    <div id="ucBtns" class="btnrow"></div>
+    <canvas id="ucCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="ucOut"></pre>
+  </div>
+
+  <div class="warn"><b>The bonus is not a probability and the score is not a value.</b> A score of \(2.88\) is not a prediction that the arm will pay \(2.88\). It is an optimistic upper bound used for <em>ranking only</em>. Writing "\(Q(a_4) = 2.88\)" loses marks &mdash; the estimate is still \(0.90\). And the bonus affects the <em>choice</em> only: the update uses the observed reward exactly as before.</div>
+
+  <div class="note"><b>Two mechanical traps.</b> \(\ln\) is the <em>natural</em> log &mdash; \(\ln 40 = 3.689\), not \(1.602\). And \(N_t(a)\) counts selections <em>before</em> time \(t\); an arm with \(N = 0\) is selected immediately by convention rather than dividing by zero. Lay the work out as a table: \(Q\), \(N\), \(\ln t\), bonus, score, argmax.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 7 &mdash; the three strategies, side by side</h4>
+    <p class="muted">\(\epsilon\)-greedy, optimistic greedy and UCB on the 10-armed testbed. The thing to watch is <em>when</em> each one is winning, and what each is doing with the count.</p>
+    <div id="cmBtns" class="btnrow"></div>
+    <canvas id="cmCanvas" width="880" height="350" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="cmOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>Compare what each method does with the count \(N_t(a)\).</strong> \(\epsilon\)-greedy ignores it &mdash; exploration is uniform over arms it knows nothing about and arms it knows perfectly. Optimistic initialisation uses it implicitly and temporarily. UCB uses it explicitly and permanently, as a term in the selection rule. That progression is the real content of this unit.</div>
+ </div>
+</section>
+
+<section id="gradient">
+ <div class="wrap">
+  <div class="kicker">06 &middot; Optional, and the seed of something large</div>
+  <h2>Gradient Bandit Algorithms</h2>
+  <p class="lead">This section is marked optional in the course notes, and it is the seed of the policy-gradient methods in Units 12&ndash;13. Everything so far estimated <em>values</em> and derived a choice from them. A gradient bandit skips the value entirely and learns the <strong>choice</strong> directly.</p>
+
+  <p>It learns a numerical <strong>preference</strong> \(H_t(a)\) for each action. A larger preference means the action is more likely &mdash; but the preference is <em>not</em> an estimate of expected reward. Probabilities come from a softmax:</p>
+  <p style="text-align:center">\[ \Pr\{A_t = a\} \doteq \frac{e^{H_t(a)}}{\sum_{b=1}^{k} e^{H_t(b)}} \doteq \pi_t(a) \]</p>
+  <p>After selecting \(A_t\) and observing \(R_t\):</p>
+  <p style="text-align:center">\[ H_{t+1}(A_t) = H_t(A_t) + \alpha\,(R_t - \bar{R}_t)\,(1 - \pi_t(A_t)) \]</p>
+  <p style="text-align:center">\[ H_{t+1}(a) = H_t(a) - \alpha\,(R_t - \bar{R}_t)\,\pi_t(a), \qquad a \neq A_t \]</p>
+  <p>where \(\bar{R}_t\) is a reward <strong>baseline</strong>, usually the average reward so far.</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 8 &mdash; preferences, not values</h4>
+    <p class="muted">Both worked examples. Pick an arm, set the reward against the baseline, and watch preference move between actions &mdash; always summing to exactly zero.</p>
+    <div id="grCtl" class="ctrls"></div>
+    <div id="grBtns" class="btnrow"></div>
+    <canvas id="grCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="grOut"></pre>
+  </div>
+
+  <div class="warn"><b>The sign of the update comes from \(R_t - \bar{R}_t\), not from \(R_t\).</b> A reward of \(0.4\) is positive and still <em>reduces</em> the preference, because the baseline was \(1.0\). Without a baseline the method would reward any action returning a positive number, however poor. And the changes always sum to zero: softmax is unchanged by adding a constant to every \(H\), so only the <em>differences</em> matter &mdash; the update can move preference around but never manufacture it.</div>
+ </div>
+</section>
+
+<section id="contextual">
+ <div class="wrap">
+  <div class="kicker">07 &middot; One step from real RL</div>
+  <h2>Contextual Bandits</h2>
+  <p class="lead">Everything so far has been <strong>nonassociative</strong>: the learner faces the same situation every time. A <strong>contextual bandit</strong> adds a context \(x_t\) &mdash; a description of the situation &mdash; observed <em>before</em> the action is chosen. The learner must now associate different contexts with different good actions, which is why it is also called <strong>associative search</strong>.</p>
+
+  <table class="tbl">
+    <tr><th>Application</th><th>Context</th><th>Why it is contextual</th></tr>
+    <tr><td>Online advertising</td><td>user profile, device, query, time of day</td><td>the best advert depends on who is looking</td></tr>
+    <tr><td>Content recommendation</td><td>interests, recent browsing, session features</td><td>different users should get different recommendations</td></tr>
+    <tr><td>Clinical decision support</td><td>record, symptoms, history, age, risk</td><td>the best treatment depends on the patient</td></tr>
+  </table>
+
+  <div class="keyidea"><strong>The three-way distinction, which is examined directly.</strong><br><br>
+  <strong>Bandit</strong> &mdash; one situation; the action affects only the immediate reward.<br>
+  <strong>Contextual bandit</strong> &mdash; many situations, a context observed before acting, but your action does not decide which context comes next.<br>
+  <strong>Full reinforcement learning</strong> &mdash; actions affect the reward <em>and the next situation</em>, so consequences are delayed and credit must be assigned across time.</div>
+
+  <div class="note"><b>The standard exam case.</b> A hospital system sees a patient's features, recommends a treatment and receives an outcome score. Under a one-step formulation that is a <em>contextual bandit</em>: there is context, but your recommendation does not determine which patient walks in next. <strong>Name the assumption you are relying on</strong> &mdash; that is where the marks are.</div>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">08 &middot; Synthesis</div>
+  <h2>What to Carry Forward</h2>
+
+  <table class="tbl">
+    <tr><th>Idea</th><th>What to remember</th></tr>
+    <tr><td>Stationarity</td><td>Stationary means the reward distribution does not change. Assume real problems are not.</td></tr>
+    <tr><td>Incremental form</td><td>\(Q_{n+1} = Q_n + \frac{1}{n}[R_n - Q_n]\) &mdash; two numbers per arm, not every reward.</td></tr>
+    <tr><td>The update shape</td><td>New \(\leftarrow\) Old \(+\) StepSize[Target \(-\) Old]. This is the shape of every update in the course.</td></tr>
+    <tr><td>\(1/n\)</td><td>Weights all rewards equally and converges.</td></tr>
+    <tr><td>Constant \(\alpha\)</td><td>Weights recent rewards exponentially more and never fully settles &mdash; which is what lets it track.</td></tr>
+    <tr><td>Optimism</td><td>Makes greedy explore with no randomness, but only as a transient, and only if \(Q_1\) exceeds the true maximum.</td></tr>
+    <tr><td>UCB</td><td>Adds \(c\sqrt{\ln t / N_t(a)}\). Pulling an arm shrinks its own bonus; pulling others raises it.</td></tr>
+    <tr><td>The UCB score</td><td>Affects the choice only, never the update. It is not a value estimate.</td></tr>
+    <tr><td>Gradient bandits</td><td>Learn preferences, not values. The sign comes from \(R_t - \bar{R}_t\) and the changes sum to zero.</td></tr>
+    <tr><td>Contextual bandits</td><td>Add a context but still no delayed consequences. That last step is D4.</td></tr>
+  </table>
+
+  <div class="keyidea"><strong>The one sentence worth carrying into D4.</strong> Everything in these two units has been about a single decision repeated. From D4 on, your action changes <em>which situation you face next</em> &mdash; so a reward you receive now may be the consequence of something you did ten steps ago, and the whole problem of credit assignment opens up.</div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>python3 lab/lab.py</code> in this unit's folder. Experiment 1 verifies the incremental update against a stored-rewards average at every step. Experiment 4 measures how long optimism actually takes to burn off &mdash; which is the one result here that contradicts the simple story.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro',  t:'Three loose ends',
+  s:'D2 stored every reward it had ever seen, explored blindly, and assumed the arms sat still. This unit is those three problems, in that order.'},
+ {id:'stationary',t:'Do the arms move?',
+  s:'Everything in D2 assumed they do not. Real problems usually disagree, and that one assumption decides which step size you should use.'},
+ {id:'incremental',t:'Five lines of algebra',
+  s:'The most important five lines in the course. They turn a sum over all history into two numbers and one correction.'},
+ {id:'stepsize',t:'How much to believe one reward',
+  s:'1/n treats every reward alike and converges. A constant alpha forgets exponentially and never settles — which is exactly what lets it follow a moving target.'},
+ {id:'optimism',t:'Exploring with no randomness',
+  s:'Lie to the learner about how good the arms are, and a purely greedy rule will explore all of them. The trick is real, and more limited than it first looks.'},
+ {id:'ucb',   t:'Realistic optimism',
+  s:'Not "everything is wonderful" but "I am least sure about this one". UCB finally uses the number the sample average threw away: the count.'},
+ {id:'gradient',t:'Skipping the value',
+  s:'Learn the choice directly instead of estimating what each arm is worth. This is the seed of every policy-gradient method you will meet later.'},
+ {id:'contextual',t:'One step from real RL',
+  s:'Add a context and the problem grows a great deal. Add consequences that reach into the future and it becomes D4.'}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared helpers ===== */
+function mulberry(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296;};}
+function gaussFrom(rnd){let s=null;return function(mu,sd){
+  if(s!==null){const v=s;s=null;return mu+sd*v;}
+  let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();
+  const m=Math.sqrt(-2*Math.log(u));s=m*Math.sin(2*Math.PI*v);
+  return mu+sd*m*Math.cos(2*Math.PI*v);};}
+function greedySet(Q){const mx=Math.max(...Q);
+  return Q.map((q,i)=>[q,i]).filter(p=>p[0]===mx).map(p=>p[1]);}
+function cv(n,f){const v=getComputedStyle(document.body).getPropertyValue(n).trim();
+  return v||f;}
+function axes(ctx,x0,y0,w,h,col){ctx.strokeStyle=col;ctx.lineWidth=0.9;
+  ctx.beginPath();ctx.moveTo(x0,y0-h);ctx.lineTo(x0,y0);ctx.lineTo(x0+w,y0);ctx.stroke();}
+
+/* ===== hero : the UCB decomposition ===== */
+(function(){
+  const c=$('#heroCanvas'); if(!c) return;
+  setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy=cv('--cyan2','#38f0d8'), am=cv('--amber','#ffb454');
+    const gr=cv('--green','#62e88a'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c');
+    const Q=[1.10,1.20,0.70,0.90], N=[25,20,4,1], t=50;
+    const bon=N.map(n=>Math.sqrt(Math.log(t)/n));
+    const sc=H*0.235, base=H*0.80;
+    const best=Q.map((q,i)=>q+bon[i]).indexOf(Math.max(...Q.map((q,i)=>q+bon[i])));
+    ctx.textAlign='center';
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('the same four arms, scored two different ways  ·  t = 50, c = 1',W/2,22);
+    for(let i=0;i<4;i++){
+      const x=W*0.20+i*W*0.20, bw=W*0.085;
+      ctx.fillStyle=cy;ctx.globalAlpha=0.82;
+      ctx.fillRect(x-bw/2,base-Q[i]*sc,bw,Q[i]*sc);
+      ctx.fillStyle=am;
+      ctx.fillRect(x-bw/2,base-(Q[i]+bon[i])*sc,bw,bon[i]*sc);
+      ctx.globalAlpha=1;
+      if(i===best){
+        ctx.strokeStyle=gr;ctx.lineWidth=2.6;
+        ctx.strokeRect(x-bw/2,base-(Q[i]+bon[i])*sc,bw,(Q[i]+bon[i])*sc);
+      }
+      ctx.fillStyle=i===best?gr:mu;
+      ctx.font=(i===best?'bold ':'')+'12px ui-monospace,monospace';
+      ctx.fillText((Q[i]+bon[i]).toFixed(2),x,base-(Q[i]+bon[i])*sc-8);
+      ctx.fillStyle=mu;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('a'+(i+1),x,base+17);
+      ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+      ctx.fillText('Q='+Q[i].toFixed(2)+'   N='+N[i],x,base+32);
+    }
+    axes(ctx,W*0.07,base,W*0.86,H*0.60,dim);
+    ctx.textAlign='left';ctx.font='10.5px system-ui,sans-serif';
+    ctx.fillStyle=cy;ctx.fillText('Q(a)  — what you have measured',W*0.07,H*0.20);
+    ctx.fillStyle=am;ctx.fillText('bonus — how little you have measured it',W*0.07,H*0.31);
+    ctx.textAlign='center';
+    ctx.fillStyle=gr;ctx.font='bold 11.5px system-ui,sans-serif';
+    ctx.fillText('a₂ has the best estimate. a₄ is selected.',W/2,H-10);
+  });
+})();
+
+/* ===== Lab 1 : stationarity ===== */
+window.__demos.push(function(){
+  const getD=makeSlider($('#stCtl'),{id:'stD',label:'drift per step',min:0,max:0.06,step:0.005,value:0.02},
+    ()=>{draw();report();});
+  const T=400;
+  function trial(d,seed){
+    const rnd=mulberry(seed), g=gaussFrom(rnd);
+    let cur=1.0, sum=0, qa=0;
+    for(let t=0;t<T;t++){
+      cur+=d*g(0,1);
+      const r=g(cur,0.6);
+      sum+=r; qa+=0.15*(r-qa);
+    }
+    return [Math.abs(sum/T-cur), Math.abs(qa-cur)];
+  }
+  const SWEEP={};
+  function measure(d){
+    const k=d.toFixed(3);
+    if(SWEEP[k]) return SWEEP[k];
+    let en=0, ea=0, win=0; const N=300;
+    for(let i=1;i<=N;i++){
+      const r=trial(d,i*7919);
+      en+=r[0]; ea+=r[1]; if(r[1]<r[0]) win++;
+    }
+    return (SWEEP[k]={n:en/N,a:ea/N,win:win/N*100});
+  }
+  function series(){
+    const rnd=mulberry(31), g=gaussFrom(rnd), d=getD();
+    const q=[], r=[], avg=[], alp=[];
+    let cur=1.0, s=0, qa=0;
+    for(let t=0;t<T;t++){
+      cur+=d*g(0,1);
+      const rr=cur+g(0,0.6);
+      q.push(cur); r.push(rr);
+      s+=rr; avg.push(s/(t+1));
+      qa+=0.15*(rr-qa); alp.push(qa);
+    }
+    return {q:q,r:r,avg:avg,alp:alp};
+  }
+  const {redraw:draw}=setupCanvas($('#stCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const cy=cv('--cyan2','#38f0d8'), gr=cv('--green','#62e88a');
+    const S=series();
+    const lo=Math.min(...S.r)-0.2, hi=Math.max(...S.r)+0.2;
+    const base=H*0.88, gh=H*0.72, x0=W*0.08, gw=W*0.86;
+    const py=v=>base-(v-lo)/(hi-lo)*gh;
+    const px=i=>x0+i/(T-1)*gw;
+    ctx.fillStyle=dim;ctx.globalAlpha=0.3;
+    for(let i=0;i<T;i+=2) ctx.fillRect(px(i),py(S.r[i]),1.7,1.7);
+    ctx.globalAlpha=1;
+    [[S.q,mu,2.6],[S.avg,cy,1.8],[S.alp,gr,1.8]].forEach(p=>{
+      ctx.strokeStyle=p[1];ctx.lineWidth=p[2];ctx.beginPath();
+      p[0].forEach((v,i)=>{i?ctx.lineTo(px(i),py(v)):ctx.moveTo(px(i),py(v));});
+      ctx.stroke();
+    });
+    axes(ctx,x0,base,gw,gh,dim);
+    ctx.textAlign='left';ctx.font='10.5px system-ui,sans-serif';
+    ctx.fillStyle=mu;ctx.fillText('true q* (thick)',x0+6,H*0.14);
+    ctx.fillStyle=cy;ctx.fillText('full-history average  1/n',x0+6,H*0.23);
+    ctx.fillStyle=gr;ctx.fillText('constant α = 0.15',x0+6,H*0.32);
+    ctx.textAlign='center';
+    const d=getD(), mm=measure(d);
+    ctx.fillStyle=mm.a<mm.n?cv('--red','#ff6b81'):cy;
+    ctx.font='bold 11.5px system-ui,sans-serif';
+    ctx.fillText('mean error over 300 runs:   1/n '+mm.n.toFixed(3)
+      +'   vs   α '+mm.a.toFixed(3)
+      +'   —   '+(mm.a<mm.n?'α wins':'1/n wins'),W/2,H-8);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const S=series(), d=getD();
+    const m=measure(d);
+    const tbl=[0,0.01,0.02,0.04,0.06].map(x=>[x,measure(x)]);
+    let s=`  drift per step = ${d.toFixed(3)}   (${T} steps per run)
+
+  ONE RUN -- the picture above
+    true value ended at ${S.q[T-1].toFixed(4)}
+    1/n   (all history) ${S.avg[T-1].toFixed(4)}   error ${Math.abs(S.avg[T-1]-S.q[T-1]).toFixed(4)}
+    alpha = 0.15        ${S.alp[T-1].toFixed(4)}   error ${Math.abs(S.alp[T-1]-S.q[T-1]).toFixed(4)}
+
+  DO NOT DRAW A CONCLUSION FROM THAT. A random walk sometimes
+  wanders back to where it started, and when it does the full-history
+  average looks excellent by pure luck. One run tells you nothing.
+
+  MEASURED OVER 300 RUNS at drift = ${d.toFixed(3)}
+    mean final error, 1/n          ${m.n.toFixed(4)}
+    mean final error, alpha = 0.15 ${m.a.toFixed(4)}
+    alpha is closer on             ${m.win.toFixed(1)}% of runs
+
+  ACROSS THE WHOLE RANGE OF DRIFT (300 runs each)
+
+     drift    1/n error   alpha error   alpha wins
+  ${'-'.repeat(52)}
+`;
+    tbl.forEach(r=>{
+      s+=`    ${r[0].toFixed(3)}     ${r[1].n.toFixed(4)}      ${r[1].a.toFixed(4)}`
+       + `        ${r[1].win.toFixed(1)}%\n`;
+    });
+    s+=`
+  READ THE TWO ERROR COLUMNS. The 1/n column GROWS with the drift --
+  roughly in proportion to it, because the faster the arm moves the
+  more of its history describes an arm that no longer exists. The
+  alpha column barely changes: it only ever looks at the recent
+  past, so how far the arm has travelled in total is irrelevant.
+
+  THEY CROSS somewhere near drift = 0.015. Below that the sample
+  average is genuinely better and it is not close; above it the
+  constant alpha is better and the gap widens without limit.
+
+  AND NOTICE THE LAST COLUMN. Just past the crossover, at drift =
+  0.02, alpha has the smaller MEAN error and still wins on only
+  ${tbl[2][1].win.toFixed(0)}% of individual runs -- barely better than a coin flip. You
+  have to go all the way to drift = 0.06 before it wins ${tbl[4][1].win.toFixed(0)}% of the
+  time. So a single run near the crossover can point either way,
+  which is exactly why the verdict has to come from an average over
+  runs -- the same discipline the 10-armed testbed enforced in D2.
+
+  SO THE CHOICE IS NOT ABOUT WHICH METHOD IS BETTER. It is about
+  one question: DO THE ARMS MOVE? Everything else follows from the
+  answer, and "converged" is only a virtue if what you converged to
+  has stayed put.`;
+    $('#stOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 2 : the derivation ===== */
+window.__demos.push(function(){
+  let step=0, checked=false;
+  const LINES=[
+    ['Qₙ₊₁ = (1/n) Σᵢ₌₁ⁿ Rᵢ',
+     'the average of all n rewards','--cyan2'],
+    ['= (1/n)( Rₙ + Σᵢ₌₁ⁿ⁻¹ Rᵢ )',
+     'separate the newest reward','--cyan2'],
+    ['= (1/n)( Rₙ + (n−1)·(1/(n−1)) Σᵢ₌₁ⁿ⁻¹ Rᵢ )',
+     'write the old sum through its own average — THE ONE IDEA','--violet'],
+    ['= (1/n)( Rₙ + (n−1) Qₙ )',
+     'because that average IS Qₙ, by definition','--violet'],
+    ['= (1/n)( Rₙ + n Qₙ − Qₙ )',
+     'expand (n−1)Qₙ','--amber'],
+    ['= Qₙ + (1/n)[ Rₙ − Qₙ ]',
+     'old estimate plus a correction','--green']];
+  const bw=$('#deBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('next line',()=>{step=Math.min(6,step+1);checked=false;draw();report();});
+  mk('show it all',()=>{step=6;checked=false;draw();report();});
+  mk('check against a stored average',()=>{step=6;checked=true;draw();checkReport();});
+  mk('reset',()=>{step=0;checked=false;draw();report();});
+  const REW=[2.0,6.0,1.0,7.0,7.0,7.0];
+  const {redraw:draw}=setupCanvas($('#deCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gr=cv('--green','#62e88a');
+    ctx.textAlign='left';
+    LINES.forEach((l,k)=>{
+      const y=H*0.13+k*H*0.135, on=(k<step);
+      ctx.fillStyle=on?cv(l[2],'#888'):dim;
+      ctx.globalAlpha=on?1:0.22;
+      ctx.font=(k===5?'bold ':'')+'13px ui-monospace,monospace';
+      ctx.fillText(l[0],W*0.06,y);
+      ctx.font='10px system-ui,sans-serif';ctx.fillStyle=on?mu:dim;
+      ctx.fillText(l[1],W*0.06,y+16);
+      ctx.globalAlpha=1;
+      if(k<step-1&&k<5){
+        ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.globalAlpha=0.4;
+        ctx.beginPath();ctx.moveTo(W*0.035,y+5);ctx.lineTo(W*0.035,y+H*0.12);
+        ctx.stroke();ctx.globalAlpha=1;
+      }
+    });
+    ctx.textAlign='center';
+    if(step>=6){
+      ctx.fillStyle=gr;ctx.font='bold 12px system-ui,sans-serif';
+      ctx.fillText('two numbers per arm — Qₙ and n — for ever',W/2,H-10);
+    } else {
+      ctx.fillStyle=dim;ctx.font='11.5px system-ui,sans-serif';
+      ctx.fillText('press "next line" — '+(6-step)+' to go',W/2,H-10);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    if(step===0){ $('#deOut').textContent=
+`  The sample average as written needs every reward you have ever
+  seen. Five lines of algebra remove that requirement entirely.
+
+  Press "next line".`; return; }
+    let s=`THE DERIVATION, ${step} of 6 lines\n${'-'.repeat(62)}\n`;
+    LINES.slice(0,step).forEach((l,k)=>{
+      s+=`\n  ${k+1}.  ${l[0]}\n      ${l[1]}\n`;
+    });
+    if(step>=3&&step<6) s+=`
+  LINE 3 IS THE ONLY ONE WITH AN IDEA IN IT. Multiplying and
+  dividing by (n-1) changes nothing mathematically. The reason to
+  do it is that we WANT the old average to appear, because the old
+  average is the thing we have kept in memory.
+`;
+    if(step>=6) s+=`
+  THE RESULT. Qₙ₊₁ = Qₙ + (1/n)[Rₙ − Qₙ]
+
+  Nothing was approximated. This is the SAME quantity as the sum on
+  line 1, computed differently -- and the difference is that the
+  learner now stores two numbers instead of a growing list.
+
+  Press "check against a stored average" to see that for yourself.
+`;
+    $('#deOut').textContent=s;
+  }
+  function checkReport(){
+    let Q=0, s=`INCREMENTAL vs STORED AVERAGE\n${'-'.repeat(62)}\n`;
+    s+=`  rewards: ${REW.join(', ')}\n\n`;
+    s+=`     n    R     stored-average   incremental     difference\n`;
+    s+=`  ${'-'.repeat(56)}\n`;
+    let worst=0;
+    REW.forEach((R,i)=>{
+      const n=i+1;
+      Q=Q+(R-Q)/n;
+      const direct=REW.slice(0,n).reduce((a,b)=>a+b,0)/n;
+      const d=Math.abs(Q-direct); worst=Math.max(worst,d);
+      s+=`    ${String(n).padStart(2)}   ${R.toFixed(1)}      `
+       + `${direct.toFixed(6).padStart(10)}     ${Q.toFixed(6).padStart(10)}`
+       + `     ${d.toExponential(1)}\n`;
+    });
+    s+=`
+  Largest disagreement anywhere: ${worst.toExponential(1)} -- machine precision.
+
+  THE POINT IS WHAT IS NOT IN MEMORY. The left column needed all
+  six rewards to compute each entry. The right column needed Q and
+  n. Run it for a million steps and the right-hand method still
+  needs exactly two numbers.
+
+  AND THE SHAPE IT LEAVES BEHIND:
+
+      New  <-  Old  +  StepSize [ Target  -  Old ]
+
+  You will see this again in TD learning, in DQN, and in every
+  policy-gradient method in this course. Here the target is just a
+  reward, which is the easiest place to learn it.`;
+    $('#deOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 3 : recency weights ===== */
+window.__demos.push(function(){
+  const getA=makeSlider($('#wtCtl'),{id:'wtA',label:'α',min:0.05,max:0.9,step:0.05,value:0.25},
+    ()=>{draw();report();});
+  const getN=makeSlider($('#wtCtl'),{id:'wtN',label:'number of rewards n',min:2,max:24,step:1,value:12},
+    ()=>{draw();report();});
+  function weights(){
+    const a=getA(), n=getN();
+    const w0=Math.pow(1-a,n);
+    const ws=[]; for(let i=1;i<=n;i++) ws.push(a*Math.pow(1-a,n-i));
+    return {w0:w0,ws:ws,a:a,n:n};
+  }
+  const {redraw:draw}=setupCanvas($('#wtCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const am=cv('--amber','#ffb454'), cy=cv('--cyan2','#38f0d8');
+    const pk=cv('--pink','#ff6ec7');
+    const {w0,ws,a,n}=weights();
+    const base=H*0.80, gh=H*0.56, x0=W*0.10, gw=W*0.84;
+    const mx=Math.max(w0,...ws,1/n);
+    const slot=gw/(n+1);
+    ctx.textAlign='center';
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('weight each reward carries in the final estimate',W/2,24);
+    // Q1 bar
+    ctx.fillStyle=pk;ctx.globalAlpha=0.85;
+    ctx.fillRect(x0+slot*0.2,base-w0/mx*gh,slot*0.6,Math.max(w0/mx*gh,1));
+    ctx.globalAlpha=1;
+    ctx.fillStyle=pk;ctx.font='9.5px ui-monospace,monospace';
+    ctx.fillText('Q₁',x0+slot*0.5,base+15);
+    // reward bars, plus the flat 1/n comparison
+    ws.forEach((w,i)=>{
+      const x=x0+slot*(i+1);
+      ctx.fillStyle=am;ctx.globalAlpha=0.85;
+      ctx.fillRect(x+slot*0.2,base-w/mx*gh,slot*0.6,Math.max(w/mx*gh,1));
+      ctx.globalAlpha=1;
+      ctx.strokeStyle=cy;ctx.lineWidth=1.4;ctx.globalAlpha=0.75;
+      ctx.beginPath();ctx.moveTo(x+slot*0.15,base-(1/n)/mx*gh);
+      ctx.lineTo(x+slot*0.85,base-(1/n)/mx*gh);ctx.stroke();ctx.globalAlpha=1;
+    });
+    axes(ctx,x0,base,gw,gh,dim);
+    ctx.fillStyle=dim;ctx.font='9.5px system-ui,sans-serif';
+    ctx.fillText('oldest reward',x0+slot*1.6,base+30);
+    ctx.fillText('newest',x0+slot*(n+0.3),base+30);
+    ctx.textAlign='left';ctx.font='10.5px system-ui,sans-serif';
+    ctx.fillStyle=am;ctx.fillText('constant α = '+a.toFixed(2),x0+6,H*0.14);
+    ctx.fillStyle=cy;ctx.fillText('1/n = '+(1/n).toFixed(4)+' (flat, for comparison)',x0+6,H*0.23);
+    ctx.fillStyle=pk;ctx.fillText('weight still on the initial guess',x0+W*0.46,H*0.14);
+    ctx.textAlign='center';
+    const tot=w0+ws.reduce((x,y)=>x+y,0);
+    ctx.fillStyle=Math.abs(tot-1)<1e-9?cv('--green','#62e88a'):cv('--red','#ff6b81');
+    ctx.font='bold 11.5px ui-monospace,monospace';
+    ctx.fillText('total = '+tot.toFixed(10),W/2,H-9);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const {w0,ws,a,n}=weights();
+    const tot=w0+ws.reduce((x,y)=>x+y,0);
+    $('#wtOut').textContent=
+`  Qₙ₊₁ = (1-a)^n Q₁  +  sum_i a(1-a)^(n-i) R_i
+
+  alpha = ${a.toFixed(2)},  n = ${n}
+
+    weight on the initial guess Q₁ : ${w0.toFixed(6)}   (= ${(1-a).toFixed(2)}^${n})
+    weight on the NEWEST reward     : ${ws[n-1].toFixed(6)}   (= alpha, always)
+    weight on the OLDEST reward     : ${ws[0].toFixed(6)}
+    newest / oldest                 : ${(ws[n-1]/ws[0]).toFixed(2)}x
+
+    TOTAL                           : ${tot.toFixed(10)}
+
+  THE TOTAL IS EXACTLY 1, for every alpha and every n. That is what
+  makes a constant step size a weighted AVERAGE rather than a drift:
+  the weights form a genuine distribution over the initial guess and
+  the rewards.
+
+  TWO THINGS TO READ OFF.
+
+  1. The newest reward always carries exactly alpha, and each step
+     further back another factor of (1-alpha). The decay is
+     exponential -- hence EXPONENTIAL RECENCY-WEIGHTED AVERAGE.
+
+  2. ${(w0*100).toFixed(1)}% of the estimate is still the INITIAL GUESS. A constant
+     alpha never fully forgets where it started; it only decays that
+     memory geometrically. With 1/n the weight on Q₁ is exactly zero
+     from the very first reward.
+
+  Drag alpha to 0.05 and watch the Q₁ bar dominate. Drag it to 0.9
+  and watch everything but the last reward vanish -- at which point
+  you have stopped averaging and are just reporting the last number
+  you saw.`;
+  }
+  report();
+});
+
+/* ===== Lab 4 : tracking ===== */
+window.__demos.push(function(){
+  const getA=makeSlider($('#trCtl'),{id:'trA',label:'α',min:0.02,max:0.5,step:0.02,value:0.15},
+    ()=>{draw();report();});
+  let moving=true;
+  const bw=$('#trBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('a moving arm',()=>{moving=true;draw();report();});
+  mk('an arm that sits still',()=>{moving=false;draw();report();});
+  const T=400;
+  function series(){
+    const rnd=mulberry(404), g=gaussFrom(rnd), a=getA();
+    const q=[], r=[], A=[], N=[];
+    let qa=0, qn=0;
+    for(let t=0;t<T;t++){
+      const cur=moving ? (t<140?1.0:(t<270?-0.5:1.8)) : 1.0;
+      const rr=g(cur,0.55);
+      q.push(cur); r.push(rr);
+      qa+=a*(rr-qa); A.push(qa);
+      qn+=(rr-qn)/(t+1); N.push(qn);
+    }
+    return {q:q,r:r,A:A,N:N};
+  }
+  const {redraw:draw}=setupCanvas($('#trCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const cy=cv('--cyan2','#38f0d8'), gr=cv('--green','#62e88a');
+    const S=series();
+    const lo=-2.6, hi=3.4;
+    const base=H*0.86, gh=H*0.70, x0=W*0.08, gw=W*0.87;
+    const py=v=>base-(v-lo)/(hi-lo)*gh, px=i=>x0+i/(T-1)*gw;
+    ctx.fillStyle=dim;ctx.globalAlpha=0.26;
+    for(let i=0;i<T;i+=2) ctx.fillRect(px(i),py(S.r[i]),1.6,1.6);
+    ctx.globalAlpha=1;
+    if(moving) [140,270].forEach(x=>{
+      ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(px(x),base-gh);ctx.lineTo(px(x),base);ctx.stroke();
+      ctx.setLineDash([]);
+    });
+    [[S.q,mu,2.6],[S.N,cy,1.8],[S.A,gr,1.8]].forEach(p=>{
+      ctx.strokeStyle=p[1];ctx.lineWidth=p[2];ctx.beginPath();
+      p[0].forEach((v,i)=>{i?ctx.lineTo(px(i),py(v)):ctx.moveTo(px(i),py(v));});
+      ctx.stroke();
+    });
+    axes(ctx,x0,base,gw,gh,dim);
+    ctx.textAlign='left';ctx.font='10.5px system-ui,sans-serif';
+    ctx.fillStyle=mu;ctx.fillText('true q*',x0+6,H*0.13);
+    ctx.fillStyle=cy;ctx.fillText('1/n',x0+W*0.13,H*0.13);
+    ctx.fillStyle=gr;ctx.fillText('α = '+getA().toFixed(2),x0+W*0.21,H*0.13);
+    const ea=Math.abs(S.A[T-1]-S.q[T-1]), en=Math.abs(S.N[T-1]-S.q[T-1]);
+    ctx.textAlign='center';
+    ctx.fillStyle=ea<en?gr:cy;ctx.font='bold 11.5px system-ui,sans-serif';
+    ctx.fillText(ea<en
+      ? 'the constant α ends '+(en/Math.max(ea,1e-9)).toFixed(1)+'× closer'
+      : 'the sample average ends '+(ea/Math.max(en,1e-9)).toFixed(1)+'× closer',W/2,H-8);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const S=series(), a=getA();
+    const rows=moving?[100,139,200,269,300,400]:[25,50,100,200,300,400];
+    let s=moving
+      ? `  An arm whose true value JUMPS at step 140 and step 270.\n\n`
+      : `  An arm that does NOT move. q* = 1.0 throughout.\n\n`;
+    s+=`     step   true q*   alpha=${a.toFixed(2)}    1/n       a err    1/n err\n`;
+    s+=`  ${'-'.repeat(60)}\n`;
+    rows.forEach(t=>{
+      const i=t-1;
+      s+=`    ${String(t).padStart(4)}     ${(S.q[i]>=0?'+':'')}${S.q[i].toFixed(2)}`
+       + `     ${(S.A[i]>=0?'+':'')}${S.A[i].toFixed(3)}   ${(S.N[i]>=0?'+':'')}${S.N[i].toFixed(3)}`
+       + `   ${Math.abs(S.A[i]-S.q[i]).toFixed(3).padStart(7)}`
+       + `  ${Math.abs(S.N[i]-S.q[i]).toFixed(3).padStart(7)}\n`;
+    });
+    const ea=Math.abs(S.A[T-1]-S.q[T-1]), en=Math.abs(S.N[T-1]-S.q[T-1]);
+    s+=`\n  FINAL ERROR: alpha ${ea.toFixed(4)},  1/n ${en.toFixed(4)}\n`;
+    if(moving){
+      s+=`
+  FOLLOW THE 1/n COLUMN. By step 139 it has settled near the first
+  true value and is doing well. Then the arm moves -- and 1/n has
+  140 rewards of history arguing that it has not.
+
+  By step 400 it is averaging three different regimes together and
+  sits near the mean of all three, which describes nothing that ever
+  existed. The constant alpha has no such memory.
+
+  NOW PRESS "an arm that sits still" AND WATCH THE VERDICT FLIP.`;
+    } else {
+      s+=`
+  ON A STATIONARY ARM THE SAMPLE AVERAGE WINS, and it is worth being
+  clear about why.
+
+  1/n uses every reward it has ever seen, so its estimate gets
+  steadily less noisy -- it converges. The constant alpha keeps
+  reacting to the newest reward for ever, so it never settles; it
+  wobbles around the truth indefinitely.
+
+  THAT IS NOT A BUG BEING REVEALED. It is the same property, judged
+  against a different problem. Responsiveness and stability are the
+  same dial. You cannot have both, and which end you want depends
+  entirely on whether the arm moves.
+
+  Drag alpha down towards 0.02 and watch the wobble shrink -- and
+  then press "a moving arm" and watch that same small alpha fail to
+  keep up.`;
+    }
+    $('#trOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 5 : optimistic initial values ===== */
+window.__demos.push(function(){
+  const getQ0=makeSlider($('#opCtl'),{id:'opQ',label:'initial value Q₁',min:0,max:8,step:0.5,value:5},
+    ()=>{mode='trace';draw();report();});
+  const QS=[0.4,1.5,-0.3,0.8,0.1], BEST=1;
+  let mode='trace', steps=30, burn=null;
+  const bw=$('#opBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('30 steps',()=>{mode='trace';steps=30;draw();report();});
+  mk('400 steps',()=>{mode='trace';steps=400;draw();report();});
+  mk('how long does the optimism last?',()=>{
+    mode='burn'; burn=burnOff(); draw(); burnReport();});
+  function trace(q0,n,seed){
+    const rnd=mulberry(seed||7), g=gaussFrom(rnd);
+    const Q=QS.map(()=>q0), N=QS.map(()=>0), picks=[], hist=[Q.slice()];
+    for(let t=0;t<n;t++){
+      const gs=greedySet(Q);
+      const a=gs[Math.floor(rnd()*gs.length)];
+      Q[a]+=0.1*(g(QS[a],1)-Q[a]); N[a]++;
+      picks.push(a); hist.push(Q.slice());
+    }
+    return {Q:Q,N:N,picks:picks,hist:hist};
+  }
+  function burnOff(){
+    const out={};
+    [30,100,400,800].forEach(n=>{
+      let hit=0;
+      for(let sd=1;sd<=120;sd++){
+        const r=trace(getQ0(),n,sd*7919);
+        if(r.Q.indexOf(Math.max(...r.Q))===BEST) hit++;
+      }
+      out[n]=hit/120;
+    });
+    return out;
+  }
+  const {redraw:draw}=setupCanvas($('#opCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gr=cv('--green','#62e88a'), am=cv('--amber','#ffb454');
+    const COL=['--cyan2','--green','--red','--amber','--violet']
+      .map((c,i)=>cv(c,['#38f0d8','#62e88a','#ff6b81','#ffb454','#9b8cff'][i]));
+    if(mode==='trace'){
+      const r=trace(getQ0(),steps);
+      const base=H*0.80, gh=H*0.62, x0=W*0.09, gw=W*0.80;
+      const hi=Math.max(getQ0(),2)+0.5, lo=-1.0;
+      const py=v=>base-(v-lo)/(hi-lo)*gh;
+      const px=i=>x0+i/(r.hist.length-1)*gw;
+      ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(x0,py(getQ0()));ctx.lineTo(x0+gw,py(getQ0()));
+      ctx.stroke();ctx.setLineDash([]);
+      QS.forEach((q,a)=>{
+        ctx.strokeStyle=COL[a];ctx.lineWidth=0.9;ctx.globalAlpha=0.45;
+        ctx.setLineDash([2,3]);
+        ctx.beginPath();ctx.moveTo(x0,py(q));ctx.lineTo(x0+gw,py(q));ctx.stroke();
+        ctx.setLineDash([]);ctx.globalAlpha=1;
+        ctx.strokeStyle=COL[a];ctx.lineWidth=1.7;ctx.beginPath();
+        r.hist.forEach((row,i)=>{i?ctx.lineTo(px(i),py(row[a])):ctx.moveTo(px(i),py(row[a]));});
+        ctx.stroke();
+        ctx.fillStyle=COL[a];ctx.font='9.5px ui-monospace,monospace';
+        ctx.textAlign='left';
+        ctx.fillText('a'+(a+1)+(a===BEST?' ★':''),x0+gw+6,py(r.Q[a])+3);
+      });
+      axes(ctx,x0,base,gw,gh,dim);
+      ctx.textAlign='left';ctx.font='10.5px system-ui,sans-serif';
+      ctx.fillStyle=mu;ctx.fillText('Q₁ = '+getQ0().toFixed(1)+' for every arm',
+                                    x0+6,py(getQ0())-7);
+      ctx.fillStyle=dim;ctx.font='9.5px system-ui,sans-serif';
+      ctx.fillText('dotted = the true values',x0+6,H*0.95);
+      ctx.textAlign='center';
+      const spread=Math.max(...r.N)-Math.min(...r.N);
+      ctx.fillStyle=spread<=6?am:gr;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText(spread<=6
+        ? 'pull counts ['+r.N.join(', ')+'] — still nearly uniform, still cycling'
+        : 'pull counts ['+r.N.join(', ')+'] — now exploiting arm '
+          +(r.N.indexOf(Math.max(...r.N))+1),W/2,H-9);
+    } else {
+      const base=H*0.80, x0=W*0.22;
+      ctx.textAlign='center';
+      ctx.fillStyle=mu;ctx.font='12px system-ui,sans-serif';
+      ctx.fillText('fraction of 120 runs whose best estimate is the genuinely best arm',
+                   W/2,28);
+      const keys=[30,100,400,800];
+      keys.forEach((n,k)=>{
+        const y=H*0.26+k*H*0.155, v=burn[n];
+        ctx.textAlign='right';ctx.fillStyle=mu;
+        ctx.font='11.5px ui-monospace,monospace';
+        ctx.fillText(n+' steps',x0-12,y+5);
+        const wdt=Math.max(3,v*W*0.60);
+        ctx.fillStyle=v>0.9?gr:(v>0.5?am:cv('--red','#ff6b81'));
+        ctx.globalAlpha=0.82;
+        ctx.beginPath();ctx.roundRect(x0,y-12,wdt,24,5);ctx.fill();
+        ctx.globalAlpha=1;
+        ctx.textAlign='left';ctx.font='11.5px ui-monospace,monospace';
+        ctx.fillText((v*100).toFixed(1)+'%',x0+wdt+10,y+5);
+      });
+      ctx.textAlign='center';
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('Q₁ = '+getQ0().toFixed(1)
+        +' — drag the slider and run this again',W/2,H-9);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const q0=getQ0();
+    const r=trace(q0,steps), rl=trace(0,steps);
+    const spread=Math.max(...r.N)-Math.min(...r.N);
+    $('#opOut').textContent=
+`  Five arms, q* = [${QS.join(', ')}].  Arm ${BEST+1} is best.
+  PURE GREEDY -- no epsilon, no randomness in the rule.  ${steps} steps.
+
+    Q1 = ${q0.toFixed(1)}
+      first 10 picks : [${r.picks.slice(0,10).map(p=>p+1).join(', ')}]
+      distinct arms in the first 5 steps : ${new Set(r.picks.slice(0,5)).size} of 5
+      pull counts    : [${r.N.join(', ')}]
+      estimates      : [${r.Q.map(x=>x.toFixed(2)).join(', ')}]
+
+    Q1 = 0.0  (realistic, for comparison)
+      first 10 picks : [${rl.picks.slice(0,10).map(p=>p+1).join(', ')}]
+      distinct arms in the first 5 steps : ${new Set(rl.picks.slice(0,5)).size} of 5
+      pull counts    : [${rl.N.join(', ')}]
+${q0<1
+? `
+  AT Q1 = 0 THERE IS NO OPTIMISM AND NO EXPLORATION. Greedy locks
+  onto whichever arm pays first and stays there. Drag the slider up.`
+: `
+  With Q1 = ${q0.toFixed(1)} a GREEDY rule tries every arm within the first few
+  steps. There is no epsilon anywhere. The mechanism is pure
+  disappointment: whatever arm you pull returns far less than ${q0.toFixed(1)},
+  so its estimate drops below the untried arms, which are all still
+  sitting at ${q0.toFixed(1)}.
+
+  "If you are going to act greedily, at least be optimistic."
+`}${spread<=6&&q0>=1 ? `
+  BUT LOOK AT THE PULL COUNTS. They are roughly EQUAL -- this
+  learner has spread its pulls almost uniformly and is still
+  cycling. Its estimates are all well above the true values, so no
+  arm has been disqualified yet and no exploiting has begun.
+
+  Press "400 steps" and look again.` : ''}${spread>6&&q0>=1 ? `
+  NOW THE PULL COUNTS ARE LOPSIDED. The optimism has burned off,
+  the estimates have come down onto their true values, and the
+  learner is exploiting arm ${r.N.indexOf(Math.max(...r.N))+1}.` : ''}
+
+  Press "how long does the optimism last?" for the measurement.`;
+  }
+  function burnReport(){
+    const q0=getQ0();
+    $('#opOut').textContent=
+`HOW LONG DOES THE OPTIMISM LAST?   (Q1 = ${q0.toFixed(1)}, 120 runs each)
+${'-'.repeat(62)}
+  fraction of runs whose highest estimate is the truly best arm:
+
+      after  30 steps : ${(burn[30]*100).toFixed(1)}%
+      after 100 steps : ${(burn[100]*100).toFixed(1)}%
+      after 400 steps : ${(burn[400]*100).toFixed(1)}%
+      after 800 steps : ${(burn[800]*100).toFixed(1)}%
+
+  SO "OPTIMISM MAKES GREEDY EXPLORE" IS TRUE AND INCOMPLETE.
+
+  The exploration is a BURN-OFF PERIOD. The learner has to spend
+  the optimism before it does anything useful, and at 30 steps that
+  spending is nowhere near finished -- the pull counts are still
+  nearly uniform and every estimate is still inflated.
+
+  How long the burn-off takes depends on two things: how far above
+  the truth you set Q1, and the step size. Drag Q1 to 8 and run
+  this again -- the whole column gets worse. Drag it to 1 and the
+  early numbers improve while the method stops exploring properly
+  at all.
+
+  THE COURSE NOTES SAY EXACTLY THIS: set the initial value much
+  higher than the true maximum and "the agent will take many
+  episodes to bring the estimates near the actual values".
+
+  AND THE DEEPER PROBLEM. Once the burn-off is done, the method
+  has NO remaining reason to explore. If an arm became good at step
+  600, optimism would never find out. It is a trick for getting a
+  greedy learner through its first few hundred steps -- not an
+  exploration method for a problem whose arms move.`;
+  }
+  report();
+});
+
+/* ===== Lab 6 : UCB scores ===== */
+window.__demos.push(function(){
+  const getC=makeSlider($('#ucCtl'),{id:'ucC',label:'c',min:0,max:4,step:0.25,value:1},
+    ()=>{draw();report();});
+  const getT=makeSlider($('#ucCtl'),{id:'ucT',label:'t',min:5,max:500,step:5,value:50},
+    ()=>{draw();report();});
+  const CASES={
+    four:{Q:[1.10,1.20,0.70,0.90],N:[25,20,4,1],lbl:'the four-action example'},
+    two: {Q:[1.0,0.8],N:[10,2],lbl:'the two-action example'},
+    q7:  {Q:[1.2,1.0,0.8],N:[20,5,1],lbl:'review Q7'},
+    zero:{Q:[9.0,0.5,0.5],N:[1,1,0],lbl:'one arm never pulled'}};
+  let cur='four';
+  const bw=$('#ucBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('four actions',()=>{cur='four';draw();report();});
+  mk('two actions',()=>{cur='two';draw();report();});
+  mk('review Q7',()=>{cur='q7';draw();report();});
+  mk('an unpulled arm',()=>{cur='zero';draw();report();});
+  function scores(){
+    const {Q,N}=CASES[cur], c=getC(), t=getT();
+    return Q.map((q,i)=>N[i]===0?Infinity:q+c*Math.sqrt(Math.log(t)/N[i]));
+  }
+  const {redraw:draw}=setupCanvas($('#ucCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const cy=cv('--cyan2','#38f0d8'), am=cv('--amber','#ffb454');
+    const gr=cv('--green','#62e88a'), red=cv('--red','#ff6b81');
+    const {Q,N}=CASES[cur], c=getC(), t=getT();
+    const sc=scores();
+    const finite=sc.filter(x=>isFinite(x));
+    const best=sc.indexOf(Math.max(...sc));
+    const qbest=Q.indexOf(Math.max(...Q));
+    const mx=Math.max(...finite,1)*1.18;
+    const base=H*0.80, gh=H*0.58, k=Q.length;
+    ctx.textAlign='center';
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText(CASES[cur].lbl+'   ·   t = '+t+',  c = '+c.toFixed(2),W/2,26);
+    for(let i=0;i<k;i++){
+      const x=W*(0.5+(i-(k-1)/2)*0.20), bwd=W*0.09;
+      const bon=N[i]===0?null:c*Math.sqrt(Math.log(t)/N[i]);
+      ctx.fillStyle=cy;ctx.globalAlpha=0.82;
+      ctx.fillRect(x-bwd/2,base-Q[i]/mx*gh,bwd,Q[i]/mx*gh);
+      if(bon!==null){
+        ctx.fillStyle=am;
+        ctx.fillRect(x-bwd/2,base-(Q[i]+bon)/mx*gh,bwd,bon/mx*gh);
+      }
+      ctx.globalAlpha=1;
+      if(N[i]===0){
+        ctx.strokeStyle=gr;ctx.lineWidth=2;ctx.setLineDash([4,3]);
+        ctx.beginPath();ctx.moveTo(x-bwd/2,base-gh);ctx.lineTo(x+bwd/2,base-gh);
+        ctx.stroke();ctx.setLineDash([]);
+      }
+      if(i===best){
+        const top=N[i]===0?base-gh:base-(Q[i]+bon)/mx*gh;
+        ctx.strokeStyle=gr;ctx.lineWidth=2.6;
+        ctx.strokeRect(x-bwd/2,top,bwd,base-top);
+      }
+      ctx.fillStyle=i===best?gr:mu;
+      ctx.font=(i===best?'bold ':'')+'11.5px ui-monospace,monospace';
+      ctx.fillText(N[i]===0?'∞':(Q[i]+bon).toFixed(3),
+                   x,(N[i]===0?base-gh:base-(Q[i]+bon)/mx*gh)-8);
+      ctx.fillStyle=mu;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('a'+(i+1),x,base+17);
+      ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+      ctx.fillText('Q='+Q[i].toFixed(2),x,base+31);
+      ctx.fillText('N='+N[i],x,base+44);
+      if(i===qbest&&i!==best){
+        ctx.fillStyle=red;ctx.font='9.5px system-ui,sans-serif';
+        ctx.fillText('best Q',x,base+58);
+      }
+    }
+    axes(ctx,W*0.06,base,W*0.88,gh,dim);
+    ctx.textAlign='left';ctx.font='10.5px system-ui,sans-serif';
+    ctx.fillStyle=cy;ctx.fillText('Q(a)',W*0.06,H*0.17);
+    ctx.fillStyle=am;ctx.fillText('bonus  c√(ln t / N)',W*0.13,H*0.17);
+    ctx.textAlign='center';
+    ctx.fillStyle=best===qbest?mu:red;
+    ctx.font='bold 11px system-ui,sans-serif';
+    ctx.fillText(best===qbest
+      ? 'here UCB and greedy agree — try a smaller c, or more time'
+      : 'a'+(qbest+1)+' has the best estimate; a'+(best+1)+' is selected',W/2,H-9);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const {Q,N}=CASES[cur], c=getC(), t=getT();
+    const sc=scores(), best=sc.indexOf(Math.max(...sc));
+    const qbest=Q.indexOf(Math.max(...Q));
+    let s=`  ${CASES[cur].lbl}     t = ${t},  c = ${c.toFixed(2)},  ln t = ${Math.log(t).toFixed(4)}\n\n`;
+    s+=`     arm      Q        N     bonus       score\n`;
+    s+=`  ${'-'.repeat(50)}\n`;
+    Q.forEach((q,i)=>{
+      const bon=N[i]===0?null:c*Math.sqrt(Math.log(t)/N[i]);
+      s+=`     a${i+1}    ${q.toFixed(3).padStart(6)}   ${String(N[i]).padStart(3)}`
+       + `   ${bon===null?'     inf':bon.toFixed(4).padStart(8)}`
+       + `   ${isFinite(sc[i])?sc[i].toFixed(4).padStart(9):'      inf'}`
+       + (i===best?'   <-- selected':'')+'\n';
+    });
+    s+=`\n  argmax -> a${best+1}\n`;
+    if(cur==='zero'){
+      s+=`
+  a1 HAS AN ESTIMATE OF 9.0 AND STILL LOSES. a3 has never been
+  pulled, so by convention it is treated as a maximising candidate
+  and selected regardless of what the other arms look like.
+
+  That convention matters: without it you would be dividing by
+  zero. With it, UCB tries every arm once before it tries any arm
+  twice -- which is why this state, with two arms on one pull and
+  one on none, is exactly what UCB produces on its third turn.
+`;
+    } else if(c===0){
+      s+=`
+  AT c = 0 THE BONUS VANISHES AND UCB IS EXACTLY GREEDY. Selecting
+  a${best+1} is simply taking the largest Q. Turn c up and watch the
+  ordering change.`;
+    } else if(best!==qbest){
+      s+=`
+  NOTE WHAT JUST HAPPENED. a${qbest+1} has the best ESTIMATE (${Q[qbest].toFixed(2)}) and is
+  NOT selected. a${best+1} wins on uncertainty: it has been pulled ${N[best]} time${N[best]===1?'':'s'}
+  against a${qbest+1}'s ${N[qbest]}.
+`;
+      const ord=sc.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).map(p=>'a'+(p[1]+1));
+      const qord=Q.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).map(p=>'a'+(p[1]+1));
+      if(ord.join()!==qord.join()) s+=`
+  score order : ${ord.join(' > ')}
+  Q order     : ${qord.join(' > ')}
+
+  THE TWO ORDERINGS ARE DIFFERENT. The score is not a re-ranking of
+  the estimates with a nudge -- it can reorder them completely.
+`;
+    }
+    s+=`
+  THE TWO DYNAMICS, both visible in the formula.
+
+    N(a) is in the DENOMINATOR, so pulling an arm shrinks its own
+    bonus. Confidence grows with evidence. Drag t and watch the
+    heavily-pulled arms barely move.
+
+    t is in the NUMERATOR, so every turn spent elsewhere raises
+    every OTHER arm's bonus. An arm neglected long enough becomes
+    competitive again all by itself. The ln makes that growth slow
+    and the sqrt makes the decay gentle.
+
+  AND ONE WARNING. ${isFinite(sc[best])?sc[best].toFixed(2):'inf'} is NOT a prediction that a${best+1} will pay
+  that much. It is an optimistic upper bound used for RANKING ONLY.
+  The estimate is still ${Q[best].toFixed(2)}. Writing "Q(a${best+1}) = ${isFinite(sc[best])?sc[best].toFixed(2):'inf'}" loses marks.
+
+  The bonus decides the CHOICE and plays no part in the UPDATE: once
+  the reward arrives you update Q exactly as in D2.`;
+    $('#ucOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 7 : three strategies compared ===== */
+window.__demos.push(function(){
+  const RUNS=180, STEPS=1000;
+  const done={};
+  const CFG=[['eps',  'ε-greedy 0.1','--cyan2',{eps:0.1,alpha:0.1}],
+             ['optim','optimistic Q₁=5','--green',{eps:0,q0:5,alpha:0.1}],
+             ['ucb',  'UCB c=2','--amber',{c:2}]];
+  const bw=$('#cmBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  CFG.forEach(c=>mk('run '+c[1],()=>{if(!done[c[0]])done[c[0]]=run(c[3]);draw();report();}));
+  mk('run all three',()=>{CFG.forEach(c=>{if(!done[c[0]])done[c[0]]=run(c[3]);});
+    draw();report();});
+  mk('clear',()=>{for(const k in done) delete done[k];draw();report();});
+  function run(o){
+    const rnd=mulberry(5150), g=gaussFrom(rnd);
+    const O=new Float64Array(STEPS);
+    for(let r0=0;r0<RUNS;r0++){
+      const qs=[];for(let i=0;i<10;i++) qs.push(g(0,1));
+      const best=qs.indexOf(Math.max(...qs));
+      const Q=new Float64Array(10).fill(o.q0||0), N=new Float64Array(10);
+      for(let t=0;t<STEPS;t++){
+        let a;
+        if(o.c!==undefined){
+          let un=-1;
+          for(let i=0;i<10;i++) if(N[i]===0){un=i;break;}
+          if(un>=0) a=un;
+          else{
+            let mx=-Infinity;
+            for(let i=0;i<10;i++){
+              const v=Q[i]+o.c*Math.sqrt(Math.log(t+1)/N[i]);
+              if(v>mx){mx=v;a=i;}
+            }
+          }
+        } else if(o.eps>0&&rnd()<o.eps) a=Math.floor(rnd()*10);
+        else{
+          let mx=-Infinity;for(let i=0;i<10;i++) if(Q[i]>mx) mx=Q[i];
+          const tied=[];for(let i=0;i<10;i++) if(Q[i]===mx) tied.push(i);
+          a=tied[Math.floor(rnd()*tied.length)];
+        }
+        const r=g(qs[a],1); N[a]++;
+        Q[a]+=(o.alpha||1/N[a])*(r-Q[a]);
+        if(a===best) O[t]++;
+      }
+    }
+    return Array.from(O,x=>x/RUNS*100);
+  }
+  const {redraw:draw}=setupCanvas($('#cmCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gx=W*0.10, gy=H*0.86, gw=W*0.84, gh=H*0.72;
+    axes(ctx,gx,gy,gw,gh,dim);
+    ctx.textAlign='right';ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+    for(let f=0;f<=1.0001;f+=0.25){
+      ctx.fillText((100*f).toFixed(0)+'%',gx-6,gy-f*gh+3);
+      ctx.strokeStyle=dim;ctx.globalAlpha=0.22;
+      ctx.beginPath();ctx.moveTo(gx,gy-f*gh);ctx.lineTo(gx+gw,gy-f*gh);ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+    ctx.textAlign='center';
+    [0,250,500,750,1000].forEach(t=>
+      ctx.fillText(t,gx+t/STEPS*gw,gy+15));
+    ctx.fillText('steps',gx+gw/2,gy+30);
+    CFG.forEach(c=>{
+      const d=done[c[0]]; if(!d) return;
+      ctx.strokeStyle=cv(c[2],'#888');ctx.lineWidth=1.7;ctx.beginPath();
+      for(let t=0;t<STEPS;t+=4){
+        const x=gx+t/(STEPS-1)*gw, y=gy-d[t]/100*gh;
+        t?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      }
+      ctx.stroke();
+    });
+    ctx.textAlign='left';
+    let ly=gy-gh+14;
+    CFG.forEach(c=>{
+      const d=done[c[0]]; if(!d) return;
+      ctx.fillStyle=cv(c[2],'#888');ctx.font='11px system-ui,sans-serif';
+      ctx.fillText(c[1]+'  →  '+d[STEPS-1].toFixed(0)+'%',gx+gw*0.54,ly);
+      ly+=16;
+    });
+    if(!Object.keys(done).length){
+      ctx.textAlign='center';ctx.fillStyle=dim;ctx.font='12.5px system-ui,sans-serif';
+      ctx.fillText('press a button — '+RUNS+' problems × '+STEPS+' steps each',
+                   W/2,H*0.5);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const keys=CFG.filter(c=>done[c[0]]);
+    if(!keys.length){ $('#cmOut').textContent=
+`  The 10-armed testbed again, ${RUNS} problems x ${STEPS} steps.
+
+  Three ways of deciding what to try next. The question to hold in
+  mind is not "which is best" but "what is each one doing with the
+  COUNT N(a)?"`; return; }
+    let s=`% OPTIMAL ACTION\n${'-'.repeat(62)}\n`;
+    s+=`                      step 20   step 100   step 500   step 1000\n`;
+    keys.forEach(c=>{
+      const d=done[c[0]];
+      s+=`  ${c[1].padEnd(18)} ${d[19].toFixed(1).padStart(7)}`
+       + `   ${d[99].toFixed(1).padStart(8)}   ${d[499].toFixed(1).padStart(8)}`
+       + `   ${d[999].toFixed(1).padStart(9)}\n`;
+    });
+    const e=done.eps, o=done.optim, u=done.ucb;
+    if(o) s+=`
+  THE OPTIMISTIC DIP IS REAL AND IT IS LARGE. At step 20 optimism is
+  on ${o[19].toFixed(0)}%${e?`, against ${e[19].toFixed(0)}% for eps-greedy`:''} -- it is methodically working
+  through all ten arms and most of those pulls land on bad ones.
+  By step 500 it is on ${o[499].toFixed(0)}%${e?` against ${e[499].toFixed(0)}%`:''}.
+`;
+    if(u&&e) s+=`
+  UCB IS STRONG EARLY AND LATE: ${u[99].toFixed(0)}% at step 100 against ${e[99].toFixed(0)}% for
+  eps-greedy${o?` and ${o[99].toFixed(0)}% for optimism`:''}, and ${u[999].toFixed(0)}% at step 1000.
+
+  It is the only one of the three that is never badly wrong, because
+  it aims its exploration at whichever arm it is currently least
+  sure about instead of spreading it evenly or spending it all at
+  the start.
+`;
+    if(keys.length===3) s+=`
+  WHAT EACH ONE DOES WITH THE COUNT N(a):
+
+    eps-greedy    IGNORES it. When it explores it picks uniformly,
+                  so an arm pulled 400 times is just as likely to be
+                  "explored" as one pulled twice. And it keeps
+                  paying that 10% tax for ever, which is why it
+                  settles lowest.
+
+    optimistic    uses it IMPLICITLY and TEMPORARILY. A low count
+                  means the estimate is still near its inflated
+                  start, so low-count arms look good -- until the
+                  optimism burns off, after which it stops
+                  exploring entirely.
+
+    UCB           uses it EXPLICITLY and PERMANENTLY, as a term in
+                  the selection rule. Nothing is left to chance and
+                  nothing wears off.
+
+  That progression is the real content of this unit.
+
+  ONE CAVEAT WORTH KNOWING. UCB is awkward to extend beyond
+  bandits: it needs a count for every action, and once states are
+  continuous or a neural network is involved there is no sensible
+  count to keep. So the crudest method here, eps-greedy, is the one
+  you will still meet in deep RL in Unit 11.`;
+    $('#cmOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 8 : gradient bandit ===== */
+window.__demos.push(function(){
+  const getR=makeSlider($('#grCtl'),{id:'grR',label:'reward R',min:-1,max:3,step:0.1,value:2},
+    ()=>{draw();report();});
+  const getB=makeSlider($('#grCtl'),{id:'grB',label:'baseline R̄',min:-1,max:3,step:0.1,value:1},
+    ()=>{draw();report();});
+  const getAl=makeSlider($('#grCtl'),{id:'grAl',label:'α',min:0.05,max:0.5,step:0.05,value:0.1},
+    ()=>{draw();report();});
+  let PI=[1/3,1/3,1/3], sel=1, preset='even';
+  const bw=$('#grBtns');
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=t;b.onclick=f;bw.appendChild(b);return b;};
+  mk('equal preferences',()=>{PI=[1/3,1/3,1/3];preset='even';draw();report();});
+  mk('π = (0.5, 0.3, 0.2)',()=>{PI=[0.5,0.3,0.2];preset='uneven';draw();report();});
+  for(let i=0;i<3;i++) mk('select a'+(i+1),()=>{sel=i;draw();report();});
+  function deltas(){
+    const d=getR()-getB(), al=getAl();
+    return PI.map((p,i)=>i===sel?al*d*(1-p):-al*d*p);
+  }
+  const {redraw:draw}=setupCanvas($('#grCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gr=cv('--green','#62e88a'), red=cv('--red','#ff6b81');
+    const vi=cv('--violet','#9b8cff');
+    const D=deltas(), d=getR()-getB();
+    const zero=H*0.56, mx=Math.max(0.02,...D.map(Math.abs))*1.4;
+    ctx.textAlign='center';
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('R − R̄ = '+(d>=0?'+':'')+d.toFixed(2)
+      +'   ·   α = '+getAl().toFixed(2)
+      +'   ·   selected a'+(sel+1),W/2,26);
+    ctx.strokeStyle=dim;ctx.lineWidth=1.1;
+    ctx.beginPath();ctx.moveTo(W*0.12,zero);ctx.lineTo(W*0.88,zero);ctx.stroke();
+    D.forEach((v,i)=>{
+      const x=W*(0.28+i*0.22), bwd=W*0.085;
+      const h=v/mx*(H*0.30);
+      const col=v>0?gr:(v<0?red:dim);
+      ctx.fillStyle=col;ctx.globalAlpha=0.82;
+      ctx.fillRect(x-bwd/2,v>=0?zero-h:zero,bwd,Math.abs(h)||1.5);
+      ctx.globalAlpha=1;
+      if(i===sel){
+        ctx.strokeStyle=vi;ctx.lineWidth=2.4;
+        ctx.strokeRect(x-bwd/2,v>=0?zero-h:zero,bwd,Math.abs(h)||1.5);
+      }
+      ctx.fillStyle=col;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText((v>=0?'+':'')+v.toFixed(4),x,v>=0?zero-h-8:zero+Math.abs(h)+16);
+      ctx.fillStyle=mu;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('a'+(i+1),x,H*0.90);
+      ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+      ctx.fillText('π = '+PI[i].toFixed(3),x,H*0.96);
+    });
+    const sum=D.reduce((a,b)=>a+b,0);
+    ctx.fillStyle=Math.abs(sum)<1e-12?vi:cv('--pink','#ff6ec7');
+    ctx.font='bold 11.5px ui-monospace,monospace';
+    ctx.fillText('sum of changes = '+(Math.abs(sum)<1e-15?'0':sum.toExponential(1)),
+                 W/2,H*0.17);
+    ctx.fillStyle=vi;ctx.font='10px system-ui,sans-serif';
+    ctx.fillText('violet outline = the selected action',W/2,H*0.23);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const D=deltas(), d=getR()-getB(), al=getAl();
+    let s=`  pi = (${PI.map(p=>p.toFixed(3)).join(', ')}),  selected a${sel+1}\n`;
+    s+=`  R = ${getR().toFixed(2)},  baseline = ${getB().toFixed(2)},  `
+     + `R - Rbar = ${d>=0?'+':''}${d.toFixed(2)},  alpha = ${al.toFixed(2)}\n\n`;
+    D.forEach((v,i)=>{
+      if(i===sel)
+        s+=`    dH(a${i+1}) = ${al.toFixed(2)} x (${d.toFixed(2)}) x (1 - ${PI[i].toFixed(3)})`
+         + ` = ${v>=0?'+':''}${v.toFixed(5)}   <- selected\n`;
+      else
+        s+=`    dH(a${i+1}) = -${al.toFixed(2)} x (${d.toFixed(2)}) x ${PI[i].toFixed(3)}`
+         + `       = ${v>=0?'+':''}${v.toFixed(5)}\n`;
+    });
+    const sum=D.reduce((a,b)=>a+b,0);
+    s+=`\n    sum = ${Math.abs(sum)<1e-15?'0':sum.toExponential(2)}\n`;
+    if(Math.abs(d)<1e-9){
+      s+=`
+  R EQUALS THE BASELINE, SO NOTHING MOVES AT ALL. The method has no
+  opinion: this reward was exactly as good as average, so there is
+  no reason to prefer or avoid the action that produced it.`;
+    } else if(d>0){
+      s+=`
+  The reward BEAT the baseline, so the selected action's preference
+  goes UP and every other action's goes DOWN.`;
+    } else {
+      s+=`
+  The reward FELL SHORT of the baseline, so the selected action's
+  preference goes DOWN and the others' go UP.
+`;
+      if(getR()>0) s+=`
+  AND NOTICE: R = ${getR().toFixed(2)} is a PERFECTLY POSITIVE NUMBER, and the
+  preference still fell -- because the baseline was ${getB().toFixed(2)}. The sign
+  of the update comes from R - Rbar, not from R.
+
+  Without a baseline the method would reward any action that
+  returned a positive number, however poor it was.`;
+    }
+    s+=`
+
+  THE CHANGES ALWAYS SUM TO ZERO. That is not an approximation and
+  not a coincidence. Softmax is unchanged by adding a constant to
+  every H, so only the DIFFERENCES between preferences mean
+  anything -- which means the update can MOVE preference between
+  actions and can never create it.
+
+  Drag any slider: the bars change height, and the sum stays zero.
+
+  AND NOTICE WHAT IS NOT HERE. No Q(a) anywhere. H(a) is not an
+  estimate of anything -- it is a knob that sets a probability
+  through the softmax. That is the whole idea of a POLICY-GRADIENT
+  method, and you will meet it properly in Units 12-13. This bandit
+  version is the seed.`;
+    $('#grOut').textContent=s;
+  }
+  report();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

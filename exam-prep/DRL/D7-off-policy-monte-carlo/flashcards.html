@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D7 — Off-Policy Monte Carlo Methods · Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="Why off-policy" data-tag="the wall">
+  <div class="fc-front">D6 ended on a wall. What exactly was it, and what is the one idea that gets past it?</div>
+  <div class="fc-back">
+    <p><strong>On-policy control improves the policy it follows, so that policy must explore forever.</strong> It converges to the best \(\varepsilon\)-soft policy, never to \(\pi_*\).</p>
+    <p>In the line world at \(\varepsilon=0.2\) that costs \(10.73\) in \(v(x)\) <em>permanently</em> — the agent walks into the \(-100\) exit once in ten visits no matter how long it has known better.</p>
+    <p><strong>The idea: stop insisting that the policy you learn about be the policy you run.</strong> Run a cautious one, learn about a greedy one.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="twopol" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Why off-policy" data-tag="the two policies">
+  <div class="fc-front">Define the target policy and the behaviour policy. Which one actually runs?</div>
+  <div class="fc-back">
+    <p><strong>Target \(\pi\)</strong> — the policy being evaluated or improved. The one we want to know about. Usually greedy, and often <em>never run at all</em>.</p>
+    <p><strong>Behaviour \(b\)</strong> — the policy that generates the episodes. Must be soft. <strong>This is the one that runs.</strong></p>
+    <p>\(\pi=b\) is on-policy (D6). \(\pi \neq b\) is off-policy (this unit).</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Why off-policy" data-tag="three uses">
+  <div class="fc-front">Name three distinct things off-policy learning buys you.</div>
+  <div class="fc-back">
+    <p><strong>1. Exploration without compromise.</strong> \(b\) explores; \(\pi\) stays greedy. The learned policy is not forced to keep making mistakes.</p>
+    <p><strong>2. Learning from logs.</strong> The data already exist, collected by something else. You never deploy the policy you are evaluating.</p>
+    <p><strong>3. Safety.</strong> In medicine or finance, testing a poor policy online is unsafe. Off-policy evaluation estimates its return before anyone is exposed.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Why off-policy" data-tag="the cost">
+  <div class="fc-front">What does off-policy learning cost, and what does it <em>not</em> cost?</div>
+  <div class="fc-back">
+    <p><strong>It does not cost model-freeness.</strong> The environment's \(p(s',r|s,a)\) cancels in the ratio, so no model is ever needed.</p>
+    <p><strong>It costs variance.</strong> Products of likelihood ratios over long horizons can be enormous — and in one famous case, infinite.</p>
+    <p>You must know \(\pi(A_t|S_t)\) and \(b(A_t|S_t)\) for every observed decision. In a real logged system, if the propensities were not recorded, the correction is impossible.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Coverage" data-tag="statement">
+  <div class="fc-front">State the coverage assumption. What is it a condition <em>for</em>?</div>
+  <div class="fc-back">
+    <p>\[\pi(a|s) > 0 \;\Longrightarrow\; b(a|s) > 0\]</p>
+    <p>Every action the target policy might take must be <strong>possible</strong> under the behaviour policy.</p>
+    <p><strong>It is a condition for identifiability.</strong> It makes the target-policy quantity obtainable from behaviour-policy data at all. It does <em>not</em> promise low error.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="cover" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Coverage" data-tag="weak vs none">
+  <div class="fc-front">Distinguish lack of coverage from weak coverage. Why does the distinction matter?</div>
+  <div class="fc-back">
+    <p><strong>No coverage:</strong> \(b(a|s)=0\) where \(\pi(a|s)>0\). The quantity is <em>not identifiable</em>. No amount of data fixes it — the information is not there. <strong>A logical problem.</strong></p>
+    <p><strong>Weak coverage:</strong> \(b(a|s)\) is positive but tiny. The estimator is still valid, but the ratios blow up and the variance may be unusable. <strong>A statistical problem.</strong></p>
+    <p>Coverage says \(b(a|s)>0\). It says nothing about how large.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Coverage" data-tag="direction">
+  <div class="fc-front">Does coverage constrain \(\pi\) to be wide, or \(b\)?</div>
+  <div class="fc-back">
+    <p><strong>It constrains \(b\) to be wide.</strong> \(\pi\) may be fully deterministic and greedy — that is the whole point.</p>
+    <p>This is why \(b\) must be soft and \(\pi\) need not be. The exploration requirement has been moved off the policy you are learning and onto the one you run.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="The ratio" data-tag="derivation">
+  <div class="fc-front">Derive \(\rho_{t:T-1}\) from the trajectory probabilities. Why do the dynamics cancel?</div>
+  <div class="fc-back">
+    <p>Under \(\pi\), the suffix has probability \(\prod_{k=t}^{T-1}\pi(A_k|S_k)\,p(S_{k+1},R_{k+1}|S_k,A_k)\). Under \(b\), the same with \(b\) in place of \(\pi\). Dividing:</p>
+    <p>\[\rho_{t:T-1} = \prod_{k=t}^{T-1}\frac{\pi(A_k|S_k)}{b(A_k|S_k)}\]</p>
+    <p><strong>The same MDP generated both.</strong> \(p(s',r|s,a)\) is the identical function in numerator and denominator, step for step, so every factor cancels. <strong>That is why the method is model-free.</strong></p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="cancel" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="The ratio" data-tag="reading it">
+  <div class="fc-front">What do \(\rho>1\), \(\rho<1\) and \(\rho=0\) each mean?</div>
+  <div class="fc-back">
+    <p><strong>\(\rho>1\):</strong> this suffix is more likely under \(\pi\) than under \(b\). Evidence \(b\) under-produced, so up-weight it.</p>
+    <p><strong>\(\rho<1\):</strong> \(b\) over-produced it relative to \(\pi\). Down-weight.</p>
+    <p><strong>\(\rho=0\):</strong> at some step \(\pi(A_k|S_k)=0\) — \(\pi\) would <em>never</em> have done that. The suffix carries no information about \(\pi\). <strong>This single fact is what makes the break in the control algorithm exact.</strong></p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="The ratio" data-tag="the 4.48">
+  <div class="fc-front">\(\pi=(0.8,0.7,0.8)\), \(b=(0.5,0.4,0.5)\). Compute \(\rho_{0:2}\) and say what it does.</div>
+  <div class="fc-back">
+    <p>\[\rho_{0:2}=\frac{0.8}{0.5}\cdot\frac{0.7}{0.4}\cdot\frac{0.8}{0.5}=1.6\times1.75\times1.6=\mathbf{4.48}\]</p>
+    <p><strong>The return is not altered.</strong> It is <em>weighted</em> by 4.48, because this action sequence is 4.48 times as likely under \(\pi\) as under \(b\).</p>
+    <p>Note how fast mild preferences compound: three factors near 1.6 give 4.48, over a horizon of only three steps.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="The ratio" data-tag="v vs q">
+  <div class="fc-front">For \(v_\pi(s)\) the ratio starts at \(t\). For \(q_\pi(s,a)\) it starts at \(t+1\). Why?</div>
+  <div class="fc-back">
+    <p><strong>For \(v_\pi(s)\):</strong> the action at \(t\) is part of what \(\pi\) would have done differently, so it must be corrected. Include \(\pi(A_t|S_t)/b(A_t|S_t)\).</p>
+    <p><strong>For \(q_\pi(s,a)\):</strong> we are <em>conditioning</em> on \(A_t=a\). The action is given, not chosen. Correcting for a probability you have already conditioned on is double-counting.</p>
+    <p><strong>This is exactly why line (f) of the control algorithm updates \(W\) <em>after</em> the \(Q\) update, not before.</strong></p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="vqstart" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="The ratio" data-tag="Q4">
+  <div class="fc-front">\(\pi=(0.7,0.4,0.9)\), \(b=(0.5,0.8,0.3)\). Compute \(\rho\) and interpret. What is the subtle point?</div>
+  <div class="fc-back">
+    <p>\[\rho = 1.4 \times 0.5 \times 3.0 = \mathbf{2.1}\]</p>
+    <p>\(\rho>1\), so the trajectory is <strong>more typical under \(\pi\)</strong>.</p>
+    <p><strong>The subtle point:</strong> the factors pull in different directions — the middle one favours \(b\) by a factor of 2. A product is not a summary of policy similarity. One small factor can cancel several large ones: had the middle been \(0.1/0.8\), \(\rho\) would be \(0.525\).</p>
+  </div>
+</article>
+<article class="fc-card" data-group="Two estimators" data-tag="the formulas">
+  <div class="fc-front">Write both importance-sampling estimators. What is the <em>only</em> difference?</div>
+  <div class="fc-back">
+    <p><strong>Ordinary:</strong> \[V_{\mathrm{OIS}}(s)=\frac{\sum_{t\in\mathcal{T}(s)}\rho_{t:T(t)-1}G_t}{|\mathcal{T}(s)|}\]</p>
+    <p><strong>Weighted:</strong> \[V_{\mathrm{WIS}}(s)=\frac{\sum_{t\in\mathcal{T}(s)}\rho_{t:T(t)-1}G_t}{\sum_{t\in\mathcal{T}(s)}\rho_{t:T(t)-1}}\]</p>
+    <p><strong>The numerators are identical.</strong> The only difference in the whole chapter is the denominator: count of samples, or sum of weights.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="twoest" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Two estimators" data-tag="the 10.70">
+  <div class="fc-front">Returns \(4.24, 2.61, 2.33\) with \(\rho = 6.6667, 0.125, 1.5\). Compute both estimates.</div>
+  <div class="fc-back">
+    <p>Numerator: \(6.6667(4.24)+0.125(2.61)+1.5(2.33)=32.0879\).</p>
+    <p>\[V_{\mathrm{OIS}}=\frac{32.0879}{3}=\mathbf{10.6960}\]</p>
+    <p>\[V_{\mathrm{WIS}}=\frac{32.0879}{8.2917}=\mathbf{3.8699}\]</p>
+    <p><strong>The ordinary estimate is more than twice the largest return anyone observed.</strong> The weighted one sits inside \([2.33, 4.24]\), as it must.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="outside" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Two estimators" data-tag="why bounded">
+  <div class="fc-front">Why must weighted IS lie inside the observed return range, while ordinary IS need not?</div>
+  <div class="fc-back">
+    <p><strong>Weighted IS is a convex combination.</strong> Its coefficients \(W_i/\sum W_j\) are nonnegative and sum to exactly 1, so the result is a weighted average of the \(G_i\) and cannot leave their range.</p>
+    <p><strong>Ordinary IS divides by \(n\), not \(\sum W\).</strong> Whenever the weights average above 1, the coefficients sum to more than 1 and the estimate is inflated out of the range by construction.</p>
+    <p>In Q5: \(\sum W = 5 > 3 = n\), so the coefficients sum to \(5/3\).</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Two estimators" data-tag="not wrong">
+  <div class="fc-front">Is the ordinary estimate of 10.70 a mistake?</div>
+  <div class="fc-back">
+    <p><strong>No — first-visit ordinary IS is <em>unbiased</em>.</strong> Averaged over infinitely many sets of three episodes it gives exactly \(v_\pi(X)\).</p>
+    <p>The problem is that this particular set contains one episode with 80% of the weight.</p>
+    <p><strong>Unbiasedness is a statement about the long run. It promises nothing about the three episodes in front of you.</strong></p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Two estimators" data-tag="Q5">
+  <div class="fc-front">Returns \((5,2,4)\), weights \((3, 0.5, 1.5)\). Both estimates, and which is in range?</div>
+  <div class="fc-back">
+    <p>Numerator \(=15+1+6=22\).</p>
+    <p>\(V_{\mathrm{OIS}}=22/3=\mathbf{7.333}\) &nbsp;&nbsp; \(V_{\mathrm{WIS}}=22/5=\mathbf{4.4}\)</p>
+    <p>Observed span \([2,5]\). WIS at 4.4 is inside; OIS at 7.33 is above everything observed.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Two estimators" data-tag="zero denominator">
+  <div class="fc-front">What if \(\sum\rho = 0\) in weighted IS?</div>
+  <div class="fc-back">
+    <p>It is \(0/0\). <strong>The textbook convention is to report the estimate as zero.</strong></p>
+    <p>Incrementally, the equivalent rule is: <em>make no update until the cumulative weight becomes positive</em>. With zero initialization the two conventions agree.</p>
+    <p>This is a real case: it happens whenever every observed suffix contained an action \(\pi\) would never take.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="FV vs EV" data-tag="what T(s) counts">
+  <div class="fc-front">What does \(|\mathcal{T}(s)|\) count under each rule, and why does it matter?</div>
+  <div class="fc-back">
+    <p><strong>Every-visit:</strong> \(|\mathcal{T}(s)|\) counts <em>visits</em>.</p>
+    <p><strong>First-visit:</strong> it counts <em>contributing episodes</em> — at most one per episode.</p>
+    <p><strong>This changes the denominator of ordinary IS directly.</strong> Three episodes with two visits each give 6 or 3 from the same data. Get it wrong and every OIS number is off by a factor.</p>
+    <p>Weighted IS is immune: its denominator \(\sum\rho\) grows with the numerator automatically.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="FV vs EV" data-tag="the worked case">
+  <div class="fc-front">\(A\to B\to A\to T\), rewards \(1,0,2\), ratios \(2, 0.5, 1.5\), \(\gamma=1\). Both weighted estimates for \(A\).</div>
+  <div class="fc-back">
+    <p>\(G_0=3\), \(\rho_{0:2}=2(0.5)(1.5)=1.5\). &nbsp; \(G_2=2\), \(\rho_{2:2}=1.5\).</p>
+    <p><strong>First visit:</strong> one sample, \(1.5(3)=4.5\), so \(4.5/1.5=\mathbf{3}\).</p>
+    <p><strong>Every visit:</strong> \((4.5+3)/(1.5+1.5)=\mathbf{2.5}\).</p>
+    <p>The second visit's return is smaller — it missed the \(+1\) at the start — and every-visit averages it in.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="fvev2" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="FV vs EV" data-tag="correlation">
+  <div class="fc-front">Every-visit uses more returns. Why is that not automatically better?</div>
+  <div class="fc-back">
+    <p><strong>The two returns come from the same episode.</strong> They share the entire trajectory after the second visit — the \(+2\) reward is in both.</p>
+    <p>They are <strong>correlated</strong>, and two correlated samples are worth less than two independent ones.</p>
+    <p>That correlation is also exactly what makes every-visit ordinary IS <em>biased</em>, while first-visit ordinary IS is unbiased.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Bias &amp; variance" data-tag="the table">
+  <div class="fc-front">Compare ordinary and weighted IS on bias, variance and asymptotics.</div>
+  <div class="fc-back">
+    <p><strong>Bias.</strong> OIS: first-visit form unbiased, every-visit generally biased. WIS: biased, because the normalizing denominator is itself random.</p>
+    <p><strong>Variance.</strong> OIS: can be extremely large, may be <em>infinite</em>. WIS: usually far lower; for bounded returns it is bounded by the observed range.</p>
+    <p><strong>Asymptotics.</strong> OIS: converges but erratically. WIS: consistent, bias decreasing with data.</p>
+    <p><strong>In practice, use weighted.</strong></p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="archers" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Bias &amp; variance" data-tag="blackjack">
+  <div class="fc-front">What is the blackjack mean-square-error figure actually arguing?</div>
+  <div class="fc-back">
+    <p><strong>Not that ordinary IS is broken.</strong> That <em>unbiasedness alone does not guarantee good finite-sample performance.</em></p>
+    <p>Ordinary IS starts with very large error, because a few target-consistent trajectories get large weights. Weighted IS is biased but its normalization gives much smaller error through the early and intermediate regimes.</p>
+    <p><strong>In the data regime you actually operate in, the biased estimator wins.</strong> That is the exam sentence.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Infinite variance" data-tag="the setup">
+  <div class="fc-front">Describe the one-state infinite-variance example, and give \(v_\pi(s)\).</div>
+  <div class="fc-back">
+    <p>One state. \(\pi\) <em>always</em> goes left. \(b\) goes left or right with probability \(1/2\) each.</p>
+    <p>Left terminates with probability \(0.1\) and reward \(+1\); otherwise returns to the same state with reward \(0\). Right terminates with reward \(0\).</p>
+    <p><strong>\(v_\pi(s)=1\) exactly</strong> — under \(\pi\) the agent goes left until it terminates, and termination always pays \(+1\).</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="onestate" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Infinite variance" data-tag="the series">
+  <div class="fc-front">Derive the divergent second moment. Where does 1.8 come from?</div>
+  <div class="fc-back">
+    <p>For \(k\) nonterminating left steps then a terminating one: \(b\)-probability \((1/2)^{k+1}(0.9)^k(0.1)\), ratio \(2^{k+1}\), return \(G=1\).</p>
+    <p>\[\mathbb{E}_b[(\rho G)^2]=\sum_k (1/2)^{k+1}(0.9)^k(0.1)(2^{k+1})^2 = 0.2\sum_k (1.8)^k = \infty\]</p>
+    <p><strong>\(1.8 = 0.9 \times 2\):</strong> each extra step multiplies the probability by \(0.45\) and \(\rho^2\) by \(4\). Net \(1.8 > 1\).</p>
+    <p><strong>The episode gets rarer, but its squared weight grows faster than it gets rarer.</strong></p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="diverge" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Infinite variance" data-tag="half wasted">
+  <div class="fc-front">In that example, what happens to the episodes where \(b\) chooses right?</div>
+  <div class="fc-back">
+    <p>They terminate with reward 0 — and \(\pi\) would never choose right, so \(\pi(\text{right})=0\) and <strong>\(\rho=0\)</strong>.</p>
+    <p>They contribute exactly zero to the numerator and to the weighted denominator. <strong>Half of all episodes are pure waste.</strong></p>
+    <p>The estimate is built entirely from the all-left episodes — which are precisely the ones carrying the exploding weights.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Infinite variance" data-tag="the lesson">
+  <div class="fc-front">State the lesson of infinite variance in one exam sentence.</div>
+  <div class="fc-back">
+    <p><strong>An estimator can be unbiased and still unusable.</strong></p>
+    <p>Infinite variance means rare trajectories dominate the estimate so strongly that ordinary averaging may remain unstable after a very large number of episodes.</p>
+    <p>Weighted IS on this same problem is bounded by the observed returns, all of which are 0 or 1 — so it cannot produce wild excursions at all.</p>
+  </div>
+</article>
+<article class="fc-card" data-group="Incremental" data-tag="the rule">
+  <div class="fc-front">Write the incremental weighted update, and interpret \(W/C\).</div>
+  <div class="fc-back">
+    <p>\[C \leftarrow C + W, \qquad V \leftarrow V + \frac{W}{C}(G - V), \quad C>0\]</p>
+    <p><strong>\(W/C\) is an adaptive step size:</strong> this sample's weight over <em>all</em> the evidence so far, this sample included.</p>
+    <p>The first sample has \(W/C=1\) and the estimate jumps straight to it. By the thousandth, a typical sample nudges it by a thousandth. <strong>It is a weighted average computed one term at a time, not a learning-rate heuristic.</strong></p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="incr" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Incremental" data-tag="worked">
+  <div class="fc-front">Run \((W,G) = (2,5), (1,2), (3,4)\) from \(V=C=0\). Check against the batch average.</div>
+  <div class="fc-back">
+    <p><strong>1.</strong> \(C=2\), \(V = 0 + \tfrac22(5-0)= 5\). Step size exactly 1: no prior evidence.</p>
+    <p><strong>2.</strong> \(C=3\), \(V = 5 + \tfrac13(2-5) = 4\).</p>
+    <p><strong>3.</strong> \(C=6\), \(V = 4 + \tfrac36(4-4) = 4\).</p>
+    <p>Batch: \((10+2+12)/6 = 4\). <strong>Exactly, not approximately.</strong></p>
+    <p>Note update 3: the <em>largest</em> weight moves nothing, because \(G-V=0\).</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Incremental" data-tag="Q11">
+  <div class="fc-front">Derive the incremental rule from the batch weighted average.</div>
+  <div class="fc-back">
+    <p>With \(V_n = \frac{\sum_{i\le n} W_iG_i}{C_n}\) and \(C_n=\sum_{i\le n}W_i\):</p>
+    <p>\[V_{n+1}=\frac{C_nV_n + W_{n+1}G_{n+1}}{C_{n+1}} = \frac{(C_{n+1}-W_{n+1})V_n + W_{n+1}G_{n+1}}{C_{n+1}}\]</p>
+    <p>\[= V_n + \frac{W_{n+1}}{C_{n+1}}\bigl(G_{n+1}-V_n\bigr)\]</p>
+    <p>The whole derivation is the substitution \(C_n = C_{n+1}-W_{n+1}\).</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Diagnostics" data-tag="N_eff">
+  <div class="fc-front">What is the effective sample size, and why should you always report it?</div>
+  <div class="fc-back">
+    <p>\[N_{\mathrm{eff}} = \frac{(\sum_i W_i)^2}{\sum_i W_i^2}\]</p>
+    <p>Close to \(n\) when the weights are balanced; close to <strong>1</strong> when a single trajectory dominates.</p>
+    <p><strong>An estimate is one number and hides how it was assembled.</strong> A stable-looking average can rest entirely on one trajectory.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="neff" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Diagnostics" data-tag="the 1.47">
+  <div class="fc-front">Compute \(N_{\mathrm{eff}}\) for weights \(6.6667, 0.125, 1.5\). What does it tell you?</div>
+  <div class="fc-back">
+    <p>\(\sum W = 8.2917\), \(\sum W^2 = 44.4449+0.0156+2.25=46.7105\).</p>
+    <p>\[N_{\mathrm{eff}} = \frac{68.7523}{46.7105} = \mathbf{1.472}\]</p>
+    <p><strong>Three episodes with the statistical strength of under one and a half.</strong> Episode 1 alone carries 80% of the weight.</p>
+    <p>Report "\(3.87\) from \(N_{\mathrm{eff}}=1.5\)", never \(3.87\) alone.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Diagnostics" data-tag="what else">
+  <div class="fc-front">Besides \(N_{\mathrm{eff}}\), what two quantities should you print with every off-policy estimate?</div>
+  <div class="fc-back">
+    <p><strong>Maximum weight.</strong> Is one trajectory 1000× the others?</p>
+    <p><strong>Policy coverage.</strong> How small does \(b(a|s)\) get where \(\pi(a|s)\) is large?</p>
+    <p>Together with \(N_{\mathrm{eff}}\) these tell you whether the number is a measurement or an accident.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Control" data-tag="which method">
+  <div class="fc-front">The displayed off-policy control algorithm — first-visit or every-visit? Ordinary or weighted?</div>
+  <div class="fc-back">
+    <p><strong>Every-visit weighted importance sampling.</strong></p>
+    <p>There is no first-visit test anywhere in the algorithm: every encountered state-action pair in the usable suffix is updated. And the update uses \(W/C\), which is the incremental <em>weighted</em> rule.</p>
+    <p>Saying both halves is often worth a mark on its own.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Control" data-tag="the loop">
+  <div class="fc-front">Write the six lines of the inner backward loop, in order.</div>
+  <div class="fc-back">
+    <p><strong>(a)</strong> \(G \leftarrow \gamma G + R_{t+1}\)</p>
+    <p><strong>(b)</strong> \(C(S_t,A_t) \leftarrow C(S_t,A_t) + W\)</p>
+    <p><strong>(c)</strong> \(Q(S_t,A_t) \leftarrow Q + \frac{W}{C(S_t,A_t)}[G-Q]\)</p>
+    <p><strong>(d)</strong> \(\pi(S_t) \leftarrow \arg\max_a Q(S_t,a)\)</p>
+    <p><strong>(e)</strong> if \(A_t \neq \pi(S_t)\): <strong>exit</strong></p>
+    <p><strong>(f)</strong> \(W \leftarrow W \cdot \frac{1}{b(A_t|S_t)}\)</p>
+    <p>(c) and (d) are evaluation and improvement, interleaved at <em>every time step</em>.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="loop" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Control" data-tag="why 1/b">
+  <div class="fc-front">Line (f) is \(W \leftarrow W/b(A_t|S_t)\). Where did the numerator \(\pi(A_t|S_t)\) go?</div>
+  <div class="fc-back">
+    <p><strong>It is 1.</strong> Line (e) has already checked that \(A_t = \pi(S_t)\), and for a deterministic target policy that action has probability exactly 1.</p>
+    <p>So \(\pi(A_t|S_t)/b(A_t|S_t)\) reduces to \(1/b(A_t|S_t)\).</p>
+    <p>And it comes <em>after</em> the \(Q\) update because \(q_\pi(s,a)\) conditions on \(A_t\) — the current action's ratio is not part of the current weight.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Control" data-tag="Q13 the break">
+  <div class="fc-front">Prove that if \(A_t \neq \pi(S_t)\), every earlier trajectory ratio is zero.</div>
+  <div class="fc-back">
+    <p>A deterministic \(\pi\) gives \(\pi(A_t|S_t)=0\) when \(A_t\neq\pi(S_t)\).</p>
+    <p>For any \(t' &lt; t\), the suffix ratio \(\rho_{t':T-1}=\prod_{k=t'}^{T-1}\frac{\pi(A_k|S_k)}{b(A_k|S_k)}\) runs through \(k=t\), so it <strong>contains that zero factor</strong>. Hence \(\rho_{t':T-1}=0\) for every earlier \(t'\).</p>
+    <p><strong>So each earlier update would add 0 to \(C\) and apply a step of \(0/C=0\) to \(Q\). Breaking is an identity, not an approximation.</strong></p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="brk" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Line world" data-tag="episode 1">
+  <div class="fc-front">\(x \xrightarrow{R} y \xrightarrow{R} z \xrightarrow{\text{Exit}} T\), \(\gamma=0.9\), \(b(R)=0.8\). Work it backward.</div>
+  <div class="fc-back">
+    <p><strong>\(t=2\), \((z,\text{Exit})\):</strong> \(G=10\), \(C=1\), \(Q=10\). \(W\) stays 1 (\(b=1\) there).</p>
+    <p><strong>\(t=1\), \((y,R)\):</strong> \(G=9\), \(C=1\), \(Q=9\). Then \(W \leftarrow 1/0.8 = 1.25\).</p>
+    <p><strong>\(t=0\), \((x,R)\):</strong> \(G=8.1\), \(C=1.25\), \(Q = 0 + \frac{1.25}{1.25}(8.1) = 8.1\).</p>
+    <p><strong>Note \(C(x,R)=1.25\), not 1.</strong> One observation under \(b\) is worth 1.25 observations under \(\pi\), because reaching it needed a decision \(b\) makes only 80% of the time.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="lw1" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Line world" data-tag="episode 2">
+  <div class="fc-front">Episode 2 has one exploratory Left at \(y\). What is \(W\) when \((y,L)\) is reached, and what happens next?</div>
+  <div class="fc-back">
+    <p>The suffix from \(t=4\) to \(t=2\) is target-consistent, so \(W\) has picked up two factors of \(1/0.8\):</p>
+    <p>\[W = \frac{1}{0.8}\cdot\frac{1}{0.8} = \mathbf{1.5625}\]</p>
+    <p>With \(G = 0.9(8.1) = 7.29\): \(C(y,L)=1.5625\) and \(Q(y,L)=7.29\).</p>
+    <p>Then \(Q(y,R)=9 > 7.29\), so greedy stays Right — but the observed action was Left. <strong>The loop stops, and the \((x,R)\) at \(t=0\) gets nothing.</strong></p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Line world" data-tag="Q14">
+  <div class="fc-front">Add a second episode identical to episode 1. What changes?</div>
+  <div class="fc-back">
+    <p>\(C(z,\text{Exit}) = 2\), \(C(y,R)=2\), \(C(x,R)=2.5\) — <strong>every cumulative weight doubles</strong>.</p>
+    <p>\(Q(y,R) = 9 + \frac12(9-9) = 9\) and \(Q(x,R) = 8.1 + \frac{1.25}{2.5}(8.1-8.1) = 8.1\). <strong>Unchanged.</strong></p>
+    <p><strong>And for the right reason:</strong> the step size is irrelevant — the <em>error</em> \(G-Q\) is zero. A Monte Carlo estimate moves only when experience disagrees with it.</p>
+    <p>What did change is \(C\): the estimate is twice as well supported, so the next surprising episode moves it half as far.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Line world" data-tag="the cost">
+  <div class="fc-front">What does one exploratory action cost in off-policy MC control — and why does this favour TD methods?</div>
+  <div class="fc-back">
+    <p><strong>It discards the entire episode before it.</strong> Not just that step — everything earlier.</p>
+    <p>With \(b\) exploring 20% of the time, the expected usable suffix is exactly <strong>5 steps</strong> (\(1 + \sum_{k\ge1} 0.8^k\)).</p>
+    <p>On long-horizon problems off-policy MC throws most of its data away. <strong>This is a major reason temporal-difference methods dominate in practice</strong> — they bootstrap from the next state instead of needing a complete target-consistent suffix.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="suffix" width="340" height="150"></canvas></div>
+  </div>
+</article>
+<article class="fc-card" data-group="Variance reduction" data-tag="per-decision">
+  <div class="fc-front">Write the per-decision estimator. Which ratios does it delete, and why is that safe?</div>
+  <div class="fc-back">
+    <p>\[\tilde{G}_t = \rho_{t:t}R_{t+1} + \gamma\rho_{t:t+1}R_{t+2} + \cdots + \gamma^{T-t-1}\rho_{t:T-1}R_T\]</p>
+    <p><strong>It deletes, for each reward, the ratios of decisions made <em>after</em> that reward was received.</strong> A decision at \(t+5\) cannot have influenced \(R_{t+1}\).</p>
+    <p><strong>Why it is safe:</strong> each such ratio has expectation 1 under \(b\) and is conditionally independent of the earlier reward. Dropping it leaves the expectation unchanged and removes its variance contribution.</p>
+    <div class="diagram"><canvas class="fc-canvas" data-diagram="perdec" width="340" height="150"></canvas></div>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Variance reduction" data-tag="discount-aware">
+  <div class="fc-front">What is discounting-aware importance sampling correcting for?</div>
+  <div class="fc-back">
+    <p>When \(\gamma &lt; 1\), far-future rewards contribute very little to \(G_t\) — <strong>yet the full trajectory ratio includes all the later action ratios at full strength.</strong></p>
+    <p>You pay variance for a horizon whose rewards were already discounted away.</p>
+    <p>It rewrites the return as a mixture of shorter-horizon returns and applies only the ratios each horizon needs.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Applications" data-tag="recommenders">
+  <div class="fc-front">In a logged recommender system, what are \(\pi\) and \(b\) — and what must have been logged?</div>
+  <div class="fc-back">
+    <p><strong>\(b\):</strong> the deployed recommender that produced the logs. <strong>\(\pi\):</strong> the proposed one.</p>
+    <p>Correction is required because feedback exists only for items the logging policy showed — you never learn what would have happened for the others.</p>
+    <p><strong>The propensities \(b(A_t|S_t)\) must have been recorded at decision time.</strong> They generally cannot be reconstructed later, because the model has since changed. "Log your propensities" is this unit's practical lesson.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Applications" data-tag="high-stakes">
+  <div class="fc-front">Formulate off-policy evaluation for logged clinical data. Give two reasons plain trajectory-wise IS may be unreliable.</div>
+  <div class="fc-back">
+    <p><strong>\(b\):</strong> the clinicians' actual decisions. <strong>\(\pi\):</strong> the proposed decision rule. <strong>State:</strong> patient covariates and history. <strong>Action:</strong> treatment. <strong>Reward:</strong> outcome. <strong>Horizon:</strong> the episode of care.</p>
+    <p><strong>Two reasons:</strong> (1) <em>long horizons</em> — the ratio is a product over every decision, so variance compounds; (2) <em>weak coverage</em> — where clinicians rarely chose what \(\pi\) proposes, \(b(a|s)\) is tiny and the weights explode.</p>
+    <p>Hence doubly robust and model-assisted estimators in practice.</p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Exam" data-tag="Q6">
+  <div class="fc-front">Three episodes, state \(s\) appearing twice in each. What is \(|\mathcal{T}(s)|\) under each rule?</div>
+  <div class="fc-back">
+    <p><strong>Every-visit: 6.</strong> Every occurrence counts.</p>
+    <p><strong>First-visit: 3.</strong> One per contributing episode.</p>
+    <p>Ordinary IS divides by this number, so the same data gives estimates differing by a factor of 2 depending on which rule you declared. <strong>Declare it, and be consistent.</strong></p>
+  </div>
+</article>
+
+<article class="fc-card" data-group="Exam" data-tag="the summary">
+  <div class="fc-front">In one line each: what is the single most important thing about coverage, the ratio, OIS, WIS and the break?</div>
+  <div class="fc-back">
+    <p><strong>Coverage:</strong> necessary for identifiability; strong overlap is what you need for manageable variance.</p>
+    <p><strong>The ratio:</strong> the dynamics cancel, so the method stays model-free.</p>
+    <p><strong>OIS:</strong> unbiased (first-visit) but may have infinite variance.</p>
+    <p><strong>WIS:</strong> biased but consistent and bounded by the observed returns. Use it.</p>
+    <p><strong>The break:</strong> exact, because every earlier ratio contains a zero.</p>
+  </div>
+</article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+twopol(ctx,W,H){
+   ctx.textAlign='center';
+   [['\u03c0  TARGET','known about','#38f0d8',0.26],
+    ['b  BEHAVIOUR','actually runs','#ffb454',0.74]].forEach(c=>{
+     const cx=W*c[3];
+     ctx.strokeStyle=c[2];ctx.lineWidth=1.8;
+     ctx.beginPath();ctx.roundRect(cx-W*0.20,H*0.12,W*0.40,H*0.27,6);ctx.stroke();
+     ctx.fillStyle=c[2];ctx.font='bold 11.5px system-ui';ctx.fillText(c[0],cx,H*0.24);
+     ctx.font='9.5px system-ui';ctx.fillText(c[1],cx,H*0.35);
+   });
+   ctx.strokeStyle='#62e88a';ctx.lineWidth=1.6;
+   ctx.beginPath();ctx.moveTo(W*0.74,H*0.42);ctx.lineTo(W*0.74,H*0.60);
+   ctx.lineTo(W*0.40,H*0.60);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(W*0.40,H*0.60);ctx.lineTo(W*0.45,H*0.565);
+   ctx.lineTo(W*0.45,H*0.635);ctx.fillStyle='#62e88a';ctx.fill();
+   ctx.fillStyle='#62e88a';ctx.font='9.5px system-ui';
+   ctx.fillText('episodes',W*0.58,H*0.555);
+   ctx.fillStyle='#9b8cff';ctx.font='10.5px ui-monospace';
+   ctx.fillText('reweight by \u03c1',W*0.26,H*0.63);
+   ctx.fillStyle='#93a4c8';ctx.font='9.5px system-ui';
+   ctx.fillText('an answer about \u03c0, from b\u2019s data',W*0.5,H*0.84);
+   ctx.fillStyle='#ff6b81';ctx.font='9px ui-monospace';
+   ctx.fillText('\u03c0(a|s)>0 \u21d2 b(a|s)>0',W*0.5,H*0.96);
+ },
+ cover(ctx,W,H){
+   ctx.textAlign='center';
+   ctx.strokeStyle='#ffb454';ctx.lineWidth=2;
+   ctx.beginPath();ctx.ellipse(W*0.42,H*0.47,W*0.26,H*0.30,0,0,7);ctx.stroke();
+   ctx.strokeStyle='#38f0d8';ctx.lineWidth=2;
+   ctx.beginPath();ctx.ellipse(W*0.36,H*0.47,W*0.13,H*0.17,0,0,7);ctx.stroke();
+   ctx.fillStyle='#ffb454';ctx.font='bold 11px system-ui';
+   ctx.fillText('b',W*0.60,H*0.26);
+   ctx.fillStyle='#38f0d8';ctx.fillText('\u03c0',W*0.36,H*0.50);
+   ctx.fillStyle='#62e88a';ctx.font='9.5px system-ui';
+   ctx.fillText('COVERED \u2713',W*0.42,H*0.90);
+   ctx.strokeStyle='#ff6b81';ctx.lineWidth=2;ctx.setLineDash([3,3]);
+   ctx.beginPath();ctx.ellipse(W*0.84,H*0.40,W*0.11,H*0.16,0,0,7);ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.fillStyle='#ff6b81';ctx.font='bold 10.5px system-ui';
+   ctx.fillText('\u03c0',W*0.84,H*0.43);
+   ctx.font='8.5px system-ui';
+   ctx.fillText('outside b:',W*0.84,H*0.70);
+   ctx.fillText('NOT identifiable',W*0.84,H*0.84);
+ },
+ cancel(ctx,W,H){
+   ctx.textAlign='center';
+   ctx.fillStyle='#93a4c8';ctx.font='10px ui-monospace';
+   ctx.fillText('\u03a0 \u03c0(A|S) \u00b7 p(S\u2032,R|S,A)',W*0.5,H*0.30);
+   ctx.strokeStyle='#93a4c8';ctx.lineWidth=1.2;
+   ctx.beginPath();ctx.moveTo(W*0.14,H*0.40);ctx.lineTo(W*0.86,H*0.40);ctx.stroke();
+   ctx.fillText('\u03a0 b(A|S) \u00b7 p(S\u2032,R|S,A)',W*0.5,H*0.56);
+   ctx.strokeStyle='#ff6b81';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(W*0.49,H*0.20);ctx.lineTo(W*0.92,H*0.64);ctx.stroke();
+   ctx.fillStyle='#ff6b81';ctx.font='9px system-ui';
+   ctx.fillText('cancels',W*0.80,H*0.14);
+   ctx.fillStyle='#62e88a';ctx.font='bold 12px ui-monospace';
+   ctx.fillText('\u03c1 = \u03a0 \u03c0(A|S) / b(A|S)',W*0.5,H*0.82);
+   ctx.fillStyle='#93a4c8';ctx.font='9px system-ui';
+   ctx.fillText('no model needed \u2014 that is why MC stays model-free',W*0.5,H*0.95);
+ },
+ vqstart(ctx,W,H){
+   ctx.textAlign='center';
+   const xs=[0.16,0.36,0.56,0.76];
+   [['for v\u03c0(s)','#38f0d8',H*0.30,0],['for q\u03c0(s,a)','#ffb454',H*0.66,1]].forEach(r=>{
+     ctx.fillStyle=r[1];ctx.font='10px system-ui';ctx.textAlign='left';
+     ctx.fillText(r[0],W*0.03,r[2]-H*0.14);ctx.textAlign='center';
+     xs.forEach((x,i)=>{
+       const on=i>=r[3];
+       ctx.strokeStyle=on?r[1]:'#5b6a8c';ctx.lineWidth=on?1.8:1;
+       ctx.globalAlpha=on?1:0.45;
+       ctx.beginPath();ctx.roundRect(W*x-W*0.07,r[2]-H*0.08,W*0.14,H*0.16,4);ctx.stroke();
+       ctx.fillStyle=on?r[1]:'#5b6a8c';ctx.font='9.5px ui-monospace';
+       ctx.fillText('A'+(i===0?'t':'t+'+i),W*x,r[2]+H*0.035);
+       ctx.globalAlpha=1;
+     });
+   });
+   ctx.fillStyle='#ff6b81';ctx.font='8.5px system-ui';
+   ctx.fillText('skipped: already',W*0.16,H*0.86);
+   ctx.fillText('conditioned on',W*0.16,H*0.96);
+ },
+ twoest(ctx,W,H){
+   ctx.textAlign='center';
+   ctx.fillStyle='#93a4c8';ctx.font='11px ui-monospace';
+   ctx.fillText('\u03a3 \u03c1 G',W*0.5,H*0.22);
+   ctx.strokeStyle='#93a4c8';ctx.lineWidth=1.3;
+   ctx.beginPath();ctx.moveTo(W*0.20,H*0.32);ctx.lineTo(W*0.80,H*0.32);ctx.stroke();
+   ctx.fillStyle='#38f0d8';ctx.font='bold 11px ui-monospace';
+   ctx.fillText('n',W*0.33,H*0.50);
+   ctx.fillStyle='#5b6a8c';ctx.font='14px system-ui';
+   ctx.fillText('or',W*0.50,H*0.48);
+   ctx.fillStyle='#62e88a';ctx.font='bold 11px ui-monospace';
+   ctx.fillText('\u03a3 \u03c1',W*0.67,H*0.50);
+   ctx.fillStyle='#38f0d8';ctx.font='9.5px system-ui';
+   ctx.fillText('ORDINARY',W*0.33,H*0.68);
+   ctx.fillText('can leave the range',W*0.33,H*0.80);
+   ctx.fillStyle='#62e88a';
+   ctx.fillText('WEIGHTED',W*0.67,H*0.68);
+   ctx.fillText('convex \u2014 cannot',W*0.67,H*0.80);
+   ctx.fillStyle='#ffb454';ctx.font='9px system-ui';
+   ctx.fillText('the numerators are identical',W*0.5,H*0.95);
+ },
+ outside(ctx,W,H){
+   const G=[4.24,2.61,2.33],lo=2.0,hi=11.4;
+   const py=v=>H*0.88-((v-lo)/(hi-lo))*H*0.72;
+   ctx.fillStyle='rgba(56,240,216,0.13)';
+   ctx.fillRect(W*0.10,py(4.24),W*0.80,py(2.33)-py(4.24));
+   ctx.textAlign='center';
+   G.forEach((g,i)=>{
+     const x=W*(0.22+i*0.22);
+     ctx.fillStyle='#38f0d8';ctx.beginPath();ctx.arc(x,py(g),4.5,0,7);ctx.fill();
+     ctx.font='8.5px ui-monospace';ctx.fillText(g.toFixed(2),x,py(g)+H*0.13);
+   });
+   ctx.strokeStyle='#62e88a';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(W*0.10,py(3.8699));ctx.lineTo(W*0.90,py(3.8699));ctx.stroke();
+   ctx.strokeStyle='#ff6b81';ctx.lineWidth=2;ctx.setLineDash([5,3]);
+   ctx.beginPath();ctx.moveTo(W*0.10,py(10.696));ctx.lineTo(W*0.90,py(10.696));ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.textAlign='left';
+   ctx.fillStyle='#ff6b81';ctx.font='9.5px ui-monospace';
+   ctx.fillText('OIS 10.70',W*0.11,py(10.696)-5);
+   ctx.fillStyle='#62e88a';
+   ctx.fillText('WIS 3.87',W*0.11,py(3.8699)-5);
+   ctx.fillStyle='#93a4c8';ctx.font='8.5px system-ui';
+   ctx.fillText('observed returns',W*0.63,py(3.1));
+ },
+ fvev2(ctx,W,H){
+   ctx.textAlign='center';
+   const S=[['A','#62e88a'],['B','#93a4c8'],['A','#ff6b81'],['T','#38f0d8']];
+   S.forEach((s,i)=>{
+     const x=W*(0.14+i*0.24);
+     ctx.strokeStyle=s[1];ctx.lineWidth=1.8;
+     ctx.beginPath();ctx.arc(x,H*0.28,15,0,7);ctx.stroke();
+     ctx.fillStyle=s[1];ctx.font='bold 12px system-ui';ctx.fillText(s[0],x,H*0.33);
+     if(i<3){ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+       ctx.beginPath();ctx.moveTo(x+17,H*0.28);ctx.lineTo(x+W*0.24-17,H*0.28);ctx.stroke();
+       ctx.fillStyle='#93a4c8';ctx.font='8.5px ui-monospace';
+       ctx.fillText(['1','0','2'][i],x+W*0.12,H*0.20);}
+   });
+   ctx.fillStyle='#62e88a';ctx.font='9px ui-monospace';
+   ctx.fillText('G\u2080=3, \u03c1=1.5',W*0.14,H*0.52);
+   ctx.fillStyle='#ff6b81';
+   ctx.fillText('G\u2082=2, \u03c1=1.5',W*0.62,H*0.52);
+   ctx.fillStyle='#62e88a';ctx.font='10px ui-monospace';
+   ctx.fillText('FIRST: 4.5/1.5 = 3',W*0.28,H*0.74);
+   ctx.fillStyle='#ffb454';
+   ctx.fillText('EVERY: 7.5/3 = 2.5',W*0.74,H*0.74);
+   ctx.fillStyle='#93a4c8';ctx.font='8.5px system-ui';
+   ctx.fillText('the two every-visit samples are CORRELATED',W*0.5,H*0.93);
+ },
+ archers(ctx,W,H){
+   ctx.textAlign='center';
+   [[0.27,'#38f0d8','ORDINARY','unbiased, scattered'],
+    [0.73,'#62e88a','WEIGHTED','biased, tight']].forEach((a,k)=>{
+     const cx=W*a[0],cy=H*0.42;
+     [20,13,6].forEach(r=>{ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+       ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.stroke();});
+     const pts=k===0?[[-17,-11],[15,9],[-4,18],[7,-16],[-14,6]]
+                    :[[-9,4],[-7,-2],[-11,1],[-8,7],[-10,-4]];
+     pts.forEach(p=>{ctx.fillStyle=a[1];
+       ctx.beginPath();ctx.arc(cx+p[0],cy+p[1],2.6,0,7);ctx.fill();});
+     ctx.fillStyle=a[1];ctx.font='bold 9.5px system-ui';
+     ctx.fillText(a[2],cx,H*0.80);
+     ctx.fillStyle='#93a4c8';ctx.font='8.5px system-ui';
+     ctx.fillText(a[3],cx,H*0.92);
+   });
+   ctx.fillStyle='#ffb454';ctx.font='9px system-ui';
+   ctx.fillText('you have 3 arrows',W*0.5,H*0.12);
+ },
+ onestate(ctx,W,H){
+   ctx.textAlign='center';
+   ctx.strokeStyle='#38f0d8';ctx.lineWidth=2;
+   ctx.beginPath();ctx.arc(W*0.40,H*0.44,20,0,7);ctx.stroke();
+   ctx.fillStyle='#38f0d8';ctx.font='bold 13px system-ui';ctx.fillText('s',W*0.40,H*0.49);
+   ctx.strokeStyle='#ffb454';ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.arc(W*0.40,H*0.20,15,0.5,2.6);ctx.stroke();
+   ctx.fillStyle='#ffb454';ctx.font='8.5px system-ui';
+   ctx.fillText('left, 0.9: loop (r=0)',W*0.40,H*0.055);
+   ctx.strokeStyle='#62e88a';ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(W*0.46,H*0.52);ctx.lineTo(W*0.74,H*0.70);ctx.stroke();
+   ctx.fillStyle='#62e88a';ctx.font='8.5px ui-monospace';
+   ctx.fillText('left, 0.1: +1',W*0.76,H*0.78);
+   ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
+   ctx.beginPath();ctx.moveTo(W*0.34,H*0.52);ctx.lineTo(W*0.14,H*0.72);ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.fillStyle='#5b6a8c';ctx.font='8.5px ui-monospace';
+   ctx.fillText('right: 0,  \u03c1=0',W*0.15,H*0.82);
+   ctx.fillStyle='#93a4c8';ctx.font='9px system-ui';
+   ctx.fillText('\u03c0: always left   b: 50/50',W*0.72,H*0.24);
+   ctx.fillStyle='#62e88a';ctx.font='bold 10px ui-monospace';
+   ctx.fillText('v\u03c0(s) = 1',W*0.74,H*0.40);
+ },
+ diverge(ctx,W,H){
+   ctx.textAlign='center';
+   const n=8,base=H*0.80,top=H*0.14;
+   for(let k=0;k<n;k++){
+     const t=0.2*Math.pow(1.8,k);
+     const h=(Math.log(t)-Math.log(0.15))/(Math.log(70)-Math.log(0.15))*(base-top);
+     const x=W*(0.10+k*0.105);
+     ctx.fillStyle='#ff6b81';ctx.globalAlpha=0.85;
+     ctx.fillRect(x,base-Math.max(h,2),W*0.072,Math.max(h,2));ctx.globalAlpha=1;
+   }
+   ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(W*0.08,base);ctx.lineTo(W*0.94,base);ctx.stroke();
+   ctx.fillStyle='#ffb454';ctx.font='bold 10.5px ui-monospace';
+   ctx.fillText('ratio = 0.9 \u00d7 2\u00b2 / 2 = 1.8',W*0.5,H*0.95);
+   ctx.fillStyle='#ff6b81';ctx.font='bold 10px system-ui';
+   ctx.fillText('\u03a3 0.2(1.8)\u1d4f = \u221e',W*0.30,H*0.17);
+ },
+ incr(ctx,W,H){
+   ctx.textAlign='center';
+   const d=[[2,5],[1,2],[3,4]];let C=0,V=0;const pts=[[0,0]];
+   d.forEach(p=>{C+=p[0];V=V+p[0]/C*(p[1]-V);pts.push([C,V]);});
+   const py=v=>H*0.80-(v/6)*H*0.62;
+   ctx.strokeStyle='#38f0d8';ctx.lineWidth=2;ctx.beginPath();
+   pts.forEach((p,i)=>{const x=W*(0.14+i*0.24);i?ctx.lineTo(x,py(p[1])):ctx.moveTo(x,py(p[1]));});
+   ctx.stroke();
+   pts.forEach((p,i)=>{const x=W*(0.14+i*0.24);
+     ctx.fillStyle='#38f0d8';ctx.beginPath();ctx.arc(x,py(p[1]),4.5,0,7);ctx.fill();
+     if(i){ctx.fillStyle='#93a4c8';ctx.font='8px ui-monospace';
+       ctx.fillText('W/C='+(d[i-1][0]/p[0]).toFixed(2),x,py(p[1])-9);}});
+   ctx.strokeStyle='#62e88a';ctx.lineWidth=1.2;ctx.setLineDash([4,3]);
+   ctx.beginPath();ctx.moveTo(W*0.10,py(4));ctx.lineTo(W*0.92,py(4));ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.fillStyle='#62e88a';ctx.font='9px ui-monospace';ctx.textAlign='left';
+   ctx.fillText('batch = 4',W*0.70,py(4)+H*0.12);
+   ctx.textAlign='center';
+   ctx.fillStyle='#ffb454';ctx.font='8.5px system-ui';
+   ctx.fillText('largest W, zero movement',W*0.70,H*0.95);
+ },
+ neff(ctx,W,H){
+   ctx.textAlign='center';
+   const Wt=[6.6667,0.125,1.5],mx=7;
+   Wt.forEach((w,i)=>{
+     const x=W*(0.13+i*0.14),h=(w/mx)*H*0.50;
+     ctx.fillStyle=i===0?'#ff6b81':'#38f0d8';ctx.globalAlpha=0.85;
+     ctx.fillRect(x,H*0.72-h,W*0.09,h);ctx.globalAlpha=1;
+     ctx.fillStyle='#93a4c8';ctx.font='8px ui-monospace';
+     ctx.fillText(w.toFixed(3),x+W*0.045,H*0.72-h-4);
+   });
+   ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+   ctx.beginPath();ctx.moveTo(W*0.10,H*0.72);ctx.lineTo(W*0.48,H*0.72);ctx.stroke();
+   ctx.fillStyle='#93a4c8';ctx.font='8.5px system-ui';
+   ctx.fillText('3 episodes',W*0.28,H*0.86);
+   ctx.strokeStyle='#ffb454';ctx.lineWidth=1.6;
+   ctx.beginPath();ctx.moveTo(W*0.53,H*0.46);ctx.lineTo(W*0.62,H*0.46);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(W*0.62,H*0.46);ctx.lineTo(W*0.585,H*0.415);
+   ctx.lineTo(W*0.585,H*0.505);ctx.fillStyle='#ffb454';ctx.fill();
+   ctx.fillStyle='#ff6b81';ctx.font='bold 14px ui-monospace';
+   ctx.fillText('N_eff',W*0.81,H*0.40);
+   ctx.fillText('= 1.47',W*0.81,H*0.58);
+   ctx.fillStyle='#93a4c8';ctx.font='8.5px system-ui';
+   ctx.fillText('80% on one trajectory',W*0.81,H*0.80);
+ },
+ loop(ctx,W,H){
+   ctx.textAlign='left';
+   const rows=[['(a) G \u2190 \u03b3G + R','#38f0d8'],['(b) C \u2190 C + W','#38f0d8'],
+               ['(c) Q \u2190 Q + (W/C)[G\u2212Q]','#62e88a'],
+               ['(d) \u03c0(s) \u2190 argmax Q','#62e88a'],
+               ['(e) if A \u2260 \u03c0(s): EXIT','#ff6b81'],
+               ['(f) W \u2190 W / b(A|s)','#ffb454']];
+   rows.forEach((r,i)=>{
+     const y=H*(0.13+i*0.145);
+     ctx.fillStyle=r[1];ctx.font='10px ui-monospace';
+     ctx.fillText(r[0],W*0.12,y);
+   });
+   ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1.3;
+   ctx.beginPath();ctx.moveTo(W*0.07,H*0.08);ctx.lineTo(W*0.07,H*0.84);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(W*0.07,H*0.88);ctx.lineTo(W*0.045,H*0.80);
+   ctx.lineTo(W*0.095,H*0.80);ctx.fillStyle='#5b6a8c';ctx.fill();
+   ctx.save();ctx.translate(W*0.035,H*0.48);ctx.rotate(-Math.PI/2);
+   ctx.fillStyle='#5b6a8c';ctx.font='8px system-ui';ctx.textAlign='center';
+   ctx.fillText('t = T\u22121 \u2026 0',0,0);ctx.restore();
+   ctx.textAlign='center';
+   ctx.fillStyle='#62e88a';ctx.font='8px system-ui';
+   ctx.fillText('evaluation + improvement, every step',W*0.5,H*0.99);
+ },
+ brk(ctx,W,H){
+   ctx.textAlign='center';
+   for(let i=0;i<5;i++){
+     const x=W*(0.13+i*0.19),on=i>=2;
+     ctx.strokeStyle=on?'#62e88a':'#5b6a8c';ctx.lineWidth=on?1.8:1;
+     ctx.globalAlpha=on?1:0.4;
+     ctx.beginPath();ctx.arc(x,H*0.36,14,0,7);ctx.stroke();
+     ctx.fillStyle=on?'#62e88a':'#5b6a8c';ctx.font='9.5px ui-monospace';
+     ctx.fillText('t='+i,x,H*0.41);ctx.globalAlpha=1;
+   }
+   ctx.strokeStyle='#ff6b81';ctx.lineWidth=2.2;ctx.setLineDash([4,3]);
+   ctx.beginPath();ctx.moveTo(W*0.415,H*0.14);ctx.lineTo(W*0.415,H*0.60);ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.fillStyle='#ff6b81';ctx.font='9px ui-monospace';
+   ctx.fillText('\u03c0(A\u2081|S\u2081) = 0',W*0.26,H*0.70);
+   ctx.fillStyle='#5b6a8c';ctx.font='8.5px system-ui';
+   ctx.fillText('every earlier \u03c1 contains it',W*0.26,H*0.84);
+   ctx.fillStyle='#62e88a';ctx.font='8.5px system-ui';
+   ctx.fillText('usable suffix',W*0.76,H*0.70);
+   ctx.fillStyle='#ffb454';ctx.font='8.5px system-ui';
+   ctx.fillText('breaking is EXACT, not a heuristic',W*0.5,H*0.97);
+ },
+ lw1(ctx,W,H){
+   ctx.textAlign='center';
+   const S=[['x',0.20],['y',0.44],['z',0.68]];
+   S.forEach(s=>{
+     const x=W*s[1];
+     ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.8;
+     ctx.beginPath();ctx.arc(x,H*0.32,16,0,7);ctx.stroke();
+     ctx.fillStyle='#38f0d8';ctx.font='bold 12px system-ui';ctx.fillText(s[0],x,H*0.37);
+   });
+   for(let i=0;i<2;i++){
+     ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1.2;
+     ctx.beginPath();ctx.moveTo(W*S[i][1]+18,H*0.32);ctx.lineTo(W*S[i+1][1]-18,H*0.32);ctx.stroke();
+     ctx.fillStyle='#93a4c8';ctx.font='8.5px ui-monospace';
+     ctx.fillText('R, 0',W*(S[i][1]+0.12),H*0.22);
+   }
+   ctx.strokeStyle='#62e88a';ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(W*0.68+18,H*0.32);ctx.lineTo(W*0.88,H*0.32);ctx.stroke();
+   ctx.fillStyle='#62e88a';ctx.font='9px ui-monospace';ctx.fillText('+10',W*0.90,H*0.35);
+   const rows=[['Q(x,R)=8.1','C=1.25','#ffb454',0.20],
+               ['Q(y,R)=9','C=1','#38f0d8',0.44],
+               ['Q(z,E)=10','C=1','#38f0d8',0.68]];
+   rows.forEach(r=>{
+     ctx.fillStyle=r[2];ctx.font='8.5px ui-monospace';
+     ctx.fillText(r[0],W*r[3],H*0.62);
+     ctx.fillStyle='#93a4c8';ctx.fillText(r[1],W*r[3],H*0.74);
+   });
+   ctx.fillStyle='#ffb454';ctx.font='8.5px system-ui';
+   ctx.fillText('1.25 because b takes R only 80% of the time',W*0.5,H*0.94);
+ },
+ suffix(ctx,W,H){
+   ctx.textAlign='center';
+   const n=10;
+   for(let i=0;i<n;i++){
+     const x=W*(0.07+i*0.088),usable=i>=5;
+     ctx.fillStyle=usable?'#62e88a':'#5b6a8c';
+     ctx.globalAlpha=usable?0.9:0.3;
+     ctx.fillRect(x,H*0.30,W*0.068,H*0.22);ctx.globalAlpha=1;
+   }
+   ctx.strokeStyle='#ff6b81';ctx.lineWidth=2;ctx.setLineDash([4,3]);
+   ctx.beginPath();ctx.moveTo(W*0.513,H*0.22);ctx.lineTo(W*0.513,H*0.60);ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.fillStyle='#5b6a8c';ctx.font='9px system-ui';
+   ctx.fillText('thrown away',W*0.27,H*0.70);
+   ctx.fillStyle='#62e88a';ctx.font='9px system-ui';
+   ctx.fillText('usable suffix',W*0.76,H*0.70);
+   ctx.fillStyle='#ffb454';ctx.font='bold 10px ui-monospace';
+   ctx.fillText('E[length] = 1 + \u03a3 0.8\u1d4f = 5',W*0.5,H*0.88);
+   ctx.fillStyle='#93a4c8';ctx.font='8.5px system-ui';
+   ctx.fillText('one exploratory action kills everything before it',W*0.5,H*0.96);
+ },
+ perdec(ctx,W,H){
+   ctx.textAlign='center';
+   ctx.fillStyle='#93a4c8';ctx.font='9px system-ui';
+   ctx.fillText('correcting R\u209c\u208a\u2081',W*0.5,H*0.11);
+   const n=6;
+   for(let i=0;i<n;i++){
+     const x=W*(0.10+i*0.14);
+     ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+     ctx.beginPath();ctx.roundRect(x,H*0.24,W*0.11,H*0.20,3);ctx.stroke();
+     ctx.fillStyle=i===0?'#62e88a':'#5b6a8c';ctx.font='8.5px ui-monospace';
+     ctx.fillText('\u03c1'+(i),x+W*0.055,H*0.38);
+     if(i>0){ctx.strokeStyle='#ff6b81';ctx.lineWidth=1.6;
+       ctx.beginPath();ctx.moveTo(x+W*0.012,H*0.26);
+       ctx.lineTo(x+W*0.098,H*0.42);ctx.stroke();}
+   }
+   ctx.fillStyle='#ff6b81';ctx.font='9px system-ui';
+   ctx.fillText('these came AFTER the reward',W*0.62,H*0.58);
+   ctx.fillStyle='#62e88a';ctx.font='9px system-ui';
+   ctx.fillText('keep only \u03c1\u209c:\u209c',W*0.18,H*0.58);
+   ctx.fillStyle='#ffb454';ctx.font='8.5px system-ui';
+   ctx.fillText('each dropped ratio has mean 1 under b \u2014',W*0.5,H*0.80);
+   ctx.fillText('so the expectation is unchanged, the variance is not',W*0.5,H*0.93);
+ },
+};
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M18 — Maximum Likelihood Estimation</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+<article class="fc-card" data-group="Setup" data-tag="defn">
+<div class="fc-face fc-front"><p>What does <strong>i.i.d.</strong> mean, and what work is it doing in MLE?</p></div>
+<div class="fc-face fc-back"><p><strong>Independent</strong>: knowing one observation tells you nothing about the next. <strong>Identically distributed</strong>: all of them come from one mechanism, so there is a single PMF (discrete) or PDF (continuous) \(f(X\mid\theta)\) behind them all.</p><p>Independence is what lets you <em>multiply</em> the individual probabilities into \(L(\theta)=\prod_i f(X_i\mid\theta)\). Without it there is no product.</p></div>
+</article>
+
+<article class="fc-card" data-group="Setup" data-tag="key">
+<div class="fc-face fc-front"><p>MLE and MAP differ by exactly one swap. What is it, in symbols and in words?</p></div>
+<div class="fc-face fc-back"><p><strong>MLE:</strong> \(f(X_1,\dots,X_n \mid \theta)\) — choose the \(\theta\) that makes the observed data most likely.</p><p><strong>MAP:</strong> \(f(\theta \mid X_1,\dots,X_n)\) — choose the \(\theta\) that is itself most likely, given the data.</p><p>What moved: the things on either side of the bar swapped places. Bayes' theorem is the bridge between them.</p></div>
+</article>
+
+<article class="fc-card" data-group="Setup" data-tag="trap">
+<div class="fc-face fc-front"><p>A density and a likelihood are the same formula. What is the difference, and why does it matter?</p></div>
+<div class="fc-face fc-back"><p><strong>Density:</strong> \(\theta\) pinned, \(x\) free. Integrates to 1, because <em>something</em> must happen.</p><p><strong>Likelihood:</strong> \(x\) pinned (it already happened), \(\theta\) free. Does <strong>not</strong> integrate to 1 and is <strong>not</strong> a probability distribution over \(\theta\).</p><p>So "what is the probability that \(\theta=0.5\)?" is a question MLE is structurally unable to answer. For that you need a prior.</p>
+<canvas class="fc-canvas" data-diagram="twoaxes" width="340" height="150"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="Setup" data-tag="why">
+<div class="fc-face fc-front"><p>What is the prosecutor's fallacy, and which two quantities does it confuse?</p></div>
+<div class="fc-face fc-back"><p>Confusing \(P(\text{evidence}\mid\text{guilt})\) with \(P(\text{guilt}\mid\text{evidence})\).</p><p>"If Smith did it, how likely is a print like this?" is very high. But the court needs "given this print, how likely is it that Smith did it?" — which also depends on how many others had access.</p><p>Likelihood against posterior. It has put innocent people in prison.</p></div>
+</article>
+
+<article class="fc-card" data-group="Recipe" data-tag="steps">
+<div class="fc-face fc-front"><p>Give the three steps of MLE, with the formulas.</p></div>
+<div class="fc-face fc-back"><p>1. <strong>Determine a formula for \(LL(\theta)\):</strong> \(L(\theta)=\prod_i f(X_i\mid\theta)\), then \(LL(\theta)=\sum_i \log f(X_i\mid\theta)\).</p><p>2. <strong>Differentiate \(LL(\theta)\)</strong> with respect to each \(\theta\).</p><p>3. <strong>Solve</strong> — set it to zero.</p><p>\(\hat\theta_{MLE}=\arg\max_\theta LL(\theta)\).</p>
+<canvas class="fc-canvas" data-diagram="recipe" width="340" height="150"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="Recipe" data-tag="why">
+<div class="fc-face fc-front"><p>Why is taking the log <em>allowed</em>? Be precise.</p></div>
+<div class="fc-face fc-back"><p>Because \(\log\) is <strong>strictly increasing</strong>: if \(a>b\) then \(\log a > \log b\), always. So the \(\theta\) that maximises \(L\) is the same \(\theta\) that maximises \(\log L\).</p><p>The <em>height</em> of the peak changes; its <em>location</em> does not — and the location is all we want.</p></div>
+</article>
+
+<article class="fc-card" data-group="Recipe" data-tag="why">
+<div class="fc-face fc-front"><p>Three reasons taking the log <em>helps</em>.</p></div>
+<div class="fc-face fc-back"><p>1. <strong>Products become sums.</strong> \(\log(ab)=\log a+\log b\) — no product rule, just term by term.</p><p>2. <strong>Exponentials collapse.</strong> Almost every distribution has an \(e^{(\cdot)}\) in it; the log cancels it outright.</p><p>3. <strong>Numbers stop underflowing.</strong> 1000 observations each of probability 0.1 gives \(L=10^{-1000}\), which a computer stores as exactly zero. \(LL=-2302.6\) is ordinary.</p></div>
+</article>
+
+<article class="fc-card" data-group="Recipe" data-tag="key">
+<div class="fc-face fc-front"><p>The contour-map analogy for taking logs — what does it capture?</p></div>
+<div class="fc-face fc-back"><p>You cannot carry a mountain, so you carry a contour map: squashed vertically, but <strong>every peak is still a peak and still in the same place</strong>.</p><p>Taking logs squashes the likelihood's vertical axis without moving a single peak sideways.</p></div>
+</article>
+
+<article class="fc-card" data-group="Least squares" data-tag="defn">
+<div class="fc-face fc-front"><p>Write the probabilistic model behind linear regression, and say what it claims.</p></div>
+<div class="fc-face fc-back">\[y^{(i)}=\theta^{\!\top}x^{(i)}+\epsilon^{(i)},\quad \epsilon^{(i)}\sim N(0,\sigma^2)\]<p>and therefore \(y^{(i)}\mid x^{(i)};\theta \sim N(\theta^{\!\top}x^{(i)},\sigma^2)\).</p><p>The claim is strong: we are not saying "the line should pass close to the points". We are saying the points <strong>were generated</strong> by taking the line and adding Gaussian noise. The line is the mean of a distribution.</p></div>
+</article>
+
+<article class="fc-card" data-group="Least squares" data-tag="steps">
+<div class="fc-face fc-front"><p>Derive least squares from the Gaussian log-likelihood. What gets dropped, and why is each drop legal?</p></div>
+<div class="fc-face fc-back">\[\log L(\theta)=n\log\tfrac{1}{\sigma\sqrt{2\pi}}-\tfrac{1}{2\sigma^2}\sum_i\big(y^{(i)}-\theta^{\!\top}x^{(i)}\big)^2\]<p><strong>Drop the first term</strong>: no \(\theta\) in it, so it shifts the curve up or down and cannot move the peak.</p><p><strong>Drop \(1/\sigma^2\)</strong>: a positive constant, so it stretches the curve vertically and cannot move the peak.</p><p><strong>Flip the sign</strong>: maximising a negative is minimising the positive. What's left is \(\sum_i(y^{(i)}-\theta^{\!\top}x^{(i)})^2\).</p></div>
+</article>
+
+<article class="fc-card" data-group="Least squares" data-tag="trap">
+<div class="fc-face fc-front"><p>Dropping \(1/\sigma^2\) is legal — but only for one purpose. Which, and when would you need it back?</p></div>
+<div class="fc-face fc-back"><p>Legal <strong>for the argmax only</strong>. Refit with \(\sigma^2=0.01\), \(1\), \(100\) and you get the identical \(\hat\theta\) every time.</p><p>You would need it back to <strong>estimate \(\sigma^2\) itself</strong>, to <strong>compare two models by their likelihood values</strong>, or to <strong>build a confidence interval</strong>.</p></div>
+</article>
+
+<article class="fc-card" data-group="Least squares" data-tag="ERROR">
+<div class="fc-face fc-front"><p>Slide 12 writes the Gaussian constant as \(\frac{1}{\sqrt{2\pi\sigma}}\). Is that right, and how would you check without looking anything up?</p></div>
+<div class="fc-face fc-back"><p>Wrong. It should be \(\frac{1}{\sigma\sqrt{2\pi}}\), equivalently \(\frac{1}{\sqrt{2\pi\sigma^2}}\).</p><p><strong>The check:</strong> a density must integrate to 1. With \(\sigma=2\) the slide's version integrates to \(\sqrt2 = 1.414\).</p><p>Harmless <em>here</em> — the constant has no \(\theta\), so it vanishes on differentiating — but the same slip where you need the actual likelihood value would scale every answer.</p></div>
+</article>
+
+<article class="fc-card" data-group="Least squares" data-tag="key">
+<div class="fc-face fc-front"><p>If squared error comes from assuming Gaussian noise, when is it the <em>wrong</em> loss?</p></div>
+<div class="fc-face fc-back"><p>When your data has <strong>genuine outliers</strong>.</p><p>Squared error punishes a large residual quadratically, which is exactly right if big errors really are exponentially rare — the Gaussian's tails are very thin. If they are not rare, you are assuming away the very thing that is there.</p><p>Different noise assumption, different loss. A heavy-tailed assumption gives you something closer to absolute error.</p></div>
+</article>
+
+<article class="fc-card" data-group="Cross-entropy" data-tag="defn">
+<div class="fc-face fc-front"><p>The Bernoulli PMF is written \(p^{X}(1-p)^{1-X}\). Why that form rather than an <code>if</code>?</p></div>
+<div class="fc-face fc-back"><p>At \(X=1\) it gives \(p^1(1-p)^0=p\). At \(X=0\) it gives \(p^0(1-p)^1=1-p\).</p><p>One formula, both cases, no branching — and therefore <strong>differentiable</strong>. That is the whole reason: you cannot take a derivative through an <code>if</code> statement.</p></div>
+</article>
+
+<article class="fc-card" data-group="Cross-entropy" data-tag="steps">
+<div class="fc-face fc-front"><p>Derive the logistic regression loss from maximum likelihood.</p></div>
+<div class="fc-face fc-back"><p>With \(h_\theta(x)=\sigma(\theta^{\!\top}x)\) and \(P(y\mid x;\theta)=h^y(1-h)^{1-y}\):</p>\[LL(\theta)=\sum_i\Big[y^{(i)}\log h_\theta(x^{(i)})+(1-y^{(i)})\log\big(1-h_\theta(x^{(i)})\big)\Big]\]<p>Negate, divide by \(n\), and that <strong>is</strong> binary cross-entropy — character for character.</p><p>Verified: maximising this gives \((0.8608, 2.2032)\); sklearn with regularisation off gives the same to 4 dp.</p></div>
+</article>
+
+<article class="fc-card" data-group="Cross-entropy" data-tag="key">
+<div class="fc-face fc-front"><p>Fill the table: assume the data is ___, MLE gives you ___, you knew it as ___.</p></div>
+<div class="fc-face fc-back"><p><strong>Gaussian around a line</strong> → minimise \(\sum(y-\theta^{\!\top}x)^2\) → <em>squared error</em>.</p><p><strong>Bernoulli with \(p=\sigma(\theta^{\!\top}x)\)</strong> → minimise \(-\sum[y\log h+(1-y)\log(1-h)]\) → <em>cross-entropy</em>.</p><p>Same recipe both times. The only thing that changed was what you assumed about how the data was generated.</p></div>
+</article>
+
+<article class="fc-card" data-group="Discrete" data-tag="steps">
+<div class="fc-face fc-front"><p>The deck's PMF: \(P(0)=2\theta/3\), \(P(1)=\theta/3\), \(P(2)=2(1-\theta)/3\), \(P(3)=(1-\theta)/3\). First thing to check?</p></div>
+<div class="fc-face fc-back"><p><strong>That it is a legal PMF</strong> — the four must add to 1 for <em>every</em> \(\theta\):</p>\[\tfrac{2\theta}{3}+\tfrac{\theta}{3}+\tfrac{2(1-\theta)}{3}+\tfrac{1-\theta}{3}=\tfrac{3\theta}{3}+\tfrac{3(1-\theta)}{3}=1\]<p>Thirty seconds, and it rules out a whole class of transcription errors before they cost you twenty minutes.</p></div>
+</article>
+
+<article class="fc-card" data-group="Discrete" data-tag="numbers">
+<div class="fc-face fc-front"><p>Observations \(3,0,2,1,3,2,1,0,2,1\). Write \(L(\theta)\) and \(LL(\theta)\).</p></div>
+<div class="fc-face fc-back"><p>Counts: \(X{=}0\) twice, \(X{=}1\) three times, \(X{=}2\) three times, \(X{=}3\) twice.</p>\[L(\theta)=\Big(\tfrac{1-\theta}{3}\Big)^{2}\Big(\tfrac{2\theta}{3}\Big)^{2}\Big(\tfrac{2(1-\theta)}{3}\Big)^{3}\Big(\tfrac{\theta}{3}\Big)^{3}\]\[LL(\theta)=2\log\tfrac{1-\theta}{3}+2\log\tfrac{2\theta}{3}+3\log\tfrac{2(1-\theta)}{3}+3\log\tfrac{\theta}{3}\]</div>
+</article>
+
+<article class="fc-card" data-group="Discrete" data-tag="numbers">
+<div class="fc-face fc-front"><p>Differentiate that \(LL\) and solve. Why do the 3s and 2/3s vanish?</p></div>
+<div class="fc-face fc-back"><p>Every constant <em>inside</em> a log becomes an <strong>additive</strong> constant once expanded, and additive constants differentiate to zero. Only \(\theta\)-dependent pieces survive:</p>\[LL'(\theta)=-\tfrac{2}{1-\theta}+\tfrac{2}{\theta}-\tfrac{3}{1-\theta}+\tfrac{3}{\theta}=-\tfrac{5}{1-\theta}+\tfrac{5}{\theta}\]\[=\frac{5-10\theta}{(1-\theta)\theta}=0 \;\Rightarrow\; \hat\theta=0.5\]<p>A fraction is zero when its <em>numerator</em> is zero.</p></div>
+</article>
+
+<article class="fc-card" data-group="Discrete" data-tag="why">
+<div class="fc-face fc-front"><p>Why is \(\hat\theta=0.5\) the intuitively obvious answer here?</p></div>
+<div class="fc-face fc-back"><p>Outcomes \(\{0,1\}\) carry total probability \(\theta\); outcomes \(\{2,3\}\) carry \(1-\theta\).</p><p>In the data \(\{0,1\}\) appeared \(2+3=5\) times and \(\{2,3\}\) appeared \(3+2=5\) times. <strong>Five and five</strong> — so the estimate that best explains what we saw makes the two groups equally likely.</p><p>MLE agrees with common sense here, and that is a reminder of what it does: it matches the model to the frequencies you happened to observe, and nothing more.</p></div>
+</article>
+
+<article class="fc-card" data-group="Limits" data-tag="trap">
+<div class="fc-face fc-front"><p>True \(p=0.3\). You flip once and estimate \(p\) by MLE. How often does it come back as exactly 0, and why is that catastrophic?</p></div>
+<div class="fc-face fc-back"><p><strong>69%</strong> of the time at \(n=1\); 49% at \(n=2\); 18% at \(n=5\); and still 0.08% — about one run in 1,250 — at \(n=20\). (Theory: \((1-p)^n\).)</p><p>\(\hat p = 0\) is not an inaccurate estimate. It is a model that assigns probability <strong>zero</strong> to ever seeing a head again — and in a method that multiplies probabilities, one zero annihilates the entire product no matter what every other factor says.</p></div>
+</article>
+
+<article class="fc-card" data-group="Limits" data-tag="key">
+<div class="fc-face fc-front"><p>Why does MLE overcommit on small samples, and what are the two standard fixes?</p></div>
+<div class="fc-face fc-back"><p>Because it has <strong>no notion of what is plausible before seeing data</strong>. With plenty of data that is a virtue — the estimate is driven entirely by evidence. With little data it believes whatever it happened to see.</p><p><strong>Fix 1:</strong> a prior → MAP (next unit).<br><strong>Fix 2:</strong> Laplace smoothing (the naive Bayes unit).</p></div>
+</article>
+
+<article class="fc-card" data-group="Limits" data-tag="numbers">
+<div class="fc-face fc-front"><p>Is the MLE of a variance unbiased? Give the factor.</p></div>
+<div class="fc-face fc-back"><p>No. \(\hat\sigma^2_{MLE}=\frac1n\sum(x_i-\bar x)^2\) is systematically too <strong>small</strong>, by exactly \(\frac{n-1}{n}\).</p><p>Measured against true \(\sigma^2=4\): \(n{=}2\) gives ratio 0.4982 (predicted 0.5); \(n{=}5\) gives 0.7993 (0.8); \(n{=}20\) gives 0.9499 (0.95); \(n{=}100\) gives 0.9904 (0.99).</p>
+<canvas class="fc-canvas" data-diagram="bias" width="340" height="150"></canvas></div>
+</article>
+
+<article class="fc-card" data-group="Limits" data-tag="why">
+<div class="fc-face fc-front"><p><em>Why</em> is the MLE variance too small? This is where \(n-1\) comes from.</p></div>
+<div class="fc-face fc-back"><p>MLE measures spread around \(\bar x\) — the sample mean, <strong>which was itself computed from the same data</strong> and is pulled towards the points by construction.</p><p>So the distances to it come out a little too short, every time. Dividing by \(n-1\) instead of \(n\) corrects exactly this.</p></div>
+</article>
+
+<article class="fc-card" data-group="Limits" data-tag="trap">
+<div class="fc-face fc-front"><p>"MLE is biased" — what does that NOT mean, and what is the companion property?</p></div>
+<div class="fc-face fc-back"><p>It does <strong>not</strong> mean MLE is wrong. <em>Biased</em> is a precise and different thing: the estimate's average over many samples misses the truth.</p><p>MLE is also <strong>consistent</strong>: the bias shrinks to nothing as \(n\) grows. That is why nobody worries about it at \(n=10{,}000\) and everybody should at \(n=5\).</p></div>
+</article>
+
+<article class="fc-card" data-group="Bridge" data-tag="defn">
+<div class="fc-face fc-front"><p>Write Bayes' theorem with all four parts named (slide 10).</p></div>
+<div class="fc-face fc-back">\[\underbrace{P(\theta\mid\text{data})}_{\text{posterior}}=\frac{\overbrace{P(\text{data}\mid\theta)}^{\text{likelihood}}\;\overbrace{P(\theta)}^{\text{prior}}}{\underbrace{P(\text{data})}_{\text{evidence}}}\]<p><strong>Prior:</strong> belief about \(\theta\) before seeing data. <strong>Likelihood:</strong> how well each \(\theta\) explains the data. <strong>Posterior:</strong> belief about \(\theta\) after.</p></div>
+</article>
+
+<article class="fc-card" data-group="Bridge" data-tag="key">
+<div class="fc-face fc-front"><p>The doctor analogy: which question is MLE asking, and what is it ignoring?</p></div>
+<div class="fc-face fc-back"><p>MLE asks <em>"if this were pneumonia, how likely is a cough like this?"</em> — it looks only at how well each explanation accounts for what walked through the door.</p><p>It ignores <strong>how common the disease is in the first place</strong>. A disease that explains the symptoms perfectly but affects one in ten million is probably still not the answer.</p><p>MLE is the doctor who has forgotten everything except the patient in front of them.</p></div>
+</article>
+
+<article class="fc-card" data-group="Bridge" data-tag="key">
+<div class="fc-face fc-front"><p>Summarise this unit in four lines.</p></div>
+<div class="fc-face fc-back"><p>1. MLE picks the \(\theta\) under which your data was most probable.</p><p>2. Take logs — never moves the answer, turns products into sums, kills exponentials, stops underflow.</p><p>3. Gaussian noise → least squares. Bernoulli → cross-entropy. <strong>The losses you were using came from here.</strong></p><p>4. With plenty of data, excellent. With little data it overcommits, and can return exact zeros.</p></div>
+</article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  twoaxes(g,w,h){
+    g.font='10px ui-monospace,monospace';
+    function bell(x0,y0,bw,bh,mu,col){
+      g.strokeStyle=col;g.lineWidth=2;g.beginPath();
+      for(let i=0;i<=60;i++){const u=-3+i/60*6;
+        const v=Math.exp(-0.5*(u-mu)*(u-mu));
+        const X=x0+(u+3)/6*bw, Y=y0+bh-v*bh*0.9;
+        if(i===0)g.moveTo(X,Y);else g.lineTo(X,Y);}
+      g.stroke();}
+    g.fillStyle='#6aa6ff';g.fillText('DENSITY: fix theta, vary x',6,12);
+    bell(6,18,145,52,0,'#6aa6ff');
+    for(const t of [-1.2,0.3,1.1]){const X=6+(t+3)/6*145;
+      g.strokeStyle='#e8eefc';g.lineWidth=1.6;
+      g.beginPath();g.moveTo(X,70);g.lineTo(X,62);g.stroke();}
+    g.fillStyle='#93a4c8';g.fillText('x  ->  free',6,84);
+    g.fillText('area = 1',100,84);
+    g.fillStyle='#62e88a';g.fillText('LIKELIHOOD: fix x, vary theta',6,108);
+    bell(6,112,145,30,0.3,'#62e88a');
+    g.fillStyle='#93a4c8';g.fillText('theta  ->  free',6,150);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(170,8);g.lineTo(170,145);g.stroke();
+    g.fillStyle='#ff6b81';g.font='bold 10px ui-monospace,monospace';
+    g.fillText('SAME FORMULA',182,22);
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('read along two',182,40);
+    g.fillText('different axes.',182,54);
+    g.fillText('Only the top one',182,76);
+    g.fillText('integrates to 1.',182,90);
+    g.fillText('The bottom one is',182,112);
+    g.fillText('NOT a probability',182,126);
+    g.fillText('over theta.',182,140);
+  },
+  recipe(g,w,h){
+    function box(x,y,bw,bh,t,c){g.strokeStyle=c;g.lineWidth=1.8;
+      g.strokeRect(x,y,bw,bh);g.fillStyle=c;
+      g.font='bold 11px ui-monospace,monospace';
+      g.fillText(t,x+9,y+bh/2+4);}
+    function arr(x,y0,y1,c){g.strokeStyle=c;g.lineWidth=1.8;
+      g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke();
+      g.beginPath();g.moveTo(x,y1);g.lineTo(x-4,y1-7);g.lineTo(x+4,y1-7);
+      g.closePath();g.fillStyle=c;g.fill();}
+    box(10,8,180,28,'1. write LL(theta)','#6aa6ff');
+    arr(100,38,52,'#93a4c8');
+    box(10,54,180,28,'2. differentiate','#ffb454');
+    arr(100,84,98,'#93a4c8');
+    box(10,100,180,28,'3. solve','#62e88a');
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('L = PRODUCT f(x|t)',202,22);
+    g.fillText('LL = SUM log f(x|t)',202,36);
+    g.fillText('the log never moves',202,62);
+    g.fillText('the answer: it is',202,76);
+    g.fillText('strictly increasing.',202,90);
+    g.fillStyle='#62e88a';g.font='bold 10px ui-monospace,monospace';
+    g.fillText('peak stays put.',202,114);
+  },
+  bias(g,w,h){
+    const L=44,R=250,T=18,B=116;
+    const PX=n=>L+(n-2)/58*(R-L), PY=v=>B-(v-0.4)/0.68*(B-T);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;g.strokeRect(L,T,R-L,B-T);
+    g.strokeStyle='#62e88a';g.lineWidth=1.5;g.setLineDash([4,4]);
+    g.beginPath();g.moveTo(L,PY(1));g.lineTo(R,PY(1));g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle='#ffb454';g.lineWidth=2.4;g.beginPath();
+    for(let n=2;n<=60;n++){if(n===2)g.moveTo(PX(n),PY((n-1)/n));
+      else g.lineTo(PX(n),PY((n-1)/n));}
+    g.stroke();
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('1.0',18,PY(1)+4);g.fillText('0.5',18,PY(0.5)+4);
+    g.fillText('n ->',L+80,B+14);
+    g.fillStyle='#62e88a';g.fillText('unbiased',L+120,PY(1)-5);
+    g.fillStyle='#ffb454';g.font='bold 10px ui-monospace,monospace';
+    g.fillText('(n-1)/n',L+8,T+16);
+    g.fillStyle='#ff6b81';g.font='bold 10px ui-monospace,monospace';
+    g.fillText('MLE sigma^2',258,40);
+    g.fillStyle='#93a4c8';g.font='10px ui-monospace,monospace';
+    g.fillText('is too SMALL',258,56);
+    g.fillText('at every n,',258,70);
+    g.fillText('by exactly',258,84);
+    g.fillText('this factor.',258,98);
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

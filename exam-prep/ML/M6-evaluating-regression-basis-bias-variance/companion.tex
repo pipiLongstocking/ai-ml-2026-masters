@@ -1,0 +1,633 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{ML Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{5 (part 1)}                 % e.g. "6"
+\newcommand{\LectureTitle}{Evaluating Regression, Basis Functions and Bias-Variance}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+\section{The question this unit answers}
+
+You can now fit a line two ways. Neither M4 nor M5 ever asked whether the line was any \emph{good} --- both took it for granted that the one minimising $J$ on the training data was the one you wanted.
+
+This unit takes that assumption apart. It turns out to be wrong in a specific, measurable and very common way, and the rest of your machine-learning life is organised around the fix.
+
+Three questions, in order:
+
+\begin{enumerate}
+\item \textbf{How do you score a fitted model?} Several metrics, each answering a slightly different question.
+\item \textbf{What if the relationship is not a straight line?} Linear basis functions, and the surprise that this needs no new mathematics at all.
+\item \textbf{Why does a better fit on your data often mean a worse model?} Bias, variance, and the three things the deck does about it.
+\end{enumerate}
+
+\section{Metrics for a regression model}
+
+You met the first three in M4. Here they are together, with what each is actually for.
+
+\begin{center}
+\begin{tabular}{llp{6.2cm}}
+\toprule
+\textbf{metric} & \textbf{formula} & \textbf{what it is for} \\
+\midrule
+SSE & $\sum (y_i - \hat y_i)^2$ & the raw quantity least squares minimises. Grows with $n$, so it cannot compare datasets. \\
+MSE & $\frac{1}{n}\sum (y_i - \hat y_i)^2$ & SSE per example, so dataset size no longer matters. Units are $y^2$. \\
+RMSE & $\sqrt{\text{MSE}}$ & back in the units of $y$. This is the one to \emph{report}. \\
+MAE & $\frac{1}{n}\sum |y_i - \hat y_i|$ & the average miss, treating a miss of 10 as twice a miss of 5 rather than four times. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{intuition}
+\textbf{RMSE versus MAE is a question about what you want to punish.}
+
+RMSE squares first, so one terrible prediction hurts far more than several mediocre ones. Use it when a large error is disproportionately bad --- a delivery estimate that is four hours out does more damage than four that are an hour out.
+
+MAE treats all errors in proportion. Use it when a miss is a miss, and when the data contains outliers you do not want dictating the fit.
+
+They can rank two models \emph{differently}, and when they disagree that tells you something: one model is making many small errors, the other a few large ones.
+\end{intuition}
+
+\begin{watchout}
+RMSE is always at least as large as MAE, and the gap between them measures how uneven your errors are. If RMSE is much bigger than MAE, a few predictions are badly wrong --- go and look at them. That one comparison is a free diagnostic, and almost nobody runs it.
+\end{watchout}
+
+\section{$R^2$, the goodness of fit}
+
+The metrics above are in the units of the problem, which makes them meaningful but incomparable across problems: is an RMSE of 29.9 good? For house prices in thousands, yes. For human body temperature, catastrophic.
+
+$R^2$ fixes this by asking a question with no units in it: \textbf{of all the variation in $y$, what fraction does the model explain?}
+
+The deck puts it in three phrases, and they map directly onto three sums:
+\begin{itemize}
+\item variation in $y$ that \emph{is} explained by the model,
+\item variation in $y$ that is \emph{not} captured by the model,
+\item and the \emph{total} variation, which is the two added together.
+\end{itemize}
+
+\begin{equation}
+SS_{tot} = \sum_{i}(y_i - \bar y)^2, \qquad
+SS_{res} = \sum_{i}(y_i - \hat y_i)^2, \qquad
+R^2 = 1 - \frac{SS_{res}}{SS_{tot}}
+\label{eq:r2}
+\end{equation}
+
+\vocab{$SS_{tot}$}{How much the targets vary \emph{at all}, measured about their own mean. This is the variation a model could conceivably explain --- it is the benchmark, and it does not depend on the model.}
+
+\vocab{$SS_{res}$}{How much variation is \emph{left over} after the model has had its say. This is just the SSE from the table above, under its other name.}
+
+\vocab{The ratio}{The fraction the model failed to explain. Subtract from one and you have the fraction it did.}
+
+\begin{intuition}
+The comparison hidden in $R^2$ is against a very dumb competitor: \textbf{the model that ignores $x$ entirely and always predicts $\bar y$}. That model's SSE is exactly $SS_{tot}$.
+
+So $R^2 = 0.75$ means ``this model leaves a quarter of the error that just guessing the average would have left.'' And $R^2 = 0$ means ``no better than guessing the average''.
+
+Which immediately raises a question the slides do not: can $R^2$ be \emph{negative}? Yes --- whenever the model is worse than guessing the average. On data it was fitted to, ordinary least squares cannot manage this. On data it was \emph{not} fitted to, it manages it easily, and you will see exactly that below.
+\end{intuition}
+
+\housefig{figures/rsq.png}{$R^2$ compares two sets of bars. Purple: how far each price is from the overall average, which is all the variation there is. Red: how far each price is from the fitted line, which is the variation left unexplained. $R^2$ is one minus the ratio of the red total to the purple total.}
+
+\begin{worked}[$R^2$ on the deck's car data]
+Four cars, by mileage and price (crore):
+\[ (9.80,\ 10.48)\quad (9.12,\ 1.75)\quad (9.50,\ 6.95)\quad (10.00,\ 2.51) \]
+
+\textbf{Step 1 --- the mean.} $\bar y = (10.48 + 1.75 + 6.95 + 2.51)/4 = 21.69/4 = 5.4225$.
+
+\textbf{Step 2 --- the total variation.}
+\begin{align*}
+SS_{tot} &= (10.48-5.4225)^2 + (1.75-5.4225)^2 + (6.95-5.4225)^2 + (2.51-5.4225)^2 \\
+         &= 25.578 + 13.487 + 2.333 + 8.483 \;=\; 49.88
+\end{align*}
+
+\textbf{Step 3 --- fit the best line.} By the closed form of M4, $\hat y = -26.35 + 3.308x$.
+
+\textbf{Step 4 --- the unexplained variation.} Running the four cars through it gives $SS_{res} = 45.06$.
+
+\textbf{Step 5 --- the ratio.}
+\[ R^2 = 1 - \frac{45.06}{49.88} = 1 - 0.903 = \mathbf{0.097} \]
+
+\textbf{Read it.} The best possible straight line through these four cars explains under a tenth of why their prices differ. That is not a failure of least squares --- least squares did its job perfectly, and no line does better. It is a statement about the data: \textbf{mileage barely predicts price here.} Four cars with nearly identical mileage have prices ranging from 1.75 to 10.48 crore, and no function of mileage alone can account for that.
+
+An $R^2$ this low is useful information, not an error to debug. It says: find another feature.
+\end{worked}
+
+\begin{watchout}[$R^2$ never goes down when you add a feature]
+Add any feature at all --- the car's colour, a column of random numbers --- and $R^2$ will not decrease. In the worst case the model gives the useless feature a weight of zero and $R^2$ stays put; usually it finds some accidental correlation and $R^2$ creeps up.
+
+So \textbf{$R^2$ cannot be used to choose between models with different numbers of features.} It will always pick the biggest one.
+
+\textbf{Adjusted $R^2$} penalises each extra feature:
+\[ R^2_{adj} = 1 - \frac{(1-R^2)(n-1)}{n - k - 1} \]
+with $k$ features and $n$ examples. Unlike $R^2$, this one \emph{can} go down, and it goes down whenever a new feature earns less than it costs. Use it whenever you are comparing models of different sizes.
+\end{watchout}
+
+\section{The demonstration that matters}
+
+Here is the heart of this unit, and it runs entirely on the four cars you already have.
+
+Fit a straight line, then a parabola, then a cubic, each by least squares. Score each one twice: on the four cars it was fitted to, and on two cars it has never seen --- the deck's own unseen pair, $(7.5,\ 9.25)$ and $(10.0,\ 6.5)$.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{model} & \textbf{train SSE} & \textbf{train $R^2$} & \textbf{unseen SSE} \\
+\midrule
+degree 1 (a line)     & 45.06 & 0.097 & 116 \\
+degree 2 (a parabola) & 12.32 & 0.753 & 22{,}863 \\
+degree 3 (a cubic)    & \textbf{0.00} & \textbf{1.000} & \textbf{658{,}571} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\housefig{figures/degrees.png}{The same four cars, fitted three ways. The dotted lines are the residuals. The cubic passes exactly through all four points --- its training error is zero and its $R^2$ is a perfect 1.000 --- and it is by an enormous margin the worst model of the three.}
+
+\begin{worked}[Reading that table properly]
+\textbf{Look along the training columns.} Everything improves. SSE falls from 45.06 to 12.32 to exactly zero. $R^2$ climbs from 0.097 to 0.753 to a perfect 1.000. If training performance were the goal, the cubic wins outright and it is not close.
+
+\textbf{Now look at the last column.} 116, then 22{,}863, then 658{,}571. The cubic is roughly \emph{five and a half thousand times worse} than the line on data it has not seen.
+
+\textbf{Why the cubic achieves $R^2 = 1$.} It has four parameters and there are four data points. Four equations, four unknowns --- the system has an exact solution, so the curve is forced through every point. The zero is arithmetic, not insight.
+
+\textbf{What the cubic actually learned.} Not the relationship between mileage and price. It learned \emph{these four cars}, including whatever accidents of history set their individual prices. Between the points it does whatever the algebra requires, which here means swinging wildly, and outside them it leaves the planet.
+
+\textbf{The sentence to remember:} a model that fits the training data perfectly has not learned the pattern. It has memorised the data, and the two are opposites.
+\end{worked}
+
+\begin{watchout}[On the deck's own two models]
+The slide introduces this topic with two specific equations:
+\[ \text{Model 1: } 8.5 + 0.5m - 1.5m^2, \qquad \text{Model 2: } -5.5 + 1.5m \]
+Substitute the actual mileages and you will find they do not fit the slide's own car data: Model 1 predicts about $-130$ crore for every car, against real prices of 1.75 to 10.48, and Model 2 gives $R^2 = -0.91$ --- worse than guessing the average.
+
+They are illustrative placeholders for the \emph{shape} of the comparison, not a fitted pair, and you should not try to reconcile them with the numbers. The structure the slide is teaching --- two competing models, one curved and one straight, scored on training data and then on unseen data --- is exactly right, and the table above is that structure carried out with coefficients that actually come from the data.
+
+Check the arithmetic on any worked example you are given. It is a two-minute habit that will save you in an exam, and it is how the table above came to exist.
+\end{watchout}
+
+\section{Linear basis functions}
+
+The deck asks the obvious question: \emph{what if the output is a non-linear function of the input vector?}
+
+The answer is less work than you would expect. Replace each input $x$ with a set of \textbf{fixed functions} of $x$, then run exactly the same linear regression on those.
+
+\begin{equation}
+y(x, \mathbf{w}) = w_0 + \sum_{j=1}^{M-1} w_j \phi_j(x)
+\label{eq:basis}
+\end{equation}
+
+The $\phi_j$ are the \textbf{basis functions}. Conventionally $\phi_0(x) = 1$, so that $w_0$ acts as the bias --- the leading column of ones from M4, one more time. In the simplest case $\phi_j(x) = x^j$, the $j$-th power of $x$, and Equation~\eqref{eq:basis} is an $M$-th order polynomial.
+
+\begin{keytake}
+The deck's sentence, and it is the whole point of the section:
+
+\begin{center}\emph{They are called linear models because this function is linear in $\mathbf{w}$.}\end{center}
+
+``Linear'' never meant a straight line in $x$. It means the prediction is a \textbf{weighted sum} of fixed quantities. Whether those quantities are $x$, or $x^2$, or $\sin x$, or the output of a lookup table, is irrelevant to the mathematics.
+
+And the consequence is large: \textbf{everything from M4 and M5 still works, unchanged.} The cost is still convex. The normal equation still applies --- build $X$ out of $\phi_j(x_i)$ instead of $x_{ij}$ and the formula is the same. Gradient descent still works, with the same derivative. You have gained the ability to fit curves and paid nothing for it.
+\end{keytake}
+
+\begin{everyday}
+A sound engineer cannot change the shape of a waveform directly. What they have is a graphic equaliser: a row of sliders, one per frequency band. Each slider has a fixed, unchangeable shape --- it controls \emph{this} band and no other --- and the sound you hear is the sum of all the bands at their current levels.
+
+The basis functions are the bands: fixed in shape, chosen before you start. The weights $w_j$ are the slider positions. Fitting the model is finding the slider settings, and that is a linear problem no matter how curvy each band's shape happens to be.
+\end{everyday}
+
+\housefig{figures/basis.png}{Three families. Top: five basis functions from each. Bottom: the fit that five of them produce on the same noisy data. Polynomials are global --- every basis spans the whole range. Gaussians are local bumps. Sigmoids are soft steps. All three are linear models.}
+
+\begin{watchout}[Polynomials are global, and that is their weakness]
+Each polynomial basis $x^j$ is non-zero almost everywhere, so every data point influences the curve \emph{everywhere}. Move one point on the left and the curve shifts on the right. That is exactly the wild behaviour you saw in the cubic fit.
+
+Gaussian bases are \textbf{local}: $\phi_j$ is essentially zero away from its own centre, so a point here cannot move the curve over there. This is usually the better-behaved choice, and it is why the figure above shows all three rather than only the familiar one.
+\end{watchout}
+
+\section{Bias and variance}
+
+You have now seen a model that is too simple (the line, missing the curve) and one that is too complex (the cubic, chasing noise). These failures have names, and the names are useful because they tell you what to \emph{do}.
+
+\vocab{Bias}{Error from the model being too simple to represent the truth. A high-bias model is wrong in a \emph{consistent} way: give it fresh data and it makes the same mistake again. Fitting a straight line to a curve is pure bias --- more data will not help, because no line fits a curve.}
+
+\vocab{Variance}{Error from the model being so flexible that it fits the \emph{particular} sample rather than the underlying pattern. A high-variance model is wrong in an \emph{inconsistent} way: draw a new training sample and you get a visibly different model. More data \emph{does} help here.}
+
+\begin{everyday}
+Two archers.
+
+The first has a bent sight. Every arrow lands in a tight cluster, ten centimetres left of the bullseye. Consistent, repeatable, and consistently wrong --- \textbf{high bias, low variance}. More practice will not help. The sight needs fixing.
+
+The second has a true sight but shakes. The arrows scatter all around the target; the average of a hundred of them is dead centre, but no individual arrow is. \textbf{Low bias, high variance.} The aim is right; the execution is noisy. More arrows, or a steadier rest, will help.
+
+The useful part of the analogy is the prescription. For the first archer you change the \emph{equipment} --- a more flexible model, a better feature. For the second you reduce the \emph{noise} --- more data, a simpler model, regularization. Diagnosing which archer you have is most of the work.
+\end{everyday}
+
+\begin{intuition}
+Why the two trade against each other: both are driven by the \emph{same} dial, model complexity, in opposite directions.
+
+A simple model cannot represent much, so it misses the truth --- high bias --- but it also cannot chase noise, because it has too few parameters to do so --- low variance.
+
+A complex model can represent anything, so it can match the truth --- low bias --- but it can equally well match the noise, and it has no way to tell the difference --- high variance.
+
+Total error is roughly bias${}^2$ + variance + irreducible noise. The first term falls with complexity, the second rises, and the sum is U-shaped. \textbf{There is a best complexity, it is not the smallest and not the largest, and finding it is what model selection means.}
+
+That irreducible term matters too: it is the noise in the data itself, and no model of any kind gets below it. Chasing an error lower than the noise floor is not ambition, it is overfitting with extra steps.
+\end{intuition}
+
+\housefig{figures/complexity.png}{The deck's own setup: the true function is quadratic. Left, a line underfits --- high bias. Middle, a degree-12 polynomial passes near every point and writhes between them --- high variance. Right, the two errors against complexity, averaged over 300 independent samples so the curves show the pattern rather than one draw's luck. Training error falls forever; test error bottoms out at degree 2, the true degree, and then climbs.}
+
+\begin{worked}[Reading the U-curve]
+The averaged test errors by degree, from the figure:
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+degree & 1 & 2 & 4 & 6 \\
+test MSE & 0.0501 & \textbf{0.0127} & 0.0241 & 2.06 \\
+\midrule
+degree & 8 & 10 & 11 & 12 \\
+test MSE & 600 & 196{,}398 & $1.9\times10^7$ & $1.8\times10^9$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Three things to notice.
+
+\textbf{The minimum is at degree 2}, which is exactly the degree of the function that generated the data. The U-curve has found the truth without being told it.
+
+\textbf{The left side is gentle, the right side is a cliff.} Going one degree too simple costs you a factor of four. Going six degrees too complex costs you a factor of a hundred and fifty thousand. When you are unsure, err simple --- the penalty is far smaller.
+
+\textbf{At the bottom, test MSE is 0.0127 against a noise variance of 0.01.} The best possible model is only barely better than the noise floor, and nothing could do better. That number is the target, and recognising when you have reached it is as important as getting there.
+\end{worked}
+
+\section{Quality of fit: the two failure modes}
+
+The deck lays them out side by side, and the wording is worth keeping.
+
+\begin{center}
+\begin{tabular}{p{6.5cm}p{6.5cm}}
+\toprule
+\textbf{Overfitting} & \textbf{Underfitting} \\
+\midrule
+Fitting the data too well. & Learning too little of the true concept. \\
+Features are noisy or uncorrelated to the concept. & Features don't capture the concept. \\
+ & Too much bias in the model. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{watchout}[How to tell them apart in practice]
+Compare your training error with your test error. The gap is the diagnosis.
+
+\textbf{Both high, and close together} $\Rightarrow$ underfitting. The model cannot even fit the data it has. Add complexity, add features, train longer.
+
+\textbf{Training low, test much higher} $\Rightarrow$ overfitting. The model fits what it saw and nothing else. Add data, reduce complexity, regularize.
+
+\textbf{Both low} $\Rightarrow$ you are done.
+
+\textbf{Training high, test low} $\Rightarrow$ something is wrong with your setup, not your model. Usually the test set is easier than the training set, or they overlap.
+
+One comparison, four diagnoses. It costs nothing and it is the first thing to do when a model disappoints.
+\end{watchout}
+
+\section{The deck's three ways to handle overfitting}
+
+\subsection*{Way 1 --- increase the size of the training set}
+
+The deck's claim: \emph{size of training dataset needs to be large to prevent overfitting when a higher-order model is used.}
+
+\housefig{figures/trainsize.png}{The same degree-9 model every time; only the amount of data changes. With 12 points it has enough freedom to pass near all of them and does something absurd in between. With 300 it cannot, and it settles onto the true quadratic. The figures are median test errors over 200 independent samples.}
+
+The measured effect, with the model held fixed at degree 9:
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+training points & 12 & 40 & 300 \\
+typical test MSE & 168.07 & 0.0174 & 0.0125 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{watchout}[That first number will not reproduce exactly]
+Run the same experiment with a different random sample and the 12-point figure moves by a factor of two or more, while the 300-point one barely budges. Today's lab prints its own value and it will not be 168.
+
+\textbf{That instability is itself the point.} An overfitted model's error depends violently on which particular sample it happened to be trained on --- which is precisely the definition of high variance. The unstable number is not a flaw in the experiment; it is the experiment's result.
+\end{watchout}
+
+\begin{intuition}
+Overfitting is a mismatch between how much freedom the model has and how much evidence constrains it. A degree-9 polynomial has ten parameters. Give it twelve points and it is barely pinned down --- it can satisfy them all and still do nearly anything between. Give it three hundred and the data outvotes it everywhere.
+
+So you can close the gap from either side: take freedom away from the model (way 2), or add evidence (way 1). They are the same fix seen from opposite ends, which is why either one works.
+
+Notice too that the gain is not linear. Going from 12 to 40 points buys a factor of ten thousand. Going from 40 to 300 buys about 30\%. The first few examples do nearly all the work --- which is both encouraging and a warning against assuming that ten times the data means ten times the model.
+\end{intuition}
+
+\subsection*{Way 2 --- reduce the complexity of the model}
+
+The deck's example, which the figure above reproduces: the underlying target function is quadratic; a linear model underfits with large bias; a polynomial of order 300 produces large variance.
+
+In practice this means choosing the polynomial degree, the number of basis functions, the depth of a tree (M11), or the number of hidden units. The U-curve is how you choose: fit several complexities, score each on data it has not seen, take the bottom of the curve.
+
+\begin{watchout}
+Scoring ``on data it has not seen'' is doing a great deal of work in that sentence, and doing it properly is a topic of its own. If you choose the degree by looking at your test set, your test set has helped build the model and can no longer tell you how the model will do on genuinely new data. The fix --- a separate validation set, or cross-validation --- is M13, and until then simply hold the problem in mind.
+\end{watchout}
+
+\subsection*{Way 3 --- early stopping}
+
+Train iteratively, as in M5, and watch the \emph{validation} error each iteration. Training error falls steadily. Validation error falls, bottoms out, and starts to climb --- that upturn is the moment the model stops learning the pattern and starts learning the sample. Stop there.
+
+\begin{intuition}
+Early stopping is way 2 in disguise. A partly-trained model has not yet used all the flexibility its parameters allow, so stopping early \emph{is} limiting complexity --- you are just doing it with the clock instead of the architecture. That is why it works, and why it is sometimes described as an implicit form of the regularization in M7.
+\end{intuition}
+
+\subsection*{And the fourth way, which is M7}
+
+The deck names regularization here and then devotes the rest of the session to it, so this unit stops at its doorstep. The idea in one sentence: instead of limiting what the model \emph{can} do, add a term to the cost that makes large weights expensive, so the model chooses simplicity on its own.
+
+\begin{keytake}
+\textbf{What to carry out of M6.}
+\begin{itemize}
+\item SSE, MSE, RMSE, MAE --- and that RMSE is the one to report because it is in the units of $y$.
+\item $R^2 = 1 - SS_{res}/SS_{tot}$, which compares your model against always predicting $\bar y$. It can be negative on unseen data.
+\item $R^2$ never falls when you add a feature, so use adjusted $R^2$ to compare models of different sizes.
+\item Four cars, three degrees: train $R^2$ of 0.097, 0.753, 1.000; unseen SSE of 116, 22{,}863, 658{,}571. A perfect fit is a warning, not an achievement.
+\item Linear basis functions: $y = \sum w_j\phi_j(x)$ is linear \emph{in $\mathbf{w}$}, so M4 and M5 apply unchanged.
+\item Bias is consistent error from too little flexibility; variance is inconsistent error from too much. Total error is U-shaped in complexity.
+\item Three ways to handle overfitting: more data, less complexity, early stopping. The fourth is M7.
+\end{itemize}
+\end{keytake}
+
+\begin{exam}
+\textbf{Likely questions.}
+
+\emph{``Compute $R^2$ for the following model and data.''} Four steps, always the same: $\bar y$, then $SS_{tot}$, then $SS_{res}$, then $1 - SS_{res}/SS_{tot}$. Show all four. Interpret the number in a sentence --- ``the model explains 75\% of the variation'' --- because that sentence usually carries a mark.
+
+\emph{``Why can $R^2$ not be used to compare models with different numbers of features?''} Because adding a feature can never increase $SS_{res}$, so $R^2$ never falls, so it always prefers the larger model. Name adjusted $R^2$ as the fix and write its formula.
+
+\emph{``Model A has training $R^2$ of 0.99 and test $R^2$ of 0.42. Diagnose.''} Overfitting: the large gap is the symptom. Prescribe more data, lower complexity, early stopping or regularization.
+
+\emph{``Is $y = w_0 + w_1x + w_2x^2$ a linear model? Justify.''} Yes --- linear \emph{in the parameters}. It is a weighted sum of fixed functions of $x$. State the test: with the inputs fixed, is the prediction a weighted sum of the $w$s?
+
+\emph{``Distinguish bias and variance.''} Bias is consistent error from an insufficiently flexible model and more data does not help. Variance is inconsistent error from an over-flexible model fitting the sample rather than the pattern, and more data does help. Give the archer picture if you want the examiner to believe you understand it.
+
+\emph{``State three ways to handle overfitting.''} The deck's three, in its own words: increase the size of the dataset; reduce the complexity of the model; stop the training early. Mention regularization as the fourth.
+\end{exam}
+
+\end{document}

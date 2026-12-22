@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D4 — Finite Markov Decision Processes · Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="Bandit to MDP" data-tag="01" data-diagram="three">
+    <div class="fc-front">In one sentence, what separates an MDP from a bandit?</div>
+    <div class="fc-back"><b>Bandit:</b> your action affects only the immediate reward.<br><br>
+      <b>MDP:</b> your action affects the immediate reward <i>and the next situation you find
+      yourself in</i> &mdash; and therefore every reward available after that.<br><br>
+      That is what creates the credit-assignment problem: a reward now may be the consequence of a
+      decision ten steps ago.    <div class="diagram"><canvas class="fc-canvas" data-diagram="three" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Bandit to MDP" data-tag="01">
+    <div class="fc-front">Bandit vs <b>contextual bandit</b> vs full RL.</div>
+    <div class="fc-back"><b>Bandit:</b> one situation.<br><br>
+      <b>Contextual:</b> many situations, a context observed before acting &mdash; but your action
+      does not decide which context comes next.<br><br>
+      <b>Full RL:</b> your action <i>does</i> decide which situation comes next, so consequences
+      are delayed.</div>
+  </article>
+  <article class="fc-card" data-group="Interface" data-tag="02" data-diagram="timing">
+    <div class="fc-front">Why is the reward following \(A_t\) written \(R_{t+1}\) and not
+      \(R_t\)?</div>
+    <div class="fc-back">The subscript names <b>the time step the quantity belongs to</b>, not the
+      action that caused it.<br><br>
+      At step \(t\) the agent <i>has</i> \(S_t\) and chooses \(A_t\); the consequences arrive one
+      step later, so they are \(R_{t+1}\) and \(S_{t+1}\).<br><br>
+      Trajectory: \(S_0, A_0, R_1, S_1, A_1, R_2, \dots\)    <div class="diagram"><canvas class="fc-canvas" data-diagram="timing" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Interface" data-tag="02">
+    <div class="fc-front">What does <b>finite</b> buy you in "finite MDP"?</div>
+    <div class="fc-back">Three things:<br>
+      1. a policy is a <b>table</b>, one row per state;<br>
+      2. a value function is a <b>table</b>, one number per state;<br>
+      3. every expectation is a <b>finite sum</b>, not an integral.<br><br>
+      Units D4&ndash;D9 are all tabular. Deep RL begins exactly where that breaks.</div>
+  </article>
+  <article class="fc-card" data-group="Interface" data-tag="02">
+    <div class="fc-front">State the <b>Markov property</b>. What is it really a requirement
+      on?</div>
+    <div class="fc-back">\[\Pr\{S_{t+1}, R_{t+1} \mid S_t, A_t, S_{t-1}, \dots\}
+      = \Pr\{S_{t+1}, R_{t+1} \mid S_t, A_t\}\]
+      It reads like a restriction on the environment. It is better read as a requirement on
+      <b>your state representation</b>: the state must contain everything from the past relevant to
+      predicting the future.<br><br>
+      One Atari frame is not Markov (no velocity). Four stacked frames nearly are &mdash; which is
+      why DQN stacks four.</div>
+  </article>
+  <article class="fc-card" data-group="Dynamics" data-tag="03" data-diagram="dyn">
+    <div class="fc-front">Write \(p(s',r \mid s,a)\) and the constraint it satisfies.</div>
+    <div class="fc-back">\[p(s',r \mid s,a) \doteq \Pr\{S_t=s', R_t=r \mid S_{t-1}=s,
+      A_{t-1}=a\}\]
+      \[\sum_{s'}\sum_{r} p(s',r\mid s,a) = 1 \quad \forall s,a\]
+      The sum is over <b>pairs</b> \((s',r)\), not over states and then rewards separately. A
+      four-row table can mention only two distinct next states and still have four entries.    <div class="diagram"><canvas class="fc-canvas" data-diagram="dyn" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Dynamics" data-tag="03">
+    <div class="fc-front">Three quantities derived from \(p(s',r\mid s,a)\).</div>
+    <div class="fc-back"><b>Transition probability</b> (forget the reward):
+      \(p(s'\mid s,a) = \sum_r p(s',r\mid s,a)\)<br><br>
+      <b>Expected reward for the pair</b> (forget where you landed):
+      \(r(s,a) = \sum_r r \sum_{s'} p(s',r\mid s,a)\)<br><br>
+      <b>Expected reward for a transition</b> (you know where you landed):
+      \(r(s,a,s') = \sum_r \dfrac{r\,p(s',r\mid s,a)}{p(s'\mid s,a)}\)</div>
+  </article>
+  <article class="fc-card" data-group="Dynamics" data-tag="03">
+    <div class="fc-front"><b>Trap.</b> What is the commonest slip in computing
+      \(r(s,a,s')\)?</div>
+    <div class="fc-back">Forgetting the <b>denominator</b> \(p(s'\mid s,a)\).<br><br>
+      \(r(s,a,s')\) is a <i>conditional</i> expectation: you are told the next state, so you must
+      renormalise over only the outcomes that reach it.<br><br>
+      Omit it and the answer is always too small.</div>
+  </article>
+  <article class="fc-card" data-group="Dynamics" data-tag="03">
+    <div class="fc-front">Table: \((s_1,2,0.30), (s_1,0,0.20), (s_2,4,0.10), (s_2,1,0.40)\).
+      Compute everything.</div>
+    <div class="fc-back">Sum \(= 1.00\) &check;<br><br>
+      \(p(s_1)=0.50\), \(p(s_2)=0.50\)<br>
+      \(r(s,a) = 2(.3)+0(.2)+4(.1)+1(.4) = \mathbf{1.4}\)<br>
+      \(r(s,a,s_1) = 0.60/0.50 = \mathbf{1.2}\)<br>
+      \(r(s,a,s_2) = 0.80/0.50 = \mathbf{1.6}\)<br><br>
+      <b>Check:</b> \(0.5(1.2)+0.5(1.6)=1.4\) &check; &mdash; write that line down.</div>
+  </article>
+  <article class="fc-card" data-group="Boundary" data-tag="04">
+    <div class="fc-front">Where does the agent-environment boundary go?</div>
+    <div class="fc-back">At the limit of the agent's <b>control</b>, not of its
+      <b>knowledge</b>.<br><br>
+      The test: <i>can the agent change this arbitrarily?</i> If not, it is environment &mdash;
+      even if it is physically part of the robot.<br><br>
+      This is why the reward is always environment. An agent that could set its own rewards would
+      set them to infinity and learn nothing.</div>
+  </article>
+  <article class="fc-card" data-group="Boundary" data-tag="04">
+    <div class="fc-front">Why is "torque or target position?" a question about the
+      boundary?</div>
+    <div class="fc-back">Because choosing between them <b>moves</b> it.<br><br>
+      Action = torque &rarr; the motor dynamics are environment and the agent must learn them.<br>
+      Action = target position &rarr; a controller does that work, the agent's problem is far
+      easier &mdash; but it can no longer do anything clever with the torques.<br><br>
+      The boundary is a modelling decision, and it changes the problem.</div>
+  </article>
+  <article class="fc-card" data-group="Formulation" data-tag="05" data-diagram="robot">
+    <div class="fc-front">Formulate the <b>recycling robot</b> as an MDP.</div>
+    <div class="fc-back"><b>States:</b> \(\{\textsf{high}, \textsf{low}\}\).<br>
+      <b>Actions:</b> search, wait, recharge &mdash; recharge meaningful only when low, so
+      \(\mathcal{A}(s)\) genuinely depends on \(s\).<br>
+      <b>Rewards:</b> \(r_{\text{search}}\), \(r_{\text{wait}}\), \(0\) for recharging,
+      \(-3\) when searching on a low battery strands it.<br>
+      <b>Transitions:</b> \(\alpha\) from high, \(\beta\) from low.    <div class="diagram"><canvas class="fc-canvas" data-diagram="robot" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Formulation" data-tag="05">
+    <div class="fc-front">Why is the recycling robot in every textbook?</div>
+    <div class="fc-back">It is the smallest problem in which <b>the same action has different
+      consequences in different states</b>.<br><br>
+      Searching while high is simply good; searching while low risks the \(-3\).<br><br>
+      That is what a state is <i>for</i>. If consequences did not depend on the situation, you would
+      not need to represent the situation &mdash; you would have a bandit.</div>
+  </article>
+  <article class="fc-card" data-group="Formulation" data-tag="05">
+    <div class="fc-front">\(r_{\text{search}}=4\), \(\beta=0.6\), \(v(\textsf{low})=5\),
+      \(v(\textsf{high})=8\), \(\gamma=0.9\). Find \(q(\textsf{low},\textsf{search})\).</div>
+    <div class="fc-back">Two branches:<br>
+      stay low: \(4 + 0.9(5) = 8.5\)<br>
+      rescued: \(-3 + 0.9(8) = 4.2\)<br><br>
+      \(q = 0.6(8.5) + 0.4(4.2) = 5.1 + 1.68 = \mathbf{6.78}\)<br><br>
+      <b>The disaster branch has reward \(-3\) and value \(+4.2\).</b> Immediate reward and branch
+      value can have opposite signs &mdash; that is why value functions exist.</div>
+  </article>
+  <article class="fc-card" data-group="Formulation" data-tag="05">
+    <div class="fc-front">Why is Atari a finite MDP you still cannot solve exactly?</div>
+    <div class="fc-back">Screen configurations and controls are both finite sets, so it <i>is</i>
+      a finite MDP. But a \(210\times160\) screen with \(128\) colours has more configurations than
+      there are atoms in the observable universe.<br><br>
+      <b>The obstacle is not the theory. It is the size of the table.</b> That is why deep RL
+      exists.</div>
+  </article>
+  <article class="fc-card" data-group="Rewards" data-tag="06">
+    <div class="fc-front">State the <b>reward hypothesis</b>.</div>
+    <div class="fc-back">All of what we mean by goals and purposes can be represented as the
+      maximisation of the expected value of the cumulative sum of a received scalar signal &mdash;
+      the reward.<br><br>
+      Note what is maximised: <b>expected cumulative reward</b>, not a verbal description of the
+      goal. When the two disagree, the reward wins.</div>
+  </article>
+  <article class="fc-card" data-group="Rewards" data-tag="06">
+    <div class="fc-front">Reward the <i>what</i> or the <i>how</i>?</div>
+    <div class="fc-back"><b>The what.</b> Rewarding sub-goals is the classic failure.<br><br>
+      Reward a chess agent for capturing pieces and it will capture pieces &mdash; including when
+      that loses the game. Reward a cleaning robot for collecting dust and it may dump the dust out
+      to collect it again.<br><br>
+      <i>How</i> is the agent's job. If you knew how, you would not need the agent.</div>
+  </article>
+  <article class="fc-card" data-group="Returns" data-tag="07" data-diagram="disc">
+    <div class="fc-front">Write the episodic return and the discounted return.</div>
+    <div class="fc-back"><b>Episodic:</b> \(G_t = R_{t+1} + R_{t+2} + \cdots + R_T\)<br><br>
+      <b>Discounted:</b> \(G_t = \sum_{k=0}^{\infty}\gamma^k R_{t+k+1}\), with
+      \(0 \le \gamma \le 1\)<br><br>
+      <b>Recursively:</b> \(G_t = R_{t+1} + \gamma G_{t+1}\) &mdash; the most important line in the
+      unit.    <div class="diagram"><canvas class="fc-canvas" data-diagram="disc" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Returns" data-tag="07">
+    <div class="fc-front">Why is \(G_t = R_{t+1} + \gamma G_{t+1}\) the line to memorise?</div>
+    <div class="fc-back">Because <b>every Bellman equation in reinforcement learning is this line
+      with an expectation wrapped round it.</b><br><br>
+      \(v_\pi(s) = \mathbb{E}_\pi[R_{t+1} + \gamma v_\pi(S_{t+1}) \mid S_t = s]\) is literally
+      that substitution plus the observation that the expected return from \(S_{t+1}\) <i>is</i>
+      \(v_\pi(S_{t+1})\).</div>
+  </article>
+  <article class="fc-card" data-group="Returns" data-tag="07">
+    <div class="fc-front">Rewards \(2,0,3,5\). Return at \(\gamma=0.8\) and at \(\gamma=0\).</div>
+    <div class="fc-back">\(\gamma = 0.8\): \(2 + 0.8(0) + 0.64(3) + 0.512(5)\)
+      \(= 2 + 0 + 1.92 + 2.56 = \mathbf{6.48}\)<br><br>
+      \(\gamma = 0\): \(\mathbf{2}\) &mdash; everything after the first term is multiplied by
+      zero.<br><br>
+      <b>Watch the exponents.</b> The first reward is undiscounted (\(\gamma^0\)). Off-by-one here
+      is the commonest error in the unit.</div>
+  </article>
+  <article class="fc-card" data-group="Returns" data-tag="07">
+    <div class="fc-front">What is the <b>effective horizon</b> of \(\gamma\)?</div>
+    <div class="fc-back">\(\sum_{k=0}^{\infty}\gamma^k = \dfrac{1}{1-\gamma}\) steps.<br><br>
+      \(\gamma=0.5 \Rightarrow 2\) steps &nbsp;|&nbsp; \(\gamma=0.9 \Rightarrow 10\) &nbsp;|&nbsp;
+      \(\gamma=0.99 \Rightarrow 100\)<br><br>
+      If a task needs 50-step planning and \(\gamma=0.9\), the agent is not failing to learn. It is
+      succeeding at a different problem &mdash; one where what you care about has been discounted
+      into irrelevance.</div>
+  </article>
+  <article class="fc-card" data-group="Returns" data-tag="07">
+    <div class="fc-front">Name one drawback of choosing \(\gamma\) too small.</div>
+    <div class="fc-back">The agent becomes short-sighted. A traffic controller with small
+      \(\gamma\) will clear the queue in front of it now even when that creates a far larger queue
+      two phases later, because the later cost has been discounted away.<br><br>
+      Discounting keeps the return finite and comparable &mdash; but set too low it
+      <b>changes the objective into one you did not want</b>.</div>
+  </article>
+  <article class="fc-card" data-group="Value functions" data-tag="08">
+    <div class="fc-front">Define \(v_\pi\) and \(q_\pi\). What does the phrase "and thereafter
+      follows \(\pi\)" do?</div>
+    <div class="fc-back">\(v_\pi(s) \doteq \mathbb{E}_\pi[G_t \mid S_t = s]\)<br>
+      \(q_\pi(s,a) \doteq \mathbb{E}_\pi[G_t \mid S_t=s, A_t=a]\)<br><br>
+      It is not padding. \(q_\pi(s,a)\) means: do \(a\) <i>once</i>, then behave according to
+      \(\pi\) for ever after. So it can be large for an action that is terrible if repeated.<br><br>
+      <b>Every value is a value with respect to a policy.</b> Drop the subscript and the quantity
+      has no meaning.</div>
+  </article>
+  <article class="fc-card" data-group="Value functions" data-tag="08">
+    <div class="fc-front">Why keep both \(v\) and \(q\)?</div>
+    <div class="fc-back">\(v_\pi\) answers "how good is this situation?"; \(q_\pi\) answers "how
+      good is this move here?"<br><br>
+      With \(q\) you can act <b>without the dynamics</b> &mdash; just compare the available
+      actions. With only \(v\) you must look one step ahead and so need \(p(s',r\mid s,a)\).<br><br>
+      That is why most model-free methods learn \(q\).</div>
+  </article>
+  <article class="fc-card" data-group="Bellman" data-tag="09" data-diagram="backup">
+    <div class="fc-front">Write the Bellman equation for \(v_\pi\) and read it aloud.</div>
+    <div class="fc-back">\[v_\pi(s) = \sum_a \pi(a\mid s)\sum_{s',r} p(s',r\mid s,a)
+      \big[r + \gamma v_\pi(s')\big]\]
+      <b>Average over your choices, then over the world's, of
+      reward-now-plus-discounted-value-next.</b><br><br>
+      Outer sum = what <i>you</i> do. Inner sum = what the <i>environment</i> does. Bracket = one
+      step of \(G_t = R_{t+1} + \gamma G_{t+1}\).    <div class="diagram"><canvas class="fc-canvas" data-diagram="backup" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Bellman" data-tag="09">
+    <div class="fc-front">Derive \(v_\pi(s) = \mathbb{E}_\pi[R_{t+1} + \gamma v_\pi(S_{t+1})
+      \mid S_t=s]\).</div>
+    <div class="fc-back">1. \(v_\pi(s) = \mathbb{E}_\pi[G_t\mid S_t=s]\) &mdash; definition<br>
+      2. substitute \(G_t = R_{t+1} + \gamma G_{t+1}\)<br>
+      3. the expected return from \(S_{t+1}\) under \(\pi\) <b>is</b> \(v_\pi(S_{t+1})\)<br><br>
+      That is the whole idea. Writing the expectation out as two nested sums is bookkeeping.</div>
+  </article>
+  <article class="fc-card" data-group="Bellman" data-tag="09">
+    <div class="fc-front">What is a <b>backup diagram</b> for?</div>
+    <div class="fc-back">It is a picture of one equation. Read from the root downward:<br><br>
+      branching at a <b>state</b> node = average over the policy (or a max, if the arc says
+      so);<br>
+      branching at an <b>action</b> node = always average over the dynamics, because you never
+      choose what the environment does.<br><br>
+      When you cannot remember whether an equation has \(\max\) or \(\sum_a \pi\), draw it.</div>
+  </article>
+  <article class="fc-card" data-group="Gridworld" data-tag="10" data-diagram="grid">
+    <div class="fc-front">Gridworld interior cell row 3 col 3, neighbours \(2.3, 0.4, -0.4,
+      0.7\).</div>
+    <div class="fc-back">Ordinary moves, so every reward is \(0\) and each action has probability
+      \(1/4\):
+      \[\tfrac14\big[0.9(2.3) + 0.9(0.4) + 0.9(-0.4) + 0.9(0.7)\big]\]
+      \[= \tfrac14(2.07 + 0.36 - 0.36 + 0.63) = \tfrac14(2.70) = \mathbf{0.675}\]
+      which rounds to the displayed \(0.7\). The exact solve gives \(0.6731\) &mdash; the gap is
+      <b>rounding</b>, because you fed rounded neighbours back in.    <div class="diagram"><canvas class="fc-canvas" data-diagram="grid" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Gridworld" data-tag="10">
+    <div class="fc-front">Gridworld special state \(A\): why is its value \(8.8\) and not
+      \(10\)?</div>
+    <div class="fc-back">All four actions give \(+10\) and land on \(A'\), so the policy average
+      collapses:
+      \[v_\pi(A) = 10 + 0.9\,v_\pi(A') = 10 + 0.9(-1.3) = \mathbf{8.83}\]
+      <b>The value is less than the immediate reward</b>, because \(A\) dumps the agent on the
+      bottom row where random movement keeps hitting the edge. That negative continuation eats
+      \(1.17\).</div>
+  </article>
+  <article class="fc-card" data-group="Gridworld" data-tag="10">
+    <div class="fc-front">\(A\) pays \(+10\) and \(B\) pays \(+5\). Why isn't \(v_\pi(A)\) twice
+      \(v_\pi(B)\)?</div>
+    <div class="fc-back">\(v_\pi(B) = 5 + 0.9(0.4) = 5.36\) and \(v_\pi(A) = 8.83\), a ratio of
+      \(1.65\), not \(2\).<br><br>
+      \(B\) lands the agent in the middle of the grid where the continuation value is
+      <i>positive</i>; \(A\) dumps it on the bottom row.<br><br>
+      <b>Where a jump lands you is part of what the jump is worth.</b></div>
+  </article>
+  <article class="fc-card" data-group="Optimality" data-tag="11" data-diagram="opt">
+    <div class="fc-front">Write the Bellman optimality equation for \(v_*\). What exactly changed
+      from the expectation equation?</div>
+    <div class="fc-back">\[v_*(s) = \max_a \sum_{s',r} p(s',r\mid s,a)\big[r + \gamma
+      v_*(s')\big]\]
+      <b>Exactly one thing:</b> \(\sum_a \pi(a\mid s) \longrightarrow \max_a\).<br><br>
+      The policy averaging over actions is replaced by maximisation over actions. The dynamics sum,
+      the bracket and the discount are untouched.    <div class="diagram"><canvas class="fc-canvas" data-diagram="opt" width="340" height="150"></canvas></div>
+  </div>
+  </article>
+  <article class="fc-card" data-group="Optimality" data-tag="11">
+    <div class="fc-front">Where does the \(\max\) sit in \(q_*\), and why does it matter?</div>
+    <div class="fc-back">\[q_*(s,a) = \sum_{s',r} p(s',r\mid s,a)\Big[r + \gamma \max_{a'}
+      q_*(s',a')\Big]\]
+      For \(v_*\) the \(\max\) is <b>outside</b> the dynamics sum: choose, then the environment
+      acts. For \(q_*\) it is <b>inside</b>: the first action was given, the environment acts, and
+      only then do you choose.<br><br>
+      Putting the \(\max\) inside for \(v_*\) would mean choosing after seeing the environment's
+      dice &mdash; a larger, wrong answer.</div>
+  </article>
+  <article class="fc-card" data-group="Optimality" data-tag="11">
+    <div class="fc-front">What is <b>one-step lookahead</b>, and why is one step enough?</div>
+    <div class="fc-back">With \(v_*\) and the dynamics known, an optimal action maximises
+      \(\sum_{s',r} p(s',r\mid s,a)[r + \gamma v_*(s')]\).<br><br>
+      One step is enough because <b>\(v_*\) has already absorbed all the long-term
+      consequences</b>. Greedy with respect to \(v_*\) is optimal.<br><br>
+      With \(q_*\) it is easier still: \(\pi_*(s)=\arg\max_a q_*(s,a)\), no dynamics needed.</div>
+  </article>
+  <article class="fc-card" data-group="Optimality" data-tag="11">
+    <div class="fc-front">\(a_1\): reward \(2\) to \(s_1\) with \(v=5\). \(a_2\): reward \(0\) to
+      \(s_2\) with \(v=8\). \(\gamma=0.9\).</div>
+    <div class="fc-back">\(a_1: 2 + 0.9(5) = 6.5\)<br>
+      \(a_2: 0 + 0.9(8) = \mathbf{7.2}\) &larr; greedy<br><br>
+      <b>The greedy action has no immediate reward at all.</b> A bandit learner compares \(2\)
+      against \(0\) and takes \(a_1\) every time; the MDP learner compares \(6.5\) against
+      \(7.2\).<br><br>
+      That is the whole difference between D3 and D4, in four lines.</div>
+  </article>
+  <article class="fc-card" data-group="Optimality" data-tag="11">
+    <div class="fc-front">What does the existence theorem for optimal policies say?</div>
+    <div class="fc-back">For a finite MDP an optimal policy always exists, and it can be chosen
+      <b>deterministic</b>.<br><br>
+      That second half matters: however stochastic your <i>learning</i> has to be, the thing it is
+      converging to can be a plain lookup table from states to single actions.<br><br>
+      ("Better in every state" is demanding &mdash; most pairs of policies are not comparable at
+      all.)</div>
+  </article>
+  <article class="fc-card" data-group="Approximation" data-tag="12">
+    <div class="fc-front">Exact optimality or useful approximation?</div>
+    <div class="fc-back">Exact means solving the Bellman optimality equations and storing a number
+      per state &mdash; feasible only when you can enumerate the states.<br><br>
+      <b>Approximation is a reallocation, not a retreat.</b> A tabular method must be equally
+      accurate in states the agent will never visit. An approximate one spends its capacity where
+      states actually occur.<br><br>
+      For a huge state space with a small <i>visited</i> space, that is the only sensible use of
+      finite memory.</div>
+  </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+ three(ctx,W,H){
+   ctx.textAlign='center';
+   const cols=['#38f0d8','#9b8cff','#62e88a'];
+   const labs=['BANDIT','CONTEXTUAL','FULL RL'];
+   const subs=['one situation','many situations,\nbut not your choice',
+               'your action picks\nthe next situation'];
+   for(let k=0;k<3;k++){
+     const cx=W*(0.18+k*0.32);
+     ctx.fillStyle=cols[k];ctx.font='bold 11px system-ui';
+     ctx.fillText(labs[k],cx,H*0.14);
+     if(k<2){
+       for(let i=0;i<4;i++){
+         const y=H*0.30+i*H*0.125;
+         ctx.strokeStyle=cols[k];ctx.lineWidth=1.5;
+         ctx.beginPath();ctx.arc(cx-W*0.07,y,6,0,7);ctx.stroke();
+         ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+         ctx.beginPath();ctx.moveTo(cx-W*0.055,y);ctx.lineTo(cx+W*0.04,y);ctx.stroke();
+         ctx.fillStyle='#ffb454';ctx.font='9px ui-monospace';
+         ctx.fillText('R',cx+W*0.06,y+3);
+       }
+     } else {
+       const P=[[cx-W*0.05,H*0.32],[cx+W*0.05,H*0.42],[cx-W*0.03,H*0.60],[cx+W*0.06,H*0.72]];
+       [[0,1],[0,2],[1,3],[2,3],[2,1]].forEach(e=>{
+         ctx.strokeStyle=cols[2];ctx.lineWidth=1.1;ctx.globalAlpha=.75;
+         ctx.beginPath();ctx.moveTo(P[e[0]][0],P[e[0]][1]);
+         ctx.lineTo(P[e[1]][0],P[e[1]][1]);ctx.stroke();ctx.globalAlpha=1;
+       });
+       P.forEach(p=>{ctx.fillStyle='#0f1629';ctx.strokeStyle=cols[2];ctx.lineWidth=1.6;
+         ctx.beginPath();ctx.arc(p[0],p[1],7,0,7);ctx.fill();ctx.stroke();});
+     }
+     ctx.fillStyle='#93a4c8';ctx.font='9.5px system-ui';
+     subs[k].split('\n').forEach((l,i)=>ctx.fillText(l,cx,H*0.88+i*12));
+   }
+   for(const x of [W*0.34,W*0.66]){
+     ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+     ctx.beginPath();ctx.moveTo(x,H*0.2);ctx.lineTo(x,H*0.82);ctx.stroke();
+     ctx.setLineDash([]);
+   }
+ },
+ timing(ctx,W,H){
+   ctx.textAlign='center';
+   const xs=[W*0.13,W*0.38,W*0.63,W*0.88];
+   for(let k=0;k<4;k++){
+     const x=xs[k];
+     ctx.strokeStyle='#62e88a';ctx.lineWidth=1.8;
+     ctx.beginPath();ctx.roundRect(x-20,H*0.40,40,26,5);ctx.stroke();
+     ctx.fillStyle='#62e88a';ctx.font='11px ui-monospace';
+     ctx.fillText('S'+k,x,H*0.40+18);
+     if(k<3){
+       ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.8;
+       ctx.beginPath();ctx.roundRect(x+28,H*0.40,40,26,5);ctx.stroke();
+       ctx.fillStyle='#38f0d8';ctx.fillText('A'+k,x+48,H*0.40+18);
+       ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+       ctx.beginPath();ctx.moveTo(x+20,H*0.53);ctx.lineTo(x+28,H*0.53);ctx.stroke();
+       ctx.beginPath();ctx.moveTo(x+68,H*0.53);ctx.lineTo(xs[k+1]-20,H*0.53);ctx.stroke();
+       ctx.strokeStyle='#ffb454';ctx.lineWidth=1.5;
+       ctx.beginPath();
+       ctx.moveTo(x+48,H*0.66);
+       ctx.quadraticCurveTo((x+48+xs[k+1])/2,H*0.82,xs[k+1],H*0.66);
+       ctx.stroke();
+       ctx.fillStyle='#ffb454';ctx.font='11px ui-monospace';
+       ctx.fillText('R'+(k+1),(x+48+xs[k+1])/2,H*0.80);
+     }
+   }
+   ctx.fillStyle='#93a4c8';ctx.font='bold 11px system-ui';
+   ctx.fillText('the reward after Aₜ carries the index t+1',W/2,H*0.17);
+   ctx.fillStyle='#5b6a8c';ctx.font='9.5px system-ui';
+   ctx.fillText('the subscript names the TIME STEP, not the cause',W/2,H*0.29);
+ },
+ dyn(ctx,W,H){
+   ctx.textAlign='center';
+   const rows=[['s₁',2,0.30,'#62e88a'],['s₁',0,0.20,'#62e88a'],
+               ['s₂',4,0.10,'#9b8cff'],['s₂',1,0.40,'#9b8cff']];
+   ctx.strokeStyle='#62e88a';ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.roundRect(W*0.05,H*0.42,42,26,5);ctx.stroke();
+   ctx.fillStyle='#62e88a';ctx.font='12px ui-monospace';
+   ctx.fillText('s',W*0.05+21,H*0.42+18);
+   ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.roundRect(W*0.19,H*0.42,42,26,5);ctx.stroke();
+   ctx.fillStyle='#38f0d8';ctx.fillText('a',W*0.19+21,H*0.42+18);
+   rows.forEach((r,i)=>{
+     const y=H*0.20+i*H*0.165;
+     ctx.strokeStyle=r[3];ctx.lineWidth=0.8+3.4*r[2];ctx.globalAlpha=.8;
+     ctx.beginPath();ctx.moveTo(W*0.19+44,H*0.55);ctx.lineTo(W*0.56,y+12);ctx.stroke();
+     ctx.globalAlpha=1;
+     ctx.strokeStyle=r[3];ctx.lineWidth=1.5;
+     ctx.beginPath();ctx.roundRect(W*0.57,y,36,24,4);ctx.stroke();
+     ctx.fillStyle=r[3];ctx.font='10.5px ui-monospace';
+     ctx.fillText(r[0],W*0.57+18,y+17);
+     ctx.textAlign='left';
+     ctx.fillStyle='#ffb454';ctx.fillText('r = '+r[1],W*0.66,y+17);
+     ctx.fillStyle='#93a4c8';ctx.fillText('p = '+r[2].toFixed(2),W*0.80,y+17);
+     ctx.textAlign='center';
+   });
+   ctx.fillStyle='#93a4c8';ctx.font='bold 11px ui-monospace';
+   ctx.fillText('Σ p = 1.00     r(s,a) = 1.4',W/2,H*0.97);
+ },
+ robot(ctx,W,H){
+   ctx.textAlign='center';
+   const hx=W*0.26, lx=W*0.74, cy=H*0.46;
+   [[hx,'high','#62e88a'],[lx,'low','#ffb454']].forEach(n=>{
+     ctx.strokeStyle=n[2];ctx.lineWidth=2.2;
+     ctx.beginPath();ctx.arc(n[0],cy,30,0,7);ctx.stroke();
+     ctx.fillStyle=n[2];ctx.font='bold 12px system-ui';
+     ctx.fillText(n[1],n[0],cy+4);
+   });
+   ctx.strokeStyle='#38f0d8';ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(hx+30,cy-10);
+   ctx.quadraticCurveTo(W/2,cy-56,lx-30,cy-10);ctx.stroke();
+   ctx.fillStyle='#38f0d8';ctx.font='10px ui-monospace';
+   ctx.fillText('search, 1−α',W/2,cy-44);
+   ctx.strokeStyle='#ff6b81';ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(lx-30,cy+10);
+   ctx.quadraticCurveTo(W/2,cy+56,hx+30,cy+10);ctx.stroke();
+   ctx.fillStyle='#ff6b81';
+   ctx.fillText('search, 1−β, reward −3',W/2,cy+50);
+   ctx.fillStyle='#62e88a';ctx.font='10px ui-monospace';
+   ctx.fillText('search, α',hx,H*0.14);
+   ctx.fillStyle='#ffb454';ctx.fillText('search, β',lx,H*0.14);
+   [[hx,'#62e88a'],[lx,'#ffb454']].forEach(n=>{
+     ctx.strokeStyle=n[1];ctx.lineWidth=1.5;
+     ctx.beginPath();ctx.arc(n[0],cy-40,15,0.6,2.6);ctx.stroke();
+   });
+   ctx.fillStyle='#93a4c8';ctx.font='bold 10.5px system-ui';
+   ctx.fillText('THE SAME ACTION, DIFFERENT CONSEQUENCES',W/2,H*0.93);
+ },
+ disc(ctx,W,H){
+   const gx=W*0.12, gy=H*0.78, gw=W*0.80, gh=H*0.58;
+   ctx.strokeStyle='#2a3a5c';ctx.lineWidth=0.9;
+   ctx.beginPath();ctx.moveTo(gx,gy-gh);ctx.lineTo(gx,gy);ctx.lineTo(gx+gw,gy);ctx.stroke();
+   const G=[[0,'#ff6b81','γ=0'],[0.5,'#ffb454','γ=0.5'],
+            [0.9,'#38f0d8','γ=0.9'],[0.99,'#62e88a','γ=0.99']];
+   G.forEach(p=>{
+     ctx.strokeStyle=p[1];ctx.lineWidth=1.8;ctx.beginPath();
+     for(let k=0;k<=15;k++){
+       const x=gx+k/15*gw, y=gy-Math.pow(p[0],k)*gh;
+       k?ctx.lineTo(x,y):ctx.moveTo(x,y);
+     }
+     ctx.stroke();
+   });
+   ctx.textAlign='left';ctx.font='10px system-ui';
+   G.forEach((p,i)=>{ctx.fillStyle=p[1];ctx.fillText(p[2],gx+gw*0.62,gy-gh+14+i*14);});
+   ctx.textAlign='center';
+   ctx.fillStyle='#93a4c8';ctx.font='10.5px system-ui';
+   ctx.fillText('weight γᵏ on a reward k steps away',W/2,H*0.95);
+   ctx.fillStyle='#5b6a8c';ctx.font='9.5px system-ui';
+   ctx.fillText('effective horizon ≈ 1/(1−γ) steps',W/2,H*0.13);
+ },
+ backup(ctx,W,H){
+   ctx.textAlign='center';
+   const draw=(cx,isMax)=>{
+     const top=H*0.26;
+     ctx.strokeStyle='#62e88a';ctx.lineWidth=2;
+     ctx.beginPath();ctx.arc(cx,top,9,0,7);ctx.stroke();
+     [-1,1].forEach(sgn=>{
+       const ax=cx+sgn*W*0.075, ay=H*0.52;
+       ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1.2;
+       ctx.beginPath();ctx.moveTo(cx,top+9);ctx.lineTo(ax,ay-6);ctx.stroke();
+       ctx.fillStyle='#38f0d8';
+       ctx.beginPath();ctx.arc(ax,ay,5.5,0,7);ctx.fill();
+       [-1,1].forEach(s2=>{
+         const bx=ax+s2*W*0.035, by=H*0.78;
+         ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+         ctx.beginPath();ctx.moveTo(ax,ay+6);ctx.lineTo(bx,by-6);ctx.stroke();
+         ctx.strokeStyle='#62e88a';ctx.lineWidth=1.5;
+         ctx.beginPath();ctx.arc(bx,by,6,0,7);ctx.stroke();
+       });
+     });
+     if(isMax){
+       ctx.strokeStyle='#ff6b81';ctx.lineWidth=1.8;
+       ctx.beginPath();ctx.arc(cx,top+10,W*0.062,0.5,Math.PI-0.5);ctx.stroke();
+       ctx.fillStyle='#ff6b81';ctx.font='bold 10px system-ui';
+       ctx.fillText('max',cx,H*0.45);
+     } else {
+       ctx.fillStyle='#38f0d8';ctx.font='bold 10px system-ui';
+       ctx.fillText('Σ π(a|s)',cx,H*0.45);
+     }
+     ctx.fillStyle='#93a4c8';ctx.font='11px system-ui';
+     ctx.fillText(isMax?'v*(s)':'vπ(s)',cx,H*0.16);
+   };
+   draw(W*0.27,false); draw(W*0.73,true);
+   ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+   ctx.beginPath();ctx.moveTo(W/2,H*0.12);ctx.lineTo(W/2,H*0.88);ctx.stroke();
+   ctx.setLineDash([]);
+   ctx.fillStyle='#5b6a8c';ctx.font='9.5px system-ui';
+   ctx.fillText('hollow = state   solid = action   the ONLY difference is at the top branch',
+                W/2,H*0.97);
+ },
+ grid(ctx,W,H){
+   const V=[[3.3,8.8,4.4,5.3,1.5],[1.5,3.0,2.3,1.9,0.5],
+            [0.1,0.7,0.7,0.4,-0.4],[-1.0,-0.4,-0.4,-0.6,-1.2],
+            [-1.9,-1.3,-1.2,-1.4,-2.0]];
+   const cell=Math.min(W*0.15,H*0.17), x0=W/2-cell*2.5, y0=H*0.16;
+   ctx.textAlign='center';
+   for(let r=0;r<5;r++) for(let c=0;c<5;c++){
+     const v=V[r][c];
+     ctx.fillStyle=v>=0?'#62e88a':'#ff6b81';
+     ctx.globalAlpha=0.08+0.42*Math.abs(v)/8.8;
+     ctx.fillRect(x0+c*cell,y0+r*cell,cell,cell);
+     ctx.globalAlpha=1;
+     ctx.strokeStyle='#2a3a5c';ctx.lineWidth=0.8;
+     ctx.strokeRect(x0+c*cell,y0+r*cell,cell,cell);
+     ctx.fillStyle='#93a4c8';ctx.font='10px ui-monospace';
+     ctx.fillText(v.toFixed(1),x0+c*cell+cell/2,y0+r*cell+cell/2+3.5);
+   }
+   [[0,1,'A','#ff6ec7'],[4,1,"A'",'#ff6ec7'],[0,3,'B','#9b8cff'],[2,3,"B'",'#9b8cff']]
+   .forEach(s=>{
+     ctx.strokeStyle=s[3];ctx.lineWidth=2.2;
+     ctx.strokeRect(x0+s[1]*cell,y0+s[0]*cell,cell,cell);
+     ctx.fillStyle=s[3];ctx.font='bold 9px system-ui';
+     ctx.fillText(s[2],x0+s[1]*cell+cell*0.84,y0+s[0]*cell+cell*0.22);
+   });
+   ctx.strokeStyle='#38f0d8';ctx.lineWidth=2.4;
+   ctx.strokeRect(x0+2*cell,y0+2*cell,cell,cell);
+   ctx.fillStyle='#93a4c8';ctx.font='10px system-ui';
+   ctx.fillText('vπ under the random policy, γ = 0.9',W/2,H*0.11);
+   ctx.fillStyle='#38f0d8';ctx.font='9.5px system-ui';
+   ctx.fillText('cyan cell: ¼[0.9(2.3)+0.9(0.4)+0.9(−0.4)+0.9(0.7)] = 0.675',
+                W/2,H*0.96);
+ },
+ opt(ctx,W,H){
+   ctx.textAlign='center';
+   ctx.fillStyle='#93a4c8';ctx.font='12px system-ui';
+   ctx.fillText('the ONE difference between the two Bellman equations',W/2,H*0.14);
+   const lines=[["vπ(s) = Σₐ π(a|s) Σ p [ r + γ vπ(s') ]",
+                 '#38f0d8',H*0.38],
+                ["v*(s) =     maxₐ     Σ p [ r + γ v*(s') ]",'#ff6b81',H*0.58]];
+   lines.forEach(l=>{
+     ctx.fillStyle=l[1];ctx.font='13px ui-monospace';
+     ctx.fillText(l[0],W/2,l[2]);
+   });
+   ctx.strokeStyle='#ffb454';ctx.lineWidth=2;
+   ctx.beginPath();
+   ctx.roundRect(W*0.24,H*0.30,W*0.17,H*0.11,4);ctx.stroke();
+   ctx.beginPath();
+   ctx.roundRect(W*0.27,H*0.50,W*0.12,H*0.11,4);ctx.stroke();
+   ctx.strokeStyle='#ffb454';ctx.lineWidth=1.4;
+   ctx.beginPath();ctx.moveTo(W*0.325,H*0.42);ctx.lineTo(W*0.33,H*0.49);ctx.stroke();
+   ctx.fillStyle='#ffb454';ctx.font='bold 10.5px system-ui';
+   ctx.fillText('average over actions  →  maximise over actions',W/2,H*0.78);
+   ctx.fillStyle='#5b6a8c';ctx.font='9.5px system-ui';
+   ctx.fillText('the dynamics sum, the bracket and the discount are untouched',W/2,H*0.91);
+ }
+};
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

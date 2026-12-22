@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U2 — Principal Component Analysis · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>UDL &middot; Unit U2<small>Principal Component Analysis</small></div></div>
+  <nav class="toc" id="toc">
+      <a href="#intro" class="active">1 &middot; Rotate and truncate</a>
+      <a href="#cov">2 &middot; Covariance, and centring</a>
+      <a href="#two">3 &middot; Two objectives, one answer</a>
+      <a href="#eig">4 &middot; Why eigenvectors</a>
+      <a href="#work">5 &middot; The worked example</a>
+      <a href="#k">6 &middot; How many components</a>
+      <a href="#svd">7 &middot; The SVD route</a>
+      <a href="#fast">8 &middot; Randomized and incremental</a>
+    </nav>
+</aside>
+
+<main>
+    <section id="intro">
+      <h2>1 &middot; Rotate and truncate</h2>
+      <p>PCA is allowed to do exactly two things: <b>rotate</b> your coordinate system,
+      and <b>throw away</b> some of the new coordinates. It cannot bend, it cannot split
+      clusters, it cannot represent a circle.</p>
+      <p>And yet within that tiny vocabulary it gives the provably best answer, in closed
+      form — no optimizer, no learning rate, no local minima. Nothing else in this course
+      can say that.</p>
+      <div class="note">
+        <b>The coat-hanger picture.</b> Hold a wire coat hanger in front of a lamp and
+        look at its shadow. Turn it. Most angles give a tangle; one angle gives something
+        you can recognise as a coat hanger. That angle is PC1.
+      </div>
+      <div class="lab" id="lab-sh">
+        <h3>Lab 1 &middot; Turn the object, watch the shadow</h3>
+        <p>Rotate a 3-D shape and watch its 2-D projection. The best view is the one that
+        keeps the spread.</p>
+        <div class="controls" id="shCtl"></div>
+        <canvas id="shCv" width="820" height="320"></canvas>
+        <pre class="readout" id="shOut"></pre>
+      </div>
+    </section>
+
+    <section id="cov">
+      <h2>2 &middot; Covariance, and the one step everyone skips</h2>
+      <p>Variance measures spread in one direction. Covariance measures how two directions
+      move together, and \(\operatorname{Cov}(x,x) = \operatorname{Var}(x)\) — the diagonal
+      of the covariance matrix holds the variances.</p>
+      <div class="warn">
+        <b>Zero covariance is not independence.</b> It means no <i>linear</i> relationship.
+        Points on a circle have zero covariance and are perfectly dependent — which is the
+        exact gap that ICA exists to close.
+      </div>
+      <div class="lab" id="lab-cv">
+        <h3>Lab 2 &middot; Build the covariance matrix by hand</h3>
+        <p>Drag the data and watch every entry of \(S\) respond.</p>
+        <div class="controls" id="cvCtl"></div>
+        <canvas id="cvCv" width="820" height="320"></canvas>
+        <pre class="readout" id="cvOut"></pre>
+      </div>
+      <div class="lab" id="lab-ct">
+        <h3>Lab 3 &middot; What forgetting to centre actually costs</h3>
+        <p>Slide the data away from the origin and watch PC1 abandon the shape.</p>
+        <div class="controls" id="ctCtl"></div>
+        <canvas id="ctCv" width="820" height="320"></canvas>
+        <pre class="readout" id="ctOut"></pre>
+      </div>
+    </section>
+
+    <section id="two">
+      <h2>3 &middot; Two objectives, one answer</h2>
+      <p>You might want to <b>maximize the spread</b> of the projected points, or to
+      <b>minimize the distance</b> from each point to the line. These sound like different
+      requests. They are the same request.</p>
+      <p>For a unit vector \(u\), orthogonality gives
+      \(\|x\|^2 = (x^\top u)^2 + \|x - (x^\top u)u\|^2\). Average over the data:
+      total variance = variance kept + squared error. The left side does not depend on
+      \(u\) at all.</p>
+      <div class="lab" id="lab-tw">
+        <h3>Lab 4 &middot; Watch the two numbers trade</h3>
+        <p>Turn the line and watch the two terms move in opposite directions by exactly
+        the same amount.</p>
+        <div class="controls" id="twCtl"></div>
+        <canvas id="twCv" width="820" height="330"></canvas>
+        <pre class="readout" id="twOut"></pre>
+      </div>
+    </section>
+
+    <section id="eig">
+      <h2>4 &middot; Why eigenvectors</h2>
+      <p>The variance along \(u\) is \(u^\top S u\). Maximize it subject to
+      \(u^\top u = 1\) with a Lagrange multiplier and you get \(2Su - 2\lambda u = 0\),
+      that is \(Su = \lambda u\). The stationary points of the variance <i>are</i> the
+      eigenvectors, and the variance at one of them is its eigenvalue.</p>
+      <div class="lab" id="lab-pw">
+        <h3>Lab 5 &middot; Find PC1 without an eigensolver</h3>
+        <p>Multiply any vector by \(S\) repeatedly and watch it swing onto PC1 by itself.</p>
+        <div class="controls" id="pwCtl"></div>
+        <canvas id="pwCv" width="820" height="320"></canvas>
+        <pre class="readout" id="pwOut"></pre>
+      </div>
+    </section>
+
+    <section id="work">
+      <h2>5 &middot; The worked example, step by step</h2>
+      <p>A robot's three sensors — LiDAR, camera, IMU — with covariance
+      \(C = \begin{pmatrix}2&0&2\\0&4&3\\2&3&8\end{pmatrix}\). This is the exam question's
+      exact shape.</p>
+      <div class="lab" id="lab-wk">
+        <h3>Lab 6 &middot; Solve it one step at a time</h3>
+        <p>Step through the whole solution, with every check the companion recommends.</p>
+        <div class="controls" id="wkCtl"></div>
+        <pre class="readout" id="wkOut"></pre>
+      </div>
+      <div class="lab" id="lab-pr">
+        <h3>Lab 7 &middot; Project, reconstruct, and account for the error</h3>
+        <p>Watch the reconstruction error equal exactly the scores you discarded.</p>
+        <div class="controls" id="prCtl"></div>
+        <canvas id="prCv" width="820" height="300"></canvas>
+        <pre class="readout" id="prOut"></pre>
+      </div>
+    </section>
+
+    <section id="k">
+      <h2>6 &middot; How many components</h2>
+      <p>For \(d\) original dimensions there are \(d\) components. The dimensionality
+      reduction comes entirely from <i>your decision</i> to discard some.</p>
+      <div class="lab" id="lab-sc">
+        <h3>Lab 8 &middot; The threshold decides, not the data</h3>
+        <p>Move the threshold and watch \(k\) change while the eigenvalues sit still.</p>
+        <div class="controls" id="scCtl"></div>
+        <canvas id="scCv" width="820" height="320"></canvas>
+        <pre class="readout" id="scOut"></pre>
+      </div>
+      <div class="lab" id="lab-sl">
+        <h3>Lab 9 &middot; Change the units, change the answer</h3>
+        <p>PCA is scale-sensitive. Rescale one feature and watch PC1 follow the units.</p>
+        <div class="controls" id="slCtl"></div>
+        <pre class="readout" id="slOut"></pre>
+      </div>
+    </section>
+
+    <section id="svd">
+      <h2>7 &middot; The SVD route</h2>
+      <p>With \(X_c = U\Sigma V^\top\), substituting into the covariance gives
+      \(S = V\frac{\Sigma^2}{n-1}V^\top\). So \(V\) holds the components and
+      \(\lambda_i = \sigma_i^2/(n-1)\). It is not a different method — it is the same
+      decomposition, written without ever forming \(S\).</p>
+      <div class="lab" id="lab-cd">
+        <h3>Lab 10 &middot; Where the covariance route breaks</h3>
+        <p>A matrix whose exact answer we know, and two routes to it.</p>
+        <div class="controls" id="cdCtl"></div>
+        <pre class="readout" id="cdOut"></pre>
+      </div>
+    </section>
+
+    <section id="fast">
+      <h2>8 &middot; Randomized and incremental PCA</h2>
+      <p>The slides introduce both and then say, for the mathematics, to ask a chatbot.
+      Here is the mathematics — and in the incremental case, a correction.</p>
+      <div class="lab" id="lab-rd">
+        <h3>Lab 11 &middot; Randomized PCA, and what power iterations buy</h3>
+        <p>Sketch the data onto random directions and see how wrong you are.</p>
+        <div class="controls" id="rdCtl"></div>
+        <canvas id="rdCv" width="820" height="300"></canvas>
+        <pre class="readout" id="rdOut"></pre>
+      </div>
+      <div class="lab" id="lab-ic">
+        <h3>Lab 12 &middot; Incremental PCA: where the error really comes from</h3>
+        <p>Two batched methods, side by side. One is exact and one is not.</p>
+        <div class="controls" id="icCtl"></div>
+        <canvas id="icCv" width="820" height="300"></canvas>
+        <pre class="readout" id="icOut"></pre>
+      </div>
+      <div class="note">
+        <b>What PCA cannot do.</b> It is linear, so a circle or spiral cannot be unrolled
+        — that is unit U3. It sees only second moments, so it cannot find independent
+        sources — that is ICA. It maximizes <i>variance</i>, not relevance, so loud noise
+        survives and faint signal does not. And it never sees labels, so it can discard
+        precisely the direction that separates your classes.
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {t:"Rotate and truncate",
+  b:"PCA may do exactly two things: turn your coordinate system, and throw some of the new coordinates away. It cannot bend, cannot split clusters, cannot represent a circle — and within that vocabulary it gives the provably best answer in closed form."},
+ {t:"Centre, or find nothing",
+  b:"Without subtracting the mean, the top 'component' points at where the data <b>is</b>, not how it is <b>shaped</b>. Measured: an uncentred PC1 landed \\(0.0001^\\circ\\) from the direction to the mean and \\(89.7^\\circ\\) from the truth — while reporting 99.96% explained variance."},
+ {t:"Two questions, one answer",
+  b:"Maximize the spread along a line, or minimize the distance to it? The two add to the total variance, which does not depend on the line — so they are the same optimization, and PCA has two definitions for free."},
+ {t:"The eigenvectors are forced",
+  b:"Maximize \\(u^\\top S u\\) subject to \\(u^\\top u = 1\\) and the Lagrange condition is \\(Su = \\lambda u\\). The directions are eigenvectors; the variance along each is its eigenvalue; orthogonality comes free from \\(S\\) being symmetric."},
+ {t:"Everything checks itself",
+  b:"Eigenvalues sum to the trace and multiply to the determinant. Eigenvectors satisfy the row you did not use. Squared scores sum to \\(\\|x\\|^2\\). Five checks, ten seconds, and they catch nearly every arithmetic slip."},
+ {t:"k is a decision, not a discovery",
+  b:"With \\(\\lambda = 10, 3, 1\\): a 70% threshold keeps one component, 90% keeps two, 95% keeps all three. The eigenvalues never moved. There is no \\(k\\) hiding in the data."},
+ {t:"The SVD is the same thing, done safely",
+  b:"\\(X_c = U\\Sigma V^\\top\\) gives \\(S = V\\frac{\\Sigma^2}{n-1}V^\\top\\) — the same decomposition without ever forming \\(S\\). On a Läuchli matrix the covariance route returns a <b>negative variance</b> where the SVD is exact."},
+ {t:"And one correction to the slides",
+  b:"Incremental PCA is not approximate because it batches. A covariance is a sum, and the merge formula is exact. The error is <b>truncation</b> — refusing to carry the small directions between batches, which is what buys the memory."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== U2 shared engine ===== */
+function cv(n,f){const e=getComputedStyle(document.documentElement).getPropertyValue(n);return e?e.trim():f;}
+function axes(ctx,x0,base,w,h,c){ctx.strokeStyle=c;ctx.lineWidth=1;ctx.beginPath();
+  ctx.moveTo(x0,base-h);ctx.lineTo(x0,base);ctx.lineTo(x0+w,base);ctx.stroke();}
+function mkbtn(host,label,fn){const b=document.createElement('button');b.className='btn';
+  b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function setv(sel,v){const e=document.querySelector(sel);if(!e)return;
+  e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}
+function rng(seed){let s=seed>>>0||1;return function(){s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+/* --- tiny linear algebra --- */
+function mean2(P){let a=0,b=0;P.forEach(p=>{a+=p[0];b+=p[1];});return [a/P.length,b/P.length];}
+function cov2(P,ddof){const m=mean2(P);let xx=0,xy=0,yy=0;
+  P.forEach(p=>{const a=p[0]-m[0],b=p[1]-m[1];xx+=a*a;xy+=a*b;yy+=b*b;});
+  const n=P.length-(ddof===undefined?1:ddof);
+  return {xx:xx/n,xy:xy/n,yy:yy/n,mx:m[0],my:m[1]};}
+function eig2(S){const tr=S.xx+S.yy,det=S.xx*S.yy-S.xy*S.xy;
+  const disc=Math.sqrt(Math.max(tr*tr/4-det,0));
+  const l1=tr/2+disc,l2=tr/2-disc;
+  let v1;
+  if(Math.abs(S.xy)>1e-12) v1=[S.xy,l1-S.xx];
+  else v1=(S.xx>=S.yy)?[1,0]:[0,1];
+  const n1=Math.hypot(v1[0],v1[1])||1; v1=[v1[0]/n1,v1[1]/n1];
+  if(Math.abs(v1[0])<Math.abs(v1[1])?v1[1]<0:v1[0]<0){v1=[-v1[0],-v1[1]];}
+  return {l1:l1,l2:l2,v1:v1,v2:[-v1[1],v1[0]]};}
+/* symmetric 3x3 eigen by Jacobi */
+function eig3(A){
+  let a=A.map(r=>r.slice()), V=[[1,0,0],[0,1,0],[0,0,1]];
+  for(let s=0;s<60;s++){
+    let p=0,q=1,mx=Math.abs(a[0][1]);
+    [[0,2],[1,2]].forEach(([i,j])=>{if(Math.abs(a[i][j])>mx){mx=Math.abs(a[i][j]);p=i;q=j;}});
+    if(mx<1e-12)break;
+    const th=0.5*Math.atan2(2*a[p][q],a[q][q]-a[p][p]),c=Math.cos(th),si=Math.sin(th);
+    const R=[[1,0,0],[0,1,0],[0,0,1]];
+    R[p][p]=c;R[q][q]=c;R[p][q]=si;R[q][p]=-si;
+    const B=[[0,0,0],[0,0,0],[0,0,0]], W=[[0,0,0],[0,0,0],[0,0,0]];
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      let t=0;for(let k=0;k<3;k++)for(let l=0;l<3;l++)t+=R[k][i]*a[k][l]*R[l][j];
+      B[i][j]=t;}
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      let t=0;for(let k=0;k<3;k++)t+=V[i][k]*R[k][j];W[i][j]=t;}
+    a=B;V=W;}
+  const lam=[a[0][0],a[1][1],a[2][2]];
+  const idx=[0,1,2].sort((i,j)=>lam[j]-lam[i]);
+  const L=idx.map(i=>lam[i]);
+  const E=idx.map(i=>{let v=[V[0][i],V[1][i],V[2][i]];
+    let m=0;for(let k=0;k<3;k++)if(Math.abs(v[k])>Math.abs(v[m]))m=k;
+    if(v[m]<0)v=v.map(z=>-z);
+    const n=Math.hypot(v[0],v[1],v[2]);return v.map(z=>z/n);});
+  return {lam:L,vec:E};}
+const C_SENSOR=[[2,0,2],[0,4,3],[2,3,8]];
+
+/* ===== Lab 1: turn the object, watch the shadow ===== */
+window.__demos.push(function(){
+  const host=$('#shCtl'),out=$('#shOut'),C=$('#shCv');
+  const getA=makeSlider(host,{id:'shA',label:'turn (degrees)',min:0,max:180,step:1,value:20},
+    ()=>S.redraw());
+  let shape=0;
+  ['a flat ribbon','a long rod','a round ball'].forEach((s,i)=>
+    mkbtn(host,s,()=>{shape=i;S.redraw();}));
+  mkbtn(host,'snap to the best view',()=>{
+    let best=0,bv=-1;
+    for(let d=0;d<=180;d++){const v=spread(d);if(v>bv){bv=v;best=d;}}
+    setv('#shA',best);});
+  function pts(){const r=rng(17),P=[];
+    for(let i=0;i<150;i++){
+      if(shape===0)P.push([gauss(r)*1.25,gauss(r)*0.95,gauss(r)*0.10]);
+      else if(shape===1)P.push([gauss(r)*1.5,gauss(r)*0.14,gauss(r)*0.14]);
+      else P.push([gauss(r)*0.8,gauss(r)*0.8,gauss(r)*0.8]);}
+    return P;}
+  function proj(P,deg){const t=deg*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+    // rotate about the y axis, then drop z
+    return P.map(p=>[p[0]*c+p[2]*s, p[1]]);}
+  function spread(deg){const Q=proj(pts(),deg);
+    const m=mean2(Q);let v=0;Q.forEach(q=>{v+=(q[0]-m[0])**2+(q[1]-m[1])**2;});
+    return v/Q.length;}
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const deg=getA(),P=pts(),Q=proj(P,deg);
+    ctx.clearRect(0,0,w,h);
+    const cx=w*0.28,cy=h/2,sc=58;
+    ctx.fillStyle=cv('--muted','#93a4c8');ctx.font='12px ui-sans-serif';ctx.textAlign='center';
+    ctx.fillText('the object, turned',cx,26);
+    P.forEach(p=>{const t=deg*Math.PI/180;
+      const X=p[0]*Math.cos(t)+p[2]*Math.sin(t), Z=-p[0]*Math.sin(t)+p[2]*Math.cos(t);
+      const d=(Z+2.4)/4.8;
+      ctx.fillStyle=`rgba(147,164,200,${0.25+0.6*d})`;
+      ctx.beginPath();ctx.arc(cx+X*sc,cy-p[1]*sc,1.4+2.2*d,0,7);ctx.fill();});
+    ctx.strokeStyle=cv('--line','#2a3a5c');ctx.beginPath();
+    ctx.moveTo(w*0.52,30);ctx.lineTo(w*0.52,h-18);ctx.stroke();
+    const cx2=w*0.76;
+    ctx.fillStyle=cv('--accent','#38f0d8');ctx.fillText('its shadow',cx2,26);
+    Q.forEach(q=>{ctx.fillStyle='rgba(56,240,216,0.6)';
+      ctx.beginPath();ctx.arc(cx2+q[0]*sc,cy-q[1]*sc,2,0,7);ctx.fill();});
+    const v=spread(deg);
+    let best=0,bv=-1,worst=0,wv=1e9;
+    for(let d=0;d<=180;d++){const s2=spread(d);
+      if(s2>bv){bv=s2;best=d;} if(s2<wv){wv=s2;worst=d;}}
+    out.textContent=
+`  SHAPE: ${['a flat ribbon','a long rod','a round ball'][shape]}      TURNED ${deg} DEGREES
+
+  spread kept by this view        ${v.toFixed(4)}
+  the BEST view keeps             ${bv.toFixed(4)}   (at ${best} degrees)
+  the WORST view keeps            ${wv.toFixed(4)}   (at ${worst} degrees)
+  this view keeps                 ${(100*v/bv).toFixed(1)}% of the best
+
+  ${shape===2
+   ? `A BALL HAS NO BEST VIEW. Every direction keeps the same spread, so the\n  best and worst differ only by sampling noise. PCA on isotropic data\n  returns an arbitrary rotation -- correctly, and uselessly.`
+   : bv/wv>3
+   ? `THE VIEW MATTERS ENORMOUSLY HERE: a factor of ${(bv/wv).toFixed(1)} between best and\n  worst. Turn to ${worst} degrees and watch the shape collapse onto itself.`
+   : `THE VIEW MATTERS A LITTLE: only a factor of ${(bv/wv).toFixed(1)} between best and worst.`}
+
+  THIS IS THE WHOLE IDEA. PCA searches every direction and reports the one
+  that keeps the most spread. The only thing it ever optimizes is the
+  number in the first row above.
+
+  AND NOTICE THE BALL CASE. PCA always returns an answer. Whether that
+  answer MEANS anything depends on whether your data has a direction at all.`;
+  });
+});
+
+/* ===== Lab 2: build the covariance matrix ===== */
+window.__demos.push(function(){
+  const host=$('#cvCtl'),out=$('#cvOut'),C=$('#cvCv');
+  const getR=makeSlider(host,{id:'cvR',label:'correlation',min:-95,max:95,step:1,value:70},
+    ()=>S.redraw());
+  const getSx=makeSlider(host,{id:'cvSx',label:'spread of x1',min:20,max:200,step:5,value:100},
+    ()=>S.redraw());
+  const getSy=makeSlider(host,{id:'cvSy',label:'spread of x2',min:20,max:200,step:5,value:100},
+    ()=>S.redraw());
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const rho=getR()/100,sx=getSx()/100,sy=getSy()/100;
+    const r=rng(29),P=[];
+    for(let i=0;i<220;i++){const a=gauss(r),b=gauss(r);
+      P.push([a*sx, (rho*a+Math.sqrt(Math.max(1-rho*rho,0))*b)*sy]);}
+    const S2=cov2(P),E=eig2(S2);
+    ctx.clearRect(0,0,w,h);
+    const cx=w*0.3,cy=h/2,sc=52;
+    ctx.strokeStyle=cv('--line','#2a3a5c');ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(cx-140,cy);ctx.lineTo(cx+140,cy);
+    ctx.moveTo(cx,cy-120);ctx.lineTo(cx,cy+120);ctx.stroke();
+    P.forEach(p=>{ctx.fillStyle='rgba(147,164,200,0.55)';
+      ctx.beginPath();ctx.arc(cx+p[0]*sc,cy-p[1]*sc,1.9,0,7);ctx.fill();});
+    [[E.v1,E.l1,cv('--ok','#62e88a')],[E.v2,E.l2,cv('--bad','#ff6b81')]].forEach(([v,l,col])=>{
+      const L=Math.sqrt(Math.max(l,0))*2.2*sc;
+      ctx.strokeStyle=col;ctx.lineWidth=2.6;ctx.beginPath();
+      ctx.moveTo(cx-v[0]*L,cy+v[1]*L);ctx.lineTo(cx+v[0]*L,cy-v[1]*L);ctx.stroke();});
+    // the matrix, drawn
+    const mx=w*0.68,my=h/2-34;
+    ctx.font='15px ui-monospace,monospace';ctx.textAlign='center';
+    const cells=[[S2.xx,'Var(x1)'],[S2.xy,'Cov'],[S2.xy,'Cov'],[S2.yy,'Var(x2)']];
+    cells.forEach((cl,i)=>{const X=mx+(i%2)*92,Y=my+Math.floor(i/2)*54;
+      const diag=(i===0||i===3);
+      ctx.strokeStyle=diag?cv('--accent','#38f0d8'):cv('--warn','#ffb454');
+      ctx.lineWidth=1.6;ctx.strokeRect(X-40,Y-20,80,40);
+      ctx.fillStyle=diag?cv('--accent','#38f0d8'):cv('--warn','#ffb454');
+      ctx.fillText(cl[0].toFixed(3),X,Y+5);
+      ctx.font='9px ui-sans-serif';ctx.fillStyle=cv('--muted','#93a4c8');
+      ctx.fillText(cl[1],X,Y+32);ctx.font='15px ui-monospace,monospace';});
+    const corr=S2.xy/Math.sqrt(S2.xx*S2.yy);
+    out.textContent=
+`                 [ ${S2.xx.toFixed(4).padStart(8)}   ${S2.xy.toFixed(4).padStart(8)} ]
+          S  =    [ ${S2.xy.toFixed(4).padStart(8)}   ${S2.yy.toFixed(4).padStart(8)} ]
+
+  THE DIAGONAL IS THE VARIANCES. Cov(x,x) = Var(x), always -- it falls
+  straight out of the definition with j = k.
+
+  THE MATRIX IS SYMMETRIC, which is why the components come out orthogonal.
+
+  correlation = Cov / sqrt(Var1 x Var2) = ${corr.toFixed(4)}
+
+  eigenvalues    ${E.l1.toFixed(4)}  and  ${E.l2.toFixed(4)}
+  PC1            (${E.v1[0].toFixed(4)}, ${E.v1[1].toFixed(4)})
+  PC1 explains   ${(100*E.l1/(E.l1+E.l2)).toFixed(2)}%
+
+  ${Math.abs(corr)<0.06
+   ? `WITH NO CORRELATION the off-diagonal is near zero, S is nearly\n  diagonal, and the components are the ORIGINAL AXES. PCA has nothing\n  to rotate.`
+   : `THE OFF-DIAGONAL IS WHAT PCA REMOVES. Rotating to the eigenvector\n  basis makes the covariance diagonal -- in the new coordinates the\n  two components are uncorrelated by construction.`}
+
+  NOW DRAG "SPREAD OF X1" ALONE. The data's SHAPE in the picture barely
+  changes, but PC1 swings toward x1. PCA is measuring variance, and
+  variance has units. This is the whole scale-sensitivity problem.`;
+  });
+});
+/* ===== Lab 3: what forgetting to centre costs ===== */
+window.__demos.push(function(){
+  const host=$('#ctCtl'),out=$('#ctOut'),C=$('#ctCv');
+  const getD=makeSlider(host,{id:'ctD',label:'distance from origin',min:0,max:60,step:1,value:0},
+    ()=>S.redraw());
+  const getA=makeSlider(host,{id:'ctA',label:'shift direction (deg)',min:0,max:359,step:1,value:315},
+    ()=>S.redraw());
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const D=getD(),ang=getA()*Math.PI/180;
+    const r=rng(41),P=[];
+    for(let i=0;i<120;i++){const t=gauss(r);
+      P.push([t*1.3+gauss(r)*0.30, t*1.42+gauss(r)*0.30]);}
+    const shift=[D*Math.cos(ang),D*Math.sin(ang)];
+    const Q=P.map(p=>[p[0]+shift[0],p[1]+shift[1]]);
+    const Sc=cov2(P),Ec=eig2(Sc);                       // centred: correct
+    // uncentred second-moment matrix of the shifted data
+    let xx=0,xy=0,yy=0;Q.forEach(q=>{xx+=q[0]*q[0];xy+=q[0]*q[1];yy+=q[1]*q[1];});
+    const n=Q.length-1;
+    const Su={xx:xx/n,xy:xy/n,yy:yy/n},Eu=eig2(Su);
+    const m=mean2(Q),mn=Math.hypot(m[0],m[1])||1,mdir=[m[0]/mn,m[1]/mn];
+    const dot=(a,b)=>Math.abs(a[0]*b[0]+a[1]*b[1]);
+    const angMean=Math.acos(Math.min(1,dot(Eu.v1,mdir)))*180/Math.PI;
+    const angTrue=Math.acos(Math.min(1,dot(Eu.v1,Ec.v1)))*180/Math.PI;
+    ctx.clearRect(0,0,w,h);
+    const sc=Math.min(5.2, 120/Math.max(Math.hypot(...shift)+4,4));
+    const ox=w*0.5,oy=h*0.62;
+    ctx.strokeStyle=cv('--line','#2a3a5c');ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(30,oy);ctx.lineTo(w-20,oy);
+    ctx.moveTo(ox,24);ctx.lineTo(ox,h-14);ctx.stroke();
+    ctx.fillStyle=cv('--muted','#93a4c8');ctx.font='11px ui-sans-serif';
+    ctx.textAlign='right';ctx.fillText('origin',ox-6,oy+16);
+    Q.forEach(q=>{ctx.fillStyle='rgba(147,164,200,0.6)';
+      ctx.beginPath();ctx.arc(ox+q[0]*sc,oy-q[1]*sc,1.9,0,7);ctx.fill();});
+    const mX=ox+m[0]*sc,mY=oy-m[1]*sc;
+    // the uncentred PC1, drawn from the origin
+    ctx.strokeStyle=cv('--bad','#ff6b81');ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(ox,oy);
+    ctx.lineTo(ox+Eu.v1[0]*210,oy-Eu.v1[1]*210);ctx.stroke();
+    // the true PC1, drawn through the mean
+    ctx.strokeStyle=cv('--ok','#62e88a');ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(mX-Ec.v1[0]*58,mY+Ec.v1[1]*58);
+    ctx.lineTo(mX+Ec.v1[0]*58,mY-Ec.v1[1]*58);ctx.stroke();
+    ctx.fillStyle=cv('--warn','#ffb454');
+    ctx.beginPath();ctx.arc(mX,mY,4,0,7);ctx.fill();
+    ctx.textAlign='left';ctx.font='11px ui-sans-serif';
+    ctx.fillStyle=cv('--bad','#ff6b81');ctx.fillText('uncentred "PC1"',w-180,34);
+    ctx.fillStyle=cv('--ok','#62e88a');ctx.fillText('true PC1',w-180,52);
+    ctx.fillStyle=cv('--warn','#ffb454');ctx.fillText('the mean',w-180,70);
+    out.textContent=
+`  DATA SHIFTED ${D} UNITS from the origin, at ${getA()} degrees.
+
+  CORRECT   (centred)    PC1 = (${Ec.v1[0].toFixed(4)}, ${Ec.v1[1].toFixed(4)}), explains ${(100*Ec.l1/(Ec.l1+Ec.l2)).toFixed(2)}%
+  WRONG   (not centred)  PC1 = (${Eu.v1[0].toFixed(4)}, ${Eu.v1[1].toFixed(4)}), explains ${(100*Eu.l1/(Eu.l1+Eu.l2)).toFixed(2)}%
+
+  direction from the origin to the mean = (${mdir[0].toFixed(4)}, ${mdir[1].toFixed(4)})
+
+  angle between the UNCENTRED PC1 and that direction   ${angMean.toFixed(4)} deg
+  angle between the UNCENTRED PC1 and the TRUE PC1     ${angTrue.toFixed(4)} deg
+
+  ${D<2
+   ? `WITH THE DATA AT THE ORIGIN there is nothing to go wrong, and the two\n  answers agree. Drag the distance up.`
+   : `THE UNCENTRED "PC1" IS THE DIRECTION TO THE MEAN, to ${angMean.toFixed(3)} degrees.\n  It has found where the data IS, not how it is SHAPED.`}
+
+  ${D>=2&&angTrue>60
+   ? `AND IT IS ${angTrue.toFixed(1)} DEGREES FROM THE TRUTH -- nearly perpendicular. The\n  one direction PCA was meant to find is the one it has thrown away.`
+   : D>=2
+   ? `HERE THE ERROR IS ONLY ${angTrue.toFixed(1)} DEGREES, because this shift direction\n  happens to lie near the true PC1. TURN THE SHIFT DIRECTION DIAL and\n  watch the error grow to 90 degrees. The damage depends on where you\n  shifted, which is exactly why this bug is so easy to miss.`
+   : ``}
+
+  ${D>=2
+   ? `AND LOOK AT THE VARIANCE EXPLAINED: ${(100*Eu.l1/(Eu.l1+Eu.l2)).toFixed(2)}%. The number looks\n  SPECTACULAR, which is precisely why this mistake survives review.\n  On uncentred data a high "explained variance" means nothing at all.`
+   : ``}`;
+  });
+});
+
+/* ===== Lab 4: watch the two numbers trade ===== */
+window.__demos.push(function(){
+  const host=$('#twCtl'),out=$('#twOut'),C=$('#twCv');
+  const getT=makeSlider(host,{id:'twT',label:'line angle (deg)',min:0,max:179,step:1,value:12},
+    ()=>S.redraw());
+  mkbtn(host,'snap to PC1',()=>{
+    const E=eig2(cov2(PTS));setv('#twT',Math.round(((Math.atan2(E.v1[1],E.v1[0])*180/Math.PI)+180)%180));});
+  mkbtn(host,'snap to PC2',()=>{
+    const E=eig2(cov2(PTS));setv('#twT',Math.round(((Math.atan2(E.v2[1],E.v2[0])*180/Math.PI)+180)%180));});
+  const r0=rng(53),PTS=[];
+  for(let i=0;i<70;i++){const t=gauss(r0);
+    PTS.push([t*1.25+gauss(r0)*0.30, t*0.62+gauss(r0)*0.30]);}
+  const M=mean2(PTS);PTS.forEach(p=>{p[0]-=M[0];p[1]-=M[1];});
+  const TOT=PTS.reduce((a,p)=>a+p[0]*p[0]+p[1]*p[1],0)/PTS.length;
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const th=getT()*Math.PI/180,u=[Math.cos(th),Math.sin(th)];
+    let kept=0,err=0;
+    PTS.forEach(p=>{const s=p[0]*u[0]+p[1]*u[1];
+      kept+=s*s; err+=(p[0]-s*u[0])**2+(p[1]-s*u[1])**2;});
+    kept/=PTS.length;err/=PTS.length;
+    ctx.clearRect(0,0,w,h);
+    const cx=w*0.27,cy=h*0.52,sc=62;
+    ctx.strokeStyle=cv('--ok','#62e88a');ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.moveTo(cx-u[0]*140,cy+u[1]*140);
+    ctx.lineTo(cx+u[0]*140,cy-u[1]*140);ctx.stroke();
+    PTS.forEach(p=>{const s=p[0]*u[0]+p[1]*u[1];
+      ctx.strokeStyle='rgba(255,107,129,0.75)';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.moveTo(cx+p[0]*sc,cy-p[1]*sc);
+      ctx.lineTo(cx+s*u[0]*sc,cy-s*u[1]*sc);ctx.stroke();
+      ctx.fillStyle='rgba(147,164,200,0.8)';
+      ctx.beginPath();ctx.arc(cx+p[0]*sc,cy-p[1]*sc,2,0,7);ctx.fill();
+      ctx.fillStyle=cv('--ok','#62e88a');
+      ctx.beginPath();ctx.arc(cx+s*u[0]*sc,cy-s*u[1]*sc,1.8,0,7);ctx.fill();});
+    // the stacked bar
+    const bx=w*0.56,bw=w*0.38,by=h*0.30,bh=44;
+    ctx.fillStyle=cv('--accent','#38f0d8');ctx.fillRect(bx,by,bw*kept/TOT,bh);
+    ctx.fillStyle=cv('--bad','#ff6b81');ctx.fillRect(bx+bw*kept/TOT,by,bw*err/TOT,bh);
+    ctx.strokeStyle=cv('--line','#2a3a5c');ctx.lineWidth=1.4;ctx.strokeRect(bx,by,bw,bh);
+    ctx.font='11px ui-sans-serif';ctx.textAlign='center';
+    ctx.fillStyle=cv('--accent','#38f0d8');ctx.fillText('variance kept',bx+bw*kept/TOT/2,by-10);
+    ctx.fillStyle=cv('--bad','#ff6b81');ctx.fillText('error',bx+bw*kept/TOT+bw*err/TOT/2,by+bh+18);
+    ctx.fillStyle=cv('--warn','#ffb454');ctx.font='bold 12px ui-sans-serif';
+    ctx.fillText('the bar never changes length',bx+bw/2,by+bh+56);
+    const E=eig2(cov2(PTS,0));
+    out.textContent=
+`  LINE AT ${getT()} DEGREES
+
+  variance kept along the line     ${kept.toFixed(6)}
+  mean squared distance to it      ${err.toFixed(6)}
+  --------------------------------------------
+  sum                              ${(kept+err).toFixed(6)}
+  total variance of the data       ${TOT.toFixed(6)}
+
+  THE LAST TWO ROWS ARE THE SAME NUMBER AT EVERY ANGLE. Turn the dial
+  through all 180 degrees and watch: the two terms move, the sum does not.
+
+  THAT IS THE WHOLE PROOF. For a unit vector u,
+      ||x||^2 = (x.u)^2 + ||x - (x.u)u||^2
+  because the two pieces are orthogonal. Average over the data and the
+  left side has no u in it -- so maximizing one term IS minimizing the other.
+
+  best possible: ${E.l1.toFixed(6)} kept, ${E.l2.toFixed(6)} error   (PC1)
+  worst possible: ${E.l2.toFixed(6)} kept, ${E.l1.toFixed(6)} error   (PC2)
+
+  ${Math.abs(kept-E.l1)<1e-4
+   ? `YOU ARE ON PC1. Nothing you do to the angle can keep more variance\n  or produce less error.`
+   : Math.abs(kept-E.l2)<1e-4
+   ? `YOU ARE ON PC2 -- the WORST line, and also exactly 90 degrees from the\n  best. The maximum and minimum of this quantity are always perpendicular.`
+   : `You are keeping ${(100*kept/E.l1).toFixed(1)}% of what PC1 would keep.`}`;
+  });
+});
+
+/* ===== Lab 5: find PC1 without an eigensolver ===== */
+window.__demos.push(function(){
+  const host=$('#pwCtl'),out=$('#pwOut'),C=$('#pwCv');
+  const getN=makeSlider(host,{id:'pwN',label:'multiplications by S',min:0,max:20,step:1,value:0},
+    ()=>S.redraw());
+  const getA=makeSlider(host,{id:'pwA',label:'starting angle (deg)',min:0,max:179,step:1,value:95},
+    ()=>S.redraw());
+  const SM={xx:5,xy:2,yy:2};
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const N=getN(),th=getA()*Math.PI/180;
+    let v=[Math.cos(th),Math.sin(th)];
+    const path=[v.slice()];
+    for(let i=0;i<N;i++){
+      const nv=[SM.xx*v[0]+SM.xy*v[1], SM.xy*v[0]+SM.yy*v[1]];
+      const n=Math.hypot(nv[0],nv[1]); v=[nv[0]/n,nv[1]/n]; path.push(v.slice());}
+    const E=eig2(SM);
+    const ray=v[0]*E.v1[0]+v[1]*E.v1[1]<0?[-v[0],-v[1]]:v;
+    const ang=Math.acos(Math.min(1,Math.abs(v[0]*E.v1[0]+v[1]*E.v1[1])))*180/Math.PI;
+    const rq=(SM.xx*v[0]+SM.xy*v[1])*v[0]+(SM.xy*v[0]+SM.yy*v[1])*v[1];
+    ctx.clearRect(0,0,w,h);
+    const cx=w*0.3,cy=h*0.54,R=112;
+    ctx.strokeStyle=cv('--line','#2a3a5c');ctx.lineWidth=1;
+    ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx-R-16,cy);ctx.lineTo(cx+R+16,cy);
+    ctx.moveTo(cx,cy-R-16);ctx.lineTo(cx,cy+R+16);ctx.stroke();
+    path.forEach((p,i)=>{const a=i/Math.max(path.length-1,1);
+      const q=p[0]*E.v1[0]+p[1]*E.v1[1]<0?[-p[0],-p[1]]:p;
+      ctx.strokeStyle=`rgba(56,240,216,${0.15+0.75*a})`;
+      ctx.lineWidth=i===path.length-1?2.8:1.3;
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+q[0]*R,cy-q[1]*R);ctx.stroke();});
+    ctx.strokeStyle=cv('--ok','#62e88a');ctx.lineWidth=2.2;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(cx-E.v1[0]*(R+18),cy+E.v1[1]*(R+18));
+    ctx.lineTo(cx+E.v1[0]*(R+18),cy-E.v1[1]*(R+18));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=cv('--ok','#62e88a');ctx.font='11px ui-sans-serif';ctx.textAlign='left';
+    ctx.fillText('true PC1',cx+E.v1[0]*(R+24),cy-E.v1[1]*(R+24));
+    // the convergence curve
+    const px=w*0.60,pw=w*0.34,pb=h-50,ph=h-120;
+    axes(ctx,px,pb,pw,ph,cv('--line','#2a3a5c'));
+    let vv=[Math.cos(th),Math.sin(th)];const angs=[];
+    for(let i=0;i<=20;i++){
+      angs.push(Math.acos(Math.min(1,Math.abs(vv[0]*E.v1[0]+vv[1]*E.v1[1])))*180/Math.PI);
+      const nv=[SM.xx*vv[0]+SM.xy*vv[1], SM.xy*vv[0]+SM.yy*vv[1]];
+      const n=Math.hypot(nv[0],nv[1]); vv=[nv[0]/n,nv[1]/n];}
+    ctx.strokeStyle=cv('--warn','#ffb454');ctx.lineWidth=2.2;ctx.beginPath();
+    angs.forEach((a,i)=>{const X=px+i/20*pw,Y=pb-Math.min(a,90)/90*ph;
+      i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});ctx.stroke();
+    ctx.fillStyle=cv('--accent','#38f0d8');
+    ctx.beginPath();ctx.arc(px+N/20*pw,pb-Math.min(angs[N],90)/90*ph,4,0,7);ctx.fill();
+    ctx.fillStyle=cv('--muted','#93a4c8');ctx.font='10px ui-sans-serif';ctx.textAlign='center';
+    ctx.fillText('multiplications',px+pw/2,pb+18);
+    ctx.textAlign='right';ctx.fillText('90°',px-6,pb-ph+4);ctx.fillText('0°',px-6,pb+3);
+    out.textContent=
+`  S = [[5, 2], [2, 2]]     eigenvalues ${E.l1.toFixed(0)} and ${E.l2.toFixed(0)}
+
+  start at ${getA()} degrees, multiply by S and renormalize ${N} time${N===1?'':'s'}
+
+  current direction      (${v[0].toFixed(6)}, ${v[1].toFixed(6)})
+  true PC1               (${E.v1[0].toFixed(6)}, ${E.v1[1].toFixed(6)}) = (2,1)/sqrt(5)
+  angle to PC1           ${ang.toFixed(6)} degrees
+
+  Rayleigh quotient v'Sv ${rq.toFixed(6)}      true lambda1 = ${E.l1.toFixed(0)}
+
+  WHY THIS WORKS. Write your starting vector in the eigenbasis:
+  v = a*u1 + b*u2. Multiplying by S scales each part by its own eigenvalue:
+  S^k v = a*${E.l1.toFixed(0)}^k*u1 + b*${E.l2.toFixed(0)}^k*u2. The ratio of the two parts
+  grows like (${E.l1.toFixed(0)}/${E.l2.toFixed(0)})^k = ${(E.l1/E.l2).toFixed(0)}^k, so u1 takes over.
+
+  ${N===0?`You have not multiplied yet -- this is just your starting guess.`
+    :ang<0.01?`YOU HAVE CONVERGED. ${N} multiplications, no eigensolver, no library.`
+    :`${ang.toFixed(4)} degrees to go. The error shrinks by a factor of ${(E.l1/E.l2).toFixed(0)}\n  with every multiplication.`}
+
+  NOTICE THE RAYLEIGH QUOTIENT converges to lambda1 FASTER than the vector
+  converges to u1 -- it is already close while the direction is still moving.
+  That is why power methods report eigenvalues confidently before the
+  eigenvectors have settled.
+
+  AND TRY STARTING AT 117 DEGREES -- essentially along PC2. In exact arithmetic
+  you would never leave; in floating point, rounding error gives the PC1
+  component a foothold and it takes over anyway.`;
+  });
+});
+/* ===== Lab 6: solve the worked example step by step ===== */
+window.__demos.push(function(){
+  const host=$('#wkCtl'),out=$('#wkOut');
+  let step=0;
+  const STEPS=['the matrix','trace, minors, det','the polynomial','find the roots',
+               'eigenvector for 10','all three','the checks','score a point'];
+  mkbtn(host,'back',()=>{step=Math.max(0,step-1);run();});
+  mkbtn(host,'next step',()=>{step=Math.min(STEPS.length-1,step+1);run();});
+  mkbtn(host,'show it all',()=>{step=STEPS.length-1;run();});
+  const E=eig3(C_SENSOR);
+  function run(){
+    let o=`  STEP ${step+1} OF ${STEPS.length}:  ${STEPS[step].toUpperCase()}\n\n`;
+    o+=`          [ 2  0  2 ]\n      C = [ 0  4  3 ]\n          [ 2  3  8 ]\n\n`;
+    if(step>=1) o+=
+`  TRACE   tr C = 2 + 4 + 8 = 14
+  MINORS  M2 = |2 0; 0 4| + |2 2; 2 8| + |4 3; 3 8|
+             = 8 + 12 + 23 = 43
+  DET     det C = 2(32-9) - 0 + 2(0-8) = 46 - 16 = 30\n\n`;
+    if(step>=2) o+=
+`  THE CHARACTERISTIC POLYNOMIAL of a symmetric 3x3 is
+
+      lambda^3 - (tr)lambda^2 + (M2)lambda - det = 0
+      lambda^3 - 14 lambda^2 + 43 lambda - 30 = 0\n\n`;
+    if(step>=3) o+=
+`  FINDING THE ROOTS. Any integer root divides 30. Try lambda = 1:
+      1 - 14 + 43 - 30 = 0   <- a root
+  Divide out (lambda - 1):
+      lambda^2 - 13 lambda + 30 = (lambda - 3)(lambda - 10)
+
+      LAMBDA = 10, 3, 1\n\n`;
+    if(step>=4) o+=
+`  EIGENVECTOR FOR LAMBDA = 10.  Solve (C - 10I)v = 0:
+
+      [ -8   0   2 ]
+      [  0  -6   3 ]
+      [  2   3  -2 ]
+
+  Row 1:  -8 v1 + 2 v3 = 0   ->   v3 = 4 v1
+  Row 2:  -6 v2 + 3 v3 = 0   ->   v2 = 2 v1
+  Set v1 = 1:   v = (1, 2, 4)
+  CHECK with the unused row 3:  2(1) + 3(2) - 2(4) = 2 + 6 - 8 = 0  OK
+
+  Normalize: ||(1,2,4)|| = sqrt(1+4+16) = sqrt(21)
+      PC1 = (1, 2, 4)/sqrt(21) = (${E.vec[0].map(z=>z.toFixed(6)).join(', ')})\n\n`;
+    if(step>=5) o+=
+`  ALL THREE COMPONENTS
+
+      PC1 = (1, 2, 4)/sqrt(21)    lambda = 10    = (${E.vec[0].map(z=>z.toFixed(4)).join(', ')})
+      PC2 = (-2, 3, -1)/sqrt(14)  lambda = 3     = (${E.vec[1].map(z=>z.toFixed(4)).join(', ')})
+      PC3 = (2, 1, -1)/sqrt(6)    lambda = 1     = (${E.vec[2].map(z=>z.toFixed(4)).join(', ')})
+
+  VARIANCE KEPT
+      PC1 alone      10/14 = ${(100*10/14).toFixed(2)}%
+      PC1 + PC2      13/14 = ${(100*13/14).toFixed(2)}%\n\n`;
+    if(step>=6) o+=
+`  THE FIVE CHECKS, ALL FREE
+
+   1. eigenvalues sum to the trace       10 + 3 + 1 = 14    OK
+   2. eigenvalues multiply to the det    10 x 3 x 1 = 30    OK
+   3. each vector satisfies its unused row                  OK
+   4. the vectors are mutually orthogonal
+         (1,2,4).(-2,3,-1) = -2 + 6 - 4 = 0                 OK
+         (1,2,4).(2,1,-1)  =  2 + 2 - 4 = 0                 OK
+         (-2,3,-1).(2,1,-1)= -4 + 3 + 1 = 0                 OK
+   5. squared scores sum to ||x||^2 -- see the next step\n\n`;
+    if(step>=7){
+      const x=[3,1,2];
+      const z=E.vec.map(v=>v[0]*x[0]+v[1]*x[1]+v[2]*x[2]);
+      const ss=z.reduce((a,b)=>a+b*b,0);
+      o+=
+`  SCORE THE OBSERVATION x = (3, 1, 2)
+
+      z1 = (3 + 2 + 8)/sqrt(21)  = 13/sqrt(21) = ${z[0].toFixed(6)}
+      z2 = (-6 + 3 - 2)/sqrt(14) = -5/sqrt(14) = ${z[1].toFixed(6)}
+      z3 = (6 + 1 - 2)/sqrt(6)   =  5/sqrt(6)  = ${z[2].toFixed(6)}
+
+  CHECK 5:  z1^2 + z2^2 + z3^2 = ${ss.toFixed(6)}
+            ||x||^2 = 9 + 1 + 4 = 14                        OK
+
+  USE THE NORMALIZED VECTOR. With (1,2,4) unnormalized you would write
+  13 instead of 2.8368 -- right direction, wrong by a factor of sqrt(21).\n\n`;}
+    if(step<STEPS.length-1) o+=`  [ press "next step" ]`;
+    else o+=
+`  THAT IS THE WHOLE QUESTION. In an exam, do at least checks 1 and 4 --
+  between them they catch nearly every arithmetic slip, and they cost
+  about ten seconds.`;
+    out.textContent=o;}
+  run();
+});
+
+/* ===== Lab 7: project, reconstruct, account for the error ===== */
+window.__demos.push(function(){
+  const host=$('#prCtl'),out=$('#prOut'),C=$('#prCv');
+  const getK=makeSlider(host,{id:'prK',label:'components kept k',min:0,max:3,step:1,value:1},
+    ()=>S.redraw());
+  const getX=makeSlider(host,{id:'prX',label:'x1',min:-5,max:5,step:1,value:3},()=>S.redraw());
+  const getY=makeSlider(host,{id:'prY',label:'x2',min:-5,max:5,step:1,value:1},()=>S.redraw());
+  const getZ=makeSlider(host,{id:'prZ',label:'x3',min:-5,max:5,step:1,value:2},()=>S.redraw());
+  const E=eig3(C_SENSOR);
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const k=getK(),x=[getX(),getY(),getZ()];
+    const z=E.vec.map(v=>v[0]*x[0]+v[1]*x[1]+v[2]*x[2]);
+    const rec=[0,1,2].map(i=>{let t=0;for(let j=0;j<k;j++)t+=z[j]*E.vec[j][i];return t;});
+    const err=[0,1,2].reduce((a,i)=>a+(x[i]-rec[i])**2,0);
+    const disc=z.slice(k).reduce((a,b)=>a+b*b,0);
+    const nx=x[0]*x[0]+x[1]*x[1]+x[2]*x[2];
+    ctx.clearRect(0,0,w,h);
+    const bw=(w-140)/3;
+    [['original x',x,cv('--muted','#93a4c8')],
+     [`rebuilt from ${k}`,rec,cv('--accent','#38f0d8')],
+     ['what is lost',[0,1,2].map(i=>x[i]-rec[i]),cv('--bad','#ff6b81')]].forEach(([lab,v,col],gi)=>{
+      const gx=70+gi*(bw+28);
+      ctx.fillStyle=col;ctx.font='12px ui-sans-serif';ctx.textAlign='center';
+      ctx.fillText(lab,gx+bw/2,26);
+      v.forEach((val,i)=>{const X=gx+i*(bw/3),mid=h*0.62;
+        const H=val/5*72;
+        ctx.fillStyle=col;ctx.globalAlpha=0.75;
+        ctx.fillRect(X+5,H>=0?mid-H:mid,bw/3-10,Math.abs(H));ctx.globalAlpha=1;
+        ctx.fillStyle=cv('--muted','#93a4c8');ctx.font='10px ui-sans-serif';
+        ctx.fillText(val.toFixed(2),X+bw/6,mid+(H>=0?16:-8)+(H>=0?0:0));});
+      ctx.strokeStyle=cv('--line','#2a3a5c');ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(gx,h*0.62);ctx.lineTo(gx+bw,h*0.62);ctx.stroke();});
+    out.textContent=
+`  x = (${x.join(', ')}),  keeping ${k} component${k===1?'':'s'}
+
+  scores         z = (${z.map(v=>v.toFixed(6)).join(', ')})
+  kept           ${z.map((v,i)=>i<k?v.toFixed(4):'  --  ').join('   ')}
+  discarded      ${z.map((v,i)=>i>=k?v.toFixed(4):'  --  ').join('   ')}
+
+  reconstruction  (${rec.map(v=>v.toFixed(6)).join(', ')})
+  squared error   ${err.toFixed(6)}
+  sum of DISCARDED squared scores  ${disc.toFixed(6)}
+
+  THOSE TWO NUMBERS ARE THE SAME, always. The error you incur is exactly
+  the mass sitting in the coordinates you threw away -- nothing more and
+  nothing less. There is no interaction between kept and discarded parts,
+  because the basis is orthonormal.
+
+  AND THE SHORTCUT THAT FOLLOWS: squared error = ||x||^2 - (kept scores)^2
+                                 = ${nx.toFixed(4)} - ${(nx-err).toFixed(4)} = ${err.toFixed(4)}
+  You never have to subtract the vectors.
+
+  ${k===0?`WITH k = 0 you keep nothing, so the error is the whole squared norm.`
+   :k===3?`WITH k = 3 you have kept every direction: the reconstruction is EXACT.\n  A full-rank PCA loses nothing -- it is a change of basis, not a loss.`
+   :`Keep one more component and watch ${Math.abs(z[k]).toFixed(4)}^2 = ${(z[k]*z[k]).toFixed(4)} move from\n  the error column into the kept column.`}`;
+  });
+});
+
+/* ===== Lab 8: the threshold decides, not the data ===== */
+window.__demos.push(function(){
+  const host=$('#scCtl'),out=$('#scOut'),C=$('#scCv');
+  const getT=makeSlider(host,{id:'scT',label:'variance threshold (%)',min:50,max:100,step:1,value:90},
+    ()=>S.redraw());
+  let prof=0;
+  const PROFS=[
+    {n:'sharp elbow',l:[10,3,1]},
+    {n:'a long tail',l:[8,5,4,3.4,3,2.6,2.2,1.9,1.6,1.3]},
+    {n:'almost flat',l:[3.2,3.0,2.9,2.8,2.7,2.6,2.5,2.4,2.3,2.2]},
+    {n:'one giant',l:[40,2,1.4,1,0.8,0.6]}
+  ];
+  PROFS.forEach((p,i)=>mkbtn(host,p.n,()=>{prof=i;S.redraw();}));
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const th=getT()/100,L=PROFS[prof].l,tot=L.reduce((a,b)=>a+b,0);
+    let cum=0,k=L.length;
+    const cums=L.map(v=>{cum+=v;return cum/tot;});
+    for(let i=0;i<L.length;i++) if(cums[i]>=th-1e-12){k=i+1;break;}
+    ctx.clearRect(0,0,w,h);
+    const x0=64,base=h-54,W=w-130,H=base-44,bw=W/L.length;
+    axes(ctx,x0,base,W,H,cv('--line','#2a3a5c'));
+    L.forEach((v,i)=>{const Hh=v/L[0]*H*0.92,X=x0+i*bw;
+      ctx.fillStyle=i<k?cv('--ok','#62e88a'):cv('--line','#2a3a5c');
+      ctx.fillRect(X+3,base-Hh,bw-8,Hh);
+      ctx.fillStyle=cv('--muted','#93a4c8');ctx.font='10px ui-sans-serif';
+      ctx.textAlign='center';ctx.fillText(i+1,X+bw/2,base+16);});
+    ctx.strokeStyle=cv('--warn','#ffb454');ctx.lineWidth=2.2;ctx.beginPath();
+    cums.forEach((v,i)=>{const X=x0+i*bw+bw/2,Y=base-v*H;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});
+    ctx.stroke();
+    ctx.strokeStyle=cv('--bad','#ff6b81');ctx.setLineDash([5,4]);ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(x0,base-th*H);ctx.lineTo(x0+W,base-th*H);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle=cv('--bad','#ff6b81');ctx.font='11px ui-sans-serif';ctx.textAlign='left';
+    ctx.fillText(`${getT()}%`,x0+W+6,base-th*H+4);
+    ctx.fillStyle=cv('--ok','#62e88a');ctx.fillText(`keep ${k}`,x0+6,44);
+    const rows=L.map((v,i)=>
+      `   ${String(i+1).padStart(3)}  ${v.toFixed(2).padStart(7)}  `+
+      `${(100*v/tot).toFixed(2).padStart(7)}%  ${(100*cums[i]).toFixed(2).padStart(8)}%`+
+      (i+1===k?'   <- threshold met here':'')).join('\n');
+    const alt=[70,80,90,95,99].map(t=>{
+      let kk=L.length;for(let i=0;i<L.length;i++)if(cums[i]>=t/100-1e-12){kk=i+1;break;}
+      return `${t}% -> ${kk}`;}).join('    ');
+    out.textContent=
+`  SPECTRUM: ${PROFS[prof].n.toUpperCase()}
+
+    PC   lambda   share    cumulative
+  ${rows}
+
+  THRESHOLD ${getT()}%  ->  KEEP ${k} OF ${L.length} COMPONENTS
+
+  the same eigenvalues at other thresholds:   ${alt}
+
+  ${prof===0
+   ? `A SHARP ELBOW makes the choice easy: there is a real gap after PC1,\n  and most thresholds agree with each other.`
+   : prof===2
+   ? `ALMOST FLAT. Every rule fails here, and they fail DIFFERENTLY -- the\n  elbow does not exist, and the threshold answer slides continuously\n  with the threshold. Flat spectra mean THERE IS NO LOW-DIMENSIONAL\n  STRUCTURE, and no rule can invent one.`
+   : prof===3
+   ? `ONE GIANT COMPONENT. Watch out: this often means a feature with a\n  huge scale is dominating, not that the data is one-dimensional.\n  Check your units before you celebrate.`
+   : `A LONG TAIL. The answer moves steadily with the threshold, which is\n  the honest situation: there is no natural k, only a trade.`}
+
+  THE EIGENVALUES NEVER MOVED. Only the threshold did. There is no k
+  hiding in the data waiting to be discovered -- there is a decision
+  you have to make, and the only rule with a defensible criterion is to
+  try several and measure the task you actually care about.`;
+  });
+});
+/* ===== Lab 9: change the units, change the answer ===== */
+window.__demos.push(function(){
+  const host=$('#slCtl'),out=$('#slOut');
+  const getU=makeSlider(host,{id:'slU',label:'income scale (powers of 10)',min:0,max:6,step:1,value:0},run);
+  let std=false;
+  mkbtn(host,'standardize first',function(){std=!std;this.style.opacity=std?1:0.45;run();});
+  host.lastChild.style.opacity=0.45;
+  function run(){
+    const pw=getU(),scale=Math.pow(10,pw);
+    const r=rng(61),P=[];
+    for(let i=0;i<300;i++){const t=gauss(r);
+      // height (m), mass (kg), income (units), with real correlations
+      P.push([1.70+t*0.09, 68+t*9.5+gauss(r)*3, (50000+t*9000+gauss(r)*7000)/50000*scale]);}
+    const m=[0,1,2].map(j=>P.reduce((a,p)=>a+p[j],0)/P.length);
+    let Q=P.map(p=>[p[0]-m[0],p[1]-m[1],p[2]-m[2]]);
+    const sd=[0,1,2].map(j=>Math.sqrt(Q.reduce((a,q)=>a+q[j]*q[j],0)/(Q.length-1)));
+    if(std) Q=Q.map(q=>[q[0]/sd[0],q[1]/sd[1],q[2]/sd[2]]);
+    const S3=[[0,0,0],[0,0,0],[0,0,0]];
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+      S3[i][j]=Q.reduce((a,q)=>a+q[i]*q[j],0)/(Q.length-1);
+    const E=eig3(S3);
+    const names=['height (m)','mass (kg)','income'];
+    const load=E.vec[0].map(v=>Math.abs(v));
+    const dom=load.indexOf(Math.max(...load));
+    out.textContent=
+`  THREE FEATURES, income measured in units of 10^${pw}.
+  ${std?'STANDARDIZED (each feature scaled to unit variance) -- the correlation matrix.'
+       :'RAW (the covariance matrix).'}
+
+  variances:  height ${S3[0][0].toExponential(3)}   mass ${S3[1][1].toExponential(3)}   income ${S3[2][2].toExponential(3)}
+
+  PC1 loadings
+     ${names.map((n,i)=>`${n.padEnd(14)}${E.vec[0][i].toFixed(6).padStart(11)}`).join('\n     ')}
+
+  PC1 explains ${(100*E.lam[0]/(E.lam[0]+E.lam[1]+E.lam[2])).toFixed(2)}% of the variance
+  PC1 is dominated by: ${names[dom].toUpperCase()}  (|loading| = ${load[dom].toFixed(4)})
+
+  ${!std&&pw>=3
+   ? `PC1 IS NOW ESSENTIALLY THE INCOME AXIS -- not because income matters\n  more, but because its NUMBERS ARE BIGGER. Nothing about the people\n  changed; only the units did.`
+   : !std&&pw===0
+   ? `AT THIS SCALE MASS DOMINATES, because kilograms produce bigger numbers\n  than metres. Drag the income scale up and watch PC1 switch allegiance.`
+   : std
+   ? `STANDARDIZED, EVERY FEATURE CONTRIBUTES VARIANCE 1, so the units cancel.\n  Drag the income scale across its whole range: the loadings do not move.\n  The components now reflect CORRELATION STRUCTURE instead of unit choice.`
+   : `Drag the income scale higher.`}
+
+  THE RULE. Features in DIFFERENT units -> standardize (correlation matrix).
+  Features in the SAME units whose relative scales are meaningful, like
+  pixel intensities -> use the covariance matrix.
+
+  THIS IS A DECISION YOU MAKE BEFORE ANY COMPUTATION, and it changes the
+  answer. No amount of looking at the output will tell you that you got
+  it wrong.`;}
+  run();
+});
+
+/* ===== Lab 10: where the covariance route breaks ===== */
+window.__demos.push(function(){
+  const host=$('#cdCtl'),out=$('#cdOut');
+  const getE=makeSlider(host,{id:'cdE',label:'epsilon (powers of 10)',min:-10,max:-2,step:1,value:-4},run);
+  function run(){
+    const p=getE(),eps=Math.pow(10,p);
+    // Lauchli: columns [1,1,1] with eps*I below. Exact small singular values = eps.
+    const A=[[1,1,1],[eps,0,0],[0,eps,0],[0,0,eps]];
+    const G=[[0,0,0],[0,0,0],[0,0,0]];
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      let t=0;for(let k=0;k<4;k++)t+=A[k][i]*A[k][j];G[i][j]=t;}
+    const Eg=eig3(G);
+    const covSmall=Eg.lam[2];
+    const exact=eps*eps;
+    const rows=[];
+    for(let q=-4;q>=-9;q--){
+      const e=Math.pow(10,q),B=[[1,1,1],[e,0,0],[0,e,0],[0,0,e]];
+      const H=[[0,0,0],[0,0,0],[0,0,0]];
+      for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+        let t=0;for(let k=0;k<4;k++)t+=B[k][i]*B[k][j];H[i][j]=t;}
+      const EH=eig3(H);
+      rows.push(`   ${('1e'+q).padEnd(6)}${(e*e).toExponential(3).padStart(12)}`
+        +`  ${(e*e).toExponential(3).padStart(12)}`
+        +`  ${EH.lam[2].toExponential(3).padStart(14)}`
+        +(EH.lam[2]<0?'  <- NEGATIVE':(Math.abs(EH.lam[2]-e*e)/(e*e)>0.5?'  <- badly wrong':'')));}
+    out.textContent=
+`  THE LAUCHLI MATRIX: three columns that are identical except for a tiny
+  epsilon on the diagonal below them.
+
+        [ 1    1    1  ]
+    A = [ eps  0    0  ]      its two small singular values are EXACTLY eps,
+        [ 0   eps   0  ]      so the small eigenvalues of A'A are EXACTLY eps^2.
+        [ 0    0   eps ]      WE KNOW THE RIGHT ANSWER.
+
+    eps        exact eps^2       via SVD      via A'A then eigen
+  ${rows.join('\n')}
+
+  AT YOUR CURRENT eps = 1e${p}:
+     exact                 ${exact.toExponential(6)}
+     via the covariance    ${covSmall.toExponential(6)}
+     relative error        ${(Math.abs(covSmall-exact)/exact*100).toFixed(2)}%
+
+  ${covSmall<0
+   ? `THE COVARIANCE ROUTE HAS RETURNED A NEGATIVE NUMBER. That cannot be a\n  variance. A'A is positive semi-definite in exact arithmetic; the\n  negative value is pure rounding error.`
+   : covSmall===0&&exact>0
+   ? `THE COVARIANCE ROUTE HAS COLLAPSED THE EIGENVALUE TO EXACTLY ZERO,\n  reporting that a direction with real variance has none at all.\n  (Which wrong answer you get depends on the solver: NumPy returns\n  -5.48e-16 here. Either way the information is already gone.)`
+   : Math.abs(covSmall-exact)/exact>0.5
+   ? `THE COVARIANCE ROUTE IS NOW BADLY WRONG, though still positive -- which\n  is worse, because nothing flags it as an error.`
+   : `AT THIS EPSILON BOTH ROUTES AGREE. Drag epsilon smaller and watch the\n  right-hand column come apart.`}
+
+  WHY. Forming A'A SQUARES the condition number. The entries of A'A are
+  1 + eps^2 off the diagonal and 1 on it. Once eps^2 falls below the
+  rounding error in those 1s, the information is DESTROYED BY THE
+  MULTIPLICATION, before any eigenvalue routine ever sees the matrix.
+  No solver can recover it.
+
+  THE SVD NEVER FORMS A'A. It works on A directly, so eps survives as eps
+  rather than being asked to survive as eps^2.
+
+  THIS IS WHY sklearn's PCA IS IMPLEMENTED WITH AN SVD, and why you should
+  reach for svd(Xc) rather than eigh(cov(X)) in your own code.`;}
+  run();
+});
+
+/* ===== Lab 11: randomized PCA ===== */
+window.__demos.push(function(){
+  const host=$('#rdCtl'),out=$('#rdOut'),C=$('#rdCv');
+  const getQ=makeSlider(host,{id:'rdQ',label:'power iterations q',min:0,max:5,step:1,value:0},
+    ()=>S.redraw());
+  const getP=makeSlider(host,{id:'rdP',label:'oversampling p',min:0,max:12,step:1,value:5},
+    ()=>S.redraw());
+  let spec=0;
+  [['slow decay',i=>10*Math.pow(0.97,i)],
+   ['a clear gap',i=>i<4?10:0.4],
+   ['fast decay',i=>10*Math.pow(0.7,i)]].forEach((s,i)=>
+    mkbtn(host,s[0],()=>{spec=i;S.redraw();}));
+  const SPECS=[i=>10*Math.pow(0.97,i),i=>i<4?10:0.4,i=>10*Math.pow(0.7,i)];
+  const D=28,K=6;
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const q=getQ(),p=getP();
+    const sv=[];for(let i=0;i<D;i++)sv.push(SPECS[spec](i));
+    // the "data" is diagonal in a fixed basis: eigenvalues are sv^2
+    const TRUE=sv.map(s=>s*s);
+    // simulate the sketch: random (D x (K+p)), then q power iterations
+    const r=rng(97+q*31+p*7+spec*101);
+    const m=K+p;
+    let Y=[];for(let i=0;i<D;i++){const row=[];
+      for(let j=0;j<m;j++)row.push(gauss(r)*sv[i]);Y.push(row);}
+    for(let it=0;it<q;it++)
+      for(let i=0;i<D;i++)for(let j=0;j<m;j++)Y[i][j]*=sv[i]*sv[i];
+    // Gram-Schmidt the columns of Y, then the captured energy per row
+    const Q=[];
+    for(let j=0;j<m;j++){
+      let v=Y.map(row=>row[j]);
+      Q.forEach(u=>{let d=0;for(let i=0;i<D;i++)d+=u[i]*v[i];
+        for(let i=0;i<D;i++)v[i]-=d*u[i];});
+      let n=Math.hypot(...v); if(n<1e-12)continue;
+      Q.push(v.map(z=>z/n));}
+    // estimated eigenvalue i = sv_i^2 * (captured fraction of direction i)
+    const cap=[];for(let i=0;i<D;i++){let t=0;Q.forEach(u=>{t+=u[i]*u[i];});cap.push(Math.min(t,1));}
+    const EST=TRUE.map((v,i)=>v*cap[i]);
+    const errs=[];for(let i=0;i<K;i++)errs.push(Math.abs(EST[i]-TRUE[i])/TRUE[i]);
+    const mx=Math.max(...errs);
+    ctx.clearRect(0,0,w,h);
+    const x0=64,base=h-50,W=w-120,H=base-40,bw=W/K;
+    axes(ctx,x0,base,W,H,cv('--line','#2a3a5c'));
+    const top=Math.max(...TRUE.slice(0,K));
+    for(let i=0;i<K;i++){const X=x0+i*bw;
+      ctx.fillStyle='rgba(147,164,200,0.35)';
+      ctx.fillRect(X+4,base-TRUE[i]/top*H,bw-10,TRUE[i]/top*H);
+      ctx.strokeStyle=cv('--accent','#38f0d8');ctx.lineWidth=2.4;
+      ctx.strokeRect(X+4,base-EST[i]/top*H,bw-10,EST[i]/top*H);
+      ctx.fillStyle=cv('--muted','#93a4c8');ctx.font='10px ui-sans-serif';
+      ctx.textAlign='center';ctx.fillText(i+1,X+bw/2,base+16);}
+    ctx.textAlign='left';ctx.font='11px ui-sans-serif';
+    ctx.fillStyle='rgba(147,164,200,0.9)';ctx.fillText('exact',x0+6,28);
+    ctx.fillStyle=cv('--accent','#38f0d8');ctx.fillText('randomized estimate',x0+70,28);
+    const ratio=sv[K-1]/sv[K];
+    out.textContent=
+`  SPECTRUM: ${['slow decay','a clear gap','fast decay'][spec]}      k = ${K}, p = ${p}, q = ${q}
+  data sweeps used: ${1+2*q}
+
+  comp   exact lambda    estimate      relative error
+  ${[0,1,2,3,4,5].map(i=>
+    `   ${i+1}   ${TRUE[i].toFixed(3).padStart(12)}  ${EST[i].toFixed(3).padStart(12)}  `+
+    `${(100*errs[i]).toFixed(2).padStart(10)}%`).join('\n')}
+
+  WORST RELATIVE ERROR OVER THE TOP ${K}: ${(100*mx).toFixed(2)}%
+  gap at the cut (sigma_${K}/sigma_${K+1}): ${ratio.toFixed(3)}
+  that gap raised to the power 2q+1: ${Math.pow(ratio,2*q+1).toFixed(3)}
+
+  ${mx<0.02
+   ? `ACCURATE ENOUGH. The sketch has captured the top subspace.`
+   : mx<0.15
+   ? `USABLE BUT NOT EXACT. More power iterations or more oversampling\n  would close the gap.`
+   : `BADLY WRONG. This is not a rounding error, it is the wrong answer.`}
+
+  ${spec===1
+   ? `WITH A CLEAR GAP the method works even at q = 0: a random direction\n  already favours the four large components overwhelmingly. The data's\n  spectrum, not k and p, is what decides.`
+   : spec===0
+   ? `SLOW DECAY IS THE HARD CASE. Neighbouring components are nearly equal,\n  so a random blend cannot tell them apart. Raise q and watch the\n  estimate climb toward the grey bars.`
+   : `FAST DECAY is easy -- the top components dominate any random blend.`}
+
+  WHY POWER ITERATIONS WORK. (Xc Xc')^q Xc has singular values
+  sigma_i^(2q+1), so the RATIO between any two is raised to that power.
+  Above: ${ratio.toFixed(3)} becomes ${Math.pow(ratio,2*q+1).toFixed(3)}. A spectrum that
+  decays slowly is forced to decay fast, and the sketch can then separate
+  the directions. Each q costs TWO more passes over the data.`;
+  });
+});
+
+/* ===== Lab 12: incremental PCA, where the error really comes from ===== */
+window.__demos.push(function(){
+  const host=$('#icCtl'),out=$('#icOut'),C=$('#icCv');
+  const getB=makeSlider(host,{id:'icB',label:'batch size',min:10,max:200,step:10,value:40},
+    ()=>S.redraw());
+  const getK=makeSlider(host,{id:'icK',label:'components kept between batches',min:1,max:3,step:1,value:2},
+    ()=>S.redraw());
+  const N=400;
+  const r0=rng(131),DATA=[];
+  for(let i=0;i<N;i++){const a=gauss(r0),b=gauss(r0),c=gauss(r0);
+    DATA.push([a*2.4+0.3*b, a*0.9+b*1.5, 0.4*a+0.2*b+c*0.7]);}
+  const mu=[0,1,2].map(j=>DATA.reduce((s,p)=>s+p[j],0)/N);
+  DATA.forEach(p=>{p[0]-=mu[0];p[1]-=mu[1];p[2]-=mu[2];});
+  function covOf(rows){const S3=[[0,0,0],[0,0,0],[0,0,0]];
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+      S3[i][j]=rows.reduce((a,q)=>a+q[i]*q[j],0)/(rows.length-1);
+    return S3;}
+  const FULL=eig3(covOf(DATA));
+  const S=setupCanvas(C,(ctx,w,h)=>{
+    const bs=getB(),k=getK();
+    // route A: accumulate the full scatter matrix, batch by batch (exact)
+    let T=[[0,0,0],[0,0,0],[0,0,0]],cnt=0,mn=[0,0,0];
+    for(let s=0;s<N;s+=bs){
+      const blk=DATA.slice(s,s+bs),nb=blk.length;
+      const bm=[0,1,2].map(j=>blk.reduce((a,q)=>a+q[j],0)/nb);
+      const d=[0,1,2].map(j=>bm[j]-mn[j]);
+      for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+        T[i][j]+=blk.reduce((a,q)=>a+(q[i]-bm[i])*(q[j]-bm[j]),0)
+                 + d[i]*d[j]*cnt*nb/(cnt+nb);
+      mn=[0,1,2].map(j=>(mn[j]*cnt+bm[j]*nb)/(cnt+nb)); cnt+=nb;}
+    const EA=eig3(T.map(row=>row.map(z=>z/(cnt-1))));
+    // route B: keep only the top k directions between batches
+    let basis=null,bcnt=0,bmn=[0,0,0],Tb=[[0,0,0],[0,0,0],[0,0,0]];
+    for(let s=0;s<N;s+=bs){
+      const blk=DATA.slice(s,s+bs),nb=blk.length;
+      const bm=[0,1,2].map(j=>blk.reduce((a,q)=>a+q[j],0)/nb);
+      const d=[0,1,2].map(j=>bm[j]-bmn[j]);
+      for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+        Tb[i][j]+=blk.reduce((a,q)=>a+(q[i]-bm[i])*(q[j]-bm[j]),0)
+                  + d[i]*d[j]*bcnt*nb/(bcnt+nb);
+      bmn=[0,1,2].map(j=>(bmn[j]*bcnt+bm[j]*nb)/(bcnt+nb)); bcnt+=nb;
+      // TRUNCATE: rebuild the scatter from only its top k eigen-directions
+      const E=eig3(Tb);
+      const R=[[0,0,0],[0,0,0],[0,0,0]];
+      for(let c2=0;c2<k;c2++)for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+        R[i][j]+=E.lam[c2]*E.vec[c2][i]*E.vec[c2][j];
+      Tb=R;}
+    const EB=eig3(Tb.map(row=>row.map(z=>z/(bcnt-1))));
+    const dot=(a,b)=>Math.abs(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]);
+    const angA=Math.acos(Math.min(1,dot(EA.vec[0],FULL.vec[0])))*180/Math.PI;
+    const angB=Math.acos(Math.min(1,dot(EB.vec[0],FULL.vec[0])))*180/Math.PI;
+    const nb2=Math.ceil(N/bs);
+    ctx.clearRect(0,0,w,h);
+    const bx=90,bw=w-180;
+    [['full covariance kept',angA,cv('--ok','#62e88a'),70],
+     [`only top ${k} kept`,angB,cv('--bad','#ff6b81'),160]].forEach(([lab,a,col,y])=>{
+      ctx.fillStyle=cv('--muted','#93a4c8');ctx.font='12px ui-sans-serif';ctx.textAlign='left';
+      ctx.fillText(lab,bx,y-16);
+      const frac=Math.min(a/12,1);
+      ctx.fillStyle=col;ctx.globalAlpha=0.35;
+      ctx.fillRect(bx,y,Math.max(bw*frac,3),30);ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=2;ctx.strokeRect(bx,y,bw,30);
+      ctx.fillStyle=col;ctx.font='bold 13px ui-monospace,monospace';
+      ctx.fillText(a<1e-4?'0.0000°  (exact)':a.toFixed(4)+'°',bx+bw+10,y+20);});
+    ctx.fillStyle=cv('--warn','#ffb454');ctx.font='12px ui-sans-serif';ctx.textAlign='center';
+    ctx.fillText(`${nb2} batches of ${bs}`,w/2,h-18);
+    out.textContent=
+`  ${N} POINTS IN 3 DIMENSIONS, processed in ${nb2} batches of ${bs}.
+
+  ROUTE A -- accumulate the FULL covariance, batch by batch
+     top eigenvalue   ${EA.lam[0].toFixed(8)}   (full PCA: ${FULL.lam[0].toFixed(8)})
+     angle to the true PC1   ${angA.toExponential(2)} degrees
+
+  ROUTE B -- keep only the top ${k} direction${k===1?'':'s'} between batches
+     top eigenvalue   ${EB.lam[0].toFixed(8)}
+     angle to the true PC1   ${angB.toFixed(6)} degrees
+
+  READ THE TWO ANGLES. Route A is indistinguishable from zero -- that
+  exponent is floating-point noise, not error -- at EVERY batch size.
+  A covariance is a SUM, and the merge formula for combining two groups'
+  statistics is algebra:
+
+     T(A+B) = T(A) + T(B) + (mB - mA)(mB - mA)' nA nB/(nA + nB)
+
+  BATCHING INTRODUCES NO ERROR AT ALL.
+
+  ${k>=3
+   ? `AND ROUTE B IS ALSO EXACT RIGHT NOW, because you are keeping all ${k} of\n  the 3 available directions -- there is nothing to discard. DRAG "components\n  kept" DOWN TO 1 OR 2 and watch the error appear.`
+   : `THE ERROR IN ROUTE B COMES ENTIRELY FROM DISCARDING directions. Keeping\n  ${k} of 3 means the information in the other ${3-k} is gone at every batch\n  boundary, and it cannot be recovered later.`}
+
+  THAT TRUNCATION IS THE POINT OF THE METHOD. It holds memory at O(d x k)
+  instead of O(d^2), which is the only reason incremental PCA can run on
+  data that does not fit in RAM. It is simultaneously the source of all
+  its error.
+
+  NOTICE ALSO: larger batches make route B MORE accurate, because there
+  are fewer truncations in total. Two dials, not one.
+
+  SO THE SLIDES' "approximate results" IS TRUE BUT MISLEADING. The
+  approximation is not in the batching. It is in what you refuse to carry
+  between batches.`;
+  });
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

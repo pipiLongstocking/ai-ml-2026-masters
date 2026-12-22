@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLP N7 Flashcards — POS Tagging, HMMs and Viterbi</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="The Task" data-tag="01">
+    <div class="fc-front"><div class="fc-q">Define POS tagging. Why is it not a dictionary lookup?</div></div>
+    <div class="fc-back">
+      <div class="fc-a"><strong>Assigning a part-of-speech (lexical class marker) to each word</strong> in a sentence, and to all sentences in a collection.<br><br><code>the lead paint is unsafe</code> &rarr; <code>the/Det lead/N paint/N is/V unsafe/Adj</code><br><br><strong>Not a lookup, because words often have more than one POS.</strong> Take <em>back</em>.<br>The <em>back</em> door = <strong>JJ</strong>.<br>On my <em>back</em> = <strong>NN</strong>.<br>Win the voters <em>back</em> = <strong>RB</strong>.<br>Promised to <em>back</em> the bill = <strong>VB</strong>.<br><br>The problem is to determine the tag for <strong>a particular instance</strong> of a word.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="ambig" width="340" height="150"></canvas><div class="cap">one word, four tags</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="The Task" data-tag="01">
+    <div class="fc-front"><div class="fc-q">Open vs closed classes — and how many open classes does English have?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Closed class</strong> — small fixed membership. Prepositions (of, in, by), auxiliaries (may, can, will), pronouns (I, you, she). Usually <strong>function words</strong>: short common words that play a role in grammar.<br><br><strong>Open class</strong> — new ones created all the time. <strong>English has exactly 4</strong>: nouns, verbs, adjectives, adverbs. Many languages have these four, but not all.<br><br><em>Practical consequence:</em> you never meet a new preposition, so a tagger can memorise every closed-class word. Unknown-word handling is almost entirely a problem about the four open classes.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="The Task" data-tag="01">
+    <div class="fc-front"><div class="fc-q">How big is the Penn Treebank tagset, and what two conventions catch people out?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>45 tags</strong> — <code>PRP$</code>, <code>WRB</code>, <code>WP$</code>, <code>VBG</code>&hellip; A coarse alternative would be just <code>N, V, Adj, Adv</code>; finer tagsets also exist.<br><br><code>The/DT grand/JJ jury/NN commented/VBD on/IN a/DT number/NN of/IN other/JJ topics/NNS ./.</code><br><br><strong>Trap 1:</strong> prepositions <em>and</em> subordinating conjunctions are both <code>IN</code> — <em>although/IN I/PRP</em>. So <code>IN</code> is not simply "preposition".<br><strong>Trap 2:</strong> the preposition <em>to</em> is marked <code>TO</code>, not <code>IN</code>. That exception is the basis of the <em>race</em> example.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="The Task" data-tag="01">
+    <div class="fc-front"><div class="fc-q">Why is POS tagging useful? And name three other sequence-labelling tasks.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>First step of a vast number of practical tasks.</strong><br>&bull; stemming and lemmatisation.<br>&bull; <strong>parsing</strong> — you must know N or V first. Parsers can then build trees directly on the tags, instead of keeping a lexicon.<br>&bull; <strong>NER and information extraction</strong>.<br>&bull; <strong>machine translation</strong>.<br>&bull; selecting nouns when pre-processing for IR.<br><br><strong>Same machinery, other tasks:</strong><br>&bull; <strong>NER</strong> — words &rarr; person / organisation / place.<br>&bull; <strong>Semantic role labelling</strong> — noun phrases &rarr; agent / patient / source / destination / instrument.<br>&bull; <strong>Bioinformatics</strong> — bases <code>ACGT</code> &rarr; extron / intron</div></div>
+  </article>
+
+  <article class="fc-card" data-group="The Task" data-tag="01">
+    <div class="fc-front"><div class="fc-q">Why can't we just classify each word independently? Give the slides' two reasons.</div></div>
+    <div class="fc-back"><div class="fc-a">1. It is <strong>not easy to integrate information from the category of tokens on both sides.</strong><br><br>2. It is <strong>difficult to propagate uncertainty between decisions</strong> and <em>"collectively"</em> determine the most likely <strong>joint</strong> assignment of categories to all tokens in the sequence.<br><br><strong>"Collectively" is the hinge word.</strong> We want the best <em>whole sequence</em>, not a row of separately-best guesses — and those are different things. Experiment 5 of the lab shows a sentence where they actually differ.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Markov" data-tag="02">
+    <div class="fc-front"><div class="fc-q">Define a Markov chain. What are its three components and its one assumption?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">A <strong>first-order observable Markov model</strong>. Three parts:<br>&bull; states \(Q = q_1 \ldots q_N\). The state at time \(t\) is \(q_t\).<br>&bull; <strong>transition probabilities</strong> \(A = \{a_{ij}\}\). Here \(a_{ij}\) is P(move from \(i\) to \(j\)).<br>&bull; a special <strong>initial probability vector</strong> \(\pi\).<br><br><strong>The assumption: the current state depends only on the previous state.</strong><br><br>This is Unit N4's Markov assumption, doing the same job. It turns an intractable joint probability into a product of countable pieces.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="chain" width="340" height="150"></canvas><div class="cap">states = observations</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Markov" data-tag="02">
+    <div class="fc-front"><div class="fc-q">Weather chain: \(\pi_3 = 0.2\), \(a_{33} = 0.6\). What is P(4 consecutive warm days)?</div></div>
+    <div class="fc-back"><div class="fc-a">The sequence is warm-warm-warm-warm, state sequence \(3,3,3,3\):<br>\[P(3,3,3,3)=\pi_3\,a_{33}\,a_{33}\,a_{33}=\pi_3\,a_{33}^{3}\]<br>\[=0.2\times(0.6)^3=0.2\times0.216=\mathbf{0.0432}\]<br><br><strong>Read it:</strong> every extra day multiplies by 0.6, so probability decays geometrically with run length. This is why long sequences always have tiny probabilities — and why we compare <em>whole paths against each other</em> rather than asking if any one is "likely". A path at 0.005 may still win by a factor of a thousand.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="HMM" data-tag="03">
+    <div class="fc-front"><div class="fc-q">What makes a Markov model <em>hidden</em>? Explain with Eisner's ice-cream task.</div></div>
+    <div class="fc-back"><div class="fc-a">In a plain Markov chain <strong>the states ARE the observations</strong>. In an HMM they are not: you see one thing and must infer another.<br><br><strong>Eisner's task.</strong> You are a climatologist in 2799 studying global warming. You cannot find any records of Baltimore's weather for summer 2007 — but you find Jason Eisner's diary listing how many ice creams he ate each day.<br><br><strong>Given:</strong> ice-cream sequence 1, 2, 3, 2, 2, 2, 3&hellip;<br><strong>Produce:</strong> hidden weather H, C, H, H, H, C, C&hellip;<br><br>Swap ice creams for <strong>words</strong> and weather for <strong>tags</strong> and you have POS tagging exactly.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="HMM" data-tag="03">
+    <div class="fc-front"><div class="fc-q">Name the five pieces of an HMM, and the two kinds of probability.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">States \(T=t_1\ldots t_N\) (the tags) &middot; Observations \(W=w_1\ldots w_N\) (the words) &middot; Vocabulary \(V\) &middot; Transition matrix \(A=\{a_{ij}\}\) &middot; Output matrix \(B=\{b_i(k)\}\) &middot; plus \(\pi\).<br><br><strong>Two types of information are useful. The HMM uses exactly these two.</strong><br>&bull; <strong>tags and tags</strong> — \(P(t_i \mid t_{i-1})\), the <strong>transitions</strong>.<br>&bull; <strong>words and tags</strong> — \(P(w_i \mid t_i)\), the <strong>emissions</strong>.<br><br>The model is two tables of counts and nothing more.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="hmm" width="340" height="150"></canvas><div class="cap">horizontal = transition, vertical = emission</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Derivation" data-tag="04">
+    <div class="fc-front"><div class="fc-q">Derive the HMM tagging equation from \(\arg\max_T P(T\mid W)\). Name every step.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">\[\hat{T}=\arg\max_T P(T\mid W)\]<br>can't be counted. <strong>Bayes' rule:</strong><br>\[=\arg\max_T \frac{P(W\mid T)P(T)}{P(W)}\]<br><strong>Drop \(P(W)\)</strong> — it is the same for every \(T\), so it cannot change the argmax:<br>\[=\arg\max_T \underbrace{P(W\mid T)}_{\text{likelihood}}\underbrace{P(T)}_{\text{prior}}\]<br><strong>Independence assumption</strong> on the likelihood, <strong>Markov assumption</strong> on the prior:<br>\[\hat{T}\approx\arg\max_T\prod_i P(w_i\mid t_i)\,P(t_i\mid t_{i-1})\]<br><br><em>Name both assumptions in the exam — that is where the marks are.</em></div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="bayes" width="340" height="150"></canvas><div class="cap">only the last line is countable</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Derivation" data-tag="04">
+    <div class="fc-front"><div class="fc-q">How is each of the two tables counted from a tagged corpus?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Transition:</strong> \[P(t_i\mid t_{i-1})=\frac{C(t_{i-1},t_i)}{C(t_{i-1})}\]Determiners precede adjectives and nouns — <em>That/DT flight/NN</em>, <em>The/DT yellow/JJ hat/NN</em> — so \(P(\texttt{NN}\mid\texttt{DT})\) and \(P(\texttt{JJ}\mid\texttt{DT})\) are high.<br><br><strong>Emission:</strong> \[P(w_i\mid t_i)=\frac{C(t_i,w_i)}{C(t_i)}\]<code>VBZ</code> is likely to be <em>is</em>.<br><br><strong>Check:</strong> every row of each matrix must sum to 1. If your hand-built table doesn't, that is where the error is.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Derivation" data-tag="04">
+    <div class="fc-front"><div class="fc-q">The commonest error on this topic: which way round is the emission term?</div></div>
+    <div class="fc-back"><div class="fc-a">It is \(P(w_i \mid t_i)\) — <strong>the word conditioned on the TAG</strong>. Not \(P(t_i \mid w_i)\).<br><br><strong>It feels backwards</strong> — we want tags, so why condition on them? Because that is what Bayes' rule handed us. The likelihood runs <strong>tag &rarr; word</strong>, and the model is <strong>generative</strong> in exactly that sense: it describes how tags would produce words.<br><br>Writing \(P(t_i\mid w_i)\) here does not just lose a mark — it turns the HMM into a different model (an MEMM).</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Disambiguation" data-tag="05">
+    <div class="fc-front"><div class="fc-q">Work the <em>race</em> example: <code>to/TO race/? tomorrow/NR</code>. Which tag, and by how much?</div></div>
+    <div class="fc-back"><div class="fc-a">\(P(\texttt{VB|TO})=.83\), \(P(\texttt{NN|TO})=.00047\)<br>\(P(race|\texttt{VB})=.00012\), \(P(race|\texttt{NN})=.00057\)<br>\(P(\texttt{NR|VB})=.0027\), \(P(\texttt{NR|NN})=.0012\)<br><br><strong>Verb:</strong> \(.83\times.0027\times.00012=\mathbf{2.7\times10^{-7}}\)<br><strong>Noun:</strong> \(.00047\times.0012\times.00057=\mathbf{3.2\times10^{-10}}\)<br><br>So we correctly choose the <strong>verb</strong> tag — by a factor of about <strong>837</strong>.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Disambiguation" data-tag="05">
+    <div class="fc-front"><div class="fc-q">In the <em>race</em> example, which factor actually decided it? (The interesting part.)</div></div>
+    <div class="fc-back">
+      <div class="fc-a"><strong>The emissions point the WRONG way.</strong> \(P(race\mid\texttt{NN})=.00057\) is <strong>4.8&times; larger</strong> than \(P(race\mid\texttt{VB})=.00012\). On the word evidence alone, <strong>noun wins</strong>.<br><br><strong>The transition overturns it.</strong> \(P(\texttt{VB}\mid\texttt{TO})=.83\) against \(P(\texttt{NN}\mid\texttt{TO})=.00047\) — a ratio of <strong>1766 : 1</strong>. After <em>to</em>, a verb is overwhelmingly more likely.<br><br><strong>This is the whole argument for sequence models in one example.</strong> A classifier looking at <em>race</em> alone would say noun and be wrong. One tag of context settles it.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="race" width="340" height="150"></canvas><div class="cap">word evidence vs context</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Viterbi" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Why can't we score every possible tag sequence? Put numbers on it.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">With \(N\) tags and \(n\) words there are \(N^n\) taggings. For Penn's 45 tags:<br><br><table style="width:100%;font-size:13px"><tr><td>5 words</td><td>\(1.8\times10^{8}\)</td><td>225 cells</td></tr><tr><td>10 words</td><td>\(3.4\times10^{16}\)</td><td>450 cells</td></tr><tr><td><strong>20 words</strong></td><td>\(\mathbf{1.2\times10^{33}}\)</td><td><strong>900 cells</strong></td></tr></table><br>A twenty-word sentence is an ordinary length. Enumerating \(10^{33}\) taggings is not slow — it is <strong>impossible</strong>, by a margin no hardware will close.<br><br>Viterbi is \(O(N^2T)\): <strong>900 cells</strong> for that same sentence.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="explode" width="340" height="150"></canvas><div class="cap">exponential vs linear</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Viterbi" data-tag="06">
+    <div class="fc-front"><div class="fc-q">State the insight that makes Viterbi correct.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>If the best overall path passes through tag \(t\) at word \(j\), then the part of it up to \(j\) must itself be the best path ending at \(t\) at \(j\).</strong><br><br><em>Why:</em> if some other path reached \(t\) at \(j\) with a higher score, you could swap it in and improve the whole path — contradicting that it was best.<br><br><strong>Therefore</strong> each cell need only remember <strong>one number</strong> (the best score ending there) and <strong>one back-pointer</strong> (which tag it came from). Everything else is discarded immediately and safely.<br><br>This is the optimal-substructure argument behind every dynamic program.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Viterbi" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Write out the Viterbi algorithm: initialise, recurse, finish.</div></div>
+    <div class="fc-back">
+      <div class="fc-a">Table \(V\) with \(N+2\) rows and \(T\) columns.<br><br><strong>Initialise</strong> column 1, for each tag \(t\):<br>\[V[t,1]=P(t\mid\langle S\rangle)\,P(w_1\mid t)\]<br><strong>Recurse</strong>, for \(j=2\ldots T\) and each \(t\):<br>\[V[t,j]=\max_{t'} V[t',j-1]\,P(t\mid t')\,P(w_j\mid t)\]<br>recording the \(\arg\max\) as the <strong>back-pointer</strong>.<br><br><strong>Finish:</strong> take the largest value in the last column and <strong>follow the back-pointers backwards</strong> — the backtrace.<br><br><em>The table gives the probability; only the back-pointers give the tags.</em></div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="trellis" width="340" height="150"></canvas><div class="cap">fill, record, backtrace</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Viterbi" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Tag "the doctor is in". Column 1 and column 2, with the arithmetic.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Column 1 (<em>the</em>)</strong> — \(V = P(t\mid\langle S\rangle)P(the\mid t)\):<br>Noun \(.3\times0=0\) &middot; Verb \(.1\times0=0\) &middot; <strong>Det \(.3\times.7=.21\)</strong> &middot; Prep \(0\) &middot; Adv \(0\).<br>Only Det survives — the rest cannot emit <em>the</em>.<br><br><strong>Column 2 (<em>doctor</em>)</strong> — only Det has a score to extend:<br>\[V(\text{Noun})=.21\times.9\times.4=\mathbf{.0756}\]<br>\[V(\text{Verb})=.21\times.01\times.1=\mathbf{.00021}\]<br>Noun leads Verb by <strong>360&times;</strong>.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Viterbi" data-tag="06">
+    <div class="fc-front"><div class="fc-q">Finish "the doctor is in": columns 3 and 4, and the backtrace.</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Column 3 (<em>is</em>)</strong> — now the max genuinely compares:<br>\[V(\text{Verb})=\max\{.0756\times.4\times.9,\ .00021\times.05\times.9\}\]\[=\max\{.027216,\ .00000945\}=\mathbf{.027216}\text{ via Noun}\]\[V(\text{Noun})=.0756\times.2\times.1=\mathbf{.001512}\]<br><strong>Column 4 (<em>in</em>)</strong> — only Prep and Adv emit <em>in</em>:<br>\[V(\text{Prep})=.027216\times.2\times1.0=\mathbf{.0054432}\]\[V(\text{Adv})=.027216\times.1\times.1=\mathbf{.00027216}\]<br><strong>Backtrace: the/Det doctor/Noun is/Verb in/Prep</strong><br><em>(Lab confirms against all 625 sequences.)</em></div></div>
+  </article>
+
+  <article class="fc-card" data-group="Viterbi" data-tag="06">
+    <div class="fc-front"><div class="fc-q">The slides' STOP column is wrong. What is the error, and what should you write in an exam?</div></div>
+    <div class="fc-back"><div class="fc-a">Slide 66 prints <code>.005443</code> in the <strong>Noun</strong> row of the STOP column. But \(.005443\) is \(V(\text{Prep},\textit{in})\) — and \(P(\texttt{STOP}\mid\text{Prep})=\mathbf{0}\), so the Prep path <strong>cannot reach STOP at all</strong>.<br><br><strong>If you genuinely require STOP</strong>, only Adv has a non-zero route:<br>\[.00027216\times0.1=2.72\times10^{-5}\]<br>making the answer <strong>Det Noun Verb Adv</strong> instead.<br><br><strong>In an exam:</strong> the intended answer is <strong>Det Noun Verb Prep</strong>. State your assumption in one line — "argmax over the final column, no STOP transition" — and you are safe either way.<br><br><strong>And remember: a zero in a transition matrix is a prohibition, not a small number.</strong></div></div>
+  </article>
+
+  <article class="fc-card" data-group="Decoding" data-tag="07">
+    <div class="fc-front"><div class="fc-q">What is greedy decoding, and why don't we use it?</div></div>
+    <div class="fc-back">
+      <div class="fc-a">Build a <strong>local classifier</strong> that classifies each word left to right, making a <strong>hard classification</strong> on the first word, then a hard decision on the second, and so on.<br><br><strong>The problem:</strong> by making a hard decision on each word before moving to the next, the classifier <strong>cannot use evidence from future decisions.</strong><br><br>Although greedy is very fast, and <em>occasionally has sufficient accuracy to be useful</em>, <strong>in general the hard decision causes too great a drop in performance, and we don't use it.</strong><br><br><em>Lab 5 builds a sentence where greedy mis-tags "man" in</em> the police man the barricade <em>— and Viterbi gets it right.</em></div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="greedy" width="340" height="150"></canvas><div class="cap">commit early vs keep options</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="Decoding" data-tag="07">
+    <div class="fc-front"><div class="fc-q">Why does keeping every option open cost so little?</div></div>
+    <div class="fc-back"><div class="fc-a">Greedy keeps <strong>one</strong> path. Viterbi keeps one path <strong>per tag</strong> — 45 of them for the Penn tagset, <em>not</em> \(45^n\).<br><br><strong>That is the whole trick: the number of things you carry forward does not grow with sentence length at all.</strong><br><br>You pay a constant factor of \(N\), and in exchange you never make an irreversible mistake. Total cost \(O(N^2T)\) — linear in sentence length.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="MEMM" data-tag="08">
+    <div class="fc-front"><div class="fc-q">What is an MEMM, and what single motivation justifies it?</div></div>
+    <div class="fc-back">
+      <div class="fc-a"><strong>Turn logistic regression into a discriminative sequence model simply by running it on successive words, using the class assigned to the prior word as a feature in the classification of the next word.</strong> Applied this way it is called a <strong>maximum entropy Markov model</strong>.<br><br><strong>The motivation, in the slides' own words:</strong> <em>the reason to use a discriminative sequence model is that it's easier to incorporate a lot of features.</em><br><br>An HMM's emission term can only hold the word identity. An MEMM's classifier can hold capitalisation, suffixes, neighbouring words, position — anything computable from the input.</div>
+      <div class="diagram"><canvas class="fc-canvas" data-diagram="memm" width="340" height="150"></canvas><div class="cap">the arrows reverse</div></div>
+    </div>
+  </article>
+
+  <article class="fc-card" data-group="MEMM" data-tag="08">
+    <div class="fc-front"><div class="fc-q">HMM vs MEMM: give the full comparison.</div></div>
+    <div class="fc-back"><div class="fc-a"><table style="width:100%;font-size:13px"><tr><td></td><td><strong>HMM</strong></td><td><strong>MEMM</strong></td></tr><tr><td>Type</td><td>generative</td><td>discriminative</td></tr><tr><td>Computes</td><td>likelihood</td><td>posterior</td></tr><tr><td>Per step</td><td>\(P(w_i\mid t_i)\)</td><td>\(P(t_i\mid w_i,t_{i-1})\)</td></tr><tr><td>Arrow</td><td>tag&rarr;word</td><td>word&rarr;tag</td></tr><tr><td>Features</td><td>word only</td><td>anything</td></tr></table><br><strong>HMMs compute likelihood</strong> (observation word conditioned on tags) and use Bayes' rule. <strong>MEMMs compute the posterior \(P(T\mid W)\) directly</strong>, training to discriminate among possible tag sequences — no Bayes step, because nothing needs inverting.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="MEMM" data-tag="08">
+    <div class="fc-front"><div class="fc-q">How is an MEMM decoded and trained?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Decoded with Viterbi, exactly as the HMM is.</strong> Only the quantity inside the recursion changes:<br>\[\text{HMM: } V[t,j]=\max_{t'}V[t',j{-}1]P(t\mid t')P(w_j\mid t)\]\[\text{MEMM: } V[t,j]=\max_{t'}V[t',j{-}1]P(t\mid t',w_j)\]<br><strong>Trained</strong> with the same supervised algorithms as logistic regression. Given observations, feature functions and hidden states, use <strong>gradient descent</strong>. The objective is to maximise the log-likelihood of the training corpus — the procedure of Unit N5.<br><br><strong>Key separation:</strong> Viterbi is <em>not part of the HMM</em>. It is a general decoder for any model that factors into local Markov terms.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Issues" data-tag="09">
+    <div class="fc-front"><div class="fc-q">What is bidirectionality, why is it needed, and how is it achieved?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>The problem:</strong> HMM models as presented are <strong>exclusively run left-to-right</strong>.<br><br>Viterbi does let present decisions be influenced <em>indirectly</em> by future ones. The backtrace happens only after the whole sentence is seen. But the features themselves still look only leftward.<br><br><strong>Any sequence model can be turned bidirectional using multiple passes:</strong><br>&bull; <strong>Two-pass</strong> — first pass uses POS features only from already-disambiguated words on the left; second pass can use tags for <em>all</em> words, including those on the right.<br>&bull; <strong>Two directions</strong> — run once left-to-right and once right-to-left; in Viterbi decoding the classifier chooses the <strong>higher-scoring</strong> of the two.<br><br><strong>Modern taggers are generally run bidirectionally.</strong></div></div>
+  </article>
+
+  <article class="fc-card" data-group="Issues" data-tag="09">
+    <div class="fc-front"><div class="fc-q">Name the three issues with HMMs and their remedies. What connects this to Units N4 and N6?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>Unknown words</strong> — we do not have the probabilities. Use <strong>smoothing</strong>.<br><strong>Limited context</strong> — only one previous tag. Use <strong>trigrams / 4-grams</strong>.<br><strong>Sparsity</strong> — many counts are zero. Smoothing again.<br><br><strong>This is N4's catastrophe in a new costume.</strong> An unknown word has \(P(w\mid t)=0\) for <em>every</em> tag, so every path through that column scores zero and the model has no opinion at all. Same disease, same cure, same trade-off: widening to trigrams multiplies parameters by \(|T|\) and worsens sparsity.<br><br><strong>Contrast N6:</strong> a softmax output is strictly positive, so the zero can never arise. Same structural advantage, appearing again.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Issues" data-tag="09">
+    <div class="fc-front"><div class="fc-q">What changes in a second-order HMM?</div></div>
+    <div class="fc-back"><div class="fc-a">Each tag is conditioned on the <strong>two</strong> previous tags. With padding \(y_{-1}=y_0=*\), for <em>the dog barks</em> tagged <code>DT NN VB</code>:<br>\[T(\texttt{DT}|*,*)\,T(\texttt{NN}|*,\texttt{DT})\,T(\texttt{VB}|\texttt{DT},\texttt{NN})\,T(\texttt{STOP}|\texttt{NN},\texttt{VB})\]\[\times\,E(the|\texttt{DT})\,E(dog|\texttt{NN})\,E(barks|\texttt{VB})\]<br><strong>The emissions are unchanged</strong> — only the transitions look back two steps.<br><br>Viterbi still applies, but each cell is indexed by a <strong>pair</strong> of tags, so the table has \(|T|^2\) rows instead of \(|T|\). Same trade as everywhere: more context, more parameters, worse sparsity.</div></div>
+  </article>
+
+  <article class="fc-card" data-group="Synthesis" data-tag="10">
+    <div class="fc-front"><div class="fc-q">In one sentence each: what did N4, N6 and N7 contribute?</div></div>
+    <div class="fc-back"><div class="fc-a"><strong>N4 (n-grams)</strong> gave the Markov assumption, the sliding window, and smoothing as the cure for zeros.<br><strong>N6 (neural LMs)</strong> replaced word identities with embeddings and bought generalisation across similar words.<br><strong>N7 (tagging)</strong> keeps the Markov assumption but <strong>changes the question</strong> — from <em>what comes next</em> to <em>what is each word doing</em> — and introduces the first genuine <strong>search</strong> algorithm of the course.<br><br><strong>The pattern to carry forward:</strong> an exponential space of whole trajectories collapsed into a polynomial table, because the best solution through a state contains the best solution <em>to</em> that state. You will meet it again in dynamic programming for reinforcement learning.</div></div>
+  </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  ambig(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const R=[["The _ door","JJ","#38f0d8"],["On my _","NN","#62e88a"],
+             ["Win them _","RB","#ffb454"],["to _ the bill","VB","#9b8cff"]];
+    ctx.textAlign='center';
+    ctx.font='bold 10px system-ui,sans-serif';ctx.fillStyle='#ff6b81';
+    ctx.fillText('back',W/2,16);
+    R.forEach(([t,g,c],i)=>{
+      const y=36+i*27;
+      ctx.font='9px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+      ctx.textAlign='right';ctx.fillText(t,W*0.56,y+4);
+      ctx.strokeStyle=c;ctx.lineWidth=1.3;
+      ctx.beginPath();ctx.roundRect(W*0.62,y-8,34,17,4);ctx.stroke();
+      ctx.fillStyle=c;ctx.globalAlpha=.16;ctx.fill();ctx.globalAlpha=1;
+      ctx.textAlign='center';ctx.font='bold 9px ui-monospace,monospace';
+      ctx.fillStyle=c;ctx.fillText(g,W*0.62+17,y+4);
+    });
+    ctx.font='8px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('the tag belongs to the INSTANCE',W/2,H-6);
+    ctx.textAlign='left';
+  },
+
+  chain(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const P={COLD:[W*0.30,H*0.46,'#38f0d8'],WARM:[W*0.70,H*0.46,'#ff6b81']};
+    ctx.textAlign='center';
+    for(const n in P){
+      const [x,y,c]=P[n];
+      ctx.beginPath();ctx.arc(x,y,24,0,7);
+      ctx.fillStyle=c;ctx.globalAlpha=.16;ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle=c;ctx.lineWidth=1.6;ctx.stroke();
+      ctx.fillStyle=c;ctx.font='bold 9px system-ui,sans-serif';
+      ctx.fillText(n,x,y+3);
+    }
+    const [cx,cy]=P.COLD,[wx,wy]=P.WARM;
+    ctx.strokeStyle='#93a4c8';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(cx+24,cy-8);
+    ctx.quadraticCurveTo((cx+wx)/2,cy-32,wx-24,wy-8);ctx.stroke();
+    ctx.fillStyle='#93a4c8';ctx.font='8px ui-monospace,monospace';
+    ctx.fillText('0.4',(cx+wx)/2,cy-26);
+    ctx.beginPath();ctx.moveTo(wx-24,wy+8);
+    ctx.quadraticCurveTo((cx+wx)/2,cy+32,cx+24,cy+8);ctx.stroke();
+    ctx.fillText('0.3',(cx+wx)/2,cy+38);
+    ctx.fillStyle='#9b8cff';
+    ctx.fillText('pi=0.8',cx,cy+50);ctx.fillText('pi=0.2',wx,wy+50);
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('the state IS the observation',W/2,14);
+    ctx.font='bold 8px ui-monospace,monospace';ctx.fillStyle='#62e88a';
+    ctx.fillText('0.2 x 0.6^3 = 0.0432',W/2,H-6);
+    ctx.textAlign='left';
+  },
+
+  hmm(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const tg=['DT','NN','VBZ'], wd=['the','dog','runs'];
+    const xs=[W*0.24,W*0.50,W*0.76];
+    ctx.textAlign='center';
+    xs.forEach((x,i)=>{
+      ctx.beginPath();ctx.arc(x,44,17,0,7);
+      ctx.fillStyle='#9b8cff';ctx.globalAlpha=.17;ctx.fill();ctx.globalAlpha=1;
+      ctx.strokeStyle='#9b8cff';ctx.lineWidth=1.4;ctx.stroke();
+      ctx.fillStyle='#9b8cff';ctx.font='bold 8px ui-monospace,monospace';
+      ctx.fillText(tg[i],x,47);
+      ctx.strokeStyle='#62e88a';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.roundRect(x-22,100,44,18,4);ctx.stroke();
+      ctx.fillStyle='#62e88a';ctx.globalAlpha=.13;ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle='#62e88a';ctx.font='9px ui-monospace,monospace';
+      ctx.fillText(wd[i],x,113);
+      ctx.strokeStyle='#62e88a';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.moveTo(x,62);ctx.lineTo(x,96);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x,99);ctx.lineTo(x-3,93);ctx.lineTo(x+3,93);
+      ctx.closePath();ctx.fillStyle='#62e88a';ctx.fill();
+      if(i<2){
+        ctx.strokeStyle='#9b8cff';ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.moveTo(x+18,44);ctx.lineTo(xs[i+1]-21,44);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(xs[i+1]-17,44);ctx.lineTo(xs[i+1]-23,41);
+        ctx.lineTo(xs[i+1]-23,47);ctx.closePath();ctx.fillStyle='#9b8cff';ctx.fill();
+      }
+    });
+    ctx.font='8px system-ui,sans-serif';
+    ctx.fillStyle='#9b8cff';ctx.textAlign='left';
+    ctx.fillText('HIDDEN: tags',6,22);
+    ctx.fillStyle='#62e88a';ctx.fillText('OBSERVED: words',6,134);
+    ctx.textAlign='center';
+    ctx.font='8px ui-monospace,monospace';
+    ctx.fillStyle='#9b8cff';ctx.fillText('a = P(t|t-1)',W*0.37,34);
+    ctx.fillStyle='#62e88a';ctx.fillText('b = P(w|t)',W*0.76+34,82);
+    ctx.textAlign='left';
+  },
+
+  bayes(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const L=[['argmax P(T|W)','cannot count it','#ff6b81'],
+             ['= argmax P(W|T)P(T)/P(W)','Bayes','#ffb454'],
+             ['= argmax P(W|T)P(T)','P(W) is constant','#38f0d8'],
+             ['= argmax PROD P(w|t)P(t|t-1)','two assumptions','#62e88a']];
+    ctx.textAlign='left';
+    L.forEach(([e,n,c],i)=>{
+      const y=22+i*32;
+      ctx.strokeStyle=c;ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.roundRect(8,y-11,W-16,23,4);ctx.stroke();
+      ctx.fillStyle=c;ctx.globalAlpha=.08;ctx.fill();ctx.globalAlpha=1;
+      ctx.font='8.5px ui-monospace,monospace';ctx.fillStyle=c;
+      ctx.fillText(e,14,y+3);
+      ctx.textAlign='right';ctx.font='7.5px system-ui,sans-serif';
+      ctx.fillStyle='#5b6a8c';ctx.fillText(n,W-14,y+3);
+      ctx.textAlign='left';
+    });
+    ctx.textAlign='center';
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('only the last line is two tables of counts',W/2,H-6);
+    ctx.textAlign='left';
+  },
+
+  race(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.textAlign='center';
+    ctx.font='bold 9px ui-monospace,monospace';ctx.fillStyle='#8fa7d8';
+    ctx.fillText('to   race   tomorrow',W/2,16);
+    const B=[['P(race|NN)','#ff6b81',.00057,'NOUN'],
+             ['P(race|VB)','#62e88a',.00012,'VERB']];
+    ctx.font='8px ui-monospace,monospace';
+    ctx.fillStyle='#93a4c8';ctx.fillText('emission only',W*0.27,34);
+    B.forEach(([l,c,v,t],i)=>{
+      const y=50+i*20;
+      ctx.fillStyle=c;ctx.globalAlpha=.75;
+      ctx.beginPath();ctx.roundRect(W*0.08,y-7,v*90000,14,3);ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.textAlign='left';ctx.font='7.5px ui-monospace,monospace';
+      ctx.fillStyle=c;ctx.fillText(t,W*0.08+v*90000+5,y+3);
+      ctx.textAlign='center';
+    });
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#ff6b81';
+    ctx.fillText('noun wins',W*0.27,96);
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W*0.52,28);ctx.lineTo(W*0.52,112);ctx.stroke();
+    ctx.font='8px ui-monospace,monospace';ctx.fillStyle='#93a4c8';
+    ctx.fillText('with transition',W*0.76,34);
+    const C=[['VB|TO = .83','#62e88a',.83],['NN|TO = .00047','#ff6b81',.0006]];
+    C.forEach(([l,c,v],i)=>{
+      const y=50+i*20;
+      ctx.fillStyle=c;ctx.globalAlpha=.75;
+      ctx.beginPath();ctx.roundRect(W*0.56,y-7,Math.max(2,v*105),14,3);ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.textAlign='left';ctx.font='7px ui-monospace,monospace';
+      ctx.fillStyle=c;ctx.fillText(l,W*0.56+3,y+3);
+      ctx.textAlign='center';
+    });
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#62e88a';
+    ctx.fillText('VERB wins, 837x',W*0.76,96);
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#ffb454';
+    ctx.fillText('one tag of context overturns the word evidence',W/2,H-6);
+    ctx.textAlign='left';
+  },
+
+  explode(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.textAlign='center';
+    ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('45 tags, n words',W/2,14);
+    const R=[[5,'1.8e8',225],[10,'3.4e16',450],[20,'1.2e33',900]];
+    ctx.font='8px ui-monospace,monospace';
+    ctx.fillStyle='#5b6a8c';
+    ctx.fillText('words',W*0.17,32);
+    ctx.fillStyle='#ff6b81';ctx.fillText('45^n paths',W*0.50,32);
+    ctx.fillStyle='#62e88a';ctx.fillText('45n cells',W*0.84,32);
+    R.forEach(([n,p,c],i)=>{
+      const y=52+i*22;
+      ctx.fillStyle='#8fa7d8';ctx.font='8px ui-monospace,monospace';
+      ctx.fillText(String(n),W*0.17,y+3);
+      ctx.fillStyle='#ff6b81';ctx.globalAlpha=.7;
+      ctx.beginPath();ctx.roundRect(W*0.30,y-6,(i+1)*34,12,3);ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.fillStyle='#ff6b81';ctx.font='bold 7.5px ui-monospace,monospace';
+      ctx.fillText(p,W*0.30+(i+1)*17,y+3);
+      ctx.fillStyle='#62e88a';ctx.globalAlpha=.7;
+      ctx.beginPath();ctx.roundRect(W*0.74,y-6,6+i*4,12,3);ctx.fill();
+      ctx.globalAlpha=1;
+      ctx.fillStyle='#62e88a';ctx.fillText(String(c),W*0.88,y+3);
+    });
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#ffb454';
+    ctx.fillText('10^33 is not slow. It is impossible.',W/2,H-18);
+    ctx.font='7.5px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('Viterbi does the same sentence in 900 cells',W/2,H-6);
+    ctx.textAlign='left';
+  },
+
+  trellis(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    const wd=['the','doctor','is','in'];
+    const tg=['N','V','D','P','A'];
+    const V=[[0,.0756,.0015,0],[0,.0002,.0272,0],[.21,0,0,0],
+             [0,0,0,.0054],[0,0,0,.0003]];
+    const best=[2,0,1,3];
+    const xs=[W*0.24,W*0.42,W*0.60,W*0.78];
+    const ys=[32,52,72,92,112];
+    ctx.textAlign='center';
+    ctx.font='7.5px ui-monospace,monospace';
+    wd.forEach((w,j)=>{ctx.fillStyle='#8fa7d8';ctx.fillText(w,xs[j],20);});
+    tg.forEach((t,i)=>{ctx.fillStyle='#5b6a8c';ctx.fillText(t,W*0.12,ys[i]+3);});
+    for(let j=0;j<3;j++)for(let i=0;i<5;i++)for(let k=0;k<5;k++){
+      if(V[i][j]>0&&V[k][j+1]>0){
+        const on=(best[j]===i&&best[j+1]===k);
+        ctx.strokeStyle=on?'#ff6ec7':'#2a3a5c';
+        ctx.lineWidth=on?1.8:0.5;
+        ctx.beginPath();ctx.moveTo(xs[j]+13,ys[i]);ctx.lineTo(xs[j+1]-13,ys[k]);ctx.stroke();
+      }
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<5;i++){
+      const live=V[i][j]>0, on=(best[j]===i);
+      const c=on?'#ff6ec7':(live?'#38f0d8':'#2a3a5c');
+      ctx.strokeStyle=c;ctx.lineWidth=on?1.6:0.8;
+      ctx.beginPath();ctx.roundRect(xs[j]-13,ys[i]-8,26,16,3);ctx.stroke();
+      if(live){ctx.fillStyle=c;ctx.globalAlpha=.18;ctx.fill();ctx.globalAlpha=1;}
+      ctx.fillStyle=live?c:'#3b4a6b';ctx.font='6px ui-monospace,monospace';
+      ctx.fillText(live?String(V[i][j]).replace('0.','.'):'0',xs[j],ys[i]+2.5);
+    }
+    ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle='#ff6ec7';
+    ctx.fillText('Det  Noun  Verb  Prep',W/2,H-16);
+    ctx.font='7.5px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('one score + one back-pointer per cell',W/2,H-5);
+    ctx.textAlign='left';
+  },
+
+  greedy(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.textAlign='left';
+    [['GREEDY','#ff6b81',34,'commits, cannot revisit'],
+     ['VITERBI','#62e88a',92,'keeps one path per tag']].forEach(([n,c,y0,s])=>{
+      ctx.font='bold 8px system-ui,sans-serif';ctx.fillStyle=c;
+      ctx.fillText(n,8,y0-14);
+      ctx.font='7px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+      ctx.fillText(s,54,y0-14);
+      for(let i=0;i<4;i++){
+        const x=16+i*62, bad=(n==='GREEDY'&&i===1);
+        const cc=bad?'#ffb454':c;
+        if(n==='VITERBI') for(const dy of [-15,15]){
+          ctx.strokeStyle=c;ctx.lineWidth=0.6;ctx.globalAlpha=.4;
+          ctx.beginPath();ctx.roundRect(x,y0-7+dy,34,14,3);ctx.stroke();
+          ctx.globalAlpha=1;
+        }
+        ctx.strokeStyle=cc;ctx.lineWidth=1.4;
+        ctx.beginPath();ctx.roundRect(x,y0-7,34,14,3);ctx.stroke();
+        ctx.fillStyle=cc;ctx.globalAlpha=.18;ctx.fill();ctx.globalAlpha=1;
+        ctx.fillStyle=cc;ctx.font='7px ui-monospace,monospace';
+        ctx.textAlign='center';ctx.fillText('t'+(i+1),x+17,y0+2.5);
+        ctx.textAlign='left';
+        if(i<3){
+          ctx.strokeStyle=c;ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(x+35,y0);ctx.lineTo(x+60,y0);ctx.stroke();
+        }
+      }
+    });
+    ctx.fillStyle='#ffb454';ctx.font='bold 9px system-ui,sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText('X',95,24);
+    ctx.font='7px system-ui,sans-serif';
+    ctx.fillText('wrong, and never revisited',185,24);
+    ctx.font='bold 7.5px system-ui,sans-serif';ctx.fillStyle='#93a4c8';
+    ctx.fillText('greedy keeps 1 path; Viterbi keeps 1 PER TAG, not 45^n',W/2,H-6);
+    ctx.textAlign='left';
+  },
+
+  memm(ctx,W,H){
+    ctx.clearRect(0,0,W,H);
+    ctx.textAlign='center';
+    [['HMM','#9b8cff',W*0.26,'generative','P(w|t)'],
+     ['MEMM','#62e88a',W*0.74,'discriminative','P(t|w,t-1)']].forEach(
+      ([n,c,cx,k,eq],idx)=>{
+      ctx.font='bold 9px system-ui,sans-serif';ctx.fillStyle=c;
+      ctx.fillText(n,cx,18);
+      ctx.font='7px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+      ctx.fillText(k,cx,30);
+      for(let i=0;i<3;i++){
+        const x=cx-44+i*44;
+        ctx.beginPath();ctx.arc(x,52,11,0,7);
+        ctx.fillStyle=c;ctx.globalAlpha=.17;ctx.fill();ctx.globalAlpha=1;
+        ctx.strokeStyle=c;ctx.lineWidth=1.2;ctx.stroke();
+        ctx.fillStyle=c;ctx.font='6.5px ui-monospace,monospace';
+        ctx.fillText('t'+(i+1),x,54.5);
+        ctx.strokeStyle='#5b6a8c';ctx.lineWidth=1;
+        ctx.beginPath();ctx.roundRect(x-13,96,26,14,3);ctx.stroke();
+        ctx.fillStyle='#8fa7d8';ctx.fillText('w'+(i+1),x,105);
+        ctx.strokeStyle=c;ctx.lineWidth=1.2;
+        const y0=idx?96:64, y1=idx?66:92;
+        ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x,y1);ctx.stroke();
+        ctx.beginPath();
+        if(idx){ctx.moveTo(x,63);ctx.lineTo(x-3,69);ctx.lineTo(x+3,69);}
+        else   {ctx.moveTo(x,95);ctx.lineTo(x-3,89);ctx.lineTo(x+3,89);}
+        ctx.closePath();ctx.fillStyle=c;ctx.fill();
+        if(i<2){
+          ctx.strokeStyle=c;ctx.lineWidth=1.2;
+          ctx.beginPath();ctx.moveTo(x+12,52);ctx.lineTo(x+32,52);ctx.stroke();
+        }
+      }
+      ctx.font='bold 7.5px ui-monospace,monospace';ctx.fillStyle=c;
+      ctx.fillText(eq,cx,126);
+      ctx.font='7px system-ui,sans-serif';ctx.fillStyle='#5b6a8c';
+      ctx.fillText(idx?'word -> tag':'tag -> word',cx,138);
+    });
+    ctx.strokeStyle='#2a3a5c';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W/2,14);ctx.lineTo(W/2,142);ctx.stroke();
+    ctx.textAlign='left';
+  },
+};
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

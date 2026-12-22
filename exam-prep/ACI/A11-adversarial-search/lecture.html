@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACI A11 — Adversarial Search and Minimax · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ACI &middot; Unit A11<small>Adversarial Search</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-ad">1 · When the world pushes back</a>
+  <a href="#s-fo">2 · A game, formally</a>
+  <a href="#s-mm">3 · Minimax, level by level</a>
+  <a href="#s-mi">4 · The mistake everyone makes</a>
+  <a href="#s-sc">5 · Why you cannot search it all</a>
+  <a href="#s-ev">6 · Designing an evaluation function</a>
+  <a href="#s-ca">7 · The castle battle</a>
+  <a href="#s-ex">8 · Exam checklist</a>
+  </nav>
+</aside>
+
+<section id="s-ad"><h2>1 · When the world pushes back</h2>
+<p>Every search problem so far had one thing in common: the world sat still while you searched it. The 8-puzzle did not rearrange itself while you planned; the cities in Unit A9 did not move.</p>
+<p><b>Adversarial search</b> is search where two or more agents have conflicting goals. One player's gain is another's loss, so you cannot only ask <i>"what gets me closer to my goal?"</i> — you must also ask <i>"what will my opponent do to stop me?"</i></p>
+<div id="d-ad"></div></section>
+
+<section id="s-fo"><h2>2 · A game, formally</h2>
+<p>Before you can search a game you have to say what one is. The formulation extends the problem-solving-agent components from Module 2 with a <b>player</b> function and a <b>utility</b> function.</p>
+<div id="d-fo"></div></section>
+
+<section id="s-mm"><h2>3 · Minimax, level by level</h2>
+<p>At <b>MAX</b> nodes take the largest value; at <b>MIN</b> nodes the smallest; back up from the leaves. Step through it and watch what MAX is forced to surrender.</p>
+<div id="d-mm"></div></section>
+
+<section id="s-mi"><h2>4 · The mistake everyone makes</h2>
+<p>The slides single out one error and they are right to. Play it both ways here and see not just that chasing the biggest leaf is wrong, but the more dangerous fact about <i>when</i> it still gives the right answer.</p>
+<div id="d-mi"></div></section>
+
+<section id="s-sc"><h2>5 · Why you cannot search it all</h2>
+<p>Minimax as described is brute force: search to the leaves and you always find the best move. For tic-tac-toe that is fine. For chess it is not, and it is not close.</p>
+<div id="d-sc"></div></section>
+
+<section id="s-ev"><h2>6 · Designing an evaluation function</h2>
+<p>A <b>static evaluation function</b> estimates the utility of a non-terminal state — it judges the position as it stands, without searching further. Build one and then interrogate it.</p>
+<div id="d-ev"></div></section>
+
+<section id="s-ca"><h2>7 · The castle battle</h2>
+<p>MAX is an attacking army, MIN is defending. Search two moves ahead, then evaluate. The slides set this exercise and never solve it.</p>
+<div id="d-ca"></div></section>
+
+<section id="s-ex"><h2>8 · Exam checklist</h2>
+<p>What you should be able to produce without hesitating, and the three things that reliably cost marks.</p>
+<div id="d-ex"></div></section>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-ad",k:"Idea",t:"When the world pushes back",
+  s:"Every search so far had a world that sat still. Games do not."},
+ {id:"s-fo",k:"Setup",t:"A game, formally",
+  s:"Six components, two players, one number. What each piece is for."},
+ {id:"s-mm",k:"Algorithm",t:"Minimax, level by level",
+  s:"Back the values up yourself and watch what MAX is forced to give up."},
+ {id:"s-mi",k:"Trap",t:"The mistake everyone makes",
+  s:"Chase the biggest leaf and see exactly where it costs you — and where it does not, which is worse."},
+ {id:"s-sc",k:"Limits",t:"Why you cannot search it all",
+  s:"Tic-tac-toe you can. Chess you cannot, and the gap is not close."},
+ {id:"s-ev",k:"Design",t:"Designing an evaluation function",
+  s:"Build one, and then ask the question the slides never ask about it."},
+ {id:"s-ca",k:"Worked",t:"The castle battle",
+  s:"The exercise the slides set and never solve — including the tie they do not mention."},
+ {id:"s-ex",k:"Exam",t:"Exam checklist",
+  s:"What to be able to produce, and the three things that cost marks."}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rng(seed){let x=seed>>>0||1;return function(){x^=x<<13;x>>>=0;
+  x^=x>>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+function backup(v,p){const op=(p==='MAX')?Math.max:Math.min;
+  const o=[];for(let i=0;i<v.length;i+=2)o.push(op(v[i],v[i+1]));return o;}
+function drawTree(g,w,h,leaves,levels,upto,hl){
+  const n=leaves.length;
+  const X=i=>34+i*((w-68)/(n-1));
+  const rows=[leaves]; let v=leaves;
+  levels.forEach(p=>{v=backup(v,p);rows.push(v);});
+  const nl=rows.length;
+  const Y=k=>h-26-k*((h-58)/(nl-1));
+  function span(k,i){const f=Math.pow(2,k);
+    return (X(i*f)+X(i*f+f-1))/2;}
+  for(let k=0;k<nl-1;k++){
+    if(k+1>upto) break;
+    for(let i=0;i<rows[k].length;i++){
+      const on=hl&&hl.indexOf(k+'-'+i)>=0;
+      g.strokeStyle=on?'#62e88a':'#2a3a5c'; g.lineWidth=on?2.4:1;
+      g.beginPath();g.moveTo(span(k,i),Y(k)-11);
+      g.lineTo(span(k+1,Math.floor(i/2)),Y(k+1)+11);g.stroke();}}
+  for(let k=0;k<nl;k++){
+    if(k>upto) break;
+    const p=(k===0)?null:levels[k-1];
+    rows[k].forEach((val,i)=>{
+      const x=span(k,i), y=Y(k);
+      const on=hl&&hl.indexOf(k+'-'+i)>=0;
+      if(k===0){g.fillStyle=on?'#ffb454':'#93a4c8';
+        g.font='bold 10px ui-monospace';g.textAlign='center';
+        g.fillText(val,x,y+4); return;}
+      const c=on?'#ffb454':((p==='MAX')?'#38f0d8':'#ff6b81');
+      g.strokeStyle=c;g.lineWidth=on?2.2:1.3;
+      if(p==='MAX'){g.beginPath();g.roundRect(x-14,y-10,28,20,3);g.stroke();}
+      else{g.beginPath();g.arc(x,y,11.5,0,7);g.stroke();}
+      if(on){g.fillStyle='rgba(255,180,84,.16)';g.fill();}
+      g.fillStyle=c;g.font='bold 10px ui-monospace';g.textAlign='center';
+      g.fillText(val,x,y+4);});
+  }
+  g.textAlign='left';g.font='bold 8.6px system-ui';
+  for(let k=1;k<nl;k++){
+    if(k>upto) break;
+    const p=levels[k-1];
+    g.fillStyle=(p==='MAX')?'#38f0d8':'#ff6b81';
+    g.fillText(p,4,Y(k)+3);}
+  g.fillStyle='#5b6a8c';g.fillText('leaves',4,Y(0)+3);
+  return rows;
+}
+
+/* ===== 1. adversarial vs normal ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ad');if(!host)return;
+  const c=cv('vs',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const R=[['number of agents','usually one','at least two'],
+           ['goal','reach a goal state','win / maximize utility'],
+           ['environment','passive','strategic and competitive'],
+           ['next state depends on','our action','ours AND the opponent’s'],
+           ['example','route finding','chess']];
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    g.fillStyle='#38f0d8';g.font='bold 10.5px system-ui';
+    g.fillText('NORMAL SEARCH',250,18);
+    g.fillStyle='#ff6b81';g.fillText('ADVERSARIAL SEARCH',460,18);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(10,26);g.lineTo(w-10,26);g.stroke();
+    R.forEach(([a,b,cc],i)=>{
+      const y=44+i*27;
+      g.textAlign='left';g.fillStyle='#e8eeff';g.font='bold 9.4px system-ui';
+      g.fillText(a,12,y);
+      g.textAlign='center';
+      g.fillStyle='#38f0d8';g.font='9.4px system-ui';g.fillText(b,250,y);
+      g.fillStyle='#ff6b81';g.fillText(cc,460,y);
+      g.strokeStyle='#1c2740';
+      g.beginPath();g.moveTo(10,y+9);g.lineTo(w-10,y+9);g.stroke();});
+    g.textAlign='center';
+    g.fillStyle='#ffb454';g.font='bold 9.6px system-ui';
+    g.fillText('the question changes from "what gets me closer to my goal?"',
+               w/2,h-18);
+    g.fillText('to "what will my opponent do to stop me?"',w/2,h-5);
+  });
+  let s='ADVERSARIAL SEARCH is search in a setting where two or more\n';
+  s+='agents have CONFLICTING GOALS. One player’s gain is another’s\n';
+  s+='loss.\n\n';
+  s+='  In such problems an agent cannot plan only by asking\n';
+  s+='      "What action gets me closer to my goal?"\n';
+  s+='  It must also ask\n';
+  s+='      "What will my opponent do to reduce my chance of\n';
+  s+='       success?"\n\n';
+  s+='  Examples: chess, tic-tac-toe, Go, checkers, competitive\n';
+  s+='  strategy games.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  '+padR('',24)+padR('normal',22)+'adversarial\n';
+  s+='  '+'-'.repeat(60)+'\n';
+  R.forEach(r=>{s+='  '+padR(r[0],24)+padR(r[1],22)+r[2]+'\n';});
+  s+='\n  >>> IN NORMAL SEARCH THE MAIN ISSUE IS FINDING A PATH.\n';
+  s+='      IN ADVERSARIAL SEARCH THE MAIN ISSUE IS CHOOSING A MOVE\n';
+  s+='      WHILE ANTICIPATING THE OPPONENT’S BEST RESPONSE.\n\n';
+  s+='      Everything else in this unit is machinery for doing that\n';
+  s+='      second thing properly.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  WHY STUDY GAMES AT ALL?\n\n';
+  s+='      - they let computers model how humans think and act, so\n';
+  s+='        they simulate a piece of human intelligence;\n';
+  s+='      - a large search space with comparatively small\n';
+  s+='        solutions -- interesting and challenging;\n';
+  s+='      - a natural testbed for human-computer interaction.\n\n';
+  s+='  GAMES ARE CHARACTERISED ALONG FOUR AXES:\n\n';
+  s+='      OBSERVABILITY       can you see the whole state?\n';
+  s+='                          (chess yes, poker no)\n';
+  s+='      STOCHASTICITY       is there chance?\n';
+  s+='                          (backgammon yes, chess no)\n';
+  s+='      TIME GRANULARITY    turn-based or real-time?\n';
+  s+='      NUMBER OF PLAYERS\n\n';
+  s+='  An ADVERSARIAL GAME is one where the agents’ goals are in\n';
+  s+='  conflict, such that one agent’s optimizing step REDUCES THE\n';
+  s+='  UTILITY of the other.';
+  out.textContent=s;
+});
+
+/* ===== 2. the formal game ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-fo');if(!host)return;
+  const c=cv('components',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const C=[['S₀','the starting board or situation'],
+           ['PLAYER(s)','whose turn it is'],
+           ['ACTIONS(s)','the legal moves from a state'],
+           ['RESULT(s,a)','the new state after a move'],
+           ['TERMINAL-TEST(s)','whether the game is over'],
+           ['UTILITY(s,p)','the final value of the outcome']];
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const bw=(w-28)/2;
+    C.forEach(([a,b],i)=>{
+      const x=14+(i%2)*bw, y=14+Math.floor(i/2)*42;
+      g.strokeStyle='#38f0d8';g.lineWidth=1.3;
+      g.beginPath();g.roundRect(x,y,bw-12,34,4);g.stroke();
+      g.fillStyle='#38f0d8';g.font='bold 10px ui-monospace';g.textAlign='center';
+      g.fillText(a,x+(bw-12)/2,y+15);
+      g.fillStyle='#93a4c8';g.font='8.8px system-ui';
+      g.fillText(b,x+(bw-12)/2,y+28);});
+    g.textAlign='center';
+    g.fillStyle='#ffb454';g.font='bold 10px ui-monospace';
+    g.fillText('win = +1      draw = 0      loss = −1',w/2,h-26);
+    g.fillStyle='#38f0d8';g.font='bold 9.4px system-ui';
+    g.fillText('MAX wants it HIGH',w/2-90,h-10);
+    g.fillStyle='#ff6b81';
+    g.fillText('MIN wants it LOW',w/2+90,h-10);
+  });
+  let s='A GAME CAN BE FORMALLY DESCRIBED BY SIX COMPONENTS:\n\n';
+  C.forEach(r=>{s+='      '+padR(r[0],20)+r[1]+'\n';});
+  s+='\n  The UTILITY function is also called the OBJECTIVE function\n';
+  s+='  or the PAYOFF function.\n\n';
+  s+='      win  = +1        draw = 0        loss = -1\n\n';
+  s+='      MAX wants the score AS HIGH AS POSSIBLE.\n';
+  s+='      MIN wants the score AS LOW AS POSSIBLE.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  A TWO-PLAYER ZERO-SUM GAME has three properties:\n\n';
+  s+='      1. there are TWO players;\n';
+  s+='      2. one player’s gain is EXACTLY the other’s loss;\n';
+  s+='      3. they have EXACTLY OPPOSITE goals.\n\n';
+  s+='  So if MAX gets +1, MIN effectively gets -1.\n\n';
+  s+='  >>> THIS IS WHAT MAKES A SINGLE NUMBER ENOUGH to describe an\n';
+  s+='      outcome. If the game were not zero-sum you would need a\n';
+  s+='      utility VECTOR, one entry per player. (Section 8 gives\n';
+  s+='      the multiplayer generalisation.)\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  THE ASSUMED TASK ENVIRONMENT -- worth memorising, because an\n';
+  s+='  exam question can violate it on purpose:\n\n';
+  s+='      STATIC          the board does not change while you think\n';
+  s+='      OBSERVABLE      you can see the whole position\n';
+  s+='      DISCRETE        finitely many distinct moves\n';
+  s+='      DETERMINISTIC   no dice, no shuffling\n';
+  s+='      + a known number of agents\n\n';
+  s+='  >>> DROP ANY ONE AND MINIMAX AS PRESENTED STOPS APPLYING.\n';
+  s+='      Stochastic games need EXPECTIMAX; partially observable\n';
+  s+='      ones need BELIEF STATES. A question that describes a\n';
+  s+='      dice game and asks for minimax is testing whether you\n';
+  s+='      noticed.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  HOW BIG ARE THESE TREES?\n\n';
+  s+='      tic-tac-toe     9! = 362,880 terminal nodes\n';
+  s+='      chess           over 10^40 terminal nodes\n\n';
+  s+='  Tic-tac-toe you can search exhaustively. Chess you cannot,\n';
+  s+='  and it is not close. That gap is what sections 5 and 6 are\n';
+  s+='  about.';
+  out.textContent=s;
+});
+
+/* ===== 3. minimax step by step ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mm');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('minimax',{w:620,h:215});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const LEAVES=[-1,8,-3,-1,2,1,-3,4];
+  const LEVELS=['MAX','MIN','MAX'];
+  let step=0;
+  function rows(){let v=LEAVES,r=[LEAVES];
+    LEVELS.forEach(p=>{v=backup(v,p);r.push(v);});return r;}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const R=rows();
+    let hl=null;
+    if(step===3){
+      const mins=R[2]; const bi=(mins[0]>=mins[1])?0:1;
+      hl=['3-0','2-'+bi];
+    }
+    drawTree(g,w,h,LEAVES,LEVELS,step,hl);
+    g.textAlign='center';
+    g.fillStyle='#5b6a8c';g.font='9px system-ui';
+    const lbl=['press the buttons to back the values up',
+               'bottom MAX layer: max of each leaf pair',
+               'MIN layer: min of each pair above',
+               'root MAX: max(−1, 2) = 2 — MAX plays RIGHT'];
+    g.fillText(lbl[step],w/2,12);
+  });
+  ['leaves only','back up MAX','back up MIN','root'].forEach((l,i)=>
+    mkbtn(row,l,(function(k){return function(){
+      step=k;draw.redraw();show();};})(i)));
+  function show(){
+    const R=rows();
+    let s='AT MAX NODES CHOOSE THE LARGEST. AT MIN NODES CHOOSE THE\n';
+    s+='SMALLEST. BACK UP FROM THE LEAVES.\n\n';
+    s+='  >>> BUT THE SENTENCE THAT MATTERS IS THIS ONE:\n\n';
+    s+='      MAX does NOT choose the branch with the best possible\n';
+    s+='      outcome.\n\n';
+    s+='      MAX CHOOSES THE BRANCH WHOSE WORST-CASE OUTCOME IS\n';
+    s+='      BEST.\n\n';
+    s+='      Equivalently: minimax MINIMIZES THE MAXIMUM POSSIBLE\n';
+    s+='      LOSS.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE SLIDES’ TREE, leaves left to right:\n\n';
+    s+='      '+LEAVES.join(', ')+'\n\n';
+    const names=['leaves','after MAX backup','after MIN backup','root (MAX)'];
+    for(let k=0;k<=step;k++){
+      s+='  '+padR(names[k],20)+'['+R[k].join(', ')+']\n';}
+    s+='\n';
+    if(step>=1){
+      s+='  STEP 1 -- bottom MAX layer, max of each pair:\n\n';
+      for(let i=0;i<4;i++)
+        s+='      max('+pad(LEAVES[2*i],3)+','+pad(LEAVES[2*i+1],3)+') = '
+          +pad(R[1][i],3)+'\n';
+      s+='\n';
+    }
+    if(step>=2){
+      s+='  STEP 2 -- MIN layer, min of each pair:\n\n';
+      for(let i=0;i<2;i++)
+        s+='      min('+pad(R[1][2*i],3)+','+pad(R[1][2*i+1],3)+') = '
+          +pad(R[2][i],3)+'\n';
+      s+='\n';
+    }
+    if(step>=3){
+      const root=R[3][0];
+      const bi=(R[2][0]>=R[2][1])?0:1;
+      s+='  STEP 3 -- root MAX:\n\n';
+      s+='      max('+R[2][0]+', '+R[2][1]+') = '+root+'\n\n';
+      s+='      MAX PLAYS THE '+(bi?'RIGHT':'LEFT')+' BRANCH.\n';
+      s+='      GUARANTEED VALUE: '+root+'\n\n';
+      s+='  All three levels match the slide exactly.\n\n';
+      s+='-'.repeat(62)+'\n\n';
+      s+='  >>> NOW LOOK AT WHAT MAX GIVES UP.\n\n';
+      s+='      the best leaf anywhere in the tree    '
+        +Math.max.apply(null,LEAVES)+'\n';
+      s+='      the minimax value                     '+root+'\n';
+      s+='      surrendered                           '
+        +(Math.max.apply(null,LEAVES)-root)+'\n\n';
+      s+='      MAX never reaches the 8, because the 8 sits in the\n';
+      s+='      LEFT subtree -- and the left subtree is worth '
+        +R[2][0]+',\n';
+      s+='      because MIN moves in between and steers away from it.\n\n';
+      s+='      So MAX goes RIGHT, into a subtree whose best leaf is\n';
+      s+='      only 4, in exchange for a guaranteed '+root+' instead\n';
+      s+='      of a guaranteed '+R[2][0]+'.\n\n';
+      s+='  >>> A GAP OF '+(Math.max.apply(null,LEAVES)-root)
+        +' BETWEEN THE BEST LEAF AND WHAT YOU\n';
+      s+='      CAN ACTUALLY GET IS NOT A FLAW IN MINIMAX. IT IS THE\n';
+      s+='      PRICE OF PLAYING SOMEONE WHO IS TRYING TO BEAT YOU.\n\n';
+      s+='-'.repeat(62)+'\n\n';
+      s+='  A SMALLER ONE TO CHECK YOURSELF ON:\n\n';
+      s+='      two MIN nodes over leaves (4,7) and (2,6), MAX root\n\n';
+      s+='      step 1   left  min(4,7) = 4\n';
+      s+='               right min(2,6) = 2\n';
+      s+='      step 2   root  max(4,2) = 4\n\n';
+      s+='      best move LEFT, guaranteed value 4 -- because even\n';
+      s+='      after MIN’s best response MAX still gets 4.';
+    } else {
+      s+='  Click through the steps.\n';
+    }
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 4. the mistake ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mi');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('mistake',{w:620,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const TREES=[{n:'the slides’ tree',L:[3,5,-2,4]},
+               {n:'the section-3 tree',L:[-1,8,-3,-1]},
+               {n:'a tree where it really hurts',L:[0,9,7,8]}];
+  let sel=0, greedy=false;
+  function info(L){
+    const mins=backup(L,'MIN'); const root=Math.max(mins[0],mins[1]);
+    const proper=(mins[0]>=mins[1])?0:1;
+    const g0=Math.max(L[0],L[1]), g1=Math.max(L[2],L[3]);
+    const gi=(g0>=g1)?0:1;
+    return {mins:mins,root:root,proper:proper,gi:gi,
+            cost:root-mins[gi],agree:gi===proper};
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const L=TREES[sel].L, z=info(L);
+    const pick=greedy?z.gi:z.proper;
+    const hl=greedy
+      ? ['2-0','1-'+z.gi,'0-'+(L[2*z.gi]>=L[2*z.gi+1]?2*z.gi:2*z.gi+1)]
+      : ['2-0','1-'+z.proper];
+    drawTree(g,w,h,L,['MIN','MAX'],2,hl);
+    g.textAlign='center';
+    g.fillStyle=greedy?'#ff6b81':'#62e88a';g.font='bold 10px system-ui';
+    g.fillText(greedy?'CHASING THE BIGGEST LEAF':'MINIMAX',w/2,14);
+    g.font='bold 9.4px system-ui';
+    g.fillStyle=greedy?'#ff6b81':'#62e88a';
+    const got=z.mins[pick];
+    g.fillText((greedy?'picks branch ':'picks branch ')+pick
+      +'  →  actually gets '+got
+      +(greedy&&!z.agree?'   (minimax gets '+z.root+')':''),w/2,h-6);
+  });
+  TREES.forEach((t,i)=>mkbtn(row,t.n,(function(k){
+    return function(){sel=k;draw.redraw();show();};})(i)));
+  const gb=mkbtn(row,'reasoning: MINIMAX',()=>{
+    greedy=!greedy;
+    gb.textContent='reasoning: '+(greedy?'CHASE THE BIGGEST LEAF':'MINIMAX');
+    draw.redraw();show();});
+  function show(){
+    let s='THE SLIDES SINGLE OUT ONE ERROR, and they are right to:\n\n';
+    s+='      "A common mistake students make is to say MAX should\n';
+    s+='       choose the branch that contains +5."\n\n';
+    s+='  >>> MAX CANNOT DIRECTLY CHOOSE +5. After MAX chooses a\n';
+    s+='      branch, MIN GETS A TURN. If MAX takes the left branch,\n';
+    s+='      MIN will choose +3, not +5.\n\n';
+    s+='      That is exactly why the left branch is WORTH +3.\n\n';
+    s+='      THE VALUE OF A BRANCH IS WHAT YOU GET AFTER THE\n';
+    s+='      OPPONENT REPLIES -- not the best thing in it.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  COMPARE THE TWO WAYS OF READING EACH TREE:\n\n';
+    s+='  '+padR('tree',30)+pad('greedy',9)+pad('minimax',10)
+      +pad('cost',7)+'\n';
+    s+='  '+'-'.repeat(56)+'\n';
+    TREES.forEach(function(t,i){
+      const z=info(t.L);
+      s+='  '+padR((i===sel?'> ':'  ')+t.n,30)
+        +pad(z.mins[z.gi],9)+pad(z.root,10)
+        +pad(z.cost===0?'none':('-'+z.cost),7)+'\n';});
+    s+='\n';
+    const L=TREES[sel].L, z=info(L);
+    s+='  THE SELECTED TREE: leaves '+L.join(', ')+'\n\n';
+    s+='      MIN layer   min('+L[0]+','+L[1]+') = '+z.mins[0]
+      +'    min('+L[2]+','+L[3]+') = '+z.mins[1]+'\n';
+    s+='      root MAX    max('+z.mins[0]+', '+z.mins[1]+') = '+z.root+'\n\n';
+    s+='      biggest leaf anywhere        '+Math.max.apply(null,L)+'\n';
+    s+='      chasing it picks branch      '+z.gi+'\n';
+    s+='      minimax picks branch         '+z.proper+'\n';
+    s+='      chasing it actually gets     '+z.mins[z.gi]+'\n';
+    s+='      minimax gets                 '+z.root+'\n\n';
+    if(z.agree){
+      s+='  >>> HERE THE WRONG REASONING GIVES THE RIGHT ANSWER.\n\n';
+      s+='      And THAT is the dangerous case. The reasoning is\n';
+      s+='      wrong while the answer is right, so nothing corrects\n';
+      s+='      it. A student can pass this question and carry the\n';
+      s+='      error into the next one.\n\n';
+      s+='      Switch to one of the other trees to see it cost\n';
+      s+='      something.\n';
+    } else {
+      s+='  >>> HERE IT COSTS '+z.cost+' POINT'+(z.cost===1?'':'S')+'.\n\n';
+      s+='      The biggest leaf sits in a branch MIN can steer away\n';
+      s+='      from, so chasing it walks into '+z.mins[z.gi]
+        +' instead of '+z.root+'.\n';
+    }
+    s+='\n'+'-'.repeat(62)+'\n\n';
+    s+='  THE GENERAL RULE, AND IT IS WORTH STATING AS A TEST:\n\n';
+    s+='      A LEAF THAT MIN WILL NEVER LET YOU REACH CANNOT AFFECT\n';
+    s+='      THE VALUE OF THE BRANCH, HOWEVER LARGE YOU MAKE IT.\n\n';
+    s+='      If you are unsure whether a big leaf matters, inflate\n';
+    s+='      it and re-run the backup. If nothing changes, it never\n';
+    s+='      mattered. Section 7 does exactly that to the castle\n';
+    s+='      exercise.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 5. scale ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-sc');if(!host)return;
+  const c=cv('scale',{w:620,h:200});
+  const getB=makeSlider(host,{id:'sc-b',label:'branching factor',
+    min:2,max:35,step:1,value:30},()=>{draw.redraw();show();});
+  const getD=makeSlider(host,{id:'sc-d',label:'search depth (ply)',
+    min:1,max:14,step:1,value:6},()=>{draw.redraw();show();});
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const RATE=1e7;  /* nodes per second */
+  function nodes(){return Math.pow(Math.round(getB()),Math.round(getD()));}
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const D=[['tic-tac-toe','9! = 362,880',Math.log10(362880),'#62e88a'],
+             ['chess','over 10^40',40,'#ff6b81'],
+             ['your setting',nodes().toExponential(2),
+              Math.log10(Math.max(1,nodes())),'#38f0d8']];
+    D.forEach(([n,v,lg,c2],i)=>{
+      const y=32+i*48;
+      g.textAlign='left';
+      g.fillStyle='#e8eeff';g.font='bold 10.5px system-ui';
+      g.fillText(n,16,y);
+      g.fillStyle=c2;g.font='bold 10.5px ui-monospace';
+      g.fillText(v,16,y+16);
+      g.fillStyle=c2;
+      g.fillRect(186,y-9,Math.max(3,(w-210)*Math.min(lg,40)/40),19);});
+    g.textAlign='center';
+    g.fillStyle='#5b6a8c';g.font='8.8px system-ui';
+    g.fillText('bar length is log10(nodes), capped at 10^40',w/2,h-30);
+    const t=nodes()/RATE;
+    g.fillStyle=t>3.15e7?'#ff6b81':(t>1?'#ffb454':'#62e88a');
+    g.font='bold 10px system-ui';
+    let ts;
+    if(t<1) ts=(t*1000).toFixed(1)+' ms';
+    else if(t<3600) ts=t.toFixed(1)+' s';
+    else if(t<86400*365) ts=(t/3600).toFixed(1)+' hours';
+    else ts=(t/(86400*365)).toExponential(2)+' YEARS';
+    g.fillText('at 10 million nodes/second that is '+ts,w/2,h-15);
+    g.fillStyle='#5b6a8c';g.font='8.6px system-ui';
+    g.fillText('chess branches about 30 ways; a strong engine '+
+               'searches well past 6 ply',w/2,h-4);
+  });
+  function show(){
+    const b=Math.round(getB()), d=Math.round(getD());
+    const n=nodes(), t=n/RATE;
+    let s='MINIMAX AS DESCRIBED IS BRUTE FORCE. Search the whole\n';
+    s+='tree, all the way to the leaves, look at every outcome, and\n';
+    s+='you will always determine the best possible move.\n\n';
+    s+='      tic-tac-toe     9! = 362,880 terminal nodes\n';
+    s+='      chess           over 10^40 terminal nodes\n\n';
+    s+='  For tic-tac-toe that is fine. For chess it is not, and it\n';
+    s+='  is not close -- there are more chess games than atoms in\n';
+    s+='  the observable universe, by many orders of magnitude.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  YOUR SETTING: branching '+b+', depth '+d+' ply\n\n';
+    s+='      nodes to examine    '+n.toExponential(3)+'\n';
+    s+='      at 10M nodes/sec    ';
+    if(t<1) s+=(t*1000).toFixed(1)+' ms\n';
+    else if(t<3600) s+=t.toFixed(1)+' seconds\n';
+    else if(t<86400*365) s+=(t/3600).toFixed(1)+' hours\n';
+    else s+=(t/(86400*365)).toExponential(2)+' years\n';
+    s+='\n';
+    s+='  TRY IT: leave branching at 30 (about right for chess) and\n';
+    s+='  walk the depth up one ply at a time. Each ply multiplies\n';
+    s+='  the work by 30.\n\n';
+    const rows=[];
+    for(let dd=2;dd<=12;dd+=2){
+      const nn=Math.pow(b,dd), tt=nn/RATE;
+      let ts;
+      if(tt<1) ts=(tt*1000).toFixed(1)+' ms';
+      else if(tt<3600) ts=tt.toFixed(1)+' s';
+      else if(tt<86400*365) ts=(tt/3600).toFixed(1)+' h';
+      else ts=(tt/(86400*365)).toExponential(1)+' yr';
+      rows.push([dd,nn,ts]);}
+    s+='  '+pad('ply',6)+pad('nodes',14)+pad('time at 10M/s',18)+'\n';
+    s+='  '+'-'.repeat(38)+'\n';
+    rows.forEach(function(r){
+      s+='  '+pad(r[0],6)+pad(r[1].toExponential(2),14)+pad(r[2],18)+'\n';});
+    s+='\n  >>> SO IN PRACTICE MINIMAX IS APPLIED TO A FAIRLY LOW\n';
+    s+='      TREE DEPTH, aided by heuristics and a well-designed,\n';
+    s+='      simple EVALUATION FUNCTION.\n\n';
+    s+='      what we give up   certainty of the best possible move\n';
+    s+='      what we get       a decision in the time available\n\n';
+    s+='      The practical claim is that in the majority of cases\n';
+    s+='      the decision minimax makes is still much better than\n';
+    s+='      a human’s.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 6. evaluation function ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ev');if(!host)return;
+  const c=cv('eval',{w:620,h:180});
+  const F=[['material advantage','does MAX have more pieces?',5],
+           ['king safety','is MAX’s king safe?',2],
+           ['mobility','can MAX make many useful moves?',1],
+           ['board control','does MAX control the centre?',2]];
+  const gets=F.map((f,i)=>makeSlider(host,
+    {id:'ev-'+i,label:f[0],min:-5,max:5,step:1,value:f[2]},
+    ()=>{draw.redraw();show();}));
+  host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const v=gets.map(f=>f());
+    const tot=v.reduce((a,b)=>a+b,0);
+    const x0=150,W=w-230;
+    g.textAlign='left';
+    F.forEach((f,i)=>{
+      const y=26+i*28;
+      g.fillStyle='#93a4c8';g.font='9.4px system-ui';g.textAlign='right';
+      g.fillText(f[0],x0-10,y+11);
+      const val=v[i];
+      const cx=x0+W/2;
+      g.strokeStyle='#2a3a5c';g.lineWidth=1;
+      g.beginPath();g.moveTo(cx,y-2);g.lineTo(cx,y+18);g.stroke();
+      g.fillStyle=val>=0?'#62e88a':'#ff6b81';
+      const bw=Math.abs(val)/5*(W/2);
+      g.fillRect(val>=0?cx:cx-bw,y+2,bw,13);
+      g.fillStyle='#e8eeff';g.font='bold 9.4px ui-monospace';g.textAlign='left';
+      g.fillText((val>=0?'+':'')+val,x0+W+10,y+13);});
+    g.textAlign='center';
+    g.fillStyle=tot>=0?'#62e88a':'#ff6b81';g.font='bold 14px ui-monospace';
+    g.fillText('evaluation = '+(tot>=0?'+':'')+tot,w/2,h-22);
+    g.fillStyle=tot>0?'#62e88a':(tot<0?'#ff6b81':'#93a4c8');
+    g.font='bold 9.6px system-ui';
+    g.fillText(tot>0?'good for MAX':(tot<0?'good for MIN':'balanced'),
+               w/2,h-7);
+  });
+  function show(){
+    const v=gets.map(f=>f());
+    const tot=v.reduce((a,b)=>a+b,0);
+    let s='A STATIC EVALUATION FUNCTION estimates the utility of a\n';
+    s+='NON-TERMINAL game state.\n\n';
+    s+='  It is called STATIC because it evaluates the position AS\n';
+    s+='  IT STANDS, WITHOUT SEARCHING FURTHER.\n\n';
+    s+='  A good one should:\n\n';
+    s+='      - give HIGHER values to states better for MAX;\n';
+    s+='      - give LOWER values to states better for MIN;\n';
+    s+='      - be FAST TO COMPUTE;\n';
+    s+='      - correlate reasonably well with the actual chance of\n';
+    s+='        winning.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  YOUR POSITION (MAX is playing White):\n\n';
+    s+='  '+padR('feature',22)+padR('meaning',34)+'score\n';
+    s+='  '+'-'.repeat(62)+'\n';
+    F.forEach(function(f,i){
+      s+='  '+padR(f[0],22)+padR(f[1],34)
+        +pad((v[i]>=0?'+':'')+v[i],5)+'\n';});
+    s+='  '+padR('EVALUATION',22)+padR(v.join(' + ').replace(/\+ -/g,'- '),34)
+      +pad((tot>=0?'+':'')+tot,5)+'\n\n';
+    s+='  >>> '+(tot>0?'this position is GOOD FOR WHITE, i.e. for MAX.'
+      :(tot<0?'this position is GOOD FOR BLACK, i.e. for MIN.'
+      :'this position is BALANCED.'))+'\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE SIMPLEST USEFUL VERSION is just a piece count:\n\n';
+    s+='      Score = (MAX pieces) - (MIN pieces)\n\n';
+    s+='      8 pieces vs 5  ->  +3\n\n';
+    s+='      positive  good for MAX\n';
+    s+='      negative  good for MIN\n';
+    s+='      zero      balanced\n\n';
+    s+='  Not perfect, but a useful estimate when full search is\n';
+    s+='  impossible.\n\n';
+    s+='-'.repeat(62)+'\n\n';
+    s+='  >>> "FAST TO COMPUTE" IS A REAL CONSTRAINT, NOT A NICETY.\n\n';
+    s+='      The evaluation runs at EVERY LEAF of the search.\n';
+    s+='      Doubling its cost roughly HALVES THE DEPTH you can\n';
+    s+='      afford in the same time -- and depth is usually worth\n';
+    s+='      more than evaluation sophistication.\n\n';
+    s+='      That is why engines use cheap weighted feature sums\n';
+    s+='      rather than anything clever. Section 5’s depth slider\n';
+    s+='      shows you what a ply is worth.\n\n';
+    s+='  AND THE QUESTION THE SLIDES NEVER ASK: you just invented\n';
+    s+='  those four numbers. WOULD YOUR ANSWER CHANGE IF YOU HAD\n';
+    s+='  INVENTED DIFFERENT ONES? Section 7 measures exactly that.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 7. the castle ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ca');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const LEAF={L1:[2,3,2,0],L2:[1,4,0,1],M1:[3,2,3,0],
+              M2:[1,3,1,2],R1:[2,2,2,1],R2:[0,5,0,1]};
+  const PAIRS=[['Left','L1','L2'],['Main','M1','M2'],['Right','R1','R2']];
+  const NAMES=['soldier advantage','gate damage','MAX safety','supply control'];
+  const getW=[2,3,2,4].map((d,i)=>makeSlider(host,
+    {id:'ca-'+i,label:'weight: '+NAMES[i],min:0,max:5,step:1,value:d},
+    ()=>{draw.redraw();show();}));
+  const c=cv('castle',{w:620,h:215});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let inflate=false;
+  function solve(w,useInflate){
+    if(useInflate===undefined) useInflate=inflate;
+    const ev={};
+    for(const k in LEAF){
+      let f=LEAF[k].slice();
+      if(useInflate&&k==='M2') f=[1,3,1,5];
+      ev[k]=w[0]*f[0]+w[1]*f[1]+w[2]*f[2]+w[3]*f[3];}
+    const bu={}; PAIRS.forEach(p=>{bu[p[0]]=Math.min(ev[p[1]],ev[p[2]]);});
+    let root=-1e9; for(const k in bu) root=Math.max(root,bu[k]);
+    const best=Object.keys(bu).filter(k=>bu[k]===root).sort();
+    return {ev:ev,bu:bu,root:root,best:best};
+  }
+  const draw=setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const z=solve(getW.map(f=>f()));
+    const X=i=>110+i*((w-220)/2);
+    g.textAlign='center';
+    PAIRS.forEach(([n,a,b],i)=>{
+      const x=X(i);
+      [[a,-34],[b,34]].forEach(([k,dx])=>{
+        const lx=x+dx, ly=h-30;
+        const chosen=(z.ev[k]===z.bu[n]);
+        g.fillStyle=chosen?'#ff6b81':'#5b6a8c';
+        g.font='bold 11px ui-monospace';
+        g.fillText(z.ev[k],lx,ly);
+        g.fillStyle='#5b6a8c';g.font='8.4px ui-monospace';
+        g.fillText(k,lx,ly+12);
+        g.strokeStyle=chosen?'#ff6b81':'#2a3a5c';
+        g.lineWidth=chosen?1.8:1;
+        g.beginPath();g.moveTo(lx,ly-12);g.lineTo(x,h-76);g.stroke();});
+      const win=z.best.indexOf(n)>=0;
+      g.strokeStyle='#ff6b81';g.lineWidth=1.5;
+      g.beginPath();g.arc(x,h-88,14,0,7);g.stroke();
+      g.fillStyle='#ff6b81';g.font='bold 11px ui-monospace';
+      g.fillText(z.bu[n],x,h-84);
+      g.fillStyle=win?'#62e88a':'#93a4c8';g.font='bold 8.8px system-ui';
+      g.fillText('Attack '+n,x,h-108);
+      g.strokeStyle=win?'#62e88a':'#2a3a5c';g.lineWidth=win?2.4:1;
+      g.beginPath();g.moveTo(x,h-102);g.lineTo(w/2,h-142);g.stroke();});
+    g.strokeStyle='#38f0d8';g.lineWidth=1.8;
+    g.beginPath();g.roundRect(w/2-18,h-154,36,24,3);g.stroke();
+    g.fillStyle='#38f0d8';g.font='bold 12px ui-monospace';
+    g.fillText(z.root,w/2,h-138);
+    g.fillStyle=z.best.length>1?'#62e88a':'#93a4c8';
+    g.font='bold 9.6px system-ui';
+    g.fillText(z.best.length>1
+      ? ('TIE — '+z.best.length+' moves guarantee '+z.root)
+      : ('best move: Attack '+z.best[0]+' Gate, guaranteed '+z.root),
+      w/2,16);
+    if(inflate){
+      g.fillStyle='#ffb454';g.font='bold 9px system-ui';
+      g.fillText('M2 inflated — watch the Main Gate value',w/2,h-4);}
+  });
+  mkbtn(row,'reset weights to 2,3,2,4',()=>{
+    const ins=host.querySelectorAll('input[type=range]');
+    [2,3,2,4].forEach((v,i)=>{ins[i].value=v;
+      ins[i].dispatchEvent(new Event('input',{bubbles:true}));});});
+  const ib=mkbtn(row,'inflate M2: OFF',()=>{
+    inflate=!inflate; ib.textContent='inflate M2: '+(inflate?'ON':'OFF');
+    draw.redraw();show();});
+  function show(){
+    const W=getW.map(f=>f());
+    const z=solve(W);
+    let s='MAX is an attacking army, MIN is defending. MAX wants the\n';
+    s+='castle; MIN wants to stop him. Search TWO MOVES AHEAD, then\n';
+    s+='apply a static evaluation.\n\n';
+    s+='  Eval = '+W[0]+'*SoldierAdv + '+W[1]+'*GateDamage + '
+      +W[2]+'*MAXSafety + '+W[3]+'*SupplyControl\n';
+    if(W.join()!=='2,3,2,4') s+='  (the slides use 2, 3, 2, 4)\n';
+    s+='\n  STEP 1 -- EVALUATE THE LEAVES:\n\n';
+    s+='  '+pad('leaf',6)+pad('sold',6)+pad('gate',6)+pad('safe',6)
+      +pad('supp',6)+pad('working',30)+pad('eval',7)+'\n';
+    s+='  '+'-'.repeat(67)+'\n';
+    ['L1','L2','M1','M2','R1','R2'].forEach(function(k){
+      let f=LEAF[k].slice();
+      if(inflate&&k==='M2') f=[1,3,1,5];
+      s+='  '+pad(k,6)+pad(f[0],6)+pad(f[1],6)+pad(f[2],6)+pad(f[3],6)
+        +pad(W[0]+'('+f[0]+')+'+W[1]+'('+f[1]+')+'+W[2]+'('+f[2]+')+'
+             +W[3]+'('+f[3]+')',30)+pad(z.ev[k],7)
+        +(inflate&&k==='M2'?'  <-- inflated':'')+'\n';});
+    s+='\n  STEP 2 -- BACK UP THROUGH MIN (MIN takes the SMALLER):\n\n';
+    PAIRS.forEach(function(p){
+      const a=p[1],b=p[2];
+      const which=(z.ev[a]<=z.ev[b])?a:b;
+      s+='      Attack '+padR(p[0]+' Gate',12)+'min('+z.ev[a]+', '+z.ev[b]
+        +') = '+pad(z.bu[p[0]],3)+'   (MIN plays '+which+')\n';});
+    s+='\n  STEP 3 -- THE ROOT:\n\n';
+    s+='      max('+PAIRS.map(function(p){return z.bu[p[0]];}).join(', ')
+      +') = '+z.root+'\n\n';
+    if(z.best.length>1){
+      s+='  >>> READ THAT ROOT AGAIN: IT IS A TIE.\n\n';
+      s+='      '+z.best.map(function(b){return 'Attack '+b+' Gate';})
+        .join(' and ')+' BOTH guarantee '+z.root+'.\n\n';
+      s+='      MINIMAX RETURNS A VALUE, NOT NECESSARILY A UNIQUE\n';
+      s+='      MOVE. Any tie-break rule is OUTSIDE the algorithm.\n\n';
+      s+='      If an exam asks for "the best move" here, the\n';
+      s+='      complete answer names the VALUE and BOTH MOVES.\n';
+      s+='      Picking one silently loses a mark.\n\n';
+    } else {
+      s+='  >>> BEST MOVE: ATTACK '+z.best[0].toUpperCase()
+        +' GATE, guaranteed '+z.root+'.\n\n';
+    }
+    let big=null; for(const k in z.ev) if(big===null||z.ev[k]>z.ev[big]) big=k;
+    const par=PAIRS.filter(function(p){return p[1]===big||p[2]===big;})[0][0];
+    s+='-'.repeat(62)+'\n\n';
+    s+='  THE TRAP THAT DOES *NOT* FIRE HERE:\n\n';
+    s+='      the single biggest leaf is '+big+' at '+z.ev[big]+',\n';
+    s+='      and it sits under Attack '+par+' Gate -- whose value is '
+      +z.bu[par]+'.\n\n';
+    if(z.best.indexOf(par)>=0){
+      s+='      That IS one of the optimal moves. So a student\n';
+      s+='      chasing the '+z.ev[big]+' gets the right answer BY THE\n';
+      s+='      WRONG ROUTE, exactly as in section 4. The exercise\n';
+      s+='      fails to catch the error it was meant to catch.\n\n';
+    } else {
+      s+='      And that is NOT the best move -- chasing the biggest\n';
+      s+='      leaf would cost you '+(z.root-z.bu[par])+'.\n\n';
+    }
+    s+='  >>> PRESS "INFLATE M2" and watch the Main Gate value.\n\n';
+    if(inflate){
+      s+='      M2 is now '+z.ev['M2']+' and Attack Main Gate is STILL\n';
+      s+='      worth '+z.bu['Main']+', because MIN still plays M1.\n\n';
+      s+='      A LEAF THAT MIN WILL NEVER LET YOU REACH CANNOT\n';
+      s+='      AFFECT THE VALUE OF THE BRANCH, HOWEVER LARGE YOU\n';
+      s+='      MAKE IT.\n\n';
+    } else {
+      s+='      Nothing will happen to it, and that is the point.\n\n';
+    }
+    s+='-'.repeat(62)+'\n\n';
+    s+='  NOW DRAG THE WEIGHT SLIDERS. The exercise hands you\n';
+    s+='  (2,3,2,4) as if it came from nature. Somebody DESIGNED it,\n';
+    s+='  and "design a static evaluation function" is literally the\n';
+    s+='  task the slide sets.\n\n';
+    s+='  DELETE ONE FEATURE AT A TIME (set its weight to 0; these two\n';
+    s+='  tables always use the TRUE leaf values, so the inflate\n';
+    s+='  toggle does not disturb them):\n\n';
+    s+='      '+pad('weight removed',18)+pad('best move(s)',24)
+      +pad('value',8)+'\n';
+    s+='      '+'-'.repeat(50)+'\n';
+    const base=solve([2,3,2,4],false).best.join('/');
+    [['none (as given)',null]].concat(NAMES.map(function(n,i){
+      return [n,i];})).forEach(function(r){
+      const w=[2,3,2,4];
+      if(r[1]!==null) w[r[1]]=0;
+      const q=solve(w,false);
+      const j=q.best.join('/');
+      s+='      '+pad(r[0],18)+pad(j,24)+pad(q.root,8)
+        +(r[1]!==null&&j!==base?'  <-- CHANGES IT':'')+'\n';});
+    s+='\n  ALL 5^4 = 625 INTEGER WEIGHTINGS, each weight 1..5:\n\n';
+    const cnt={}; let tot=0, notmain=0;
+    for(let a=1;a<=5;a++)for(let b=1;b<=5;b++)
+      for(let cc=1;cc<=5;cc++)for(let d=1;d<=5;d++){
+        const q=solve([a,b,cc,d],false); tot++;
+        q.best.forEach(function(x){cnt[x]=(cnt[x]||0)+1/q.best.length;});
+        if(q.best.indexOf('Main')<0) notmain++;}
+    Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a];})
+      .forEach(function(k){
+        s+='      Attack '+padR(k+' Gate',12)+'best in '
+          +pad((100*cnt[k]/tot).toFixed(1)+'%',7)+' of the 625\n';});
+    s+='\n      the slides’ answer is NOT optimal in '
+      +(100*notmain/tot).toFixed(1)+'% of them\n\n';
+    s+='  >>> THIS IS THE REAL LESSON OF A STATIC EVALUATION\n';
+    s+='      FUNCTION, and the slides leave the opposite impression\n';
+    s+='      by presenting one set of weights as settled.\n\n';
+    s+='      A DEPTH-LIMITED MINIMAX ANSWER IS ONLY AS GOOD AS THE\n';
+    s+='      NUMBERS YOU INVENTED FOR THE LEAVES.\n\n';
+    s+='      The BACKUP is exact -- the arithmetic is never in\n';
+    s+='      doubt -- but it is exact ABOUT ESTIMATES. Change the\n';
+    s+='      estimates and the move changes.\n\n';
+    s+='      So the useful question is not "is this a good\n';
+    s+='      evaluation function?" but "WOULD MY ANSWER CHANGE IF I\n';
+    s+='      HAD WEIGHTED THESE FEATURES DIFFERENTLY?" If it would,\n';
+    s+='      SAY SO. That is a stronger answer than a confident\n';
+    s+='      single number.';
+    out.textContent=s;
+  }
+  show();
+});
+
+/* ===== 8. exam ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ex');if(!host)return;
+  const c=cv('exam',{w:620,h:180});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  setupCanvas(c,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const B=[['6 components','S₀, PLAYER, ACTIONS,\nRESULT, TERMINAL, UTILITY','#38f0d8'],
+             ['zero-sum','+1 / 0 / −1,\nexactly opposite goals','#62e88a'],
+             ['build the tree','alternating\nMAX and MIN levels','#ffb454'],
+             ['back it up','max at squares,\nmin at circles','#9b8cff'],
+             ['evaluation fn','weighted feature sum,\nshow the working','#ff6ec7'],
+             ['why depth-limit','9! vs 10⁴⁰','#ff6b81']];
+    const bw=(w-28)/3;
+    B.forEach(function(b,i){
+      const x=14+(i%3)*bw, y=16+Math.floor(i/3)*62;
+      g.strokeStyle=b[2];g.lineWidth=1.4;
+      g.beginPath();g.roundRect(x,y,bw-10,52,5);g.stroke();
+      g.fillStyle=b[2];g.font='bold 9.6px system-ui';g.textAlign='center';
+      g.fillText(b[0],x+(bw-10)/2,y+16);
+      g.fillStyle='#93a4c8';g.font='8.2px system-ui';
+      b[1].split('\n').forEach(function(l,k){
+        g.fillText(l,x+(bw-10)/2,y+30+k*11);});});
+    g.fillStyle='#ff6b81';g.font='bold 9.6px system-ui';g.textAlign='center';
+    g.fillText('MARK-LOSERS: chasing the biggest leaf  ·  '+
+               'not mentioning a tie  ·  no working',w/2,h-18);
+    g.fillStyle='#5b6a8c';g.font='8.8px system-ui';
+    g.fillText('MAX maximises the MINIMUM',w/2,h-5);
+  });
+  let s='THINGS TO BE ABLE TO DO WITHOUT HESITATING.\n\n';
+  s+='   1. Convert a described problem into an adversarial search\n';
+  s+='      problem, naming the six components: S0, PLAYER,\n';
+  s+='      ACTIONS, RESULT, TERMINAL-TEST, UTILITY.\n\n';
+  s+='   2. Say what makes a game TWO-PLAYER ZERO-SUM, and give the\n';
+  s+='      typical utilities +1 / 0 / -1.\n\n';
+  s+='   3. Construct a game tree from a described position,\n';
+  s+='      alternating MAX and MIN levels.\n\n';
+  s+='   4. Apply minimax: back up from the leaves, MAX AT SQUARES,\n';
+  s+='      MIN AT CIRCLES, and state both the minimax VALUE and\n';
+  s+='      the MOVE.\n\n';
+  s+='   5. Design a static evaluation function as a weighted sum\n';
+  s+='      of features, and compute it at each leaf SHOWING THE\n';
+  s+='      WORKING.\n\n';
+  s+='   6. Say why a depth limit plus a static evaluation is\n';
+  s+='      necessary, WITH THE NUMBERS: tic-tac-toe 9! = 362,880\n';
+  s+='      terminals, chess over 10^40.\n\n';
+  s+='   7. State the four assumptions: STATIC, OBSERVABLE,\n';
+  s+='      DISCRETE, DETERMINISTIC.\n\n';
+  s+='   8. Give the multiplayer generalisation: the backed-up\n';
+  s+='      value of a node n is the UTILITY VECTOR of the\n';
+  s+='      successor with the highest value FOR THE PLAYER\n';
+  s+='      CHOOSING AT n. Each player maximises their own entry.\n';
+  s+='      With two zero-sum players the vector is (v, -v), so one\n';
+  s+='      number suffices -- which is why minimax looks the way\n';
+  s+='      it does.\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  THE THREE THINGS THAT COST MARKS:\n\n';
+  s+='      1. CHASING THE BIGGEST LEAF.\n';
+  s+='         MAX maximises the MINIMUM. A branch is worth what\n';
+  s+='         you get AFTER MIN replies. And beware: sometimes the\n';
+  s+='         wrong reasoning gives the right answer, which is how\n';
+  s+='         the error survives.\n\n';
+  s+='      2. NOT MENTIONING A TIE.\n';
+  s+='         If two moves share the minimax value, say so and\n';
+  s+='         name both. The castle exercise is exactly this case.\n\n';
+  s+='      3. NOT SHOWING THE EVALUATION ARITHMETIC.\n';
+  s+='         "L1 = 17" earns less than\n';
+  s+='         "2(2) + 3(3) + 2(2) + 4(0) = 17".\n\n';
+  s+='-'.repeat(62)+'\n\n';
+  s+='  ON ALPHA-BETA PRUNING:\n\n';
+  s+='      The learning objectives list it -- "apply and list\n';
+  s+='      nodes pruned by alpha pruning and nodes pruned by beta\n';
+  s+='      pruning" -- but the slides defer it to the next class,\n';
+  s+='      so it is not covered here.\n\n';
+  s+='      If it appears on your paper: it is the SAME tree\n';
+  s+='      traversal with two bounds carried down. THE MINIMAX\n';
+  s+='      VALUE IT RETURNS IS ALWAYS IDENTICAL TO PLAIN MINIMAX.\n';
+  s+='      Only the number of nodes examined changes.';
+  out.textContent=s;
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

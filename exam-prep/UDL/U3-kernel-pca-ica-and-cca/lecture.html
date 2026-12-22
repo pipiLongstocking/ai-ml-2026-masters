@@ -1,0 +1,1633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U3 — Kernel PCA, ICA, CCA and LLE · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>UDL &middot; Unit U3<small>Kernel PCA, ICA, CCA and LLE</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s1">1 · Four questions PCA cannot answer</a>
+  <a href="#s2">2 · The kernel trick, by hand</a>
+  <a href="#s3">3 · The space you never build</a>
+  <a href="#s4">4 · Kernel PCA on circles</a>
+  <a href="#s5">5 · The centring you must not skip</a>
+  <a href="#s6">6 · Uncorrelated is not independent</a>
+  <a href="#s7">7 · Why Gaussians are impossible</a>
+  <a href="#s8">8 · Kurtosis and the CLT</a>
+  <a href="#s9">9 · Separating two sources</a>
+  <a href="#s10">10 · CCA: two views, one cause</a>
+  <a href="#s11">11 · LLE: unrolling the roll</a>
+  <a href="#s12">12 · Choosing between them</a>
+</nav>
+</aside>
+
+<main>
+
+<section id="s1">
+  <h2>1 · Four questions PCA cannot answer</h2>
+  <p>The last unit left PCA in a strong position: it finds the directions of
+  greatest variance, it is exactly solvable, it needs no tuning, and no other
+  linear projection of the same rank reconstructs the data better.</p>
+  <p>So this unit is about the four things it <em>cannot</em> do. Each method
+  here does not improve PCA — it <strong>replaces the question</strong>.</p>
+  <div class="demo" id="d_ov"></div>
+  <pre class="readout" id="ovOut"></pre>
+</section>
+
+<section id="s2">
+  <h2>2 · The kernel trick, by hand</h2>
+  <p>Take the degree-2 feature map \(\phi(x) = (x_1^2,\ \sqrt2\,x_1x_2,\ x_2^2)\).
+  Build both feature vectors and dot them. Then compute \((x\cdot y)^2\) in the
+  original plane. Watch the two numbers.</p>
+  <div class="demo" id="d_kt"></div>
+  <pre class="readout" id="ktOut"></pre>
+</section>
+
+<section id="s3">
+  <h2>3 · The space you never build</h2>
+  <p>The degree-2 map in 2-D gives 3 features — fine. The question is what
+  happens as the input grows and the degree rises.</p>
+  <div class="demo" id="d_bl"></div>
+  <pre class="readout" id="blOut"></pre>
+</section>
+
+<section id="s4">
+  <h2>4 · Kernel PCA on circles</h2>
+  <p>Two classes on concentric rings. No rotation separates them, so linear PCA
+  is hopeless by construction. Turn \(\gamma\) and watch what kernel PCA does —
+  including what it does when \(\gamma\) is wrong.</p>
+  <div class="demo" id="d_kp"></div>
+  <pre class="readout" id="kpOut"></pre>
+</section>
+
+<section id="s5">
+  <h2>5 · The centring you must not skip</h2>
+  <p>PCA needs centred data. In feature space you cannot subtract the mean
+  directly — but you can do the equivalent to the kernel matrix. Here is what
+  skipping it costs.</p>
+  <div class="demo" id="d_ce"></div>
+  <pre class="readout" id="ceOut"></pre>
+</section>
+
+<section id="s6">
+  <h2>6 · Uncorrelated is not independent</h2>
+  <p>PCA guarantees uncorrelated components and stops. That is one equation
+  about first powers. Independence is infinitely many equations. Here is a pair
+  of variables that are perfectly uncorrelated and perfectly dependent.</p>
+  <div class="demo" id="d_ui"></div>
+  <pre class="readout" id="uiOut"></pre>
+</section>
+
+<section id="s7">
+  <h2>7 · Why Gaussians are impossible</h2>
+  <p>This is the one theoretical result in ICA you must be able to justify.
+  Rotate the cloud and watch the fourth-order statistic. Then switch the source
+  distribution and do it again.</p>
+  <div class="demo" id="d_gs"></div>
+  <pre class="readout" id="gsOut"></pre>
+</section>
+
+<section id="s8">
+  <h2>8 · Kurtosis and the CLT</h2>
+  <p>A sum of independent variables is more Gaussian than its terms. Every
+  mixture is such a sum — so the <em>least</em> Gaussian combinations are the
+  sources. Watch mixing destroy non-Gaussianity.</p>
+  <div class="demo" id="d_ku"></div>
+  <pre class="readout" id="kuOut"></pre>
+</section>
+
+<section id="s9">
+  <h2>9 · Separating two sources</h2>
+  <p>Centre, whiten, then find the rotation that makes the output least
+  Gaussian. Run FastICA and check the recovered signals against the truth.</p>
+  <div class="demo" id="d_ic"></div>
+  <pre class="readout" id="icOut"></pre>
+</section>
+
+<section id="s10">
+  <h2>10 · CCA: two views, one cause</h2>
+  <p>An image and its caption share no units, no dimension, no meaning — only a
+  cause. Build two views from hidden factors and see whether CCA finds them,
+  and how many.</p>
+  <div class="demo" id="d_cc"></div>
+  <pre class="readout" id="ccOut"></pre>
+</section>
+
+<section id="s11">
+  <h2>11 · LLE: unrolling the roll</h2>
+  <p>Three steps: find neighbours, record each neighbourhood's shape, then find
+  the low-dimensional points those same shapes describe. One parameter decides
+  whether it works at all.</p>
+  <div class="demo" id="d_ll"></div>
+  <pre class="readout" id="llOut"></pre>
+</section>
+
+<section id="s12">
+  <h2>12 · Choosing between them</h2>
+  <p>In an exam you are more likely to be asked <em>which</em> method fits than
+  to run one by hand. Read the scenario and commit before revealing.</p>
+  <div class="demo" id="d_ch"></div>
+  <pre class="readout" id="chOut"></pre>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'s1',k:'the problem',t:'Four questions PCA cannot answer',
+  p:'PCA is optimal — at one question. Every method here replaces the question.'},
+ {id:'s2',k:'kernels',t:'The kernel trick, by hand',
+  p:'Compute a dot product in a bigger space without ever entering it.'},
+ {id:'s3',k:'kernels',t:'The space you never build',
+  p:'Degree 10 on a 100-D input: 42 trillion features, one dot product.'},
+ {id:'s4',k:'kernel PCA',t:'Kernel PCA on circles',
+  p:'The method does not separate them. A correctly tuned kernel does.'},
+ {id:'s5',k:'kernel PCA',t:'The centring you must not skip',
+  p:'Forget it and your first component measures where the data sits.'},
+ {id:'s6',k:'ICA',t:'Uncorrelated is not independent',
+  p:'One equation against infinitely many. PCA stops at the first.'},
+ {id:'s7',k:'ICA',t:'Why Gaussians are impossible',
+  p:'Rotate them and nothing changes. There is no answer to find.'},
+ {id:'s8',k:'ICA',t:'Kurtosis and the CLT',
+  p:'Mixing makes things Gaussian. ICA is the act of undoing that.'},
+ {id:'s9',k:'ICA',t:'Separating two sources',
+  p:'Whiten, then rotate until the result is least Gaussian.'},
+ {id:'s10',k:'CCA',t:'Two views, one cause',
+  p:'Find where an image and its caption agree — scale-free.'},
+ {id:'s11',k:'LLE',t:'Unrolling the roll',
+  p:'Keep every neighbourhood and let the global shape follow. Watch k.'},
+ {id:'s12',k:'wrap-up',t:'Choosing between them',
+  p:'Five methods, five different questions. Match the question.'}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ============================================ */
+function cv(n,f){const v=getComputedStyle(document.documentElement)
+  .getPropertyValue(n).trim();return v||f;}
+const C_BLUE=()=>cv('--accent','#38f0d8'), C_PINK=()=>cv('--accent2','#ff6ec7'),
+      C_MUT =()=>cv('--muted','#93a4c8'),  C_LINE=()=>cv('--line','#2a3a5c'),
+      C_TXT =()=>cv('--text','#e8eeff');
+const GRN='#62e88a', RED='#ff6b81', AMB='#ffb454', VIO='#9b8cff';
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;
+  return (s>>>0)/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function axes(g,x0,base,w,h,c){g.strokeStyle=c;g.lineWidth=1;
+  g.beginPath();g.moveTo(x0,base-h);g.lineTo(x0,base);g.lineTo(x0+w,base);g.stroke();}
+/* symmetric 2x2 eigen, closed form */
+function eig2(S){const a=S[0][0],b=S[0][1],d=S[1][1];
+  const tr=a+d, det=a*d-b*b, disc=Math.sqrt(Math.max(tr*tr/4-det,0));
+  const l1=tr/2+disc, l2=tr/2-disc;
+  let v1=(Math.abs(b)>1e-12)?[l1-d,b]:[1,0];
+  const n1=Math.hypot(v1[0],v1[1]); v1=[v1[0]/n1,v1[1]/n1];
+  return {l:[l1,l2], v:[v1,[-v1[1],v1[0]]]};}
+/* symmetric NxN eigen by cyclic Jacobi (N small) */
+function jacobi(Ain,iters){const n=Ain.length;
+  let A=Ain.map(r=>r.slice()), V=Array.from({length:n},(_,i)=>
+    Array.from({length:n},(_,j)=>i===j?1:0));
+  for(let sweep=0;sweep<(iters||60);sweep++){
+    let off=0; for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)off+=A[i][j]*A[i][j];
+    if(off<1e-22) break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+      if(Math.abs(A[p][q])<1e-18) continue;
+      const th=(A[q][q]-A[p][p])/(2*A[p][q]);
+      const t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1));
+      const c=1/Math.sqrt(t*t+1), s=t*c;
+      for(let k=0;k<n;k++){const akp=A[k][p],akq=A[k][q];
+        A[k][p]=c*akp-s*akq; A[k][q]=s*akp+c*akq;}
+      for(let k=0;k<n;k++){const apk=A[p][k],aqk=A[q][k];
+        A[p][k]=c*apk-s*aqk; A[q][k]=s*apk+c*aqk;}
+      for(let k=0;k<n;k++){const vkp=V[k][p],vkq=V[k][q];
+        V[k][p]=c*vkp-s*vkq; V[k][q]=s*vkp+c*vkq;}
+    }}
+  const l=A.map((r,i)=>r[i]);
+  const idx=l.map((v,i)=>i).sort((a,b)=>l[b]-l[a]);
+  return {l:idx.map(i=>l[i]), v:idx.map(i=>V.map(r=>r[i]))};}
+function matmul(A,B){const n=A.length,m=B[0].length,k=B.length;
+  const R=Array.from({length:n},()=>new Array(m).fill(0));
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){let t=0;
+    for(let p=0;p<k;p++)t+=A[i][p]*B[p][j];R[i][j]=t;}return R;}
+function transpose(A){return A[0].map((_,j)=>A.map(r=>r[j]));}
+function covOf(X){const n=X.length,d=X[0].length;
+  const mu=new Array(d).fill(0);
+  X.forEach(r=>r.forEach((v,j)=>mu[j]+=v/n));
+  const S=Array.from({length:d},()=>new Array(d).fill(0));
+  X.forEach(r=>{for(let i=0;i<d;i++)for(let j=0;j<d;j++)
+    S[i][j]+=(r[i]-mu[i])*(r[j]-mu[j])/(n-1);});
+  return S;}
+function invSqrt(S){const E=jacobi(S);const n=S.length;
+  const R=Array.from({length:n},()=>new Array(n).fill(0));
+  for(let k=0;k<n;k++){const w=Math.max(E.l[k],1e-12), f=1/Math.sqrt(w);
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++)R[i][j]+=f*E.v[k][i]*E.v[k][j];}
+  return R;}
+function exKurt(z){const n=z.length;let m=0;z.forEach(v=>m+=v/n);
+  let m2=0,m4=0;z.forEach(v=>{const c=v-m;m2+=c*c/n;m4+=c*c*c*c/n;});
+  return m4/(m2*m2)-3;}
+function pear(a,b){const n=a.length;let ma=0,mb=0;
+  for(let i=0;i<n;i++){ma+=a[i]/n;mb+=b[i]/n;}
+  let sa=0,sb=0,sab=0;
+  for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;sa+=x*x;sb+=y*y;sab+=x*y;}
+  return sab/Math.sqrt(sa*sb+1e-300);}
+function pad(s,w){s=String(s);return s.length>=w?s:' '.repeat(w-s.length)+s;}
+function padR(s,w){s=String(s);return s.length>=w?s:s+' '.repeat(w-s.length);}
+
+/* ===== 1. the four questions ==================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_ov'); if(!host) return;
+  const out=document.getElementById('ovOut');
+  const Q=[
+   {q:'The structure is CURVED. Two classes on concentric rings.',
+    pca:'PCA can only ROTATE and PROJECT. No rotation separates rings.',
+    a:'KERNEL PCA', how:'Run ordinary PCA in a space where the curve is straight -- without building that space.'},
+   {q:'Two voices, two microphones, each recording a mixture.',
+    pca:'PCA gives UNCORRELATED components. Uncorrelated mixtures of voices are still mixtures.',
+    a:'ICA', how:'Demand statistical INDEPENDENCE, and give up orthogonality to get it.'},
+   {q:'An image AND the caption someone wrote for it.',
+    pca:'PCA sees one matrix. On the concatenation it is dominated by whichever view has larger variance -- and the units are arbitrary.',
+    a:'CCA', how:'Find the directions in which the two views AGREE.'},
+   {q:'Points lying on a rolled-up sheet in 3-D.',
+    pca:'PCA finds the best FLAT approximation. For a rolled sheet that is a shadow, and a shadow loses the roll.',
+    a:'LLE', how:'Preserve each point\'s local neighbourhood and let the global shape follow.'}];
+  let i=0;
+  const row=document.createElement('div'); row.className='row'; host.appendChild(row);
+  const draw=()=>{const Qi=Q[i];
+    out.textContent=
+`  QUESTION ${i+1} OF 4
+
+    ${Qi.q}
+
+  WHAT PCA DOES WITH IT
+    ${Qi.pca}
+
+  THE METHOD BUILT FOR IT
+    ${Qi.a} -- ${Qi.how}
+
+  ----------------------------------------------------------------
+  None of these is "better PCA". Each one REPLACES THE QUESTION.
+  PCA is optimal -- at the question it asks. The whole unit is about
+  the four occasions when that is the wrong question.`;};
+  mkbtn(row,'next question',()=>{i=(i+1)%Q.length;draw();});
+  draw();
+});
+
+/* ===== 2. the kernel trick ====================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_kt'); if(!host) return;
+  const out=document.getElementById('ktOut');
+  const g1=makeSlider(host,{id:'ktA1',label:'a&#8321;',min:-4,max:4,step:1,value:1},upd);
+  const g2=makeSlider(host,{id:'ktA2',label:'a&#8322;',min:-4,max:4,step:1,value:2},upd);
+  const g3=makeSlider(host,{id:'ktB1',label:'b&#8321;',min:-4,max:4,step:1,value:3},upd);
+  const g4=makeSlider(host,{id:'ktB2',label:'b&#8322;',min:-4,max:4,step:1,value:-1},upd);
+  function upd(){
+    const a=[+g1(),+g2()], b=[+g3(),+g4()];
+    const R2=Math.SQRT2;
+    const pa=[a[0]*a[0], R2*a[0]*a[1], a[1]*a[1]];
+    const pb=[b[0]*b[0], R2*b[0]*b[1], b[1]*b[1]];
+    const terms=pa.map((v,i)=>v*pb[i]);
+    const explicit=terms.reduce((s,v)=>s+v,0);
+    const dot=a[0]*b[0]+a[1]*b[1];
+    const kern=dot*dot;
+    const gap=Math.abs(explicit-kern);
+    out.textContent=
+`  a = (${a[0]}, ${a[1]})        b = (${b[0]}, ${b[1]})
+
+  THE LONG WAY -- build both feature vectors, then dot them
+
+    phi(a) = ( a1^2, sqrt2*a1*a2, a2^2 ) = ( ${pa[0].toFixed(4)}, ${pa[1].toFixed(4)}, ${pa[2].toFixed(4)} )
+    phi(b) = ( b1^2, sqrt2*b1*b2, b2^2 ) = ( ${pb[0].toFixed(4)}, ${pb[1].toFixed(4)}, ${pb[2].toFixed(4)} )
+
+    term by term:  ${terms[0].toFixed(4)}  +  ${terms[1].toFixed(4)}  +  ${terms[2].toFixed(4)}
+    phi(a) . phi(b) = ${explicit.toFixed(6)}
+
+  THE SHORT WAY -- one dot product in the ORIGINAL plane, then square it
+
+    a . b     = ${dot.toFixed(4)}
+    (a . b)^2 = ${kern.toFixed(6)}
+
+  ----------------------------------------------------------------
+  DIFFERENCE: ${gap.toExponential(2)}
+
+  ${gap<1e-9
+   ? `IDENTICAL, AND NOT BY LUCK. Expand (a.b)^2 = (a1b1 + a2b2)^2 and you get
+  a1^2b1^2 + 2a1b1a2b2 + a2^2b2^2, which regroups EXACTLY as
+  (a1^2)(b1^2) + (sqrt2 a1a2)(sqrt2 b1b2) + (a2^2)(b2^2).
+  The sqrt2 in the feature map is there precisely so that the cross term
+  splits evenly between the two factors. Try any a and b you like.`
+   : `They differ -- which would mean the identity is false. It is not;
+  if you are seeing this, something is wrong with the arithmetic above.`}`;}
+  upd();
+});
+
+/* ===== 3. the blow-up =========================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_bl'); if(!host) return;
+  const out=document.getElementById('blOut');
+  const cvs=document.createElement('canvas');
+  cvs.width=720;cvs.height=250;cvs.style.width='100%';host.appendChild(cvs);
+  const gd=makeSlider(host,{id:'blD',label:'input dimension d',min:2,max:784,step:2,value:100},()=>{api.redraw();upd();});
+  const gp=makeSlider(host,{id:'blP',label:'polynomial degree p',min:1,max:10,step:1,value:2},()=>{api.redraw();upd();});
+  function nCk(n,k){let r=1;for(let i=0;i<k;i++)r=r*(n-i)/(i+1);return r;}
+  const dims=(d,p)=>nCk(d+p-1,p);
+  const api=setupCanvas(cvs,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const L=56,B=h-34,W=w-L-18,H=B-20;
+    axes(g,L,B,W,H,C_LINE());
+    const maxLog=26;
+    g.fillStyle=C_MUT();g.font='11px ui-sans-serif';g.textAlign='right';
+    for(let e=0;e<=24;e+=6){const y=B-e/maxLog*H;
+      g.fillText('1e'+e,L-6,y+4);
+      g.strokeStyle=C_LINE();g.beginPath();g.moveTo(L,y);g.lineTo(L+W,y);g.stroke();}
+    const D=+gd(), P=+gp();
+    [[10,GRN],[100,AMB],[784,RED]].forEach(([d,col])=>{
+      g.strokeStyle=col;g.lineWidth=2.2;g.beginPath();
+      for(let p=1;p<=10;p++){const X=L+(p-1)/9*W,
+        Y=B-Math.min(Math.log10(dims(d,p)),maxLog)/maxLog*H;
+        p===1?g.moveTo(X,Y):g.lineTo(X,Y);}
+      g.stroke();
+      g.fillStyle=col;g.textAlign='left';g.font='bold 11px ui-sans-serif';
+      g.fillText('d='+d,L+W-46,B-Math.min(Math.log10(dims(d,10)),maxLog)/maxLog*H-6);});
+    // the user's point
+    const X=L+(P-1)/9*W, Y=B-Math.min(Math.log10(dims(D,P)),maxLog)/maxLog*H;
+    g.strokeStyle=C_PINK();g.lineWidth=2;g.setLineDash([4,3]);
+    g.beginPath();g.moveTo(L,Y);g.lineTo(X,Y);g.lineTo(X,B);g.stroke();g.setLineDash([]);
+    g.fillStyle=C_PINK();g.beginPath();g.arc(X,Y,4.5,0,6.283);g.fill();
+    g.fillStyle=C_MUT();g.textAlign='center';g.font='11px ui-sans-serif';
+    g.fillText('polynomial degree p',L+W/2,h-10);
+    g.save();g.translate(14,B-H/2);g.rotate(-Math.PI/2);
+    g.fillText('feature-space dimension (log10)',0,0);g.restore();
+  });
+  function upd(){
+    const D=+gd(), P=+gp(), n=dims(D,P);
+    const bytes=n*8;
+    const human=b=>b<1e3?b.toFixed(0)+' B':b<1e6?(b/1e3).toFixed(1)+' KB':
+      b<1e9?(b/1e6).toFixed(1)+' MB':b<1e12?(b/1e9).toFixed(1)+' GB':
+      b<1e15?(b/1e12).toFixed(1)+' TB':(b/1e15).toExponential(2)+' PB';
+    out.textContent=
+`  INPUT DIMENSION d = ${D}        DEGREE p = ${P}
+
+    number of degree-p monomials = C(d+p-1, p) = ${n<1e15?Math.round(n).toLocaleString():n.toExponential(4)}
+
+    ONE such feature vector, in 8-byte doubles: ${human(bytes)}
+
+  THE KERNEL'S COST, for the same thing:
+    one dot product in ${D} dimensions, then one power. That is it.
+    It does not depend on p AT ALL.
+
+  ----------------------------------------------------------------
+  ${n>1e9
+   ? `YOU COULD NOT STORE ONE OF THESE VECTORS, let alone n of them. And yet
+  the kernel hands you the geometry of that space for ${D} multiplications.
+  That is not an optimisation -- it is the difference between impossible
+  and routine.`
+   : `At this size you COULD build the feature vectors explicitly. Push d or p
+  up and watch the moment that stops being true -- it arrives fast.`}`;}
+  upd();
+});
+
+/* ===== 4. kernel PCA ============================================ */
+window.__demos.push(function(){
+  const host=document.getElementById('d_kp'); if(!host) return;
+  const out=document.getElementById('kpOut');
+  const cvs=document.createElement('canvas');
+  cvs.width=720;cvs.height=300;cvs.style.width='100%';host.appendChild(cvs);
+  const gg=makeSlider(host,{id:'kpG',label:'&gamma; (&times;100)',min:1,max:150,step:1,value:30},
+    ()=>{api.redraw();upd();});
+  // build the two rings once
+  const r=rng(7), N=120, X=[], y=[];
+  for(let i=0;i<N;i++){const t=r()*6.283, outer=i>=N/2;
+    const rad=outer?3:1, s=outer?0.14:0.08;
+    X.push([Math.cos(t)*rad+gauss(r)*s, Math.sin(t)*rad+gauss(r)*s]);
+    y.push(outer?1:0);}
+  function kpca(gam){
+    const K=X.map(a=>X.map(b=>{const dx=a[0]-b[0],dy=a[1]-b[1];
+      return Math.exp(-gam*(dx*dx+dy*dy));}));
+    const n=N, rm=K.map(r0=>r0.reduce((s,v)=>s+v,0)/n);
+    const tot=rm.reduce((s,v)=>s+v,0)/n;
+    const Kc=K.map((r0,i)=>r0.map((v,j)=>v-rm[i]-rm[j]+tot));
+    const E=jacobi(Kc,40);
+    const sc=E.v.slice(0,2).map((vec,k)=>{
+      const nrm=1/Math.sqrt(Math.max(E.l[k],1e-12));
+      return Kc.map(row=>row.reduce((s,v,j)=>s+v*vec[j],0)*nrm);});
+    return {sc, l:E.l, K, Kc};}
+  function sepOf(z){let a=0,b=0,na=0,nb=0;
+    z.forEach((v,i)=>{if(y[i]===0){a+=v;na++;}else{b+=v;nb++;}});
+    a/=na;b/=nb;
+    let m=0;z.forEach(v=>m+=v/z.length);
+    let s=0;z.forEach(v=>s+=(v-m)*(v-m)/z.length);
+    return Math.abs(a-b)/Math.sqrt(s+1e-300);}
+  // linear PCA -- measured on a MUCH larger sample of the same two rings,
+  // because with only 120 points the class-mean difference is dominated by
+  // sampling noise (about 1/sqrt(n) in standardized units) rather than by
+  // the geometry, and the geometry is the whole point.
+  const linSep=(function(){
+    const rr=rng(99), M=4000, Z=[], yy=[];
+    for(let i=0;i<M;i++){const t=rr()*6.283, o=i>=M/2;
+      const rad=o?3:1, sd=o?0.14:0.08;
+      Z.push([Math.cos(t)*rad+gauss(rr)*sd, Math.sin(t)*rad+gauss(rr)*sd]);
+      yy.push(o?1:0);}
+    const mu=[0,1].map(j=>Z.reduce((s,p)=>s+p[j],0)/M);
+    const Zc=Z.map(p=>[p[0]-mu[0],p[1]-mu[1]]);
+    const E2=eig2(covOf(Z));
+    const z=Zc.map(p=>p[0]*E2.v[0][0]+p[1]*E2.v[0][1]);
+    let a=0,b=0,na=0,nb=0;
+    z.forEach((v,i)=>{if(yy[i]===0){a+=v;na++;}else{b+=v;nb++;}});
+    a/=na;b/=nb;
+    let m=0;z.forEach(v=>m+=v/M);
+    let sd2=0;z.forEach(v=>sd2+=(v-m)*(v-m)/M);
+    return Math.abs(a-b)/Math.sqrt(sd2+1e-300);})();
+  const api=setupCanvas(cvs,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const pw=w/2-20;
+    // left: the data
+    const sc=Math.min(pw,h-54)/8.4;
+    const cx=10+pw/2, cy=h/2-6;
+    X.forEach((p,i)=>{g.fillStyle=y[i]?C_PINK():C_BLUE();
+      g.beginPath();g.arc(cx+p[0]*sc,cy-p[1]*sc,2.6,0,6.283);g.fill();});
+    g.fillStyle=C_MUT();g.font='12px ui-sans-serif';g.textAlign='center';
+    g.fillText('the data -- no line separates these',cx,h-12);
+    // right: the kernel PCA projection
+    const K=kpca(+gg()/100);
+    const z1=K.sc[0], z2=K.sc[1];
+    const ex=a=>({mn:Math.min(...a),mx:Math.max(...a)});
+    const a1=ex(z1), a2=ex(z2);
+    const ox=w/2+14, ow=pw-8, oy=24, oh=h-66;
+    g.strokeStyle=C_LINE();g.strokeRect(ox,oy,ow,oh);
+    z1.forEach((v,i)=>{
+      const px=ox+(v-a1.mn)/(a1.mx-a1.mn+1e-12)*ow;
+      const py=oy+oh-(z2[i]-a2.mn)/(a2.mx-a2.mn+1e-12)*oh;
+      g.fillStyle=y[i]?C_PINK():C_BLUE();
+      g.beginPath();g.arc(px,py,2.6,0,6.283);g.fill();});
+    g.fillStyle=C_MUT();g.textAlign='center';
+    g.fillText('kernel PCA, component 1 across',ox+ow/2,h-12);
+    g.fillText('γ = '+(+gg()/100).toFixed(2),ox+ow/2,16);
+  });
+  function upd(){
+    const gam=+gg()/100, K=kpca(gam), s=sepOf(K.sc[0]);
+    const verdict = s>1.5?'SEPARATED':(s<0.2?'USELESS':'partial');
+    out.textContent=
+`  gamma = ${gam.toFixed(2)}
+
+    top 3 eigenvalues of the centred kernel matrix:
+      ${K.l.slice(0,3).map(v=>v.toFixed(4)).join('   ')}
+
+    separation along component 1 = ${s.toFixed(4)}   <- ${verdict}
+    linear PCA, for comparison   = ${linSep.toFixed(4)}
+
+  THE REFERENCE POINTS (200 points, measured offline):
+      gamma 0.05  ->  0.013      useless
+      gamma 0.30  ->  1.959      separated
+      gamma 1.00  ->  0.053      useless
+  This panel uses 120 points and its own random draw, so expect the same
+  story with slightly different digits.
+
+  ----------------------------------------------------------------
+  ${gam<0.12
+   ? `GAMMA TOO SMALL. Every pair of points looks close, K approaches the
+  all-ones matrix, and kernel PCA DEGENERATES TOWARD LINEAR PCA. Look at
+  the right-hand panel: it has become the left-hand panel.`
+   : gam>0.7
+   ? `GAMMA TOO LARGE. Every point looks like itself and nothing else, K
+  approaches the IDENTITY, and every direction is equally important.
+  There is no structure left to find.`
+   : `THIS IS THE WORKING RANGE. The kernel's length scale 1/sqrt(gamma)
+  matches the gap between the rings, so the two classes fall apart along
+  component 1.`}
+
+  THE POINT OF THIS PANEL IS NOT THAT KERNEL PCA WORKS. It is that
+  two of those three reference values are useless, and all three are
+  kernel PCA. A 20x change in ONE number moved the result by a factor
+  of 150. Never report "kernel PCA works" without saying at which gamma.`;}
+  upd();
+});
+
+/* ===== 5. centring ============================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_ce'); if(!host) return;
+  const out=document.getElementById('ceOut');
+  // the SAME two rings as section 4 and as the companion: n=200
+  const r=rng(7), N=200, X=[];
+  for(let i=0;i<N;i++){const t=r()*6.283, outer=i>=N/2;
+    const rad=outer?3:1, s=outer?0.14:0.08;
+    X.push([Math.cos(t)*rad+gauss(r)*s, Math.sin(t)*rad+gauss(r)*s]);}
+  const gg=makeSlider(host,{id:'ceG',label:'&gamma; (&times;100)',min:2,max:200,step:2,value:30},upd);
+  function run(gam){
+    const K=X.map(a=>X.map(b=>{const dx=a[0]-b[0],dy=a[1]-b[1];
+      return Math.exp(-gam*(dx*dx+dy*dy));}));
+    const n=N, rm=K.map(r0=>r0.reduce((s,v)=>s+v,0)/n);
+    const tot=rm.reduce((s,v)=>s+v,0)/n;
+    const Kc=K.map((r0,i)=>r0.map((v,j)=>v-rm[i]-rm[j]+tot));
+    let maxcol=0; for(let j=0;j<n;j++){let s=0;
+      for(let i=0;i<n;i++)s+=Kc[i][j]; maxcol=Math.max(maxcol,Math.abs(s));}
+    let meanK=0,meanKc=0;
+    K.forEach(r0=>r0.forEach(v=>meanK+=v/(n*n)));
+    Kc.forEach(r0=>r0.forEach(v=>meanKc+=v/(n*n)));
+    return {u:jacobi(K,40).l, c:jacobi(Kc,40).l, maxcol, meanK, meanKc};}
+  function upd(){
+    const gam=+gg()/100, R=run(gam), ratio=R.u[0]/R.c[0];
+    out.textContent=
+`  Ktilde = K - 1n K - K 1n + 1n K 1n        (1n has every entry 1/n)
+
+  DOES IT CENTRE?    (gamma = ${gam.toFixed(2)}, n = ${N})
+    mean of K                   ${R.meanK.toFixed(6)}
+    mean of Ktilde              ${R.meanKc.toExponential(3)}
+    largest |column sum| of Kt  ${R.maxcol.toExponential(3)}   <- zero to machine precision
+
+  WHAT SKIPPING IT COSTS
+    top 3 eigenvalues, UNCENTRED : ${R.u.slice(0,3).map(v=>pad(v.toFixed(4),11)).join('')}
+    top 3 eigenvalues, CENTRED   : ${R.c.slice(0,3).map(v=>pad(v.toFixed(4),11)).join('')}
+
+    ratio of the top eigenvalue  : ${ratio.toFixed(3)}x
+
+  THE PENALTY DEPENDS ON GAMMA -- measured on an independent draw
+  of the same two rings, so expect agreement to about 2%:
+      gamma 0.02  ->  10.54x        gamma 0.30  ->  2.12x
+      gamma 0.05  ->   5.15x        gamma 0.60  ->  1.66x
+      gamma 0.10  ->   3.46x        gamma 2.00  ->  1.10x
+
+  ----------------------------------------------------------------
+  THE RATIO AND THE MEAN OF K MOVE TOGETHER, and that is the mechanism.
+  At gamma ${gam.toFixed(2)} the mean entry of K is ${R.meanK.toFixed(4)}.
+
+  ${gam<0.1
+   ? `AT THIS SMALL GAMMA every pair of points looks similar, so K is close to
+  the ALL-ONES matrix. An all-ones matrix has one huge eigenvalue whose
+  eigenvector is the CONSTANT vector -- pure position, no variation at
+  all. That is what the uncentred top component is reporting, and it is
+  why the penalty here is ${ratio.toFixed(1)}x rather than about 2.1x at gamma 0.3.`
+   : gam>1.2
+   ? `AT THIS LARGE GAMMA every point looks like itself and almost nothing
+  else, so K is close to the IDENTITY -- which has no mean to speak of
+  (${R.meanK.toFixed(4)}). Centring then changes little, and the penalty falls to
+  ${ratio.toFixed(2)}x. The bug is QUIETEST exactly where the kernel is least useful.`
+   : `IN THE WORKING RANGE the penalty is around ${ratio.toFixed(2)}x: the uncentred top
+  component is roughly ${ratio.toFixed(1)} times too large, because it is largely
+  describing WHERE THE DATA SITS in feature space rather than how it
+  varies -- exactly what an uncentred LINEAR PCA would do.`}
+
+  THIS BUG IS SILENT. Nothing crashes and no warning appears; you simply
+  get a first component that answers the wrong question. It is the most
+  common kernel PCA mistake there is, and the only defence is to apply
+  the four-term formula every single time.`;}
+  upd();
+});
+
+/* ===== 6. uncorrelated vs independent =========================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_ui'); if(!host) return;
+  const out=document.getElementById('uiOut');
+  const cvs=document.createElement('canvas');
+  cvs.width=720;cvs.height=250;cvs.style.width='100%';host.appendChild(cvs);
+  let mode=0;
+  const MODES=[
+   {n:'Y = X^2        (the classic)', f:x=>x*x},
+   {n:'Y = |X|', f:x=>Math.abs(x)},
+   {n:'Y = independent noise', f:null}];
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  mkbtn(row,'change the relationship',()=>{mode=(mode+1)%MODES.length;api.redraw();upd();});
+  const r=rng(5), N=900, xs=[], ns=[];
+  for(let i=0;i<N;i++){xs.push(r()*2-1);ns.push(r()*2-1);}
+  function ys(){const M=MODES[mode];
+    return M.f? xs.map(M.f) : ns.slice();}
+  const api=setupCanvas(cvs,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const Y=ys();
+    const mnY=Math.min(...Y), mxY=Math.max(...Y);
+    const L=54,B=h-34,W=w-L-20,H=B-18;
+    axes(g,L,B,W,H,C_LINE());
+    g.fillStyle=C_BLUE();
+    xs.forEach((x,i)=>{const px=L+(x+1)/2*W,
+      py=B-(Y[i]-mnY)/(mxY-mnY+1e-12)*H;
+      g.beginPath();g.arc(px,py,1.8,0,6.283);g.fill();});
+    g.fillStyle=C_MUT();g.font='11px ui-sans-serif';g.textAlign='center';
+    g.fillText('X',L+W/2,h-10);
+    g.save();g.translate(16,B-H/2);g.rotate(-Math.PI/2);g.fillText('Y',0,0);g.restore();
+    g.fillStyle=C_TXT();g.font='bold 12px ui-sans-serif';
+    g.fillText(MODES[mode].n,L+W/2,14);});
+  function upd(){
+    const Y=ys();
+    const c=pear(xs,Y);
+    // a 4th-order dependence probe
+    const x2=xs.map(v=>v*v), y2=Y.map(v=>v*v);
+    let m=0;x2.forEach((v,i)=>m+=v*y2[i]/N);
+    let mx=0,my=0;x2.forEach((v,i)=>{mx+=v/N;my+=y2[i]/N;});
+    const d4=m-mx*my;
+    const indep = mode===2;
+    out.textContent=
+`  ${MODES[mode].n}
+
+    correlation(X, Y)                  ${c>=0?'+':''}${c.toFixed(6)}
+    E[X^2 Y^2] - E[X^2] E[Y^2]         ${d4>=0?'+':''}${d4.toFixed(6)}
+
+  ----------------------------------------------------------------
+  ${indep
+   ? `GENUINELY INDEPENDENT. Both numbers sit at zero, and they would do so
+  for EVERY pair of functions f and g you could test. That is what
+  independence means: p(x,y) = p(x)p(y).`
+   : `READ THE TWO LINES AGAINST EACH OTHER.
+
+  The correlation is ${Math.abs(c)<0.05?'ZERO':'small'} -- so PCA, which looks only at
+  covariance, would call these two variables DONE. Nothing more to find.
+
+  The second line is ${Math.abs(d4)>0.01?'NOT zero':'small'}. And of course it is not:
+  Y is a DETERMINISTIC FUNCTION of X. Knowing X tells you Y exactly.
+  They could hardly be less independent.
+
+  Correlation sees only STRAIGHT-LINE association, and this relationship
+  is exactly symmetric about zero, so the linear part cancels perfectly.`}
+
+  THIS IS THE WHOLE GAP BETWEEN PCA AND ICA.
+    uncorrelated : E[XY] = E[X]E[Y].  ONE equation, first powers.
+    independent  : p(x,y) = p(x)p(y), forcing E[f(X)g(Y)] = E[f(X)]E[g(Y)]
+                   for EVERY f and g.  INFINITELY many equations.
+  Independent implies uncorrelated. The converse is false, and this
+  panel is the counterexample.`;}
+  upd();
+});
+
+/* ===== 7. why Gaussians are impossible ========================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_gs'); if(!host) return;
+  const out=document.getElementById('gsOut');
+  const cvs=document.createElement('canvas');
+  cvs.width=720;cvs.height=270;cvs.style.width='100%';host.appendChild(cvs);
+  const gth=makeSlider(host,{id:'gsT',label:'rotate by (degrees)',min:0,max:90,step:1,value:0},
+    ()=>{api.redraw();upd();});
+  let src=0;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  mkbtn(row,'switch source distribution',()=>{src=1-src;api.redraw();upd();});
+  const r=rng(11), N=2500, G=[], U=[];
+  for(let i=0;i<N;i++){G.push([gauss(r),gauss(r)]);
+    U.push([(r()*2-1)*Math.sqrt(3),(r()*2-1)*Math.sqrt(3)]);}
+  const base=()=>src?U:G;
+  function rot(th){const a=th*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return base().map(p=>[p[0]*c-p[1]*s, p[0]*s+p[1]*c]);}
+  function d4(Z){const n=Z.length;let m=0,mx=0,my=0;
+    Z.forEach(p=>{const a=p[0]*p[0],b=p[1]*p[1];m+=a*b/n;mx+=a/n;my+=b/n;});
+    return m-mx*my;}
+  const api=setupCanvas(cvs,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const angles=[0,25,45,+gth()];
+    const labels=['0°','25°','45°','yours: '+(+gth())+'°'];
+    const pw=w/4;
+    angles.forEach((th,k)=>{
+      const Z=rot(th), cx=pw*k+pw/2, cy=h/2-10, sc=Math.min(pw,h)/9.4;
+      g.fillStyle=src?GRN:RED;
+      Z.forEach(p=>{g.beginPath();
+        g.arc(cx+p[0]*sc,cy-p[1]*sc,1.1,0,6.283);g.fill();});
+      g.fillStyle=k===3?C_PINK():C_MUT();
+      g.font=(k===3?'bold ':'')+'11px ui-sans-serif';g.textAlign='center';
+      g.fillText(labels[k],cx,h-26);
+      g.fillStyle=C_TXT();g.font='10px ui-sans-serif';
+      g.fillText(d4(Z).toFixed(3),cx,h-10);
+      if(k<3){g.strokeStyle=C_LINE();g.beginPath();
+        g.moveTo(pw*(k+1),14);g.lineTo(pw*(k+1),h-34);g.stroke();}});
+    g.fillStyle=C_TXT();g.font='bold 12px ui-sans-serif';g.textAlign='left';
+    g.fillText(src?'two independent UNIFORMS':'two independent GAUSSIANS',12,14);});
+  function upd(){
+    const vals=[0,25,45].map(th=>d4(rot(th)));
+    const mine=d4(rot(+gth()));
+    const swing=Math.max(...vals)-Math.min(...vals);
+    out.textContent=
+`  SOURCE: ${src?'two independent UNIFORMS':'two independent GAUSSIANS'}
+
+  E[x^2 y^2] - E[x^2] E[y^2], which is zero exactly when the two
+  coordinates are fourth-order independent:
+
+      rotated  0 deg : ${vals[0]>=0?'+':''}${vals[0].toFixed(4)}
+      rotated 25 deg : ${vals[1]>=0?'+':''}${vals[1].toFixed(4)}
+      rotated 45 deg : ${vals[2]>=0?'+':''}${vals[2].toFixed(4)}
+      YOUR ANGLE ${pad(+gth(),2)} : ${mine>=0?'+':''}${mine.toFixed(4)}
+
+      swing across the three fixed angles: ${swing.toFixed(4)}
+
+  ----------------------------------------------------------------
+  ${src
+   ? `THE STATISTIC MOVES, AND THE SQUARE VISIBLY TILTS. There is a clear
+  best answer, and ICA finds it by searching for the rotation that makes
+  this quantity most extreme. Any non-Gaussian source gives ICA something
+  to grip.`
+   : `NOTHING MOVES. The three pictures are indistinguishable and the
+  statistic is noise around zero at every angle.
+
+  HERE IS WHY, AND IT IS GEOMETRIC. The joint density of two independent
+  standard Gaussians is exp(-||s||^2/2)/2pi -- it depends on s ONLY
+  through its length. It is perfectly ROTATIONALLY SYMMETRIC. So for any
+  rotation R, Rs has the SAME distribution and its components are ALSO
+  independent Gaussians.
+
+  Therefore mixing matrices A and AR produce IDENTICALLY DISTRIBUTED
+  data. No statistic of the data can tell them apart, so A is not
+  recoverable -- not with a better algorithm, not with infinite data.
+
+  Press the button and watch the same test succeed on uniforms.`}
+
+  NOTE: ONE Gaussian among non-Gaussian sources is fine -- it is the
+  leftover direction. TWO or more are permanently mixed.`;}
+  upd();
+});
+
+/* ===== 8. kurtosis and the CLT ================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_ku'); if(!host) return;
+  const out=document.getElementById('kuOut');
+  const cvs=document.createElement('canvas');
+  cvs.width=720;cvs.height=230;cvs.style.width='100%';host.appendChild(cvs);
+  const gm=makeSlider(host,{id:'kuM',label:'how much mixing (0 = none)',min:0,max:100,step:1,value:0},
+    ()=>{api.redraw();upd();});
+  const T=6000, r=rng(3);
+  const sq=[], un=[];
+  for(let i=0;i<T;i++){sq.push(Math.sin(i*0.08)>=0?1:-1); un.push((r()*2-1)*Math.sqrt(3));}
+  const z=a=>{let m=0;a.forEach(v=>m+=v/a.length);
+    let s=0;a.forEach(v=>s+=(v-m)*(v-m)/a.length);
+    const sd=Math.sqrt(s);return a.map(v=>(v-m)/sd);};
+  const S1=z(sq), S2=z(un);
+  function mixed(f){ // f in [0,1]
+    const a=[1,0.7*f], b=[0.45*f,1];
+    return [S1.map((v,i)=>a[0]*v+a[1]*S2[i]),
+            S1.map((v,i)=>b[0]*v+b[1]*S2[i])];}
+  function hist(a,bins,lo,hi){const H=new Array(bins).fill(0);
+    a.forEach(v=>{const b=Math.floor((v-lo)/(hi-lo)*bins);
+      if(b>=0&&b<bins)H[b]++;});return H;}
+  const api=setupCanvas(cvs,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const M=mixed(+gm()/100);
+    [[S1,'source 1 (square)',C_BLUE(),0],[S2,'source 2 (uniform)',C_BLUE(),1],
+     [M[0],'observation 1',C_PINK(),2],[M[1],'observation 2',C_PINK(),3]]
+    .forEach(([a,lab,col,k])=>{
+      const pw=w/4, L=pw*k+16, W=pw-30, B=h-40, H=B-24;
+      const zz=z(a), H1=hist(zz,26,-3.2,3.2), mx=Math.max(...H1);
+      g.fillStyle=col;
+      H1.forEach((v,i)=>{const bh=v/mx*H;
+        g.fillRect(L+i/26*W, B-bh, W/26-1, bh);});
+      g.fillStyle=C_MUT();g.font='10px ui-sans-serif';g.textAlign='center';
+      g.fillText(lab,L+W/2,h-22);
+      g.fillStyle=C_TXT();g.font='bold 11px ui-sans-serif';
+      g.fillText('κ = '+exKurt(zz).toFixed(2),L+W/2,h-7);});});
+  function upd(){
+    const f=+gm()/100, M=mixed(f);
+    const k1=exKurt(S1), k2=exKurt(S2);
+    const o1=exKurt(z(M[0])), o2=exKurt(z(M[1]));
+    out.textContent=
+`  MIXING AMOUNT: ${(f*100).toFixed(0)}%        x = A s   with   A = [ 1  ${(0.7*f).toFixed(2)} ; ${(0.45*f).toFixed(2)}  1 ]
+
+                          excess kurtosis
+    source 1  (square wave)     ${k1>=0?'+':''}${k1.toFixed(4)}      <- exactly -2 is the
+    source 2  (uniform)         ${k2>=0?'+':''}${k2.toFixed(4)}         minimum any distribution can have
+    ------------------------------------------
+    observation 1               ${o1>=0?'+':''}${o1.toFixed(4)}
+    observation 2               ${o2>=0?'+':''}${o2.toFixed(4)}
+
+  DISTANCE FROM GAUSSIAN DESTROYED:
+    source 1 -> observation 1   ${Math.max(0,100*(1-Math.abs(o1)/Math.abs(k1))).toFixed(1)}%
+    source 2 -> observation 2   ${Math.max(0,100*(1-Math.abs(o2)/Math.abs(k2))).toFixed(1)}%
+
+  ----------------------------------------------------------------
+  ${f<0.03
+   ? `NO MIXING YET. Each observation IS a source, so the kurtoses match.
+  Now drag the slider and watch both move toward zero.`
+   : `BOTH OBSERVATIONS MOVED TOWARD ZERO -- toward Gaussian. That is the
+  CENTRAL LIMIT THEOREM: a sum of independent variables is more Gaussian
+  than its terms, and every observation x_i = sum_j a_ij s_j IS such a sum.
+
+  TURN THAT AROUND AND YOU HAVE ICA:
+
+      among all linear combinations of the observations,
+      the LEAST GAUSSIAN ones are the original sources.
+
+  So the algorithm is: maximize non-Gaussianity. Measure it with kurtosis
+  (simple, but a fourth power, so one outlier can wreck it) or with
+  negentropy J(X) = H(gaussian) - H(X) (robust, and what FastICA uses --
+  its log cosh contrast is where the tanh in the update comes from).`}`;}
+  upd();
+});
+
+/* ===== 9. FastICA =============================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_ic'); if(!host) return;
+  const out=document.getElementById('icOut');
+  const cvs=document.createElement('canvas');
+  cvs.width=720;cvs.height=250;cvs.style.width='100%';host.appendChild(cvs);
+  const gi=makeSlider(host,{id:'icI',label:'FastICA iterations',min:0,max:30,step:1,value:0},
+    ()=>{api.redraw();upd();});
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  let gaussMode=0;
+  mkbtn(row,'try it with GAUSSIAN sources',()=>{gaussMode=1-gaussMode;
+    build();api.redraw();upd();});
+  const T=4000, r0=rng(3);
+  let S1,S2,Z,Wh;
+  function build(){
+    const r=rng(3);
+    S1=[];S2=[];
+    for(let i=0;i<T;i++){
+      S1.push(gaussMode? gauss(r) : (Math.sin(i*0.08)>=0?1:-1));
+      S2.push(gaussMode? gauss(r) : (r()*2-1)*Math.sqrt(3));}
+    const z=a=>{let m=0;a.forEach(v=>m+=v/a.length);
+      let s=0;a.forEach(v=>s+=(v-m)*(v-m)/a.length);
+      const sd=Math.sqrt(s);return a.map(v=>(v-m)/sd);};
+    S1=z(S1);S2=z(S2);
+    const X=S1.map((v,i)=>[v+0.7*S2[i], 0.45*v+S2[i]]);
+    const S=covOf(X); Wh=invSqrt(S);
+    const mu=[0,1].map(j=>X.reduce((s,p)=>s+p[j],0)/T);
+    Z=X.map(p=>{const a=p[0]-mu[0],b=p[1]-mu[1];
+      return [a*Wh[0][0]+b*Wh[1][0], a*Wh[0][1]+b*Wh[1][1]];});}
+  build();
+  function fastica(iters){
+    // start at 45 degrees. Starting at (1,0) is already close to the answer
+    // for this mixing, which would hide the work the iterations do.
+    let w=[Math.SQRT1_2, Math.SQRT1_2];
+    for(let t=0;t<iters;t++){
+      let g0=0,g1=0,gp=0;
+      Z.forEach(p=>{const wx=p[0]*w[0]+p[1]*w[1], th=Math.tanh(wx);
+        g0+=p[0]*th/T; g1+=p[1]*th/T; gp+=(1-th*th)/T;});
+      let nw=[g0-gp*w[0], g1-gp*w[1]];
+      const n=Math.hypot(nw[0],nw[1])||1; w=[nw[0]/n,nw[1]/n];}
+    return w;}
+  const api=setupCanvas(cvs,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const it=+gi(), wv=fastica(it);
+    const pw=w/2-16, sc=Math.min(pw,h-46)/8.4;
+    const cx=14+pw/2, cy=h/2-8;
+    g.fillStyle=C_MUT();
+    Z.forEach(p=>{g.beginPath();g.arc(cx+p[0]*sc,cy-p[1]*sc,1.2,0,6.283);g.fill();});
+    [[wv,GRN,'w'],[[-wv[1],wv[0]],AMB,'w⊥']].forEach(([v,col,lab])=>{
+      g.strokeStyle=col;g.lineWidth=2.6;g.beginPath();
+      g.moveTo(cx-v[0]*sc*3.4,cy+v[1]*sc*3.4);
+      g.lineTo(cx+v[0]*sc*3.4,cy-v[1]*sc*3.4);g.stroke();
+      g.fillStyle=col;g.font='bold 11px ui-sans-serif';g.textAlign='center';
+      g.fillText(lab,cx+v[0]*sc*3.8,cy-v[1]*sc*3.8);});
+    g.fillStyle=C_MUT();g.font='11px ui-sans-serif';g.textAlign='center';
+    g.fillText('whitened data + the direction found',cx,h-10);
+    // right: recovered signal 1
+    const y1=Z.map(p=>p[0]*wv[0]+p[1]*wv[1]);
+    const ox=w/2+10, ow=pw, B=h-34, H=B-20;
+    g.strokeStyle=C_LINE();g.beginPath();g.moveTo(ox,cy);g.lineTo(ox+ow,cy);g.stroke();
+    g.strokeStyle=C_BLUE();g.lineWidth=1.4;g.beginPath();
+    for(let i=0;i<240;i++){const X0=ox+i/240*ow, Y=cy-y1[i]*22;
+      i?g.lineTo(X0,Y):g.moveTo(X0,Y);}
+    g.stroke();
+    g.fillStyle=C_MUT();g.textAlign='center';
+    g.fillText('recovered signal 1 (first 240 samples)',ox+ow/2,h-10);});
+  function upd(){
+    const it=+gi(), w=fastica(it);
+    const y1=Z.map(p=>p[0]*w[0]+p[1]*w[1]);
+    const w2=[-w[1],w[0]];
+    const y2=Z.map(p=>p[0]*w2[0]+p[1]*w2[1]);
+    const c=[[Math.abs(pear(S1,y1)),Math.abs(pear(S1,y2))],
+             [Math.abs(pear(S2,y1)),Math.abs(pear(S2,y2))]];
+    const best=[Math.max(...c[0]),Math.max(...c[1])];
+    const worst=[Math.min(...c[0]),Math.min(...c[1])];
+    const cvz=covOf(Z);
+    out.textContent=
+`  SOURCES: ${gaussMode?'TWO GAUSSIANS':'a square wave and uniform noise'}
+  ITERATIONS: ${it}
+
+  AFTER WHITENING, the covariance is
+      [ ${cvz[0][0].toFixed(4)}  ${cvz[0][1].toFixed(4)} ]
+      [ ${cvz[1][0].toFixed(4)}  ${cvz[1][1].toFixed(4)} ]
+  -- the identity, so all SECOND-ORDER information is used up. What is
+  left to decide is a pure rotation, and only higher-order statistics
+  can decide it. THAT IS WHY PCA IS A STEP INSIDE ICA.
+
+  direction found: w = (${w[0].toFixed(4)}, ${w[1].toFixed(4)})
+
+  |correlation| with the true sources
+                   recovered 1   recovered 2
+      source 1     ${pad(c[0][0].toFixed(6),11)}   ${pad(c[0][1].toFixed(6),11)}
+      source 2     ${pad(c[1][0].toFixed(6),11)}   ${pad(c[1][1].toFixed(6),11)}
+
+      best match per source: ${best.map(v=>v.toFixed(6)).join('   ')}
+      and the other one:     ${worst.map(v=>v.toFixed(6)).join('   ')}
+
+  ----------------------------------------------------------------
+  ${gaussMode
+   ? `GAUSSIAN SOURCES. Run the iterations as long as you like -- the
+  recovered signals will not lock onto the true ones, and they cannot.
+  After whitening, two Gaussians are rotationally symmetric: EVERY
+  direction looks identical to every statistic. There is no maximum for
+  FastICA to climb to. Press the button again to go back.`
+   : it===0
+   ? `ZERO ITERATIONS -- w is still the arbitrary starting vector, 45 degrees
+  in the whitened plane, and each recovered signal is a blend of BOTH
+  sources (look at the four correlations: none is near 1, none near 0).
+  Drag the slider and watch the fixed point pull it round.`
+   : best[0]>0.99 && best[1]>0.99
+   ? `BOTH SOURCES RECOVERED. Each recovered signal matches ONE source at
+  ${Math.min(...best).toFixed(4)} and the other at ${Math.max(...worst).toFixed(4)} -- a clean separation.
+
+  NOW NOTICE WHICH matched WHICH, and look at the signs on the plot.
+  Both are arbitrary. ICA recovers sources UP TO PERMUTATION AND SCALING:
+      a_ij s_j = (a_ij/c)(c s_j)           so scale and sign are free
+      As = (AP')(Ps) for any permutation P so order is free
+  You cannot ask ICA for "component 1" the way you can ask PCA for PC1.`
+   : `CONVERGING. The fixed point is being approached but is not reached yet
+  -- push the iterations higher.`}`;}
+  upd();
+});
+
+/* ===== 10. CCA ================================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_cc'); if(!host) return;
+  const out=document.getElementById('ccOut');
+  const gsc=makeSlider(host,{id:'ccS',label:'rescale view X by 10^',min:0,max:6,step:1,value:0},upd);
+  const gnz=makeSlider(host,{id:'ccN',label:'noise in the views (%)',min:5,max:120,step:5,value:30},upd);
+  const T=1500, r=rng(5);
+  const z1=[],z2=[],e=[];
+  for(let i=0;i<T;i++){z1.push(gauss(r));z2.push(gauss(r));
+    e.push([gauss(r),gauss(r),gauss(r),gauss(r),gauss(r),gauss(r),gauss(r)]);}
+  function build(nz){
+    const X=[],Y=[];
+    for(let i=0;i<T;i++){
+      X.push([z1[i]+nz*e[i][0], -z1[i]+0.5*z2[i]+nz*e[i][1],
+              0.7*z2[i]+nz*e[i][2], e[i][3]]);
+      Y.push([2*z1[i]+nz*e[i][4], z2[i]+nz*e[i][5], e[i][6]]);}
+    return [X,Y];}
+  function cca(X,Y){
+    const n=X.length;
+    const mx=X[0].map((_,j)=>X.reduce((s,r0)=>s+r0[j],0)/n);
+    const my=Y[0].map((_,j)=>Y.reduce((s,r0)=>s+r0[j],0)/n);
+    const Xc=X.map(r0=>r0.map((v,j)=>v-mx[j]));
+    const Yc=Y.map(r0=>r0.map((v,j)=>v-my[j]));
+    const Sxx=covOf(X), Syy=covOf(Y);
+    const p=X[0].length, q=Y[0].length;
+    const Sxy=Array.from({length:p},()=>new Array(q).fill(0));
+    Xc.forEach((r0,i)=>{for(let a=0;a<p;a++)for(let b=0;b<q;b++)
+      Sxy[a][b]+=r0[a]*Yc[i][b]/(n-1);});
+    const iX=invSqrt(Sxx), iY=invSqrt(Syy);
+    const M=matmul(matmul(iX,Sxy),iY);
+    // singular values of M = sqrt(eigenvalues of M'M)
+    const MtM=matmul(transpose(M),M);
+    const E=jacobi(MtM,60);
+    const rhos=E.l.map(v=>Math.sqrt(Math.max(v,0)));
+    // first canonical pair
+    const vb=E.v[0];
+    const b=iY.map(row=>row.reduce((s,v,j)=>s+v*vb[j],0));
+    const Mb=M.map(row=>row.reduce((s,v,j)=>s+v*vb[j],0));
+    const na=Math.hypot(...Mb)||1;
+    const ua=Mb.map(v=>v/na);
+    const a=iX.map(row=>row.reduce((s,v,j)=>s+v*ua[j],0));
+    const u=Xc.map(r0=>r0.reduce((s,v,j)=>s+v*a[j],0));
+    const vv=Yc.map(r0=>r0.reduce((s,v,j)=>s+v*b[j],0));
+    return {rhos, u, v:vv};}
+  function upd(){
+    const nz=+gnz()/100, sc=Math.pow(10,+gsc());
+    const [X0,Y]=build(nz);
+    const X=X0.map(r0=>r0.map(v=>v*sc));
+    const R=cca(X,Y);
+    let best=0, bi=0, bj=0;
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++){
+      const c=Math.abs(pear(X.map(r0=>r0[i]),Y.map(r0=>r0[j])));
+      if(c>best){best=c;bi=i;bj=j;}}
+    const R0=cca(X0,Y);
+    const got=Math.abs(pear(R.u,R.v));
+    out.textContent=
+`  VIEW X: 4 features   VIEW Y: 3 features
+  Both were built from exactly TWO hidden factors z1, z2, and each view
+  also carries one PURE NOISE feature. Noise level ${(nz*100).toFixed(0)}%.
+
+  CANONICAL CORRELATIONS
+      ${R.rhos.map(v=>v.toFixed(6)).join('      ')}
+
+  CHECK: corr(u1, v1) = ${got.toFixed(6)}   -- the first singular value IS
+  that correlation, not merely related to it.
+
+  AGAINST THE BEST SINGLE PAIR OF RAW FEATURES
+      best |corr(x_i, y_j)|  = ${best.toFixed(6)}   (x${bi+1} with y${bj+1})
+      first canonical corr   = ${R.rhos[0].toFixed(6)}
+      CCA gains              ${(R.rhos[0]-best>=0?'+':'')}${(R.rhos[0]-best).toFixed(6)}
+
+  SCALE INVARIANCE -- view X multiplied by ${sc.toLocaleString()}
+      at this scale : ${R.rhos.map(v=>v.toFixed(6)).join('   ')}
+      at scale 1    : ${R0.rhos.map(v=>v.toFixed(6)).join('   ')}
+      ${R.rhos.every((v,i)=>Math.abs(v-R0.rhos[i])<1e-6)
+        ? 'IDENTICAL TO SIX DECIMALS.' : 'they differ -- check the arithmetic.'}
+
+  ----------------------------------------------------------------
+  READ THE THIRD CANONICAL CORRELATION: ${R.rhos[2].toFixed(4)}.
+
+  ${R.rhos[2]<0.2
+   ? `It is essentially zero, and that is a RESULT, not a rounding artefact.
+  The data was built from exactly TWO shared factors, and CCA counted them
+  without being told -- the third pair is the two junk features finding
+  nothing in each other, just as a scree plot reveals rank in PCA.`
+   : `At this noise level the third pair has picked up spurious structure.
+  Turn the noise down and watch it collapse toward zero.`}
+
+  AND THE SCALE ROW IS THE PROPERTY PCA DOES NOT HAVE. Multiply a view by
+  a million and the answer does not move, because CCA WHITENS each view
+  before comparing them -- so only the CROSS-view relationship survives.
+  PCA on the concatenation would be completely dominated by the rescaled
+  view, which is exactly why you cannot use it for two-view problems.
+
+  WATCH OUT: if a view has more features than samples, Sxx is singular and
+  CCA returns correlations of exactly 1.0 -- pure overfitting. Fix by
+  inverting Sxx + rI instead (regularized CCA).`;}
+  upd();
+});
+
+/* ===== 11. LLE ================================================== */
+window.__demos.push(function(){
+  const host=document.getElementById('d_ll'); if(!host) return;
+  const out=document.getElementById('llOut');
+  const cvs=document.createElement('canvas');
+  cvs.width=720;cvs.height=290;cvs.style.width='100%';host.appendChild(cvs);
+  const gk=makeSlider(host,{id:'llK',label:'neighbours k',min:2,max:40,step:1,value:8},
+    ()=>{api.redraw();upd();});
+  // a swiss roll
+  const r=rng(1), N=220, P=[], tt=[];
+  for(let i=0;i<N;i++){const t=1.5*Math.PI*(1+2*r()), hgt=21*r();
+    tt.push(t); P.push([t*Math.cos(t), hgt, t*Math.sin(t)]);}
+  // pairwise distances once
+  const D=P.map(a=>P.map(b=>{const dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2];
+    return dx*dx+dy*dy+dz*dz;}));
+  const order=D.map((row,i)=>row.map((v,j)=>[v,j]).filter(p=>p[1]!==i)
+    .sort((x,y)=>x[0]-y[0]).map(p=>p[1]));
+  const nbOf=k=>order.map(o=>o.slice(0,k));
+  function components(k){const nb=nbOf(k);
+    const par=Array.from({length:N},(_,i)=>i);
+    const find=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};
+    nb.forEach((row,i)=>row.forEach(j=>{
+      const a=find(i),b=find(j); if(a!==b)par[a]=b;}));
+    return new Set(Array.from({length:N},(_,i)=>find(i))).size;}
+  function shortCircuits(k){const nb=nbOf(k); let n=0, worst=0, tot=0;
+    nb.forEach((row,i)=>row.forEach(j=>{
+      tot++; const dt=Math.abs(tt[i]-tt[j]);
+      if(dt>3){n++; worst=Math.max(worst,dt);}}));
+    return {n, worst, tot, frac:n/tot};}
+  // measured embedding quality, from the lab (n=900)
+  const MEAS={4:0.8675,6:0.9968,8:0.9987,12:0.9721,20:0.8624,40:0.0952};
+  const nearestMeas=k=>{const ks=Object.keys(MEAS).map(Number);
+    return ks.reduce((a,b)=>Math.abs(b-k)<Math.abs(a-k)?b:a);};
+  const api=setupCanvas(cvs,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    const k=+gk(), nb=nbOf(k);
+    const pw=w/2-14;
+    // left: the roll, seen down the y axis, with neighbour edges
+    const cx=12+pw/2, cy=h/2-8, sc=Math.min(pw,h-50)/34;
+    g.lineWidth=0.7;
+    nb.forEach((row,i)=>row.forEach(j=>{
+      const dt=Math.abs(tt[i]-tt[j]);
+      g.strokeStyle=dt>3?RED:C_LINE();
+      g.globalAlpha=dt>3?0.85:0.33;
+      g.beginPath();
+      g.moveTo(cx+P[i][0]*sc, cy-P[i][2]*sc);
+      g.lineTo(cx+P[j][0]*sc, cy-P[j][2]*sc);g.stroke();}));
+    g.globalAlpha=1;
+    P.forEach((p,i)=>{const f=(tt[i]-Math.min(...tt))/(Math.max(...tt)-Math.min(...tt));
+      g.fillStyle=`hsl(${260-f*220},70%,60%)`;
+      g.beginPath();g.arc(cx+p[0]*sc,cy-p[2]*sc,2.4,0,6.283);g.fill();});
+    g.fillStyle=C_MUT();g.font='11px ui-sans-serif';g.textAlign='center';
+    g.fillText('the roll from above — RED edges jump between turns',cx,h-10);
+    // right: measured quality bars
+    const ox=w/2+14, ow=pw-10, B=h-42, H=B-26;
+    const ks=[4,8,12,20,40];
+    ks.forEach((kk,i)=>{const bw=ow/ks.length-12, X=ox+i*(ow/ks.length)+6;
+      const v=MEAS[kk], bh=v*H;
+      g.fillStyle = kk===nearestMeas(k) ? C_PINK() : (v>0.95?GRN:(v<0.3?RED:C_MUT()));
+      g.fillRect(X,B-bh,bw,bh);
+      g.fillStyle=C_TXT();g.font='10px ui-sans-serif';g.textAlign='center';
+      g.fillText(v.toFixed(3),X+bw/2,B-bh-5);
+      g.fillStyle=C_MUT();g.fillText('k='+kk,X+bw/2,B+14);});
+    g.strokeStyle=C_MUT();g.setLineDash([3,3]);
+    g.beginPath();const py=B-0.1877*H;g.moveTo(ox,py);g.lineTo(ox+ow,py);g.stroke();
+    g.setLineDash([]);
+    g.fillStyle=C_MUT();g.font='10px ui-sans-serif';g.textAlign='left';
+    g.fillText('linear PCA = 0.188',ox+2,py-4);
+    g.textAlign='center';
+    g.fillText('measured embedding quality (n=900)',ox+ow/2,h-10);});
+  function upd(){
+    const k=+gk(), nc=components(k), sc=shortCircuits(k), mk=nearestMeas(k);
+    out.textContent=
+`  k = ${k}
+
+  STEP 1 -- THE NEIGHBOUR GRAPH, measured on this roll (n=${N})
+      connected components        ${nc}
+      neighbour links in total    ${sc.tot}
+      links that JUMP THE FOLD    ${sc.n}  =  ${(sc.frac*100).toFixed(1)}% of them${sc.n?`
+      (worst jump: ${sc.worst.toFixed(1)} radians along the sheet, where one
+       whole turn is 2pi = 6.28)`:''}
+
+  STEP 2 -- THE WEIGHTS
+      minimise ||x_i - sum_j W_ij x_j||^2  subject to  sum_j W_ij = 1.
+      That constraint makes the weights invariant to TRANSLATION,
+      ROTATION and RESCALING of the neighbourhood -- so W records the
+      neighbourhood's SHAPE and nothing about where it sits. Which is
+      exactly what survives unrolling.
+
+  STEP 3 -- THE EMBEDDING
+      smallest eigenvectors of M = (I-W)'(I-W), discarding the smallest.
+      Since the rows of W sum to 1, (I-W)1 = 0 identically, so the
+      CONSTANT VECTOR is always an eigenvector with eigenvalue 0. It
+      says only "put every point in the same place". Measured: its
+      eigenvalue is 8.2e-17 and its overlap with 1/sqrt(n) is 1.000000.
+
+      measured quality at k=${mk}: ${MEAS[mk].toFixed(4)}   (linear PCA: 0.1877)
+
+  ----------------------------------------------------------------
+  ${nc>1
+   ? `K IS TOO SMALL. The neighbour graph has fallen into ${nc} PIECES.
+  Nothing connects them, so their relative placement in the embedding is
+  arbitrary -- LLE has no information to position one piece against
+  another. Raise k.`
+   : sc.frac>0.10
+   ? `LOOK AT THE RED EDGES: ${(sc.frac*100).toFixed(0)}% OF ALL NEIGHBOUR LINKS NOW JUMP THE FOLD.
+  Those points are close in 3-D and a full turn apart ALONG THE SHEET,
+  and once the weights call them neighbours, LLE glues the turns
+  together. This is SHORT-CIRCUITING, and it is why k=40 scores 0.0952 --
+  WORSE THAN LINEAR PCA -- on identical data where k=8 scores 0.9987.
+
+  LLE does not degrade gracefully. It fails.`
+   : sc.frac>0.015
+   ? `A FEW RED EDGES -- ${(sc.frac*100).toFixed(1)}% of the links jump the fold, and LLE
+  TOLERATES THAT. It still scores ${MEAS[mk].toFixed(4)} here. Short-circuiting is a
+  matter of DEGREE, not of presence: a handful of bad links is absorbed
+  by the hundreds of good ones. Keep raising k and watch the fraction
+  climb -- past about 10% the embedding collapses.`
+   : `A HEALTHY GRAPH: one connected piece, and almost nothing jumps the
+  fold. This is the regime where LLE unrolls the roll cleanly.`}
+
+  THE DIAGNOSTIC WORTH REMEMBERING: a bad embedding looks the same either
+  way, so COUNT THE CONNECTED COMPONENTS. More than one means k is too
+  small. Exactly one, and still a blob, means k is too large.`;}
+  upd();
+});
+
+/* ===== 12. choosing ============================================= */
+window.__demos.push(function(){
+  const host=document.getElementById('d_ch'); if(!host) return;
+  const out=document.getElementById('chOut');
+  const Q=[
+   {s:'You have 500 images, each with a text caption, and want a shared representation.',
+    a:'CCA',
+    why:`TWO VIEWS of the same objects in incomparable feature spaces -- the
+  one thing here that takes two matrices as input.
+  Not PCA/kernel PCA: on the concatenation the answer is dominated by
+  whichever view has larger variance, and the units are arbitrary.
+  Not ICA: a caption is not a linear mixture of an image.
+  Not LLE: there is no meaningful distance between a colour histogram
+  and a word count.
+  NOTE n=500 -- with high-dimensional image features p may exceed n, so
+  use REGULARIZED CCA or the correlations come out at exactly 1.0.`},
+   {s:'Two classes that spiral around each other. A linear classifier gets 50%.',
+    a:'Kernel PCA',
+    why:`Curved structure. PCA can only rotate and project, so no amount of
+  linear work will help. A kernel straightens the curve in a space you
+  never build. Report the gamma you used -- on concentric circles the
+  separation runs 0.013 / 1.959 / 0.053 across three values of it.`},
+   {s:'EEG recordings contaminated by eye blinks and heartbeat.',
+    a:'ICA',
+    why:`The single most common real use of ICA. Blinks and heartbeat are
+  INDEPENDENT of brain activity and strongly non-Gaussian, so ICA
+  isolates them into their own components, which are deleted before
+  reconstructing the signal. PCA would only decorrelate them, leaving
+  the artefact smeared across every component.`},
+   {s:'Face images that all lie on a smooth low-dimensional surface of poses.',
+    a:'LLE',
+    why:`A MANIFOLD: locally flat, globally curved. PCA's best flat
+  approximation is a shadow, and a shadow folds distant poses on top of
+  each other. Choose k carefully and check the graph is connected.`},
+   {s:'You want to compress 200 correlated sensor channels to 20 with least error.',
+    a:'plain PCA',
+    why:`Maximum variance, one view, linear, and you want the optimal
+  reconstruction -- which is exactly the one thing PCA is PROVABLY best
+  at. Do not reach for a fancier method because it is fancier.`}];
+  let i=0, shown=false;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  mkbtn(row,'reveal the answer',()=>{shown=true;draw();});
+  mkbtn(row,'next scenario',()=>{i=(i+1)%Q.length;shown=false;draw();});
+  function draw(){const q=Q[i];
+    out.textContent=
+`  SCENARIO ${i+1} OF ${Q.length}
+
+    ${q.s}
+
+  COMMIT TO AN ANSWER BEFORE REVEALING.
+
+${shown?`  ANSWER: ${q.a}
+
+  ${q.why}`:`  (press reveal)`}
+
+  ----------------------------------------------------------------
+  THE KEYWORD TABLE
+
+    "curved boundary"                 -> Kernel PCA
+    "separate mixed signals", "blind
+     source separation", "independent",
+     "non-Gaussian"                   -> ICA
+    "two sets of measurements",
+     "image and its caption"          -> CCA
+    "manifold", "preserve local
+     structure"                       -> LLE
+    "maximum variance", "compress"    -> plain PCA
+
+  AND THE THREE ONE-LINE DISTINCTIONS THAT CARRY MOST OF THE MARKS
+
+    PCA vs ICA : uncorrelated (2nd order, orthogonal)
+                 vs independent (higher order, NOT orthogonal)
+    PCA vs CCA : variance within one view
+                 vs correlation across two views
+    PCA vs LLE : LARGEST eigenvalues of a covariance
+                 vs SMALLEST eigenvalues of (I-W)'(I-W)
+
+  TRAP: your slides use "CCA" for BOTH Canonical Correlation Analysis
+  (the agenda, and the examined one) AND Curvilinear Component Analysis
+  (under "Limitations of PCA", an LLE-family method). Unrelated methods,
+  same three letters.`;}
+  draw();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

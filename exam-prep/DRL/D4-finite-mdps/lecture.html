@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRL D4 — Finite Markov Decision Processes · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>DRL &middot; Unit D4<small>Finite Markov Decision Processes</small></div></div>
+  <nav class="toc" id="toc">
+    <a href="#intro">Why this unit exists</a>
+    <a href="#interface">01 &middot; The interface</a>
+    <a href="#dynamics">02 &middot; The dynamics</a>
+    <a href="#boundary">03 &middot; The boundary</a>
+    <a href="#returns">04 &middot; Returns and discounting</a>
+    <a href="#values">05 &middot; Policies and values</a>
+    <a href="#bellman">06 &middot; The Bellman equations</a>
+    <a href="#gridworld">07 &middot; Gridworld, by hand</a>
+    <a href="#optimal">08 &middot; Optimality</a>
+    <a href="#summary">09 &middot; What to carry forward</a>
+  </nav>
+</aside>
+
+<main>
+
+<section id="intro">
+ <div class="wrap">
+  <div class="kicker">DRL Companion &middot; Unit D4 &middot; Interactive Edition</div>
+  <h1>Finite Markov Decision Processes:<br>When Your Actions Change the Situation</h1>
+  <p class="lead">Units D2 and D3 solved a problem with <em>one situation</em> in it. You faced the same slot machines every turn, and the only thing that changed was what you knew. This unit removes that restriction, and in doing so introduces the problem reinforcement learning actually exists to solve.</p>
+  <div class="hero-net">
+    <canvas id="heroCanvas" width="900" height="260" style="width:100%;height:auto"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--cyan2)"></i> a bandit &mdash; one situation, repeated</span>
+      <span><i style="background:var(--violet)"></i> a contextual bandit</span>
+      <span><i style="background:var(--green)"></i> a full MDP &mdash; your action picks the next state</span>
+    </div>
+  </div>
+  <div class="grid3">
+    <div class="card"><h4>What you'll learn</h4><p class="muted" style="font-size:14px">The agent-environment interface and its timing convention. The dynamics \(p(s',r\mid s,a)\) and the three quantities derived from it. Returns, episodes and discounting. Policies, \(v_\pi\) and \(q_\pi\). The Bellman equations, derived and then checked against a real table. Optimality, backup diagrams, and why approximation is unavoidable.</p></div>
+    <div class="card"><h4>How to use it</h4><p class="muted" style="font-size:14px">Read top to bottom, or jump with the sidebar. Every &#9889; panel is live &mdash; the gridworld here is the same one you can solve exactly in <code>lab/lab.py</code>. Try the <strong>&#9654; Guided tour</strong>, or <strong>&#9728; / &#127769;</strong> for light and dark.</p></div>
+    <div class="card"><h4>Where the marks are</h4><p class="muted" style="font-size:14px">Reading a dynamics table (Chapter 02) and one-step lookahead (Chapter 08) are mechanical and worth easy marks. ``The optimality equation replaces \(\sum_a \pi\) with \(\max_a\)'' answers about a third of the written questions. And the \(R_{t+1}\) convention is asked directly.</p></div>
+  </div>
+  <div class="keyidea"><strong>The one sentence that separates D4 from D3.</strong> In a bandit, your action affects only the immediate reward. In an MDP, your action affects the immediate reward <em>and the next situation you find yourself in</em> &mdash; and therefore all the rewards available after that. That single change means a reward you receive now may be the consequence of a decision you made ten steps ago. Working out which decision deserves the credit is the central difficulty of the entire field.</div>
+  <div class="note"><b>Choosing a route home.</b> The bandit version: every evening you pick one of three routes, each with some average journey time, and nothing you do changes tomorrow's options. The MDP version: you pick a road at each junction. Turning left does not only cost you two minutes &mdash; it puts you at a <em>different junction</em>, with different roads available, some leading somewhere far worse. The two minutes is not the point. Where you now are is the point.</div>
+ </div>
+</section>
+
+<section id="interface">
+ <div class="wrap">
+  <div class="kicker">01 &middot; The loop</div>
+  <h2>The Agent-Environment Interface</h2>
+  <p class="lead">At each discrete time step \(t = 0, 1, 2, \dots\) the agent observes a state \(S_t\) and selects an action \(A_t \in \mathcal{A}(S_t)\). One step later the environment returns a reward \(R_{t+1}\) and a next state \(S_{t+1}\). Repeating that produces a <strong>trajectory</strong>:</p>
+  <p style="text-align:center">\[ S_0,\ A_0,\ R_1,\ S_1,\ A_1,\ R_2,\ S_2,\ A_2,\ R_3,\ \dots \]</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 1 &mdash; walk the trajectory</h4>
+    <p class="muted">Step through the loop one transition at a time and watch the indices. The thing to settle here is why the reward following \(A_t\) is called \(R_{t+1}\).</p>
+    <div id="tjBtns" class="btnrow"></div>
+    <canvas id="tjCanvas" width="880" height="300" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="tjOut"></pre>
+  </div>
+
+  <div class="warn"><b>The subscript names the time step, not the cause.</b> At step \(t\) the agent <em>has</em> \(S_t\) and chooses \(A_t\). The consequences of that choice are delivered by the environment one step later, so they belong to step \(t+1\) and are called \(R_{t+1}\) and \(S_{t+1}\). Everything with subscript \(t\) is what the agent had at step \(t\); the reward is not something it had then.</div>
+
+  <h3>What ``finite'' buys you</h3>
+  <p>A <strong>finite MDP</strong> is one in which \(\mathcal{S}\), \(\mathcal{A}\) and \(\mathcal{R}\) are all finite sets. That is not a technicality:</p>
+  <table class="tbl">
+    <tr><td>a policy can be stored as a <strong>table</strong></td><td>one row per state</td></tr>
+    <tr><td>a value function can be stored as a <strong>table</strong></td><td>one number per state</td></tr>
+    <tr><td>every expectation becomes a <strong>finite sum</strong></td><td>not an integral</td></tr>
+  </table>
+  <p>Everything in Units D4 to D9 is <em>tabular</em>: it assumes you can write the answer down as a table. Deep reinforcement learning begins precisely where that assumption breaks.</p>
+
+  <div class="note"><b>The Markov property is something you engineer, not something you discover.</b> It says the distribution of \(S_{t+1}\) and \(R_{t+1}\) depends only on \(S_t\) and \(A_t\). That reads like a restriction on the environment; it is better read as a requirement on <em>your state representation</em>. A single Atari frame is not a Markov state &mdash; you cannot tell whether the ball is moving up or down. Four stacked frames come much closer, which is exactly why the DQN paper stacks four. The environment did not change. The state representation did.</div>
+ </div>
+</section>
+
+<section id="dynamics">
+ <div class="wrap">
+  <div class="kicker">02 &middot; One function says everything</div>
+  <h2>The Dynamics of a Finite MDP</h2>
+  <p class="lead">Everything about how the environment behaves is contained in one function:</p>
+  <p style="text-align:center">\[ p(s', r \mid s, a) \doteq \Pr\{S_t = s', R_t = r \mid S_{t-1} = s, A_{t-1} = a\} \]</p>
+  <p>and because one of the possible outcomes must occur, for every fixed \(s\) and \(a\):</p>
+  <p style="text-align:center">\[ \sum_{s'} \sum_{r} p(s', r \mid s, a) = 1 \]</p>
+
+  <div class="warn"><b>The sum is over <em>pairs</em>.</b> Not over states and then separately over rewards. A four-row dynamics table has four entries that sum to one even if it mentions only two distinct next states &mdash; because the same next state can arrive with different rewards.</div>
+
+  <h3>Three quantities derived from \(p\)</h3>
+  <table class="tbl">
+    <tr><th>Quantity</th><th>Formula</th><th>What you forget</th></tr>
+    <tr><td>\(p(s' \mid s,a)\)</td><td>\(\sum_r p(s',r\mid s,a)\)</td><td>which reward arrived</td></tr>
+    <tr><td>\(r(s,a)\)</td><td>\(\sum_r r \sum_{s'} p(s',r\mid s,a)\)</td><td>which state you landed in</td></tr>
+    <tr><td>\(r(s,a,s')\)</td><td>\(\sum_r \dfrac{r\,p(s',r\mid s,a)}{p(s'\mid s,a)}\)</td><td>nothing &mdash; you are told where you landed</td></tr>
+  </table>
+
+  <div class="lab">
+    <h4>&#9889; Lab 2 &mdash; read a dynamics table</h4>
+    <p class="muted">The exam's own table, worked completely. Change the probabilities and watch the three quantities move together &mdash; and watch the consistency check close every time.</p>
+    <div id="dyCtl" class="ctrls"></div>
+    <div id="dyBtns" class="btnrow"></div>
+    <canvas id="dyCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="dyOut"></pre>
+  </div>
+
+  <div class="warn"><b>Equation (5) has a denominator, and it is not decoration.</b> \(r(s,a,s')\) is a <em>conditional</em> expectation: you are told the next state, so you must renormalise over only those outcomes that reach it. Forgetting the division by \(p(s'\mid s,a)\) is the commonest arithmetic slip in this section, and the answer it gives is always too small.</div>
+ </div>
+</section>
+
+<section id="boundary">
+ <div class="wrap">
+  <div class="kicker">03 &middot; A modelling decision</div>
+  <h2>The Agent-Environment Boundary</h2>
+  <p class="lead">The boundary says what the agent controls and what it does not. The agent chooses actions; everything else &mdash; transitions, reward generation, the physics &mdash; is environment.</p>
+
+  <div class="keyidea"><strong>The boundary is the limit of the agent's <em>control</em>, not of its <em>knowledge</em>.</strong> The agent may know a great deal about the environment. It may know the transition table exactly. That does not make the environment part of the agent. The test is: <em>can the agent change this arbitrarily?</em> If not, it is environment &mdash; which is why the reward signal is always environment. An agent that could set its own rewards would set them all to infinity and learn nothing.</div>
+
+  <table class="tbl">
+    <tr><th>Task</th><th>Possible agent action</th><th>Environment includes</th></tr>
+    <tr><td>Robot arm</td><td>Desired joint torques, or target positions</td><td>Motors, link dynamics, sensors, objects, and the reward computation</td></tr>
+    <tr><td>Traffic signal control</td><td>Choose or extend a signal phase</td><td>Vehicle arrivals, queues, driver behaviour, measured delays</td></tr>
+    <tr><td>Video game agent</td><td>Joystick or button action</td><td>The emulator, the screen update, the score change, the terminal condition</td></tr>
+  </table>
+
+  <div class="note"><b>Moving the boundary changes the problem.</b> Notice that the robot row lists <em>both</em> ``desired joint torques'' and ``target positions'' as possible actions. If the action is a torque, the motor dynamics are environment and the agent must learn them. If the action is a target position, a controller is doing that work and the agent faces a much easier problem &mdash; but can no longer do anything clever with the torques. A robot's motors physically belong to the robot and are still usually modelled as environment. Physical location is not the criterion.</div>
+
+  <h3>Three tasks, formulated</h3>
+  <div class="lab">
+    <h4>&#9889; Lab 3 &mdash; the recycling robot</h4>
+    <p class="muted">Two states, three actions, and the smallest possible demonstration of why states exist at all. Set the parameters and ask what the robot should do.</p>
+    <div id="rbCtl" class="ctrls"></div>
+    <div id="rbBtns" class="btnrow"></div>
+    <canvas id="rbCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="rbOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>Why this tiny example is in every textbook.</strong> It is the smallest problem in which <em>the same action has different consequences in different states</em>. Searching while high is simply good; searching while low risks the \(-3\). That is precisely what a state is <em>for</em>. If the consequences of your actions did not depend on the situation, you would not need to represent the situation &mdash; and you would be back in a bandit problem.</div>
+
+  <div class="note"><b>Atari is a finite MDP you cannot solve.</b> Screen configurations and controls are both finite sets, so every condition for tabular methods is met. But a \(210\times160\) screen with \(128\) colours has more configurations than there are atoms in the observable universe. The obstacle is not the theory &mdash; it is the size of the table. That one observation is why deep RL exists.</div>
+ </div>
+</section>
+
+<section id="returns">
+ <div class="wrap">
+  <div class="kicker">04 &middot; What is actually maximised</div>
+  <h2>Returns, Episodes and Discounting</h2>
+  <p class="lead">The <strong>return</strong> is the total future reward from a time step onward. It is what value functions predict, and what the agent actually maximises.</p>
+  <p>For an <strong>episodic</strong> task ending at terminal time \(T\):</p>
+  <p style="text-align:center">\[ G_t \doteq R_{t+1} + R_{t+2} + \cdots + R_T \]</p>
+  <p>For a <strong>continuing</strong> task, where that sum could be infinite, the <strong>discounted return</strong>:</p>
+  <p style="text-align:center">\[ G_t \doteq \sum_{k=0}^{\infty} \gamma^k R_{t+k+1}, \qquad 0 \le \gamma \le 1 \]</p>
+  <p>and, far more usefully, recursively:</p>
+  <p style="text-align:center">\[ G_t = R_{t+1} + \gamma G_{t+1} \]</p>
+
+  <div class="keyidea"><strong>That recursion is the most important line in the unit.</strong> The return now equals the next reward plus the discounted return from next time. <em>Every Bellman equation in reinforcement learning is this one line with an expectation wrapped around it.</em> If you remember nothing else from this chapter, remember \(G_t = R_{t+1} + \gamma G_{t+1}\).</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 4 &mdash; returns, and what \(\gamma\) actually does</h4>
+    <p class="muted">Set the rewards and sweep the discount. Compute the return directly and again by the recursion, and watch the same four rewards be worth anything from 2 to 10.</p>
+    <div id="rtCtl" class="ctrls"></div>
+    <div id="rtBtns" class="btnrow"></div>
+    <canvas id="rtCanvas" width="880" height="340" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="rtOut"></pre>
+  </div>
+
+  <div class="warn"><b>Watch the exponents.</b> The <em>first</em> reward is undiscounted: \(\gamma^0 = 1\). The second carries \(\gamma^1\), the third \(\gamma^2\). Off-by-one here is the commonest error in the whole unit, and it always makes the answer too small.</div>
+
+  <div class="note"><b>A useful way to feel \(\gamma\).</b> \(\sum_{k}\gamma^k = \frac{1}{1-\gamma}\), so the discount gives the agent an <em>effective horizon</em> of about \(1/(1-\gamma)\) steps: 2 steps at \(\gamma=0.5\), 10 at \(0.9\), 100 at \(0.99\). Suppose a task needs the agent to plan 50 steps ahead and \(\gamma = 0.9\). The agent is not failing to learn. It is succeeding at a different problem &mdash; one in which the thing you care about has been discounted into irrelevance.</div>
+
+  <div class="keyidea"><strong>Reward the <em>what</em>, not the <em>how</em>.</strong> The reward hypothesis says goals can be represented as maximising expected cumulative reward. The classic failure is rewarding sub-goals: reward a chess agent for capturing pieces and it will capture pieces, including when that loses the game. The reward should say what you want achieved. <em>How</em> is the agent's job &mdash; if you knew how, you would not need the agent.</div>
+ </div>
+</section>
+
+<section id="values">
+ <div class="wrap">
+  <div class="kicker">05 &middot; How good is this?</div>
+  <h2>Policies and Value Functions</h2>
+  <p class="lead">A <strong>policy</strong> \(\pi(a\mid s)\) is the probability of selecting \(a\) in \(s\). It is a complete description of behaviour &mdash; what to do in <em>every</em> state, not just the one you are in.</p>
+  <p style="text-align:center">\[ v_\pi(s) \doteq \mathbb{E}_\pi[G_t \mid S_t = s] \qquad\qquad q_\pi(s,a) \doteq \mathbb{E}_\pi[G_t \mid S_t = s, A_t = a] \]</p>
+
+  <div class="warn"><b>``and thereafter follows \(\pi\)'' is not padding.</b> \(q_\pi(s,a)\) does not mean ``the value of doing \(a\)''. It means: do \(a\) <em>once</em>, then behave according to \(\pi\) for ever after. So \(q_\pi(s,a)\) can be large for an action that is terrible if repeated, and small for an excellent action if \(\pi\) then throws the advantage away. Every value is a value <em>with respect to a policy</em>; drop the subscript and the quantity has no meaning.</div>
+
+  <div class="note"><b>Why have two of them.</b> \(v_\pi\) answers ``how good is this situation?'' and \(q_\pi\) answers ``how good is this move in this situation?'' If you have \(q_\pi\) you can act without knowing the dynamics &mdash; just compare the available actions. With only \(v_\pi\) you need the dynamics to look one step ahead. That difference decides which algorithms need a model, and it is why most model-free methods learn \(q\) rather than \(v\).</div>
+ </div>
+</section>
+
+<section id="bellman">
+ <div class="wrap">
+  <div class="kicker">06 &middot; Three lines of substitution</div>
+  <h2>The Bellman Equations</h2>
+
+  <div class="lab">
+    <h4>&#9889; Lab 5 &mdash; derive it, line by line</h4>
+    <p class="muted">Four steps from the definition of \(v_\pi\) to the Bellman equation. Only one of them contains an idea; the rest is bookkeeping.</p>
+    <div id="beBtns" class="btnrow"></div>
+    <canvas id="beCanvas" width="880" height="330" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="beOut"></pre>
+  </div>
+
+  <p style="text-align:center">\[ v_\pi(s) = \sum_a \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a)\left[ r + \gamma v_\pi(s') \right] \]</p>
+
+  <div class="keyidea"><strong>Read it as two nested averages.</strong> The <em>outer</em> sum averages over what <em>you</em> do: \(\pi(a\mid s)\). The <em>inner</em> sum averages over what the <em>environment</em> does: \(p(s',r\mid s,a)\). And the bracket is one step of the recursion &mdash; the reward you get now, plus the discounted value of wherever you end up. <em>Average over your choices, then over the world's, of reward-now-plus-discounted-value-next.</em></div>
+
+  <p>For action values the first action is given, so the policy average moves <em>inside</em>, over the next action:</p>
+  <p style="text-align:center">\[ q_\pi(s,a) = \sum_{s',r} p(s',r \mid s,a)\Big[ r + \gamma \sum_{a'} \pi(a' \mid s')\, q_\pi(s',a') \Big] \]</p>
+
+  <div class="note"><b>What a backup diagram is for.</b> It is a picture of a single equation. Read it from the root downward. Branching at a <em>state</em> node means averaging over the policy &mdash; or taking a max, if the arc is labelled so. Branching at an <em>action</em> node always means averaging over the dynamics, because you never get to choose what the environment does. When you cannot remember whether an equation has a \(\max\) or a \(\sum_a \pi\), draw the diagram and the answer is visible.</div>
+ </div>
+</section>
+
+<section id="gridworld">
+ <div class="wrap">
+  <div class="kicker">07 &middot; Check it against a real table</div>
+  <h2>The Gridworld, Solved and Verified</h2>
+  <p class="lead">Twenty-five states, four actions, and two exceptional cells. Ordinary moves give reward \(0\); a move off the grid leaves the agent where it is and gives \(-1\); from \(A\) every action gives \(+10\) and jumps to \(A'\); from \(B\) every action gives \(+5\) and jumps to \(B'\).</p>
+
+  <div class="lab">
+    <h4>&#9889; Lab 6 &mdash; solve the gridworld, then check every state</h4>
+    <p class="muted">Solve the 25 Bellman equations exactly, verify both worked cases by hand, and then break one value deliberately and watch the residual point at where the mistake is.</p>
+    <div id="gwCtl" class="ctrls"></div>
+    <div id="gwBtns" class="btnrow"></div>
+    <canvas id="gwCanvas" width="880" height="400" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="gwOut"></pre>
+  </div>
+
+  <div class="warn"><b>Two rounding traps.</b> First, the published tables are rounded to one decimal, so a hand check that feeds those rounded neighbours back in agrees only to about \(\pm 0.05\) &mdash; say that explicitly rather than hunting for an arithmetic slip. Second, row and column conventions differ between sources; here rows count from the top, columns from the left, and \(A\) is at row 1, column 2. State your convention in the first line of your answer.</div>
+
+  <div class="keyidea"><strong>Where a jump lands you is part of what the jump is worth.</strong> \(A\) pays \(+10\) and \(B\) pays \(+5\), yet \(v_\pi(A)/v_\pi(B) = 8.83/5.36 \approx 1.65\), not 2. \(B\) lands the agent in the middle of the grid where the continuation value is positive; \(A\) dumps it on the bottom row, where random movement keeps bumping into the edge. \(v_\pi(A)\) is even <em>less than</em> its own immediate reward of 10.</div>
+ </div>
+</section>
+
+<section id="optimal">
+ <div class="wrap">
+  <div class="kicker">08 &middot; Replace one symbol</div>
+  <h2>Optimal Policies and Value Functions</h2>
+  <p class="lead">A policy \(\pi\) is <strong>better than or equal to</strong> \(\pi'\) if its expected return is at least as large <em>in every state</em>. An optimal policy is one that is not worse than any other.</p>
+  <p style="text-align:center">\[ v_*(s) \doteq \max_\pi v_\pi(s) \qquad\text{and}\qquad v_*(s) = \max_a \sum_{s',r} p(s',r\mid s,a)\big[r + \gamma v_*(s')\big] \]</p>
+
+  <div class="keyidea"><strong>Compare that with the expectation equation, symbol by symbol.</strong> They are the same equation except in one place: \(\sum_a \pi(a\mid s)\) has become \(\max_a\). <em>In the Bellman expectation equation the policy averages over actions; in the optimality equation that averaging is replaced by maximisation.</em> Everything else &mdash; the dynamics sum, the bracket, the discount &mdash; is untouched. That sentence answers roughly a third of all exam questions on this unit.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 7 &mdash; average, or maximise</h4>
+    <p class="muted">The same gridworld, the same code, one substitution. Run policy evaluation and value iteration side by side and watch what changes.</p>
+    <div id="viBtns" class="btnrow"></div>
+    <canvas id="viCanvas" width="880" height="400" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="viOut"></pre>
+  </div>
+
+  <p>And for action values, where the first action is fixed and the <em>next</em> one is chosen optimally:</p>
+  <p style="text-align:center">\[ q_*(s,a) = \sum_{s',r} p(s',r\mid s,a)\Big[r + \gamma \max_{a'} q_*(s',a')\Big] \]</p>
+
+  <div class="warn"><b>Where the \(\max\) sits is the entire content of the equation.</b> In \(v_*\) it is <em>outside</em> the dynamics sum: choose the action, then the environment acts. In \(q_*\) it is <em>inside</em>: the environment acts first, because the first action was given, and only then do you choose. Putting the \(\max\) inside the sum for \(v_*\) would mean choosing your action after seeing the environment's dice &mdash; which is not the problem, and gives a larger, wrong answer.</div>
+
+  <div class="lab">
+    <h4>&#9889; Lab 8 &mdash; one-step lookahead</h4>
+    <p class="muted">The four lines that are the whole difference between D3 and D4. Set the rewards and the successor values and watch the greedy action change.</p>
+    <div id="laCtl" class="ctrls"></div>
+    <div id="laBtns" class="btnrow"></div>
+    <canvas id="laCanvas" width="880" height="320" style="width:100%;height:auto"></canvas>
+    <pre class="readout" id="laOut"></pre>
+  </div>
+
+  <div class="keyidea"><strong>One step is enough, and that is remarkable.</strong> If \(v_*\) and the dynamics are known, an optimal action in \(s\) is any action maximising \(\sum_{s',r} p(s',r\mid s,a)[r + \gamma v_*(s')]\). No search, no planning, no lookahead beyond a single step &mdash; because \(v_*\) has <em>already absorbed</em> all the long-term consequences. With \(q_*\) it is easier still: \(\pi_*(s) = \arg\max_a q_*(s,a)\), and you do not need the dynamics at all.</div>
+ </div>
+</section>
+
+<section id="summary">
+ <div class="wrap">
+  <div class="kicker">09 &middot; Synthesis</div>
+  <h2>What to Carry Forward</h2>
+
+  <table class="tbl">
+    <tr><th>Idea</th><th>What to remember</th></tr>
+    <tr><td>Bandit \(\to\) MDP</td><td>An action now affects the next situation, so a reward now may be the consequence of a decision ten steps ago.</td></tr>
+    <tr><td>Timing</td><td>The reward following \(A_t\) is \(R_{t+1}\). Subscripts name the time step, not the cause.</td></tr>
+    <tr><td>Dynamics</td><td>\(p(s',r\mid s,a)\) is the whole environment. \(r(s,a,s')\) has a denominator.</td></tr>
+    <tr><td>Markov property</td><td>A requirement on your state representation, not a fact about the world.</td></tr>
+    <tr><td>Boundary</td><td>The limit of the agent's control, not its knowledge. The reward is always environment.</td></tr>
+    <tr><td>Returns</td><td>\(G_t = R_{t+1} + \gamma G_{t+1}\). Every Bellman equation is this with an expectation round it.</td></tr>
+    <tr><td>\(\gamma\)</td><td>An effective horizon of \(1/(1-\gamma)\) steps. It changes which policy is optimal.</td></tr>
+    <tr><td>Value functions</td><td>Average over the policy, then over the dynamics. Always with respect to a policy.</td></tr>
+    <tr><td>Optimality</td><td>The expectation equations with \(\sum_a \pi(a\mid s)\) replaced by \(\max_a\).</td></tr>
+    <tr><td>Approximation</td><td>Not a retreat but a reallocation: spend the capacity where states actually occur.</td></tr>
+  </table>
+
+  <div class="keyidea"><strong>What comes next, and why there are four more units.</strong> You now have the equations that <em>define</em> \(v_\pi\) and \(v_*\), and you cannot compute them for anything but a toy &mdash; and only then if you know \(p(s',r\mid s,a)\) exactly. Unit D5 assumes you know the dynamics and turns these equations into algorithms. Units D7 and D8 drop that assumption and learn from sampled episodes. Unit D9 does it without waiting for an episode to end. Each is a different answer to one question: <em>how do you solve the Bellman equations when you cannot write them down?</em></div>
+
+  <div class="note"><b>Before you move on.</b> Run <code>python3 lab/lab.py</code> in this unit's folder. Experiment 4 computes the Bellman residual at all 25 gridworld states. That is the fastest way to find out whether you have understood the equation or merely copied it, and it is the exact check every dynamic-programming method in Unit D5 is built on.</div>
+ </div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:'intro', t:'One sentence of difference',
+  s:'In a bandit your action affects only the reward. Here it affects the next situation too — and so every reward after that.'},
+ {id:'interface',t:'State, action, reward, repeat',
+  s:'The loop that generates everything. Get the timing convention right now and you will not lose marks to it later.'},
+ {id:'dynamics',t:'One function says everything',
+  s:'p(s′,r | s,a) is the whole environment. Three smaller quantities fall out of it, and one of them has a denominator people forget.'},
+ {id:'boundary',t:'What the agent controls',
+  s:'The boundary is not physical and it is not about knowledge. It is about control — and moving it changes the problem.'},
+ {id:'returns',t:'What is actually maximised',
+  s:'Not reward: return. And gamma is not a tuning knob — it decides which policy is optimal.'},
+ {id:'values',t:'How good is this situation?',
+  s:'Two value functions, one for states and one for state-action pairs, and the phrase that makes them mean anything: with respect to a policy.'},
+ {id:'bellman',t:'The self-consistency equation',
+  s:'Three lines of substitution turn the definition of a value into an equation relating it to its neighbours. Everything after this unit solves that equation.'},
+ {id:'gridworld',t:'Check it against a real table',
+  s:'Twenty-five states, a published answer, and a Bellman equation you can verify by hand in two lines.'},
+ {id:'optimal', t:'Replace one symbol',
+  s:'The optimality equations are the expectation equations with the policy average replaced by a maximum. That is the whole content.'}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared ===== */
+function cv(n,f){const v=getComputedStyle(document.body).getPropertyValue(n).trim();return v||f;}
+function axes(ctx,x0,y0,w,h,col){ctx.strokeStyle=col;ctx.lineWidth=0.9;
+  ctx.beginPath();ctx.moveTo(x0,y0-h);ctx.lineTo(x0,y0);ctx.lineTo(x0+w,y0);ctx.stroke();}
+
+/* ---- the gridworld engine, shared by Labs 6 and 7 ---- */
+const GN=5, GA=[0,1], GAP=[4,1], GB=[0,3], GBP=[2,3];
+const GMOVES={north:[-1,0],south:[1,0],east:[0,1],west:[0,-1]};
+function gstep(r,c,m){
+  if(r===GA[0]&&c===GA[1]) return [GAP[0],GAP[1],10];
+  if(r===GB[0]&&c===GB[1]) return [GBP[0],GBP[1],5];
+  const d=GMOVES[m], nr=r+d[0], nc=c+d[1];
+  if(nr<0||nr>=GN||nc<0||nc>=GN) return [r,c,-1];
+  return [nr,nc,0];
+}
+function policyEval(gamma,sweeps){
+  let V=Array.from({length:GN},()=>new Array(GN).fill(0));
+  const hist=[V.map(r=>r.slice())];
+  for(let k=0;k<sweeps;k++){
+    const nx=Array.from({length:GN},()=>new Array(GN).fill(0));
+    for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+      let v=0;
+      for(const m in GMOVES){const t=gstep(r,c,m); v+=0.25*(t[2]+gamma*V[t[0]][t[1]]);}
+      nx[r][c]=v;
+    }
+    V=nx; hist.push(V.map(r=>r.slice()));
+  }
+  return {V:V,hist:hist};
+}
+function valueIter(gamma,sweeps){
+  let V=Array.from({length:GN},()=>new Array(GN).fill(0));
+  const hist=[V.map(r=>r.slice())];
+  for(let k=0;k<sweeps;k++){
+    const nx=Array.from({length:GN},()=>new Array(GN).fill(0));
+    for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+      let best=-1e9;
+      for(const m in GMOVES){const t=gstep(r,c,m); best=Math.max(best,t[2]+gamma*V[t[0]][t[1]]);}
+      nx[r][c]=best;
+    }
+    V=nx; hist.push(V.map(r=>r.slice()));
+  }
+  return {V:V,hist:hist};
+}
+function residual(V,gamma){
+  const R=Array.from({length:GN},()=>new Array(GN).fill(0));
+  for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+    let b=0;
+    for(const m in GMOVES){const t=gstep(r,c,m); b+=0.25*(t[2]+gamma*V[t[0]][t[1]]);}
+    R[r][c]=V[r][c]-b;
+  }
+  return R;
+}
+const PUBV=[[3.3,8.8,4.4,5.3,1.5],[1.5,3.0,2.3,1.9,0.5],
+            [0.1,0.7,0.7,0.4,-0.4],[-1.0,-0.4,-0.4,-0.6,-1.2],
+            [-1.9,-1.3,-1.2,-1.4,-2.0]];
+function drawGrid(ctx,V,x0,y0,cell,hilite,fmt){
+  let mx=0; V.forEach(r=>r.forEach(v=>{mx=Math.max(mx,Math.abs(v));}));
+  const gr=cv('--green','#62e88a'), rd=cv('--red','#ff6b81');
+  const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+  ctx.textAlign='center';
+  for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+    const v=V[r][c];
+    ctx.fillStyle=v>=0?gr:rd;
+    ctx.globalAlpha=0.07+0.40*Math.abs(v)/Math.max(mx,1e-9);
+    ctx.fillRect(x0+c*cell,y0+r*cell,cell,cell);
+    ctx.globalAlpha=1;
+    ctx.strokeStyle=dim;ctx.lineWidth=0.7;ctx.globalAlpha=.5;
+    ctx.strokeRect(x0+c*cell,y0+r*cell,cell,cell);ctx.globalAlpha=1;
+    ctx.fillStyle=mu;ctx.font=(cell<42?'9px':'10.5px')+' ui-monospace,monospace';
+    ctx.fillText((fmt||(x=>x.toFixed(1)))(v),x0+c*cell+cell/2,y0+r*cell+cell/2+3.5);
+  }
+  [[GA,'A',cv('--pink','#ff6ec7')],[GAP,"A'",cv('--pink','#ff6ec7')],
+   [GB,'B',cv('--violet','#9b8cff')],[GBP,"B'",cv('--violet','#9b8cff')]].forEach(s=>{
+    ctx.strokeStyle=s[2];ctx.lineWidth=2;
+    ctx.strokeRect(x0+s[0][1]*cell,y0+s[0][0]*cell,cell,cell);
+    ctx.fillStyle=s[2];ctx.font='bold 8.5px system-ui,sans-serif';
+    ctx.fillText(s[1],x0+s[0][1]*cell+cell*0.82,y0+s[0][0]*cell+cell*0.23);
+  });
+  if(hilite){
+    ctx.strokeStyle=cv('--cyan2','#38f0d8');ctx.lineWidth=2.6;
+    ctx.strokeRect(x0+hilite[1]*cell,y0+hilite[0]*cell,cell,cell);
+  }
+}
+
+/* ===== hero : three problems ===== */
+(function(){
+  const c=$('#heroCanvas'); if(!c) return;
+  setupCanvas(c,(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), vi=cv('--violet','#9b8cff');
+    const gr=cv('--green','#62e88a'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c'), am=cv('--amber','#ffb454');
+    ctx.textAlign='center';
+    ctx.font='12px system-ui,sans-serif';ctx.fillStyle=mu;
+    ctx.fillText('the same three pictures, and only the third one needs this unit',W/2,22);
+    const panes=[[0.18,cy2,'BANDIT','one situation, repeated'],
+                 [0.50,vi,'CONTEXTUAL BANDIT','many situations — not your choice'],
+                 [0.82,gr,'FULL MDP','your action picks the next one']];
+    panes.forEach((p,k)=>{
+      const cx=W*p[0];
+      ctx.fillStyle=p[1];ctx.font='bold 11.5px system-ui,sans-serif';
+      ctx.fillText(p[2],cx,52);
+      if(k<2){
+        for(let i=0;i<4;i++){
+          const y=78+i*32;
+          ctx.strokeStyle=p[1];ctx.lineWidth=1.6;
+          ctx.beginPath();ctx.arc(cx-W*0.055,y,8,0,7);ctx.stroke();
+          ctx.fillStyle=p[1];ctx.font='8px ui-monospace,monospace';
+          ctx.fillText(k?('x'+(i+1)):'s',cx-W*0.055,y+3);
+          ctx.strokeStyle=dim;ctx.lineWidth=1;
+          ctx.beginPath();ctx.moveTo(cx-W*0.042,y);ctx.lineTo(cx+W*0.03,y);ctx.stroke();
+          ctx.fillStyle=am;ctx.font='10px ui-monospace,monospace';
+          ctx.fillText('R',cx+W*0.048,y+3.5);
+        }
+      } else {
+        const P=[[cx-W*0.04,86],[cx+W*0.04,112],[cx-W*0.025,152],[cx+W*0.05,182]];
+        [[0,1],[0,2],[1,3],[2,3],[2,1]].forEach(e=>{
+          ctx.strokeStyle=p[1];ctx.lineWidth=1.2;ctx.globalAlpha=.7;
+          ctx.beginPath();ctx.moveTo(P[e[0]][0],P[e[0]][1]);
+          ctx.lineTo(P[e[1]][0],P[e[1]][1]);ctx.stroke();ctx.globalAlpha=1;
+        });
+        P.forEach((q,i)=>{
+          ctx.fillStyle=cv('--bg','#0f1629');
+          ctx.beginPath();ctx.arc(q[0],q[1],9,0,7);ctx.fill();
+          ctx.strokeStyle=p[1];ctx.lineWidth=1.7;ctx.stroke();
+          ctx.fillStyle=p[1];ctx.font='8px ui-monospace,monospace';
+          ctx.fillText('s'+(i+1),q[0],q[1]+3);
+        });
+      }
+      ctx.fillStyle=dim;ctx.font='10px system-ui,sans-serif';
+      ctx.fillText(p[3],cx,H-16);
+    });
+    [W*0.34,W*0.66].forEach(x=>{
+      ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.globalAlpha=.45;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(x,40);ctx.lineTo(x,H-32);ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;
+    });
+  });
+})();
+
+/* ===== Lab 1 : walk the trajectory ===== */
+window.__demos.push(function(){
+  let t=0;
+  const bw=$('#tjBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('next step',()=>{t=Math.min(6,t+1);draw();report();});
+  mk('the whole trajectory',()=>{t=6;draw();report();});
+  mk('reset',()=>{t=0;draw();report();});
+  const {redraw:draw}=setupCanvas($('#tjCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cv('--green','#62e88a'), cy2=cv('--cyan2','#38f0d8');
+    const am=cv('--amber','#ffb454'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c');
+    const xs=[W*0.12,W*0.36,W*0.60,W*0.84];
+    ctx.textAlign='center';
+    for(let k=0;k<4;k++){
+      const x=xs[k], onS=(2*k<=t), onA=(2*k+1<=t), onR=(2*k+2<=t);
+      ctx.globalAlpha=onS?1:0.18;
+      ctx.strokeStyle=gr;ctx.lineWidth=2;
+      ctx.beginPath();ctx.roundRect(x-24,H*0.38,48,30,6);ctx.stroke();
+      ctx.fillStyle=gr;ctx.font='13px ui-monospace,monospace';
+      ctx.fillText('S'+k,x,H*0.38+21);
+      ctx.globalAlpha=1;
+      if(k<3){
+        ctx.globalAlpha=onA?1:0.18;
+        ctx.strokeStyle=cy2;ctx.lineWidth=2;
+        ctx.beginPath();ctx.roundRect(x+34,H*0.38,48,30,6);ctx.stroke();
+        ctx.fillStyle=cy2;ctx.font='13px ui-monospace,monospace';
+        ctx.fillText('A'+k,x+58,H*0.38+21);
+        ctx.strokeStyle=dim;ctx.lineWidth=1.1;
+        ctx.beginPath();ctx.moveTo(x+24,H*0.53);ctx.lineTo(x+34,H*0.53);ctx.stroke();
+        ctx.globalAlpha=1;
+        ctx.globalAlpha=onR?1:0.18;
+        ctx.strokeStyle=dim;ctx.lineWidth=1.1;
+        ctx.beginPath();ctx.moveTo(x+82,H*0.53);ctx.lineTo(xs[k+1]-24,H*0.53);ctx.stroke();
+        ctx.strokeStyle=am;ctx.lineWidth=1.7;
+        ctx.beginPath();ctx.moveTo(x+58,H*0.68);
+        ctx.quadraticCurveTo((x+58+xs[k+1])/2,H*0.86,xs[k+1],H*0.68);ctx.stroke();
+        ctx.fillStyle=am;ctx.font='bold 13px ui-monospace,monospace';
+        ctx.fillText('R'+(k+1),(x+58+xs[k+1])/2,H*0.84);
+        ctx.globalAlpha=1;
+      }
+    }
+    ctx.fillStyle=mu;ctx.font='12px system-ui,sans-serif';
+    ctx.fillText(t===0?'press "next step"'
+      :(t>=6?'S₀, A₀, R₁, S₁, A₁, R₂, S₂, A₂, R₃, …'
+            :'step '+t+' of 6'),W/2,H*0.17);
+    ctx.fillStyle=am;ctx.font='10.5px system-ui,sans-serif';
+    if(t>=2) ctx.fillText('the curved arrows are rewards — note the index',W/2,H*0.27);
+    ctx.textAlign='left';
+  });
+  const SEQ=[
+   ['S₀','the agent observes the initial state. Nothing has happened yet; no reward exists.'],
+   ['A₀','the agent chooses an action. This is the LAST thing with index 0.'],
+   ['R₁, S₁','the environment responds. The reward caused by A₀ arrives now, so it is called R₁ — not R₀.'],
+   ['A₁','a new action, in the new state.'],
+   ['R₂, S₂','and again. The pattern is state, action, then reward-and-next-state.'],
+   ['A₂, R₃, S₃','for ever, or until a terminal state.']];
+  function report(){
+    if(t===0){ $('#tjOut').textContent=
+`  The loop that generates everything in reinforcement learning.
+
+  Press "next step" and watch which index each quantity gets.`; return; }
+    let s=`THE TRAJECTORY, ${t} of 6 steps\n${'-'.repeat(62)}\n`;
+    SEQ.slice(0,t).forEach((e,i)=>{ s+=`\n  ${i+1}. ${e[0]}\n     ${e[1]}\n`; });
+    if(t>=3) s+=`
+  WHY R₁ AND NOT R₀. The subscript names THE TIME STEP THE
+  QUANTITY BELONGS TO, not the action that caused it.
+
+  At step 0 the agent HAD S₀ and chose A₀. It did not have a reward
+  at step 0 -- the reward is what arrived afterwards, at step 1.
+  So everything with subscript t is what the agent HAD at step t.
+`;
+    if(t>=6) s+=`
+  S₀, A₀, R₁, S₁, A₁, R₂, S₂, A₂, R₃, ...
+
+  Read the alternation: state, action, then reward AND next state
+  together. They arrive together because they are the environment's
+  single response to one action.
+
+  AND THIS IS WHERE MDPs DIVERGE FROM BANDITS. In D2 and D3 that
+  S₁ was always the same as S₀ -- there was only one situation. Here
+  the action changed it, and the actions available at S₁ may be
+  completely different from the ones available at S₀.
+`;
+    $('#tjOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 2 : read a dynamics table ===== */
+window.__demos.push(function(){
+  const getP1=makeSlider($('#dyCtl'),{id:'dyP1',label:'p(s₁, r=2)',min:0.05,max:0.6,step:0.05,value:0.30},
+    ()=>{draw();report();});
+  const getP3=makeSlider($('#dyCtl'),{id:'dyP3',label:'p(s₂, r=4)',min:0.05,max:0.6,step:0.05,value:0.10},
+    ()=>{draw();report();});
+  let showCheck=false;
+  const bw=$('#dyBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('the exam table',()=>{
+    $('#dyP1').value=0.30; $('#dyP1').dispatchEvent(new Event('input',{bubbles:true}));
+    $('#dyP3').value=0.10; $('#dyP3').dispatchEvent(new Event('input',{bubbles:true}));
+    showCheck=false; draw(); report();});
+  mk('show the consistency check',()=>{showCheck=true;draw();report();});
+  mk('what if you forget the denominator?',()=>{showCheck='forget';draw();report();});
+  function table(){
+    const p1=getP1(), p3=getP3();
+    const rest=1-p1-p3;
+    const p2=rest/3, p4=rest*2/3;   // the exam table's 0.20 / 0.40 split
+    return [['s1',2,p1],['s1',0,p2],['s2',4,p3],['s2',1,p4]];
+  }
+  function quantities(T){
+    const P={}; T.forEach(r=>{P[r[0]]=(P[r[0]]||0)+r[2];});
+    const rsa=T.reduce((a,r)=>a+r[1]*r[2],0);
+    const rsas={};
+    for(const sp in P){
+      rsas[sp]=T.filter(r=>r[0]===sp).reduce((a,r)=>a+r[1]*r[2],0)/P[sp];
+    }
+    return {P:P,rsa:rsa,rsas:rsas};
+  }
+  const {redraw:draw}=setupCanvas($('#dyCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cv('--green','#62e88a'), vi=cv('--violet','#9b8cff');
+    const cy2=cv('--cyan2','#38f0d8'), am=cv('--amber','#ffb454');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const T=table(), Q=quantities(T);
+    ctx.textAlign='center';
+    ctx.strokeStyle=gr;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(W*0.04,H*0.44,46,28,5);ctx.stroke();
+    ctx.fillStyle=gr;ctx.font='13px ui-monospace,monospace';
+    ctx.fillText('s',W*0.04+23,H*0.44+20);
+    ctx.strokeStyle=cy2;ctx.lineWidth=2;
+    ctx.beginPath();ctx.roundRect(W*0.16,H*0.44,46,28,5);ctx.stroke();
+    ctx.fillStyle=cy2;ctx.fillText('a',W*0.16+23,H*0.44+20);
+    ctx.strokeStyle=dim;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(W*0.04+46,H*0.58);ctx.lineTo(W*0.16,H*0.58);ctx.stroke();
+    T.forEach((r,i)=>{
+      const y=H*0.14+i*H*0.20, col=r[0]==='s1'?gr:vi;
+      ctx.strokeStyle=col;ctx.lineWidth=0.7+4.2*r[2];ctx.globalAlpha=.78;
+      ctx.beginPath();ctx.moveTo(W*0.16+48,H*0.58);ctx.lineTo(W*0.50,y+13);ctx.stroke();
+      ctx.globalAlpha=1;
+      ctx.strokeStyle=col;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.roundRect(W*0.51,y,40,26,4);ctx.stroke();
+      ctx.fillStyle=col;ctx.font='11.5px ui-monospace,monospace';
+      ctx.fillText(r[0],W*0.51+20,y+18);
+      ctx.textAlign='left';
+      ctx.fillStyle=am;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText('r = '+r[1],W*0.60,y+18);
+      ctx.fillStyle=mu;
+      ctx.fillText('p = '+r[2].toFixed(3),W*0.72,y+18);
+      ctx.textAlign='center';
+    });
+    const tot=T.reduce((a,r)=>a+r[2],0);
+    ctx.fillStyle=Math.abs(tot-1)<1e-9?mu:cv('--red','#ff6b81');
+    ctx.font='bold 11.5px ui-monospace,monospace';
+    ctx.fillText('Σ p = '+tot.toFixed(6)
+      +'     p(s₁) = '+Q.P.s1.toFixed(3)
+      +'     p(s₂) = '+Q.P.s2.toFixed(3),W/2,H*0.95);
+    ctx.fillStyle=am;ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('r(s,a) = '+Q.rsa.toFixed(4)
+      +'     r(s,a,s₁) = '+Q.rsas.s1.toFixed(4)
+      +'     r(s,a,s₂) = '+Q.rsas.s2.toFixed(4),W/2,H*0.06);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const T=table(), Q=quantities(T);
+    const tot=T.reduce((a,r)=>a+r[2],0);
+    let s=`     s'      r     p(s',r|s,a)\n  ${'-'.repeat(34)}\n`;
+    T.forEach(r=>{ s+=`     ${r[0]}    ${r[1].toFixed(1).padStart(4)}       ${r[2].toFixed(4)}\n`; });
+    s+=`\n  STEP 0 -- does it sum to one?   ${tot.toFixed(6)}\n`;
+    s+=`\n  STEP 1 -- transition probabilities (sum over the rewards)\n`;
+    s+=`    p(s1|s,a) = ${Q.P.s1.toFixed(4)}\n    p(s2|s,a) = ${Q.P.s2.toFixed(4)}\n`;
+    s+=`\n  STEP 2 -- expected reward for the pair\n`;
+    s+=`    r(s,a) = ${T.map(r=>`${r[1]}(${r[2].toFixed(2)})`).join(' + ')}\n`;
+    s+=`           = ${Q.rsa.toFixed(4)}\n`;
+    s+=`\n  STEP 3 -- expected reward per transition  (NOTE THE DENOMINATOR)\n`;
+    const n1=T.filter(r=>r[0]==='s1').reduce((a,r)=>a+r[1]*r[2],0);
+    const n2=T.filter(r=>r[0]==='s2').reduce((a,r)=>a+r[1]*r[2],0);
+    s+=`    r(s,a,s1) = ${n1.toFixed(4)} / ${Q.P.s1.toFixed(4)} = ${Q.rsas.s1.toFixed(4)}\n`;
+    s+=`    r(s,a,s2) = ${n2.toFixed(4)} / ${Q.P.s2.toFixed(4)} = ${Q.rsas.s2.toFixed(4)}\n`;
+    if(showCheck===true||showCheck==='forget'){
+      const back=Q.P.s1*Q.rsas.s1+Q.P.s2*Q.rsas.s2;
+      s+=`\n  STEP 4 -- THE CONSISTENCY CHECK\n`;
+      s+=`    Σ p(s'|s,a) * r(s,a,s')\n`;
+      s+=`      = ${Q.P.s1.toFixed(3)}(${Q.rsas.s1.toFixed(3)}) + ${Q.P.s2.toFixed(3)}(${Q.rsas.s2.toFixed(3)})\n`;
+      s+=`      = ${back.toFixed(6)}\n`;
+      s+=`    and r(s,a) was  ${Q.rsa.toFixed(6)}\n`;
+      s+=`    difference      ${Math.abs(back-Q.rsa).toExponential(1)}\n`;
+      s+=`
+  WHAT THE CHECK IS FOR. r(s,a,s') splits the expected reward by
+  where you landed; r(s,a) averages over everywhere you might land.
+  So averaging the split-up version with the transition probabilities
+  has to give the lumped version back.
+
+  It is one line and it catches almost every mistake available here.
+  Drag either slider -- it closes for every table.
+`;
+    }
+    if(showCheck==='forget'){
+      const w1=n1, w2=n2, wback=Q.P.s1*w1+Q.P.s2*w2;
+      s+=`
+  AND IF YOU FORGET THE DENOMINATOR. You would write
+    r(s,a,s1) = ${w1.toFixed(4)}   instead of ${Q.rsas.s1.toFixed(4)}
+    r(s,a,s2) = ${w2.toFixed(4)}   instead of ${Q.rsas.s2.toFixed(4)}
+
+  Both too SMALL, by a factor of exactly p(s'|s,a) -- which is less
+  than one, always. And the check now gives ${wback.toFixed(4)} against
+  r(s,a) = ${Q.rsa.toFixed(4)}, so it fails loudly.
+
+  THAT IS THE POINT OF HAVING A CHECK. The wrong answer looks
+  perfectly plausible on its own; it only reveals itself when you
+  make the three quantities agree with each other.
+`;
+    } else if(showCheck!==true){
+      s+=`
+  THE NEXT STOP IS THE CHECK. Press "show the consistency check" --
+  the three quantities are not independent, and making them agree is
+  how you catch a mis-copied probability or a forgotten denominator.
+
+  AND NOTICE THE ASYMMETRY ALREADY. With the exam's own numbers the
+  next state is a FAIR COIN, and yet r(s,a,s1) = 1.2 against
+  r(s,a,s2) = 1.6. Equal transition probabilities say nothing at all
+  about equal rewards.
+`;
+    }
+    $('#dyOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 3 : the recycling robot ===== */
+window.__demos.push(function(){
+  const getB=makeSlider($('#rbCtl'),{id:'rbB',label:'β (stay low when searching)',min:0.1,max:0.95,step:0.05,value:0.6},
+    ()=>{draw();report();});
+  const getRS=makeSlider($('#rbCtl'),{id:'rbRS',label:'r_search',min:1,max:10,step:0.5,value:4},
+    ()=>{draw();report();});
+  const getVH=makeSlider($('#rbCtl'),{id:'rbVH',label:'v(high)',min:0,max:14,step:0.5,value:8},
+    ()=>{draw();report();});
+  let state='low';
+  const bw=$('#rbBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('from a LOW battery',()=>{state='low';draw();report();});
+  mk('from a HIGH battery',()=>{state='high';draw();report();});
+  mk('the exam numbers',()=>{
+    [['#rbB',0.6],['#rbRS',4],['#rbVH',8]].forEach(p=>{
+      $(p[0]).value=p[1]; $(p[0]).dispatchEvent(new Event('input',{bubbles:true}));});
+    state='low'; draw(); report();});
+  const VLOW=5, GAM=0.9, ALPHA=0.7, RWAIT=1;
+  function scores(){
+    const b=getB(), rs=getRS(), vh=getVH();
+    if(state==='low') return {
+      search:{br:[[b,rs,VLOW],[1-b,-3,vh]],
+              txt:`${b.toFixed(2)}(${rs} + 0.9*${VLOW}) + ${(1-b).toFixed(2)}(-3 + 0.9*${vh})`},
+      wait:{br:[[1,RWAIT,VLOW]],txt:`${RWAIT} + 0.9*${VLOW}`},
+      recharge:{br:[[1,0,vh]],txt:`0 + 0.9*${vh}`}};
+    return {
+      search:{br:[[ALPHA,rs,vh],[1-ALPHA,rs,VLOW]],
+              txt:`${ALPHA}(${rs} + 0.9*${vh}) + ${(1-ALPHA).toFixed(2)}(${rs} + 0.9*${VLOW})`},
+      wait:{br:[[1,RWAIT,vh]],txt:`${RWAIT} + 0.9*${vh}`}};
+  }
+  function val(br){ return br.reduce((a,b)=>a+b[0]*(b[1]+GAM*b[2]),0); }
+  const {redraw:draw}=setupCanvas($('#rbCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const gr=cv('--green','#62e88a'), am=cv('--amber','#ffb454');
+    const rd=cv('--red','#ff6b81'), cy2=cv('--cyan2','#38f0d8');
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const hx=W*0.22, lx=W*0.60, cy=H*0.44;
+    ctx.textAlign='center';
+    [[hx,'high',gr,'high'],[lx,'low',am,'low']].forEach(n=>{
+      ctx.strokeStyle=n[2];ctx.lineWidth=state===n[3]?3.2:1.8;
+      ctx.beginPath();ctx.arc(n[0],cy,32,0,7);ctx.stroke();
+      if(state===n[3]){ctx.fillStyle=n[2];ctx.globalAlpha=.14;ctx.fill();ctx.globalAlpha=1;}
+      ctx.fillStyle=n[2];ctx.font='bold 13px system-ui,sans-serif';
+      ctx.fillText(n[1],n[0],cy+5);
+    });
+    ctx.strokeStyle=cy2;ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(hx+32,cy-12);
+    ctx.quadraticCurveTo((hx+lx)/2,cy-62,lx-32,cy-12);ctx.stroke();
+    ctx.fillStyle=cy2;ctx.font='10.5px ui-monospace,monospace';
+    ctx.fillText('search, 1−α',(hx+lx)/2,cy-50);
+    ctx.strokeStyle=rd;ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(lx-32,cy+12);
+    ctx.quadraticCurveTo((hx+lx)/2,cy+62,hx+32,cy+12);ctx.stroke();
+    ctx.fillStyle=rd;
+    ctx.fillText('search, 1−β, reward −3',(hx+lx)/2,cy+56);
+    const S=scores(), names=Object.keys(S);
+    const best=names.reduce((a,b)=>val(S[b].br)>val(S[a].br)?b:a);
+    ctx.textAlign='left';
+    ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+    ctx.fillText('from '+state+':',W*0.76,H*0.22);
+    names.forEach((n,i)=>{
+      const v=val(S[n].br), y=H*0.32+i*H*0.14;
+      ctx.fillStyle=n===best?gr:dim;
+      ctx.font=(n===best?'bold ':'')+'11.5px ui-monospace,monospace';
+      ctx.fillText(n.padEnd(9)+v.toFixed(3)+(n===best?'  ★':''),W*0.76,y);
+    });
+    ctx.textAlign='center';
+    ctx.fillStyle=mu;ctx.font='bold 10.5px system-ui,sans-serif';
+    ctx.fillText('THE SAME ACTION, DIFFERENT CONSEQUENCES',W*0.40,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const S=scores(), names=Object.keys(S);
+    const best=names.reduce((a,b)=>val(S[b].br)>val(S[a].br)?b:a);
+    const b=getB(), rs=getRS(), vh=getVH();
+    let s=`  From state '${state}'.  gamma = 0.9, v(low) = ${VLOW}, v(high) = ${vh}\n`;
+    s+=`  r_search = ${rs}, r_wait = ${RWAIT}`
+     + (state==='low'?`, beta = ${b.toFixed(2)}`:`, alpha = ${ALPHA}`)+`\n\n`;
+    names.forEach(n=>{
+      s+=`    ${n.padEnd(9)}: ${S[n].txt}\n`;
+      s+=`    ${' '.repeat(9)}  = ${val(S[n].br).toFixed(4)}`
+       + (n===best?'   <-- greedy':'')+'\n';
+    });
+    if(state==='low'){
+      const rescued=-3+GAM*vh;
+      s+=`
+  LOOK AT THE DISASTER BRANCH. Its reward is -3 and its total value
+  is ${rescued>=0?'+':''}${rescued.toFixed(2)}${rescued>=0?' -- POSITIVE':''}. Being stranded costs 3, but the rescue
+  carries the robot to the charger, and being in 'high' is worth ${vh}.
+${rescued>=0?`
+  THE IMMEDIATE REWARD AND THE BRANCH VALUE HAVE OPPOSITE SIGNS.
+  That is the clearest statement of why value functions exist: a
+  learner that looked only at rewards would read that branch as a
+  catastrophe. It is not. It is an expensive trip to the charger.
+
+  Drag v(high) down toward 3 and watch the branch value go negative
+  -- at which point being stranded really IS a catastrophe, because
+  there is nothing good waiting at the other end.`:`
+  HERE IT REALLY IS A CATASTROPHE. With v(high) only ${vh}, the rescue
+  does not pay for itself. Drag v(high) up and watch the sign flip:
+  whether a -3 is a disaster depends entirely on what is waiting
+  where it leaves you.`}
+
+  AND NOTICE WHICH ACTION WINS. With the exam's own numbers the
+  search value is 6.78 -- and RECHARGING is worth 7.20, so searching
+  is not actually the right move. The exam question only asks for
+  the search value, so it is easy to compute 6.78 and never ask
+  whether it was a good idea.
+`;
+    } else {
+      s+=`
+  FROM 'high' THERE IS NO DISASTER BRANCH AT ALL. Searching either
+  keeps the battery high or drops it to low; both branches collect
+  r_search. That is why searching while high is simply good.
+
+  COMPARE THE TWO STATES. The action is the same word. From 'high'
+  its worst outcome is a lower battery; from 'low' its worst outcome
+  is being stranded for -3.
+
+  THAT IS WHAT A STATE IS FOR. If the consequences of your actions
+  did not depend on the situation, you would not need to represent
+  the situation -- and you would be back in a bandit problem.
+`;
+    }
+    $('#rbOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 4 : returns and the discount ===== */
+window.__demos.push(function(){
+  const getG=makeSlider($('#rtCtl'),{id:'rtG',label:'γ',min:0,max:1,step:0.02,value:0.8},
+    ()=>{draw();report();});
+  let R=[2,0,3,5], mode='exam';
+  const bw=$('#rtBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('rewards 2, 0, 3, 5',()=>{R=[2,0,3,5];mode='exam';draw();report();});
+  mk('rewards 2, 3, 5',()=>{R=[2,3,5];mode='companion';draw();report();});
+  mk('a late payoff: 0, 0, 0, 0, 10',()=>{R=[0,0,0,0,10];mode='late';draw();report();});
+  mk('an early payoff: 10, 0, 0, 0, 0',()=>{R=[10,0,0,0,0];mode='early';draw();report();});
+  const G=(rw,g)=>rw.reduce((a,r,k)=>a+r*Math.pow(g,k),0);
+  const Grec=(rw,g)=>{let x=0;for(let i=rw.length-1;i>=0;i--) x=rw[i]+g*x;return x;};
+  const {redraw:draw}=setupCanvas($('#rtCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), am=cv('--amber','#ffb454');
+    const gr=cv('--green','#62e88a'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c');
+    const g=getG();
+    // left: the contribution bars
+    const bx=W*0.07, by=H*0.76, bw2=W*0.38, bh=H*0.54;
+    const mxc=Math.max(...R.map((r,k)=>Math.abs(r*Math.pow(g,k))),1);
+    ctx.textAlign='center';
+    R.forEach((r,k)=>{
+      const c=r*Math.pow(g,k);
+      const x=bx+(k+0.5)*(bw2/R.length);
+      ctx.fillStyle=am;ctx.globalAlpha=.3;
+      ctx.fillRect(x-bw2/R.length*0.33,by-r/mxc*bh*0.9,bw2/R.length*0.66,
+                   Math.max(r/mxc*bh*0.9,0));
+      ctx.globalAlpha=.9;
+      ctx.fillStyle=cy2;
+      ctx.fillRect(x-bw2/R.length*0.33,by-c/mxc*bh*0.9,bw2/R.length*0.66,
+                   Math.max(c/mxc*bh*0.9,1));
+      ctx.globalAlpha=1;
+      ctx.fillStyle=cy2;ctx.font='9.5px ui-monospace,monospace';
+      ctx.fillText(c.toFixed(2),x,by-c/mxc*bh*0.9-6);
+      ctx.fillStyle=dim;
+      ctx.fillText('R'+(k+1),x,by+14);
+    });
+    axes(ctx,bx,by,bw2,bh,dim);
+    ctx.textAlign='left';ctx.font='10px system-ui,sans-serif';
+    ctx.fillStyle=am;ctx.fillText('raw reward',bx+6,H*0.17);
+    ctx.fillStyle=cy2;ctx.fillText('its contribution after discounting',bx+6,H*0.27);
+    // right: G against gamma
+    const gx=W*0.57, gy=H*0.76, gw=W*0.37, gh=H*0.54;
+    const hi=G(R,1)*1.05||1;
+    ctx.strokeStyle=gr;ctx.lineWidth=2.2;ctx.beginPath();
+    for(let i=0;i<=120;i++){
+      const gg=i/120, y=gy-G(R,gg)/hi*gh;
+      i?ctx.lineTo(gx+gg*gw,y):ctx.moveTo(gx+gg*gw,y);
+    }
+    ctx.stroke();
+    axes(ctx,gx,gy,gw,gh,dim);
+    const cur=G(R,g);
+    ctx.fillStyle=cv('--pink','#ff6ec7');
+    ctx.beginPath();ctx.arc(gx+g*gw,gy-cur/hi*gh,5.5,0,7);ctx.fill();
+    ctx.textAlign='center';
+    ctx.font='bold 11px ui-monospace,monospace';
+    ctx.fillText('γ='+g.toFixed(2)+'  G='+cur.toFixed(3),
+                 gx+Math.min(Math.max(g,0.18),0.82)*gw,gy-cur/hi*gh-12);
+    ctx.fillStyle=mu;ctx.font='10.5px system-ui,sans-serif';
+    ctx.fillText('return as γ sweeps 0 → 1',gx+gw/2,H*0.17);
+    ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+    ctx.fillText('0',gx,gy+14); ctx.fillText('1',gx+gw,gy+14);
+    ctx.fillStyle=mu;ctx.font='10px system-ui,sans-serif';
+    ctx.fillText('effective horizon ≈ '
+      +(g>=1?'∞':(1/(1-g)).toFixed(1))+' steps',gx+gw/2,H*0.95);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const g=getG();
+    const terms=R.map((r,k)=>`${r}`+(k?`(${g.toFixed(2)}^${k})`:'')).join(' + ');
+    const vals=R.map((r,k)=>(r*Math.pow(g,k)).toFixed(3)).join(' + ');
+    let s=`  rewards ${R.join(', ')}   with gamma = ${g.toFixed(2)}\n\n`;
+    s+=`    G = ${terms}\n      = ${vals}\n      = ${G(R,g).toFixed(4)}\n\n`;
+    s+=`    by the recursion G_t = R_{t+1} + gamma*G_{t+1}: ${Grec(R,g).toFixed(4)}\n`;
+    s+=`    difference: ${Math.abs(G(R,g)-Grec(R,g)).toExponential(1)}\n`;
+    s+=`\n  THE SAME REWARDS ACROSS THE WHOLE RANGE OF GAMMA\n\n`;
+    s+=`     gamma      G       horizon\n  ${'-'.repeat(36)}\n`;
+    [0,0.25,0.5,0.8,0.9,0.99,1].forEach(gg=>{
+      s+=`     ${gg.toFixed(2)}   ${G(R,gg).toFixed(4).padStart(8)}   `
+       + (gg>=1?'   inf':(1/(1-gg)).toFixed(1).padStart(6))+'\n';
+    });
+    const lo=G(R,0), hi=G(R,1);
+    s+=`
+  THE SAME ${R.length} REWARDS ARE WORTH BETWEEN ${lo.toFixed(2)} AND ${hi.toFixed(2)}.
+
+  Nothing about the environment changed between those two numbers --
+  only gamma did. So gamma is not a convergence knob you tune after
+  the fact. IT CHANGES WHICH POLICY IS OPTIMAL.
+`;
+    if(mode==='late'||mode==='early'){
+      const other=mode==='late'?[10,0,0,0,0]:[0,0,0,0,10];
+      s+=`
+  AND HERE IS THE CLEAREST VERSION OF THAT. Compare these two reward
+  sequences, which contain exactly the same rewards in a different
+  order:
+
+     gamma    ${mode==='late'?'late payoff':'early payoff'}   ${mode==='late'?'early payoff':'late payoff'}   who wins
+  ${'-'.repeat(52)}
+`;
+      [0,0.5,0.8,0.9,0.99].forEach(gg=>{
+        const a=G(R,gg), b=G(other,gg);
+        s+=`     ${gg.toFixed(2)}   ${a.toFixed(4).padStart(11)}   ${b.toFixed(4).padStart(11)}`
+         + `   ${Math.abs(a-b)<1e-9?'tie':(a>b?'this one':'the other')}\n`;
+      });
+      s+=`
+  At gamma = 0 the early payoff is worth 10 and the late one is
+  worth NOTHING. At gamma = 1 they are identical. Somewhere in
+  between, an agent's entire preference between them flips.
+
+  That is why "set gamma to 0.9 because everyone does" is not a safe
+  default. If your task's payoff arrives ${R.length-1} steps out and your
+  gamma gives you a horizon of ${(1/(1-g)).toFixed(1)}, you have quietly told the
+  agent that the payoff barely matters.
+`;
+    } else {
+      s+=`
+  WATCH THE EXPONENTS. The FIRST reward is undiscounted -- gamma^0 =
+  1 -- the second carries gamma^1, the third gamma^2. Off-by-one
+  here is the commonest error in the unit and it always makes the
+  answer too small.
+
+  AND THE RECURSION. Computing G backwards from the last reward,
+  G <- R + gamma*G, gives the identical number with no exponents at
+  all. That one line is what every Bellman equation in this course
+  is built from -- try "a late payoff" to see why gamma is not a
+  detail.
+`;
+    }
+    $('#rtOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 5 : deriving the Bellman equation ===== */
+window.__demos.push(function(){
+  let step=0;
+  const LINES=[
+   ['vπ(s) = Eπ[ Gₜ | Sₜ = s ]','the definition. Nothing to argue with.','--cyan2'],
+   ['= Eπ[ Rₜ₊₁ + γ Gₜ₊₁ | Sₜ = s ]',
+    'substitute Gₜ = Rₜ₊₁ + γ Gₜ₊₁','--cyan2'],
+   ['= Eπ[ Rₜ₊₁ + γ vπ(Sₜ₊₁) | Sₜ = s ]',
+    'THE ONE IDEA: the expected return from Sₜ₊₁ IS vπ(Sₜ₊₁)','--violet'],
+   ['= Σₐ π(a|s) Σ p(s′,r|s,a) [ r + γ vπ(s′) ]',
+    'write the expectation out: average over actions, then over outcomes','--green']];
+  const bw=$('#beBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('next line',()=>{step=Math.min(4,step+1);draw();report();});
+  mk('show it all',()=>{step=4;draw();report();});
+  mk('reset',()=>{step=0;draw();report();});
+  const {redraw:draw}=setupCanvas($('#beCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gr=cv('--green','#62e88a');
+    ctx.textAlign='left';
+    LINES.forEach((l,k)=>{
+      const y=H*0.20+k*H*0.19, on=(k<step);
+      ctx.globalAlpha=on?1:0.2;
+      ctx.fillStyle=on?cv(l[2],'#888'):dim;
+      ctx.font=(k===3?'bold ':'')+'12.5px ui-monospace,monospace';
+      ctx.fillText(l[0],W*0.06,y);
+      ctx.fillStyle=on?mu:dim;ctx.font='10px system-ui,sans-serif';
+      ctx.fillText(l[1],W*0.06,y+17);
+      ctx.globalAlpha=1;
+      if(k<step-1){
+        ctx.strokeStyle=dim;ctx.lineWidth=1;ctx.globalAlpha=.4;
+        ctx.beginPath();ctx.moveTo(W*0.035,y+6);ctx.lineTo(W*0.035,y+H*0.16);
+        ctx.stroke();ctx.globalAlpha=1;
+      }
+    });
+    ctx.textAlign='center';
+    if(step>=4){
+      ctx.fillStyle=gr;ctx.font='bold 11.5px system-ui,sans-serif';
+      ctx.fillText('average over YOUR choices, then over the WORLD’s',W/2,H-10);
+    } else {
+      ctx.fillStyle=dim;ctx.font='11.5px system-ui,sans-serif';
+      ctx.fillText(step===0?'press "next line"':(4-step)+' to go',W/2,H-10);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    if(step===0){ $('#beOut').textContent=
+`  Four lines take you from the DEFINITION of a value to an EQUATION
+  relating it to the values of its neighbours.
+
+  Only the third line contains an idea. Press "next line".`; return; }
+    let s=`THE DERIVATION, ${step} of 4 lines\n${'-'.repeat(62)}\n`;
+    LINES.slice(0,step).forEach((l,k)=>{ s+=`\n  ${k+1}.  ${l[0]}\n      ${l[1]}\n`; });
+    if(step>=3) s+=`
+  LINE 3 IS THE WHOLE IDEA. Gₜ₊₁ is a random variable -- the return
+  from the next state onward. Its expectation, GIVEN that you are in
+  Sₜ₊₁ and following π, is exactly what vπ(Sₜ₊₁) is defined to be.
+
+  So the value of a state is written in terms of the VALUES of other
+  states. That is the self-consistency that makes it an EQUATION you
+  can solve, rather than just a definition you can evaluate.
+`;
+    if(step>=4) s+=`
+  LINE 4 IS BOOKKEEPING. Two things are random: which action your
+  policy picks, and which (s', r) the environment produces. So sum
+  over both, weighted by their probabilities.
+
+      OUTER sum  Σₐ π(a|s)        -- what YOU do
+      INNER sum  Σ p(s',r|s,a)   -- what the ENVIRONMENT does
+      the bracket                -- one step of G = R + γG
+
+  Read aloud: AVERAGE OVER YOUR CHOICES, THEN OVER THE WORLD'S, OF
+  REWARD-NOW-PLUS-DISCOUNTED-VALUE-NEXT.
+
+  That sentence is the answer to review question 12, and the whole
+  of Chapter 07 is checking it against a real 25-state table.
+`;
+    $('#beOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 6 : solve the gridworld, then check it ===== */
+window.__demos.push(function(){
+  const getS=makeSlider($('#gwCtl'),{id:'gwS',label:'sweeps of policy evaluation',min:0,max:200,step:5,value:200},
+    ()=>{mode='solve';draw();report();});
+  let mode='solve', broken=null;
+  const bw=$('#gwBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('solve it',()=>{mode='solve';draw();report();});
+  mk('check every state',()=>{mode='residual';draw();report();});
+  mk('check the ROUNDED table',()=>{mode='rounded';draw();report();});
+  mk('break one value',()=>{mode='broken';draw();report();});
+  function current(){ return policyEval(0.9,getS()).V; }
+  const {redraw:draw}=setupCanvas($('#gwCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), dim=cv('--dim','#5b6a8c');
+    const gr=cv('--green','#62e88a'), rd=cv('--red','#ff6b81');
+    const cell=Math.min(W*0.088,H*0.155);
+    ctx.textAlign='center';
+    if(mode==='solve'){
+      const V=current();
+      drawGrid(ctx,V,W*0.08,H*0.17,cell,[2,2]);
+      drawGrid(ctx,PUBV,W*0.56,H*0.17,cell,[2,2]);
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText('after '+getS()+' sweeps',W*0.08+cell*2.5,H*0.12);
+      ctx.fillText('the published table',W*0.56+cell*2.5,H*0.12);
+      let worst=0;
+      for(let r=0;r<GN;r++) for(let c=0;c<GN;c++)
+        worst=Math.max(worst,Math.abs(V[r][c]-PUBV[r][c]));
+      ctx.fillStyle=worst<0.051?gr:rd;ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillText('largest disagreement with the published table: '+worst.toFixed(4),
+                   W/2,H*0.95);
+    } else {
+      const V=mode==='rounded'?PUBV
+            :(mode==='broken'?(()=>{const X=current().map(r=>r.slice());X[2][2]+=0.5;return X;})()
+            :current());
+      const res=residual(V,0.9);
+      drawGrid(ctx,V,W*0.08,H*0.17,cell,[2,2]);
+      drawGrid(ctx,res,W*0.56,H*0.17,cell,[2,2],
+               x=>Math.abs(x)<1e-6?'0':x.toFixed(3));
+      ctx.fillStyle=mu;ctx.font='11px system-ui,sans-serif';
+      ctx.fillText(mode==='rounded'?'the published, ROUNDED values'
+                  :(mode==='broken'?'with (2,2) deliberately wrong':'the exact solution'),
+                  W*0.08+cell*2.5,H*0.12);
+      ctx.fillText('Bellman residual at each state',W*0.56+cell*2.5,H*0.12);
+      let worst=0;
+      for(let r=0;r<GN;r++) for(let c=0;c<GN;c++)
+        worst=Math.max(worst,Math.abs(res[r][c]));
+      ctx.fillStyle=worst<1e-9?gr:(worst<0.1?cv('--amber','#ffb454'):rd);
+      ctx.font='bold 11px ui-monospace,monospace';
+      ctx.fillText('largest residual: '+worst.toExponential(2),W/2,H*0.95);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const V=current(), sw=getS();
+    if(mode==='solve'){
+      let worst=0, wa=null;
+      for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+        const d=Math.abs(V[r][c]-PUBV[r][c]);
+        if(d>worst){worst=d;wa=[r,c];}
+      }
+      const hand=0.25*(0.9*PUBV[1][2]+0.9*PUBV[2][3]+0.9*PUBV[3][2]+0.9*PUBV[2][1]);
+      const handA=10+0.9*PUBV[4][1], handB=5+0.9*PUBV[2][3];
+      $('#gwOut').textContent=
+`  ITERATIVE POLICY EVALUATION, ${sw} sweeps, gamma = 0.9
+
+  v(s) <- sum_a 0.25 * [ r + 0.9 * v(s') ]   applied to all 25 states
+
+  largest disagreement with the published table: ${worst.toFixed(6)}${wa?`  at (${wa[0]},${wa[1]})`:''}
+${sw<20?`
+  ${sw} SWEEPS IS NOT ENOUGH. Each sweep propagates information one
+  step further across the grid, so the values nearest the special
+  states settle first and the corners last. Drag the slider up.`:`
+  CONVERGED. All 25 cells now agree with the published table to
+  better than ${worst.toFixed(4)}.`}
+
+  THE TWO WORKED CASES
+
+    interior cell row 3 col 3  (the outlined cell)
+      neighbours ${PUBV[1][2]}, ${PUBV[2][3]}, ${PUBV[3][2]}, ${PUBV[2][1]}
+      by hand from the ROUNDED neighbours : ${hand.toFixed(4)}
+      from this solve                     : ${V[2][2].toFixed(4)}
+      displayed in the table              : ${PUBV[2][2].toFixed(1)}
+
+    special state A  (all four actions give +10 and jump to A')
+      10 + 0.9(${PUBV[4][1]}) = ${handA.toFixed(4)}
+      from this solve: ${V[0][1].toFixed(4)}   displayed: ${PUBV[0][1].toFixed(1)}
+
+    special state B  (review Q14)
+      5 + 0.9(${PUBV[2][3]}) = ${handB.toFixed(4)}
+      from this solve: ${V[0][3].toFixed(4)}   displayed: ${PUBV[0][3].toFixed(1)}
+
+  WHY THE HAND CHECKS ARE ONLY APPROXIMATE. They feed the ROUNDED
+  table values back into the Bellman equation. For A the hand figure
+  is ${handA.toFixed(4)} against the exact ${V[0][1].toFixed(4)} -- a gap of ${Math.abs(handA-V[0][1]).toFixed(4)}, which is
+  exactly the size you get from one-decimal rounding. That is what
+  review question 14 is asking you to say.
+
+  AND READ THE ANSWER FOR A. Its value is ${V[0][1].toFixed(2)}, LESS than its own
+  immediate reward of 10, because the jump dumps the agent on the
+  bottom row where random movement keeps walking into the edge:
+  v(A') = ${V[4][1].toFixed(2)}, and 0.9 of that comes off the 10.
+
+  A pays twice what B pays, and yet v(A)/v(B) = ${(V[0][1]/V[0][3]).toFixed(2)}, not 2.
+  WHERE A JUMP LANDS YOU IS PART OF WHAT THE JUMP IS WORTH.`;
+    } else {
+      const src=mode==='rounded'?PUBV
+              :(mode==='broken'?(()=>{const X=V.map(r=>r.slice());X[2][2]+=0.5;return X;})():V);
+      const res=residual(src,0.9);
+      let worst=0; const hits=[];
+      for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+        worst=Math.max(worst,Math.abs(res[r][c]));
+        if(Math.abs(res[r][c])>1e-6) hits.push(`(${r},${c})`);
+      }
+      let s=`  THE BELLMAN RESIDUAL\n\n`;
+      s+=`     residual(s) = v(s) - Σₐ 0.25 [ r + 0.9 v(s') ]\n\n`;
+      s+=`  If v really solves the Bellman equations this is zero everywhere.\n\n`;
+      for(let r=0;r<GN;r++){
+        s+='     '+Array.from({length:GN},(_,c)=>
+          (Math.abs(res[r][c])<1e-9?'0':res[r][c].toFixed(4)).padStart(9)).join(' ')+'\n';
+      }
+      s+=`\n  largest residual: ${worst.toExponential(3)}\n`;
+      if(mode==='residual') s+=`
+  ZERO TO MACHINE PRECISION. Your transition model and your solver
+  agree with the Bellman equation at every one of the 25 states.
+
+  THIS IS THE MOST USEFUL CHECK IN THE UNIT. If it were not zero,
+  the fault would be in the transition function -- a mis-signed edge
+  rule, a wrong row index, an exceptional state applied in the wrong
+  order -- and NOT in the arithmetic. Now press the other two
+  buttons.
+`;
+      if(mode==='rounded') s+=`
+  THE PUBLISHED TABLE DOES NOT SATISFY THE EQUATION EXACTLY, and it
+  is not supposed to. Its residuals are around ${worst.toFixed(3)}, which is
+  precisely the size you would expect from values rounded to one
+  decimal place.
+
+  THAT IS THE DIFFERENCE BETWEEN "WRONG" AND "ROUNDED", and being
+  able to tell them apart is worth a mark in any hand-verification
+  question. A residual of 0.06 is rounding. A residual of 0.5 is a
+  mistake.
+`;
+      if(mode==='broken') s+=`
+  ONE VALUE WAS DELIBERATELY BROKEN: cell (2,2), the outlined one,
+  had 0.5 added to it.
+
+  States now showing a non-zero residual: ${hits.join(' ')}
+
+  NOTICE THE PATTERN. The error appears at (2,2) AND at its four
+  neighbours, because each of them backs up THROUGH it. So the
+  pattern of non-zero residuals points at where the mistake is: the
+  cell in the middle of the cross.
+
+  That is why this check is worth running before anything else in
+  Unit D5 -- every dynamic-programming method there is built on it.
+`;
+      $('#gwOut').textContent=s;
+    }
+  }
+  report();
+});
+
+/* ===== Lab 7 : average, or maximise ===== */
+window.__demos.push(function(){
+  let shown='pi';
+  const bw=$('#viBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('Σₐ π(a|s)  — policy evaluation',()=>{shown='pi';draw();report();});
+  mk('maxₐ  — value iteration',()=>{shown='star';draw();report();});
+  mk('both, side by side',()=>{shown='both';draw();report();});
+  const VPI=policyEval(0.9,400).V, VST=valueIter(0.9,400).V;
+  const SUTTON=[[22.0,24.4,22.0,19.4,17.5],[19.8,22.0,19.8,17.8,16.0],
+                [17.8,19.8,17.8,16.0,14.4],[16.0,17.8,16.0,14.4,13.0],
+                [14.4,16.0,14.4,13.0,11.7]];
+  function policyArrows(V){
+    const out={};
+    for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+      let best=-1e9; const sc={};
+      for(const m in GMOVES){const t=gstep(r,c,m); sc[m]=t[2]+0.9*V[t[0]][t[1]];
+        best=Math.max(best,sc[m]);}
+      out[r+','+c]=Object.keys(sc).filter(m=>Math.abs(sc[m]-best)<1e-9);
+    }
+    return out;
+  }
+  const {redraw:draw}=setupCanvas($('#viCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const mu=cv('--muted','#93a4c8'), gr=cv('--green','#62e88a');
+    const cy2=cv('--cyan2','#38f0d8'), dim=cv('--dim','#5b6a8c');
+    const cell=Math.min(W*0.088,H*0.155);
+    ctx.textAlign='center';
+    const drawArrows=(V,x0,y0)=>{
+      const P=policyArrows(V);
+      for(let r=0;r<GN;r++) for(let c=0;c<GN;c++){
+        const cx=x0+c*cell+cell/2, cyy=y0+r*cell+cell/2;
+        P[r+','+c].forEach(m=>{
+          const d=GMOVES[m];
+          ctx.strokeStyle=gr;ctx.lineWidth=1.3;ctx.globalAlpha=.85;
+          ctx.beginPath();
+          ctx.moveTo(cx+d[1]*cell*0.12,cyy+d[0]*cell*0.12);
+          ctx.lineTo(cx+d[1]*cell*0.36,cyy+d[0]*cell*0.36);
+          ctx.stroke();ctx.globalAlpha=1;
+        });
+      }
+    };
+    if(shown==='both'){
+      drawGrid(ctx,VPI,W*0.08,H*0.17,cell,null);
+      drawGrid(ctx,VST,W*0.56,H*0.17,cell,null);
+      ctx.fillStyle=cy2;ctx.font='11.5px system-ui,sans-serif';
+      ctx.fillText('vπ  —  Σₐ π(a|s)',W*0.08+cell*2.5,H*0.12);
+      ctx.fillStyle=gr;
+      ctx.fillText('v*  —  maxₐ',W*0.56+cell*2.5,H*0.12);
+      ctx.fillStyle=mu;ctx.font='bold 11px system-ui,sans-serif';
+      ctx.fillText('the smallest optimal value ('+Math.min(...VST.flat()).toFixed(1)
+        +') beats the largest random-policy value ('
+        +Math.max(...VPI.flat()).toFixed(1)+')',W/2,H*0.95);
+    } else {
+      const V=shown==='pi'?VPI:VST;
+      const x0=W/2-cell*2.5;
+      drawGrid(ctx,V,x0,H*0.15,cell,null);
+      if(shown==='star') drawArrows(V,x0,H*0.15);
+      ctx.fillStyle=shown==='pi'?cy2:gr;ctx.font='13px ui-monospace,monospace';
+      ctx.fillText(shown==='pi'
+        ? 'vπ(s) = Σₐ π(a|s) Σ p [ r + γ vπ(s′) ]'
+        : 'v*(s) =      maxₐ      Σ p [ r + γ v*(s′) ]',W/2,H*0.10);
+      ctx.fillStyle=mu;ctx.font='10.5px system-ui,sans-serif';
+      ctx.fillText(shown==='pi'
+        ? 'the equiprobable random policy'
+        : 'green ticks are the greedy policy — note the ties',W/2,H*0.95);
+    }
+    ctx.textAlign='left';
+  });
+  function report(){
+    const mpi=VPI.flat().reduce((a,b)=>a+b,0)/25;
+    const mst=VST.flat().reduce((a,b)=>a+b,0)/25;
+    const negs=VPI.flat().filter(v=>v<0).length;
+    let edge=0;
+    for(let r=0;r<GN;r++) for(let c=0;c<GN;c++) for(const m in GMOVES)
+      if(gstep(r,c,m)[2]===-1) edge+=0.25;
+    let s='';
+    if(shown!=='star') s+=
+`  POLICY EVALUATION   v(s) <- Σₐ 0.25 [ r + 0.9 v(s') ]
+    mean value ${mpi.toFixed(3)},  range ${Math.min(...VPI.flat()).toFixed(2)} to ${Math.max(...VPI.flat()).toFixed(2)}
+    cells with NEGATIVE value: ${negs} of 25
+`;
+    if(shown!=='pi') s+=
+`${shown==='both'?'\n':''}  VALUE ITERATION     v(s) <-     maxₐ     [ r + 0.9 v(s') ]
+    mean value ${mst.toFixed(3)},  range ${Math.min(...VST.flat()).toFixed(2)} to ${Math.max(...VST.flat()).toFixed(2)}
+    cells with NEGATIVE value: ${VST.flat().filter(v=>v<0).length} of 25
+    matches the published v* table: `
+    + (VST.every((row,r)=>row.every((v,c)=>Math.abs(v-SUTTON[r][c])<0.051))?'yes':'NO')+'\n';
+    if(shown==='both') s+=`
+  THE CODE DIFFERS IN ONE SUBSTITUTION. Σₐ 0.25 became maxₐ.
+  Nothing else -- not the dynamics, not the bracket, not gamma.
+
+  THAT SUBSTITUTION IS WORTH ${(mst/Math.abs(mpi)).toFixed(0)}x. Mean value rises from ${mpi.toFixed(2)}
+  to ${mst.toFixed(2)}; all ${negs} negative cells become positive; and the two
+  tables do not OVERLAP at all -- the worst state under the optimal
+  policy (${Math.min(...VST.flat()).toFixed(1)}) is better than the best state under the random
+  one (${Math.max(...VPI.flat()).toFixed(1)}).
+
+  WHERE DID THE RANDOM POLICY'S VALUE GO? It walks into a wall on
+  ${(edge/25*100).toFixed(0)}% of its moves for -1 each time, and it does not steer
+  toward A or B at all. The optimal policy never hits a wall unless
+  it has no choice, and it heads for the +10.
+
+  AND NOTE WHAT IS THE SAME. Same states, same dynamics, same
+  rewards, same gamma. Only the behaviour changed. That is why
+  "value" always means "value with respect to a policy".
+`;
+    else if(shown==='star') s+=`
+  READ THE ARROWS. Several cells have more than one green tick:
+  those are TIES, and any of the tied actions is optimal. An optimal
+  policy need not be unique -- but a deterministic one always
+  exists, which is the theorem worth remembering.
+
+  BELLMAN OPTIMALITY HOLDS AT THE SPECIAL STATES, as it must:
+    v*(A) = ${VST[0][1].toFixed(4)}   and  10 + 0.9*v*(A') = ${(10+0.9*VST[4][1]).toFixed(4)}
+    v*(B) = ${VST[0][3].toFixed(4)}   and   5 + 0.9*v*(B') = ${(5+0.9*VST[2][3]).toFixed(4)}
+
+  That is not a coincidence and not a check that happened to pass.
+  It is what makes the optimality equation an EQUATION you can solve
+  FOR v* -- which is exactly what Unit D5 does.
+
+  Now press "both, side by side".
+`;
+    else s+=`
+  This is the SAME computation as Experiment 4 of the lab: average
+  the one-step backup over the four actions, each with probability
+  0.25, and repeat until nothing moves.
+
+  Eleven of the twenty-five cells are NEGATIVE. A random walk on
+  this grid spends ${(edge/25*100).toFixed(0)}% of its moves bumping into the edge for -1,
+  and only occasionally stumbles onto A or B.
+
+  Now press "maxₐ" and change exactly one symbol.
+`;
+    $('#viOut').textContent=s;
+  }
+  report();
+});
+
+/* ===== Lab 8 : one-step lookahead ===== */
+window.__demos.push(function(){
+  const getV1=makeSlider($('#laCtl'),{id:'laV1',label:'v(s₁)',min:0,max:12,step:0.5,value:5},
+    ()=>{draw();report();});
+  const getV2=makeSlider($('#laCtl'),{id:'laV2',label:'v(s₂)',min:0,max:12,step:0.5,value:8},
+    ()=>{draw();report();});
+  const getG=makeSlider($('#laCtl'),{id:'laG',label:'γ',min:0,max:1,step:0.05,value:0.9},
+    ()=>{draw();report();});
+  let R1=2, R2=0;
+  const bw=$('#laBtns');
+  const mk=(txt,f)=>{const b=document.createElement('button');b.className='btn';
+    b.textContent=txt;b.onclick=f;bw.appendChild(b);return b;};
+  mk('review Q7',()=>{R1=2;R2=0;
+    [['#laV1',5],['#laV2',8],['#laG',0.9]].forEach(p=>{
+      $(p[0]).value=p[1];$(p[0]).dispatchEvent(new Event('input',{bubbles:true}));});
+    draw();report();});
+  mk('make a₁ pay more',()=>{R1=6;R2=0;draw();report();});
+  mk('a bandit would see only this',()=>{
+    $('#laG').value=0;$('#laG').dispatchEvent(new Event('input',{bubbles:true}));
+    draw();report();});
+  const {redraw:draw}=setupCanvas($('#laCanvas'),(ctx,W,H)=>{
+    ctx.clearRect(0,0,W,H);
+    const cy2=cv('--cyan2','#38f0d8'), gr=cv('--green','#62e88a');
+    const am=cv('--amber','#ffb454'), mu=cv('--muted','#93a4c8');
+    const dim=cv('--dim','#5b6a8c');
+    const g=getG(), v1=getV1(), v2=getV2();
+    const s1=R1+g*v1, s2=R2+g*v2;
+    const best=s1>s2?0:1;
+    const mx=Math.max(s1,s2,R1,R2,1)*1.2;
+    const base=H*0.78, gh=H*0.52;
+    ctx.textAlign='center';
+    ctx.fillStyle=mu;ctx.font='12px system-ui,sans-serif';
+    ctx.fillText('γ = '+g.toFixed(2),W/2,H*0.12);
+    [[0.30,R1,v1,s1,'a₁','s₁'],[0.70,R2,v2,s2,'a₂','s₂']].forEach((p,i)=>{
+      const x=W*p[0], bwd=W*0.12;
+      ctx.fillStyle=am;ctx.globalAlpha=.85;
+      ctx.fillRect(x-bwd/2,base-p[1]/mx*gh,bwd,Math.max(p[1]/mx*gh,1));
+      ctx.fillStyle=cy2;
+      ctx.fillRect(x-bwd/2,base-p[3]/mx*gh,bwd,(p[3]-p[1])/mx*gh);
+      ctx.globalAlpha=1;
+      if(i===best){
+        ctx.strokeStyle=gr;ctx.lineWidth=2.6;
+        ctx.strokeRect(x-bwd/2,base-p[3]/mx*gh,bwd,p[3]/mx*gh);
+      }
+      ctx.fillStyle=i===best?gr:mu;
+      ctx.font=(i===best?'bold ':'')+'12px ui-monospace,monospace';
+      ctx.fillText(p[3].toFixed(2),x,base-p[3]/mx*gh-8);
+      ctx.fillStyle=mu;ctx.font='11.5px ui-monospace,monospace';
+      ctx.fillText(p[4],x,base+18);
+      ctx.fillStyle=dim;ctx.font='9.5px ui-monospace,monospace';
+      ctx.fillText('r = '+p[1]+'  →  '+p[5]+', v = '+p[2],x,base+33);
+    });
+    axes(ctx,W*0.1,base,W*0.8,gh,dim);
+    ctx.textAlign='left';ctx.font='10.5px system-ui,sans-serif';
+    ctx.fillStyle=am;ctx.fillText('immediate reward',W*0.1,H*0.20);
+    ctx.fillStyle=cy2;ctx.fillText('γ × value of where it leaves you',W*0.1,H*0.29);
+    ctx.textAlign='center';
+    const bandit=R1>R2?'a₁':(R2>R1?'a₂':'a tie');
+    const mdp=best===0?'a₁':'a₂';
+    ctx.fillStyle=bandit===mdp?mu:cv('--red','#ff6b81');
+    ctx.font='bold 11px system-ui,sans-serif';
+    ctx.fillText(bandit===mdp
+      ? 'a bandit and an MDP learner agree here: both pick '+mdp
+      : 'a bandit picks '+bandit+'.  the MDP learner picks '+mdp+'.',W/2,H-9);
+    ctx.textAlign='left';
+  });
+  function report(){
+    const g=getG(), v1=getV1(), v2=getV2();
+    const s1=R1+g*v1, s2=R2+g*v2;
+    const best=s1>s2?'a1':'a2';
+    const bandit=R1>R2?'a1':(R2>R1?'a2':'a tie');
+    let s=`  Two deterministic actions, gamma = ${g.toFixed(2)}\n`;
+    s+=`    a1: reward ${R1}, goes to s1 with v(s1) = ${v1}\n`;
+    s+=`    a2: reward ${R2}, goes to s2 with v(s2) = ${v2}\n\n`;
+    s+=`    a1: ${R1} + ${g.toFixed(2)}(${v1}) = ${s1.toFixed(4)}`
+     + (best==='a1'?'   <-- greedy':'')+'\n';
+    s+=`    a2: ${R2} + ${g.toFixed(2)}(${v2}) = ${s2.toFixed(4)}`
+     + (best==='a2'?'   <-- greedy':'')+'\n';
+    if(g===0){
+      s+=`
+  AT GAMMA = 0 THE SECOND TERM VANISHES ENTIRELY. The learner is
+  comparing ${R1} against ${R2} and nothing else -- which is EXACTLY what a
+  bandit learner does, because a bandit has no "next state" to value.
+
+  So gamma = 0 does not merely make the agent short-sighted. It
+  turns the MDP back into a bandit. Drag gamma up and watch the
+  second term reappear.
+`;
+    } else if(bandit!==best){
+      s+=`
+  THE TWO LEARNERS DISAGREE, and this is the whole point of the unit.
+
+    a bandit learner compares the REWARDS: ${R1} against ${R2}, and takes ${bandit}.
+    an MDP learner compares the RETURNS: ${s1.toFixed(2)} against ${s2.toFixed(2)}, and takes ${best}.
+${R1>R2&&best==='a2'?`
+  ${best} HAS THE SMALLER IMMEDIATE REWARD${R2===0?' -- in fact none at all':''},
+  and it is still the right action, because it leaves the agent
+  somewhere worth ${v2} rather than somewhere worth ${v1}.`:''}
+
+  Four lines of arithmetic, and they contain the entire difference
+  between D3 and D4: WHERE AN ACTION LEAVES YOU IS PART OF WHAT THE
+  ACTION IS WORTH.
+`;
+    } else {
+      s+=`
+  HERE THE TWO LEARNERS AGREE -- both would take ${best}. That happens
+  often, and it is why bandit intuitions survive as long as they do.
+
+  Drag v(s2) up, or press "review Q7", and watch them come apart.
+`;
+    }
+    s+=`
+  AND NOTICE WHAT MAKES THIS WORK AT ALL. One step of lookahead was
+  enough. No search, no tree, no planning -- because v* has ALREADY
+  ABSORBED all the long-term consequences. Greedy behaviour with
+  respect to v* IS optimal behaviour.
+
+  With q* it is easier still: pi*(s) = argmax_a q*(s,a), and you do
+  not need the dynamics at all. That is why most model-free methods
+  learn q rather than v.`;
+    $('#laOut').textContent=s;
+  }
+  report();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

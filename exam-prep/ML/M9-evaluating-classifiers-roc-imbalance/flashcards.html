@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M9 — Evaluating Classifiers &middot; Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="matrix" data-tag="the four counts">
+    <div class="fc-front"><p>Name the four cells of the confusion matrix, in plain English.</p></div>
+    <div class="fc-back"><p><b>TP</b> — it was yes, you said yes.<br>
+    <b>FN</b> — it was yes, you said no. The <i>miss</i>.<br>
+    <b>FP</b> — it was no, you said yes. The <i>false alarm</i>.<br>
+    <b>TN</b> — it was no, you said no.</p>
+    <p>&ldquo;Positive&rdquo; means whichever class you are trying to <i>detect</i> — fraud, disease, spam — not whichever is listed first.</p></div></article>
+
+  <article class="fc-card" data-group="matrix" data-tag="precision vs recall">
+    <div class="fc-front"><p>Precision and recall: write both, and say which denominator is which.</p></div>
+    <div class="fc-back"><p>\[\text{precision}=\frac{TP}{TP+FP}\qquad \text{recall}=\frac{TP}{TP+FN}\]</p>
+    <p><b>Precision</b> divides by the <i>column</i> — everything you <b>predicted</b> positive. <i>Of the ones I flagged, how many were real?</i></p>
+    <p><b>Recall</b> divides by the <i>row</i> — everything that <b>was</b> positive. <i>Of the ones that were real, how many did I catch?</i></p></div></article>
+
+  <article class="fc-card" data-group="matrix" data-tag="precision vs recall">
+    <div class="fc-front"><p>Each of precision and recall is blind to one kind of mistake. Which?</p></div>
+    <div class="fc-back"><p><b>Precision ignores FN.</b> Flag one case you are certain of and precision is 1.0 however many you missed.</p>
+    <p><b>Recall ignores FP.</b> Flag everything and recall is 1.0 however many false alarms you raised.</p>
+    <p>Which is why you never quote one alone.</p></div></article>
+
+  <article class="fc-card" data-group="trap" data-tag="accuracy">
+    <div class="fc-front"><p><b>Numbers.</b> A model predicts <code>High</code> for all 1000 cases; 10 are actually <code>Low</code>. Give accuracy, precision, recall and \(F_1\).</p></div>
+    <div class="fc-back"><p>accuracy \(= 990/1000 = \mathbf{0.9900}\)</p>
+    <p>recall \(= 0/10 = \mathbf{0}\) &nbsp;·&nbsp; \(F_1 = \mathbf{0}\)</p>
+    <p>precision \(= 0/0\) — <b>undefined</b>, conventionally reported as 0.</p>
+    <p>99% accurate, and it has never once said <code>Low</code>.</p>
+    <canvas class="fc-canvas" data-diagram="trap" width="340" height="150"></canvas></div></article>
+
+  <article class="fc-card" data-group="trap" data-tag="accuracy">
+    <div class="fc-front"><p>When <i>is</i> accuracy a fair summary?</p></div>
+    <div class="fc-back"><p>The deck's own condition: <i>most effective when the class distribution is relatively balanced</i> — and, you should add, when both kinds of mistake cost about the same.</p>
+    <p>Real problems are rarely either. The interesting class is almost always the rare one, which is exactly when accuracy is most generous to a useless model.</p></div></article>
+
+  <article class="fc-card" data-group="f1" data-tag="F1">
+    <div class="fc-front"><p>Write \(F_1\), and say why it is a <i>harmonic</i> mean rather than an ordinary one.</p></div>
+    <div class="fc-back"><p>\[F_1 = \frac{2PR}{P+R}\]</p>
+    <p>The harmonic mean is always dragged towards the <b>smaller</b> of the two numbers. You cannot buy a good \(F_1\) by being excellent at one thing and dreadful at the other — which is exactly the property you want.</p></div></article>
+
+  <article class="fc-card" data-group="f1" data-tag="F1">
+    <div class="fc-front"><p><b>Numbers.</b> Precision 0.0196, recall 1.0000. Give the ordinary mean and \(F_1\), and say which is honest.</p></div>
+    <div class="fc-back"><p>Ordinary mean \(= 0.5098\) — which makes a model raising 500 false alarms sound like a coin flip.</p>
+    <p>\(F_1 = \mathbf{0.0385}\) — which says, correctly, that it is nearly worthless.</p>
+    <p>\(F_1\) is the honest one.</p></div></article>
+
+  <article class="fc-card" data-group="skew" data-tag="the big one">
+    <div class="fc-front"><p>Which metrics are <b>invariant to class skew</b>, and which are not? Why?</p></div>
+    <div class="fc-back"><p><b>Invariant:</b> TPR and FPR.</p>
+    <p>\(TPR = TP/(TP{+}FN)\) — both counts from the <b>positive row only</b>. \(FPR = FP/(FP{+}TN)\) — both from the <b>negative row only</b>. Neither fraction ever mixes the rows, so adding negatives cannot touch them.</p>
+    <p><b>Not invariant:</b> precision (numerator from one row, part of the denominator from the other) and accuracy (mixes both rows twice).</p>
+    <canvas class="fc-canvas" data-diagram="flat" width="340" height="150"></canvas></div></article>
+
+  <article class="fc-card" data-group="skew" data-tag="the big one">
+    <div class="fc-front"><p>So <i>why does ROC exist</i>, in one sentence?</p></div>
+    <div class="fc-back"><p>Because a curve in TPR–FPR space describes the <b>classifier</b>, while a curve in precision–recall space describes the classifier <b>and the population you tested it on</b>, tangled together.</p>
+    <p>Use ROC to compare models or when the deployment base rate differs from your test set; use precision–recall when you care what a flagged case is worth in <i>this</i> population.</p></div></article>
+
+  <article class="fc-card" data-group="skew" data-tag="the big one">
+    <div class="fc-front"><p><b>Numbers.</b> The deck's T1 at low, medium and high skew — give (TPR, FPR) each time, and its precision.</p></div>
+    <div class="fc-back"><p>(TPR, FPR) is <b>(0.50, 0.010)</b> at all three. Identical.</p>
+    <p>Precision falls <b>0.9804 → 0.8333 → 0.3333</b>.</p>
+    <p>Same classifier, never retrained. Only the number of negatives in the test set changed.</p></div></article>
+
+  <article class="fc-card" data-group="skew" data-tag="the big one">
+    <div class="fc-front"><p>The deck asks &ldquo;which classifier is better, T1 or T2?&rdquo; at three skews. What is the answer?</p></div>
+    <div class="fc-back"><p><b>It changes.</b> At low skew accuracy and \(F_1\) both prefer T2; at high skew both prefer T1; in the middle the two metrics disagree with each other.</p>
+    <p>(T3 is a red herring — it has T2's recall <i>and</i> T1's false alarm rate, so it dominates both and no metric could prefer another.)</p></div></article>
+
+  <article class="fc-card" data-group="roc" data-tag="ROC">
+    <div class="fc-front"><p>What does a single point on an ROC curve represent?</p></div>
+    <div class="fc-back"><p>One <b>threshold</b> — and therefore one complete confusion matrix.</p>
+    <p>A probabilistic classifier does not give you one confusion matrix; it gives you a different one for every threshold you might pick. The ROC curve plots all of them at once.</p></div></article>
+
+  <article class="fc-card" data-group="roc" data-tag="ROC">
+    <div class="fc-front"><p>Name the four landmarks of an ROC plot.</p></div>
+    <div class="fc-back"><p><b>(0,0)</b> — threshold above every score; declare everything negative.<br>
+    <b>(1,1)</b> — threshold below every score; declare everything positive.<br>
+    <b>(0,1)</b> — every positive caught, no false alarms. Perfect.<br>
+    <b>the diagonal</b> — random guessing.</p>
+    <p>A curve <i>below</i> the diagonal is informative: its predictions are systematically backwards, so inverting them lands you above it.</p>
+    <canvas class="fc-canvas" data-diagram="roc" width="340" height="150"></canvas></div></article>
+
+  <article class="fc-card" data-group="roc" data-tag="ROC">
+    <div class="fc-front"><p>How do you construct an ROC curve from scored instances?</p></div>
+    <div class="fc-back"><p>Sort by score, descending. Sweep a threshold through each distinct score. At each stop count TP and FP, then plot \(TPR = TP/P\) against \(FPR = FP/N\).</p>
+    <p>Tied scores enter together and produce a <b>diagonal segment</b> — no threshold can separate instances the model scored identically.</p></div></article>
+
+  <article class="fc-card" data-group="roc" data-tag="AUC">
+    <div class="fc-front"><p>Give <b>two</b> definitions of AUC, and the AUC of the deck's ten-instance example.</p></div>
+    <div class="fc-back"><p><b>1.</b> The area under the ROC curve.</p>
+    <p><b>2.</b> The probability that a randomly chosen positive outscores a randomly chosen negative (ties counting a half).</p>
+    <p>The deck's example: <b>AUC = 0.56</b>, by both routes. AUC = 1 is perfect, 0.5 is random — so 0.56 is barely better than a coin.</p></div></article>
+
+  <article class="fc-card" data-group="roc" data-tag="AUC">
+    <div class="fc-front"><p><b>Trap.</b> &ldquo;Model A has higher AUC, so it is better.&rdquo; What is missing?</p></div>
+    <div class="fc-back"><p>AUC averages over <i>every</i> threshold, including ones you would never use. The deck's own slide says it: <i>no model consistently outperforms the other — M1 is better for small FPR, M2 for large FPR.</i> Their curves cross.</p>
+    <p>If you can only investigate 1% of cases you live at the far-left edge, and should compare models <b>there</b>.</p></div></article>
+
+  <article class="fc-card" data-group="thresh" data-tag="the decision stage">
+    <div class="fc-front"><p>Disease screening and spam filtering pull the threshold opposite ways. Which way each, and why?</p></div>
+    <div class="fc-back"><p><b>Screening — low FN.</b> Missing a tumour costs a life; a false alarm costs a frightened patient and a follow-up scan. Set the threshold <i>low</i>, accept a high FPR.</p>
+    <p><b>Spam — low FP.</b> Junk arriving costs three seconds; a job offer filed as spam costs the job. Set it <i>high</i>, accept some junk.</p>
+    <p>Same mathematics, opposite settings — because the costs are asymmetric in opposite directions.</p></div></article>
+
+  <article class="fc-card" data-group="thresh" data-tag="the decision stage">
+    <div class="fc-front"><p><b>Trap.</b> Is the threshold part of the model?</p></div>
+    <div class="fc-back"><p><b>No.</b> One trained model gives you the entire ROC curve. Picking a point on it is M8's <i>decision</i> stage, and it depends on what the two mistakes cost — not on anything the model learned.</p>
+    <p>You can change it after deployment, per customer, or per time of day, without retraining anything.</p></div></article>
+
+  <article class="fc-card" data-group="imb" data-tag="class imbalance">
+    <div class="fc-front"><p>Three ways to handle class imbalance. Which do you try first, and why?</p></div>
+    <div class="fc-back"><p><b>1 · Move the threshold</b> — first, because it is free. A model trained on imbalanced data usually still <i>ranks</i> well; it is the default cut at 0.5 that fails.</p>
+    <p><b>2 · Change the data</b> — oversample the rare class (SMOTE) or undersample the common one.</p>
+    <p><b>3 · Change the cost</b> — weight the examples in the loss (<code>class_weight</code>). Often cleanest: it changes what the model is <i>trying to do</i> rather than faking the data.</p></div></article>
+
+  <article class="fc-card" data-group="imb" data-tag="class imbalance">
+    <div class="fc-front"><p><b>Trap.</b> You oversample the rare class, then split into train and test. What have you just done?</p></div>
+    <div class="fc-back"><p>Leaked the test set. Copies of the same positive now sit in both halves, so the model has effectively seen the test data and every score you report is beautiful and meaningless.</p>
+    <p><b>Split first. Resample the training half only.</b> Leave the test half at the real-world class balance — that is the whole reason you kept it.</p></div></article>
+
+  <article class="fc-card" data-group="imb" data-tag="class imbalance">
+    <div class="fc-front"><p>What is the <i>free half</i> of the imbalance problem?</p></div>
+    <div class="fc-back"><p>The measurement. Stop reporting accuracy; report the confusion matrix, precision, recall and \(F_1\).</p>
+    <p>That costs nothing, requires no retraining, and resolves about half of what people mean when they say a model &ldquo;fails on imbalanced data&rdquo;.</p></div></article>
+
+  <article class="fc-card" data-group="exam" data-tag="traps">
+    <div class="fc-front"><p>Why is the name &ldquo;Receiver Operating Characteristic&rdquo;?</p></div>
+    <div class="fc-back"><p>It comes from 1950s signal detection theory, for analysing noisy radar: it describes how the <i>operator of the receiver</i> performs as they vary their detection threshold.</p>
+    <p>Nothing to do with machine learning originally — which is why the name explains nothing about what it does.</p></div></article>
+
+  <article class="fc-card" data-group="exam" data-tag="traps">
+    <div class="fc-front"><p>You are given a confusion matrix and asked to compute everything. What is the safe order?</p></div>
+    <div class="fc-back"><p>Write the four counts down first, labelled. Then:</p>
+    <p>accuracy \(=(TP{+}TN)/n\) · precision \(=TP/(TP{+}FP)\) · recall \(=TP/(TP{+}FN)\) · \(FPR = FP/(FP{+}TN)\) · \(F_1 = 2PR/(P{+}R)\)</p>
+    <p>Check each denominator against the question &ldquo;of the ones I <i>flagged</i>&rdquo; vs &ldquo;of the ones that <i>were</i>&rdquo; before you divide. That one habit prevents the most common lost mark.</p></div></article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+trap(g,w,h){
+    const cells=[[0,'TP','#62e88a'],[10,'FN','#ff6b81'],[0,'FP','#ffb454'],[990,'TN','#6aa6ff']];
+    const s=56, x=28, y=20;
+    cells.forEach((q,i)=>{
+      const cx=x+(i%2)*s, cy=y+Math.floor(i/2)*s;
+      g.globalAlpha=0.18;g.fillStyle=q[2];g.fillRect(cx,cy,s-4,s-4);g.globalAlpha=1;
+      g.strokeStyle=q[2];g.lineWidth=1.3;g.strokeRect(cx,cy,s-4,s-4);
+      g.fillStyle=q[2];g.textAlign='center';g.font='bold 15px system-ui';
+      g.fillText(q[0],cx+(s-4)/2,cy+(s-4)/2+3);
+      g.font='8px system-ui';g.fillText(q[1],cx+(s-4)/2,cy+s-12);
+    });
+    g.fillStyle='#93a4c8';g.font='7.6px system-ui';g.textAlign='center';
+    g.fillText('pred Low',x+s/2,y-6);g.fillText('pred High',x+1.5*s,y-6);
+    const rows=[['accuracy','0.9900','#ff6b81'],['precision','0/0','#93a4c8'],
+                ['recall','0.0000','#93a4c8'],['F1','0.0000','#93a4c8']];
+    rows.forEach((r,i)=>{
+      const yy=36+i*22;
+      g.textAlign='left';g.fillStyle='#93a4c8';g.font='9px system-ui';
+      g.fillText(r[0],160,yy);
+      g.textAlign='right';g.fillStyle=r[2];
+      g.font=i===0?'bold 10px system-ui':'9px system-ui';
+      g.fillText(r[1],w-14,yy);
+    });
+    g.textAlign='center';g.fillStyle='#ff6b81';g.font='italic 8px system-ui';
+    g.fillText('99% accurate. It never said "Low".',w/2,h-6);
+  },
+  flat(g,w,h){
+    const x0=34,x1=w-58,y0=16,y1=h-26;
+    const X=i=>x0+(i/2)*(x1-x0), Y=v=>y1-v*(y1-y0);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    const PREC=[0.9804,0.8333,0.3333], TPR=[0.5,0.5,0.5], FPR=[0.01,0.01,0.01];
+    [[PREC,'#ff6b81','precision'],[TPR,'#62e88a','TPR'],[FPR,'#38f0d8','FPR']]
+      .forEach(q=>{
+        g.beginPath();q[0].forEach((v,i)=>{const px=X(i),py=Y(v);
+          if(i===0)g.moveTo(px,py);else g.lineTo(px,py);});
+        g.strokeStyle=q[1];g.lineWidth=2.2;g.stroke();
+        q[0].forEach((v,i)=>{g.fillStyle=q[1];
+          g.beginPath();g.arc(X(i),Y(v),3,0,7);g.fill();});
+        g.fillStyle=q[1];g.font='bold 8px system-ui';g.textAlign='left';
+        g.fillText(q[2],x1+4,Y(q[0][2])+3);
+      });
+    g.fillStyle='#93a4c8';g.font='7.6px system-ui';g.textAlign='center';
+    ['low','med','high'].forEach((t,i)=>g.fillText(t,X(i),y1+12));
+    g.fillText('class skew \u2192',(x0+x1)/2,h-4);
+  },
+  roc(g,w,h){
+    const x0=34,x1=w-70,y0=14,y1=h-24;
+    const X=v=>x0+v*(x1-x0), Y=v=>y1-v*(y1-y0);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    g.strokeStyle='#93a4c8';g.setLineDash([3,3]);g.lineWidth=1.1;
+    g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(1),Y(1));g.stroke();g.setLineDash([]);
+    g.beginPath();g.moveTo(X(0),Y(0));
+    [[0,0.55],[0.08,0.82],[0.3,0.95],[1,1]].forEach(p=>g.lineTo(X(p[0]),Y(p[1])));
+    g.strokeStyle='#38f0d8';g.lineWidth=2.2;g.stroke();
+    g.beginPath();g.moveTo(X(0),Y(0));
+    [[0.25,0.35],[0.6,0.72],[1,1]].forEach(p=>g.lineTo(X(p[0]),Y(p[1])));
+    g.strokeStyle='#ffb454';g.lineWidth=2.0;g.stroke();
+    g.fillStyle='#62e88a';g.font='13px system-ui';g.textAlign='center';
+    g.fillText('\u2605',X(0),Y(1)+4);
+    g.fillStyle='#62e88a';g.font='7.4px system-ui';g.textAlign='left';
+    g.fillText('(0,1) perfect',X(0)+8,Y(1)+4);
+    g.fillStyle='#93a4c8';g.font='7.4px system-ui';
+    g.fillText('(0,0)',X(0)+3,Y(0)-4);
+    g.textAlign='right';g.fillText('(1,1)',X(1)-3,Y(1)+10);
+    g.save();g.translate(X(0.55),Y(0.50));g.rotate(-Math.PI/4);
+    g.textAlign='center';g.fillStyle='#93a4c8';g.font='italic 7px system-ui';
+    g.fillText('random',0,-2);g.restore();
+    g.textAlign='left';g.fillStyle='#38f0d8';g.font='bold 7.6px system-ui';
+    g.fillText('good',x1+4,Y(0.9));
+    g.fillStyle='#ffb454';g.fillText('weaker',x1+4,Y(0.55));
+    g.textAlign='center';g.fillStyle='#93a4c8';g.font='7.4px system-ui';
+    g.fillText('FPR \u2192',(x0+x1)/2,h-4);
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

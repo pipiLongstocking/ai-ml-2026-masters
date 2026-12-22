@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M13 — Measuring Distance: Minkowski, Mixed Types and the Curse of Dimensionality</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>ML · M13<small>Measuring Distance</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-why">1 · The hidden choice</a>
+  <a href="#s-mink">2 · The Minkowski family</a>
+  <a href="#s-metric">3 · What makes a metric</a>
+  <a href="#s-scale">4 · Scale</a>
+  <a href="#s-nom">5 · Nominal and binary</a>
+  <a href="#s-ord">6 · Ordinal</a>
+  <a href="#s-gower">7 · Mixed types: Gower</a>
+  <a href="#s-curse">8 · The curse of dimensionality</a>
+  </nav>
+</aside>
+
+
+<section id="s-why">
+<h2>1 &middot; The hidden choice</h2>
+
+<p>M13 picks up where M12 left off, on an uncomfortable note.</p>
+
+<p>Every number in the last unit rested on a distance, and we computed
+distances as though that were obvious. It is not.</p>
+
+<p>What is the distance between <i>Doctor</i> and <i>Carpenter</i>? Between a
+salary of 70,000 and a house with three bedrooms? Between two patients who both
+tested negative on all four tests? The algorithm has no opinion. <b>You supply
+the distance function, and what you supply determines the answer.</b></p>
+
+<div class="callout intuition">
+<p>Suppose you are matching people for a study, and you have their age, income,
+job title and home town.</p>
+<p>To say that two people are &ldquo;close&rdquo;, you have to decide how many
+rupees of income are worth one year of age. That is not a mathematical
+question. It is a judgement about the problem &mdash; and if you skip it, the
+units your data happened to be recorded in will make the judgement for
+you.</p>
+<p>A distance function is where your beliefs about the problem get written
+down. Most of the failures in this unit are failures to notice that you were
+writing any down at all.</p>
+</div>
+
+<p>Before the formulas, one piece of bookkeeping worth knowing by name.</p>
+
+<p>The <b>data matrix</b> is what you normally picture as a dataset: \(n\) rows
+of objects, \(p\) columns of attributes. Rows are things, columns are
+properties, and the two axes mean different kinds of thing.</p>
+
+<p>The <b>dissimilarity matrix</b> is different: \(n\) rows and \(n\) columns,
+both indexed by the same objects, holding \(d(i,j)\) in each cell. Both axes
+mean the same thing. It records only distances &mdash; the original attributes
+are gone.</p>
+
+<p>Three consequences follow at once. It is <b>symmetric with a zero
+diagonal</b>, so it is written as a lower triangle. It is <b>\(O(n^2)\)</b>
+where the data matrix is \(O(np)\) &mdash; for 100,000 objects that is five
+billion entries, which is why no real kNN implementation builds one. And it is
+<b>the only input some algorithms need</b>: hierarchical clustering and
+k-medoids (M24) never look at attributes at all. That is genuinely useful when
+your objects are things like DNA sequences, where a sensible distance exists
+but a sensible attribute table does not.</p>
+</section>
+
+<section id="s-mink">
+<h2>2 &middot; The Minkowski family</h2>
+
+<p>For numeric attributes, nearly every distance you will meet is one member of
+a single family. For two objects \(i\) and \(j\) with \(p\) attributes each,
+the <b>Minkowski distance of order \(h\)</b> is</p>
+
+\[ d(i,j) = \left( \sum_{f=1}^{p} |x_{if} - x_{jf}|^{\,h} \right)^{1/h} \]
+
+<p>also called the <b>\(L_h\) norm</b>. Three values of \(h\) have names.</p>
+
+<table>
+<thead><tr><th>\(h\)</th><th>name</th><th>what it measures</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Manhattan, city-block, \(L_1\)</td><td>the sum of the gaps</td></tr>
+<tr><td>2</td><td>Euclidean, \(L_2\)</td><td>straight-line distance</td></tr>
+<tr><td>\(\infty\)</td><td>supremum, Chebyshev</td><td>the single largest gap</td></tr>
+</tbody>
+</table>
+
+<p>The first two are the formula with \(h\) substituted in. The third is a
+limit, and it is worth seeing why it collapses to a maximum. As \(h\) grows,
+raising each gap to the power \(h\) exaggerates the largest one more and more
+until it swamps everything else; the outer root then undoes the exaggeration
+and leaves the largest gap standing alone.</p>
+
+\[ \lim_{h\to\infty} \left( \sum_f |x_{if}-x_{jf}|^{\,h} \right)^{1/h}
+   = \max_f |x_{if} - x_{jf}| \]
+
+<div class="callout everyday">
+<p><b>Manhattan</b> is named for the street grid. To walk from one corner to
+another you go so many blocks east and so many north; you cannot cut through
+the buildings, so your walk is the <i>sum</i> of the two.</p>
+<p><b>Euclidean</b> is the helicopter's route &mdash; straight over the
+buildings.</p>
+<p><b>Supremum</b> answers a different question: &ldquo;what is the worst single
+thing about this journey?&rdquo; If you are checking whether a manufactured part
+is within tolerance, you do not care about the total of its errors. You care
+whether <i>any</i> measurement is off by too much.</p>
+</div>
+
+<p>Drag \(h\) below and watch the shape of &ldquo;distance 1&rdquo; change. That
+one picture explains the rest of this section.</p>
+
+<div class="demo" id="d-ball"></div>
+
+<p>The \(L_1\) ball is pinched in along the diagonals, so a point that is a
+little wrong in every direction is penalised heavily. The \(L_\infty\) ball
+bulges to the corners, so the same point is treated gently. \(L_2\) sits
+between them.</p>
+
+<p>Now the deck's own four points, under all three norms at once.</p>
+
+<div class="demo" id="d-deck"></div>
+
+<div class="callout watchout">
+<p><b>On this data the choice of norm does not matter &mdash; and that is worth
+saying out loud.</b></p>
+<p>The magnitudes differ by up to a factor of two, but the <i>ordering</i> of
+the six pairs is identical under all three norms. All three call
+\(x_2\)&ndash;\(x_4\) the closest pair. Running 1-NN on these four points, your
+choice of norm would change nothing.</p>
+<p>That is not a fluke of this data; it is common, because the norms are all
+monotone in the same underlying gaps. But common is not always &mdash; the next
+demo is a case where they genuinely disagree.</p>
+</div>
+
+<div class="demo" id="d-disagree"></div>
+</section>
+
+<section id="s-metric">
+<h2>3 &middot; What makes a metric</h2>
+
+<p>A distance should satisfy three properties, and they are worth more than a
+glance, because they are what let algorithms take shortcuts.</p>
+
+<ol>
+<li><b>Positive definiteness:</b> \(d(i,j) &gt; 0\) when \(i \neq j\), and
+\(d(i,i)=0\).</li>
+<li><b>Symmetry:</b> \(d(i,j) = d(j,i)\).</li>
+<li><b>Triangle inequality:</b> \(d(i,j) \le d(i,k) + d(k,j)\). Going via a
+third point is never a short cut.</li>
+</ol>
+
+<p>A distance satisfying all three is a <b>metric</b>. Every Minkowski distance
+is one.</p>
+
+<div class="callout watchout">
+<p><b>The triangle inequality is the one that earns its keep.</b> It is what
+makes fast nearest-neighbour search possible at all.</p>
+<p>If you know \(d(q,k)=10\) and \(d(k,j)=2\), the triangle inequality
+guarantees \(d(q,j) \ge 8\). So if you have already found a neighbour at
+distance 5, you can <i>discard \(j\) without ever computing its
+distance</i>. That single deduction is what kd-trees and ball trees are built
+on.</p>
+<p>Break it and they break with it &mdash; and some perfectly sensible
+similarity measures are not metrics. Cosine <i>distance</i> violates it. So
+does squared Euclidean distance, which is a useful reminder: skip the square
+root to save time and you have left the world where these guarantees hold,
+even though the <i>ranking</i> of neighbours is unchanged.</p>
+</div>
+
+<p>The demo below shows the pruning in action. Watch how many distance
+computations the bound saves.</p>
+
+<div class="demo" id="d-prune"></div>
+</section>
+
+<section id="s-scale">
+<h2>4 &middot; Scale</h2>
+
+<p>Here is the most common way a distance function goes wrong, and it has
+nothing to do with which norm you picked.</p>
+
+<p>Three candidates, described by annual salary and age. The query is someone
+earning 55,000 at age 28.</p>
+
+<table>
+<thead><tr><th>person</th><th>salary</th><th>age</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>52,000</td><td>26</td></tr>
+<tr><td>B</td><td>54,000</td><td>58</td></tr>
+<tr><td>C</td><td>71,000</td><td>27</td></tr>
+</tbody>
+</table>
+
+<p>Raw Euclidean distance gives
+\(d(A)=3000.0007\), \(d(B)=1000.4499\), \(d(C)=16000.0000\) &mdash; nearest is
+<b>B</b>. Now z-score both columns and the answer becomes <b>A</b>, with B
+dropping to <i>last</i>.</p>
+
+<p>Slide the salary scale below from rupees down to thousands, and watch the
+verdict flip without a single data value changing.</p>
+
+<div class="demo" id="d-scale"></div>
+
+<div class="callout watchout">
+<p><b>Neither answer is wrong. But only one of them was a decision.</b></p>
+<p>The raw answer is what you get if you never think about scale, and it is
+determined by the units the data happened to be recorded in. Had salary been
+stored in thousands rather than rupees, the raw answer would have been A too.
+<i>The nearest neighbour changed because of a storage convention.</i></p>
+<p>Standardising does not give you the right answer. It gives you an answer
+that depends on your judgement rather than on an accident.</p>
+</div>
+
+<p>Two standard fixes. The <b>z-score</b> \(z=(x-\mu)/\sigma\) measures each
+value as a number of standard deviations from the mean.
+<b>Min&ndash;max</b> \(x'=(x-\min)/(\max-\min)\) squeezes everything into
+\([0,1]\).</p>
+
+<table>
+<thead><tr><th></th><th>z-score</th><th>min&ndash;max</th></tr></thead>
+<tbody>
+<tr><td>range</td><td>unbounded</td><td>exactly \([0,1]\)</td></tr>
+<tr><td>outliers</td><td>tolerated</td><td>one outlier squashes everything</td></tr>
+<tr><td>needs</td><td>\(\mu\) and \(\sigma\)</td><td>the observed min and max</td></tr>
+</tbody>
+</table>
+
+<p>Min&ndash;max is the more fragile: a single extreme value stretches the range
+and crushes the ordinary values into a narrow band. Its advantage is the
+guaranteed \([0,1]\) output, which is exactly what Gower needs &mdash; which is
+why the deck reaches for it.</p>
+
+<div class="callout watchout">
+<p><b>Compute \(\mu\) and \(\sigma\) on the training set only</b>, then apply
+those same numbers to the test set. Recomputing on the combined data lets
+information about the test set leak into training, and your reported accuracy
+becomes optimistic for reasons that have nothing to do with your model.</p>
+<p>This is a real and common bug, and it is invisible &mdash; nothing errors
+out, the numbers just come back better than they should be. M15 treats it
+properly.</p>
+</div>
+</section>
+
+<section id="s-nom">
+<h2>5 &middot; Nominal and binary</h2>
+
+<p>Everything so far assumed you could subtract two values. Often you
+cannot.</p>
+
+<p>A <b>nominal</b> attribute takes one of several unordered states: red,
+yellow, blue, green. There is no sense in which green minus red means
+anything. Two approaches.</p>
+
+<p><b>Simple matching</b> counts the attributes that agree:
+\(d(i,j) = (p-m)/p\), where \(m\) is the number of matches.</p>
+
+<p><b>Binarisation</b> replaces one nominal attribute having \(M\) states with
+\(M\) binary attributes, exactly one of them set. The rest of machine learning
+calls this <b>one-hot encoding</b>.</p>
+
+<div class="callout watchout">
+<p><b>One-hot encoding quietly changes the weights.</b> Replace a 4-state
+colour attribute with four binary columns and colour now contributes four
+columns' worth of distance, while a numeric attribute beside it still
+contributes one. The attribute you split has silently become four times as
+important &mdash; and the effect depends on how many states each attribute
+happens to have. Your 50-state &ldquo;country&rdquo; column will dominate
+everything.</p>
+<p>Fixes: divide each group of indicators by \(\sqrt{M}\), or use simple
+matching, or use Gower, which handles nominal attributes without expanding
+them.</p>
+</div>
+
+<h3>Symmetric and asymmetric binary</h3>
+
+<p>A binary attribute has two states, and the deck makes a distinction that is
+easy to skim past and genuinely matters.</p>
+
+<p>A <b>symmetric</b> binary attribute is one where both outcomes are equally
+informative &mdash; gender, say: knowing two people are both male tells you as
+much as knowing they are both female.</p>
+
+<p>An <b>asymmetric</b> binary attribute is one where they are not, typically a
+rare positive against a common negative. A medical test is the example. Two
+patients who both tested <i>positive</i> share something notable. Two who both
+tested <i>negative</i> share almost nothing, because nearly everyone tests
+negative.</p>
+
+<p>Lay the two objects out in a contingency table, counting attributes: \(q\)
+where both are 1, \(t\) where both are 0, and \(r\) and \(s\) for the two kinds
+of disagreement. Then</p>
+
+\[ \text{symmetric: } d = \frac{r+s}{q+r+s+t} \qquad
+   \text{asymmetric: } d = \frac{r+s}{q+r+s} \]
+
+<p><b>The only difference is that \(t\) disappears from the denominator.</b>
+That one deletion is the whole idea: shared negatives are not evidence of
+similarity. The matching similarity is the <b>Jaccard coefficient</b>
+\(J = q/(q+r+s)\).</p>
+
+<p>Toggle the test results below and watch all four counts, both distances and
+Jaccard move together.</p>
+
+<div class="demo" id="d-binary"></div>
+</section>
+
+<section id="s-ord">
+<h2>6 &middot; Ordinal</h2>
+
+<p>An <b>ordinal</b> attribute has ordered categories with no meaningful
+arithmetic: small &lt; medium &lt; large; Village &lt; Small Town &lt; Suburban
+&lt; Metropolitan. You can rank them, but &ldquo;Suburban minus Village&rdquo;
+is not a quantity.</p>
+
+<p>The recipe treats them as interval-scaled after a two-step conversion.
+Replace each value by its <b>rank</b> \(r_{if} \in \{1,\ldots,M_f\}\), then map
+onto \([0,1]\):</p>
+
+\[ z_{if} = \frac{r_{if} - 1}{M_f - 1} \]
+
+<p>The lowest rank becomes 0 and the highest 1, whatever \(M_f\) is. Then use
+any numeric distance.</p>
+
+<div class="callout watchout">
+<p><b>This assumes the ranks are evenly spaced, and that is a real
+assumption.</b> It says the step from Village to Small Town is exactly as large
+as the step from Suburban to Metropolitan.</p>
+<p>Sometimes harmless. Sometimes badly wrong &mdash; consider a disease staged
+I, II, III, IV, where the step from III to IV may matter enormously more than
+I to II. The conversion silently flattens that.</p>
+<p>There is no fix inside the formula. If you know the spacing is uneven,
+encode the spacing you believe in. Doing so is a modelling decision, and it
+should be written down.</p>
+</div>
+
+<p>Drag the four stage positions below and watch the distances respond.</p>
+
+<div class="demo" id="d-ordinal"></div>
+</section>
+
+<section id="s-gower">
+<h2>7 &middot; Mixed types: Gower</h2>
+
+<p>Real datasets have all of these at once. <b>Gower distance</b> is the
+standard way to combine them, and after the preceding sections it needs almost
+no machinery.</p>
+
+<p>For each attribute \(f\), compute a per-attribute distance
+\(d_{ij}^{(f)} \in [0,1]\) using the right rule for its type &mdash; numeric
+after normalising, 0-or-1 for nominal, rank distance for ordinal &mdash; then
+average:</p>
+
+\[ d(i,j) = \frac{\sum_f \delta_{ij}^{(f)} \, d_{ij}^{(f)}}
+                 {\sum_f \delta_{ij}^{(f)}} \]
+
+<p>where \(\delta_{ij}^{(f)}\) is 1 if attribute \(f\) can be compared for this
+pair and 0 otherwise. With equal weights and no missing values that denominator
+is just \(p\), and the formula is a plain average.</p>
+
+<div class="callout keytake">
+<p>Two properties fall straight out of the construction.</p>
+<p><b>The result is always in \([0,1]\)</b>, because it averages quantities
+that are each in \([0,1]\). Distances are comparable across datasets.</p>
+<p><b>Missing values cost nothing extra.</b> If attribute \(f\) is missing for
+either object, set \(\delta=0\) and it drops out of both sums &mdash; the pair
+is compared on whatever they do share. Almost no other distance handles missing
+data this gracefully.</p>
+</div>
+
+<p>The deck's four people, described by income (numeric), profession and mother
+tongue (nominal) and native place (ordinal). Switch attributes off to simulate
+missing data, and watch the ranking rearrange.</p>
+
+<div class="demo" id="d-gower"></div>
+
+<div class="callout watchout">
+<p>Two things to carry into an exam.</p>
+<p>First, <b>say whether you are reporting the sum or the Gower average</b>.
+The deck's own solution computes sums (3, 3, 2.33, 1.67, 3.67, 3) and then
+remarks almost in passing that Gower's distance is \(d/4\). Both are
+defensible; being unclear which you mean is not.</p>
+<p>Second, and this is the one that catches people: the ordinal term is divided
+by \(M-1 = 3\), not by 4. The normalisation is over the number of <i>steps</i>
+between ranks, not the number of ranks. <b>Four categories have three
+gaps.</b></p>
+</div>
+</section>
+
+<section id="s-curse">
+<h2>8 &middot; The curse of dimensionality</h2>
+
+<p>Everything so far has been about getting the distance right. This section is
+about a problem you cannot fix by getting it right, because it is a property of
+high-dimensional space itself.</p>
+
+<div class="callout intuition">
+<p>Imagine scattering 100 people randomly along a one-kilometre road. Someone
+will be close to you.</p>
+<p>Now scatter the same 100 over a one-kilometre square. The nearest is further
+away, because they have more room to spread out.</p>
+<p>Now a cube. Now twenty dimensions &mdash; and the thing that breaks is not
+that the nearest person is far. It is that <i>everyone is about equally
+far</i>. Nearest and furthest sit at almost the same distance, and
+&ldquo;nearest neighbour&rdquo; stops picking out anybody in particular.</p>
+</div>
+
+<p>The deck states the problem in one line: nearest neighbour is easily misled
+when instance space is high-dimensional. That is correct, and it understates
+it. Three ways to see what is going on, all measured.</p>
+
+<p><b>One: contrast collapses.</b> Scatter points uniformly in a unit cube and
+measure from the centre.</p>
+
+<div class="demo" id="d-contrast"></div>
+
+<p><b>Two: there is no middle.</b> Take the &ldquo;middle&rdquo; of a cube to be
+the region at least 10% in from every face. In one dimension that holds
+\(0.8\) of the volume; in 10 dimensions \(0.8^{10} = 0.107\); in 20 dimensions
+\(0.0115\) &mdash; <b>99% of the volume is in the outer shell</b>. In high
+dimensions essentially every point is near a face in some direction.</p>
+
+<p><b>Three: irrelevant attributes drown the signal.</b> This is the deck's own
+framing &mdash; if the target concept depends on only a few of the many
+available attributes, the instances that are truly most similar may well be a
+large distance apart. Worth measuring rather than asserting.</p>
+
+<div class="demo" id="d-noise"></div>
+
+<div class="callout watchout">
+<p><b>Read that across the rows, and notice what it does not say.</b></p>
+<p>It is tempting to summarise this as &ldquo;irrelevant attributes destroy
+kNN&rdquo;. The \(4\sigma\) setting refutes that: with the classes four
+standard deviations apart, 200 columns of noise cost only about eight points of
+accuracy. The signal was loud enough to be heard over the din.</p>
+<p>The honest statement is that <b>noise competes with signal inside the
+distance, and which one wins depends on how strong the signal was</b>. A
+\(2\sigma\) separation &mdash; entirely ordinary &mdash; falls from about 0.85
+to 0.64. A \(1\sigma\) separation ends near 0.53, barely better than
+guessing.</p>
+<p>Most real problems have marginal signal, not four-sigma signal. That is why
+this matters.</p>
+</div>
+
+<h3>What to do about it</h3>
+
+<p>The deck gives two remedies, and they are the same idea at two strengths.</p>
+
+<p><b>Weight the attributes differently</b>, replacing plain Euclidean distance
+with \(d(i,j)=\sqrt{\sum_f w_f (x_{if}-x_{jf})^2}\) and learning the \(w_f\) by
+cross-validation. The deck's image for this is nice: you are <i>stretching the
+axes</i> that matter and <i>shrinking</i> the ones that do not.</p>
+
+<p><b>Eliminate the least relevant attributes</b>, again choosing by
+cross-validation. Same operation with the weights restricted to 0 or 1 &mdash;
+a special case, but a useful one, because it is easier to search and it
+actually reduces the cost of each query.</p>
+
+<p>Both say &ldquo;use cross-validation to decide&rdquo;. That is M15.</p>
+
+<div class="callout keytake">
+<p><b>What to be able to produce from memory.</b></p>
+<p><b>1.</b> The Minkowski formula and its three named cases: \(h=1\)
+Manhattan, \(h=2\) Euclidean, \(h\to\infty\) supremum, which is the single
+largest gap.</p>
+<p><b>2.</b> The three metric properties, and why the triangle inequality is
+the one that matters: it lets a search prune without computing.</p>
+<p><b>3.</b> Why scale matters, with the mechanism &mdash; the attribute with
+the largest raw range dominates, so the nearest neighbour can be decided by a
+unit convention. Both fixes: \((x-\mu)/\sigma\) and
+\((x-\min)/(\max-\min)\).</p>
+<p><b>4.</b> Symmetric versus asymmetric binary, and that the <i>only</i>
+difference is whether \(t\) appears in the denominator. Jaccard is
+\(q/(q+r+s)\).</p>
+<p><b>5.</b> The three patients: <b>0.3333</b>, <b>0.6667</b>, <b>0.7500</b>.</p>
+<p><b>6.</b> Ordinal: rank, then \((r-1)/(M-1)\). Four categories, three
+gaps.</p>
+<p><b>7.</b> Gower: per-attribute distance in \([0,1]\) by type, then average.
+Bounded in \([0,1]\); handles missing values by dropping them from both
+sums.</p>
+<p><b>8.</b> The four people: most similar <b>Balram and Bharat</b> (1.6667,
+Gower 0.4167); most dissimilar <b>Balram and Kishan</b> (3.6667, Gower
+0.9167).</p>
+<p><b>9.</b> The curse, with one concrete number &mdash; at 20 dimensions 99%
+of a cube's volume is in the outer 10% shell &mdash; and the two fixes.</p>
+</div>
+
+<div class="callout intuition">
+<p><b>Where this goes next.</b></p>
+<p>M12 gave you an algorithm that depends entirely on a distance. This unit
+gave you the distance, and the uncomfortable discovery that nearly every choice
+in it is yours &mdash; which norm, which scaling, which encoding, which
+attributes to keep.</p>
+<p>Every one of those choices needs a way to be <i>evaluated</i>, and &ldquo;it
+looked reasonable&rdquo; is not one. The answer, repeated three separate times
+in this lecture, is cross-validation. That is M15.</p>
+<p>Before it, M14 takes M12's weighting idea to its conclusion. If a kernel can
+decide how loudly each neighbour votes, why stop at voting? Let it weight an
+entire regression, fitted fresh for every single query.</p>
+</div>
+</section>
+
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+
+ {id:"s-why",   t:"The hidden choice",
+  s:"Every distance you write down encodes a belief about the problem. Most failures here are failures to notice you were writing one down at all."},
+ {id:"s-mink",  t:"The Minkowski family",
+  s:"One formula, one parameter h. h=1 adds the gaps, h=2 goes straight over them, h to infinity looks only at the worst one."},
+ {id:"s-metric",t:"What makes a metric",
+  s:"Three properties. The triangle inequality is the one that pays for itself \u2014 it is what lets a search skip points without measuring them."},
+ {id:"s-scale", t:"Scale",
+  s:"The attribute with the largest raw range decides the answer. Change the units and the nearest neighbour changes with them."},
+ {id:"s-nom",   t:"Nominal and binary",
+  s:"Shared negatives are not evidence of similarity. Drop t from the denominator and the distances roughly double."},
+ {id:"s-ord",   t:"Ordinal",
+  s:"Rank, then divide by the number of steps. Four categories have three gaps \u2014 and even spacing is an assumption you are making."},
+ {id:"s-gower", t:"Mixed types",
+  s:"Put every attribute on a [0,1] footing first, then average. Missing values simply drop out of both sums."},
+ {id:"s-curse", t:"The curse of dimensionality",
+  s:"At 20 dimensions, 99% of a cube is in its outer shell. Noise competes with signal \u2014 and marginal signal loses."},
+
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||220;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function f(v,n){if(typeof v!=='number'||!isFinite(v))return '\u2014';
+  const x=Math.round(v*Math.pow(10,n))/Math.pow(10,n);
+  return (Object.is(x,-0)?0:x).toFixed(n);}
+function pad(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function rpad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function com(v){return (''+v).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+const GRN='#62e88a', AMB='#ffb454', PINK='#ff6b81', VIO='#b088ff',
+      DIM='#93a4c8', INK='#e8eefc', LINE='#2a3a5c', BLU='#6aa6ff';
+
+/* ---- the Minkowski norms ---- */
+function mink(a,b,h){
+  if(!isFinite(h)){let m=0;for(let i=0;i<a.length;i++)m=Math.max(m,Math.abs(a[i]-b[i]));return m;}
+  let s=0;for(let i=0;i<a.length;i++)s+=Math.pow(Math.abs(a[i]-b[i]),h);
+  return Math.pow(s,1/h);
+}
+/* ---- the deck's four points (slide 16) ---- */
+const DP={x1:[1,2],x2:[3,5],x3:[2,0],x4:[4,5]};
+const DPAIRS=[['x1','x2'],['x1','x3'],['x1','x4'],['x2','x3'],['x2','x4'],['x3','x4']];
+
+/* ---- the deck's three patients (slide 13), six asymmetric columns ---- */
+const BCOLS=['Fever','Cough','Test-1','Test-2','Test-3','Test-4'];
+function counts(a,b){let q=0,r=0,s=0,t=0;
+  for(let i=0;i<a.length;i++){
+    if(a[i]&&b[i])q++; else if(a[i])r++; else if(b[i])s++; else t++;}
+  return {q,r,s,t};}
+function dAsym(a,b){const c=counts(a,b);const n=c.q+c.r+c.s;
+  return n===0?0:(c.r+c.s)/n;}
+function dSym(a,b){const c=counts(a,b);return (c.r+c.s)/(c.q+c.r+c.s+c.t);}
+function jac(a,b){const c=counts(a,b);const n=c.q+c.r+c.s;return n===0?1:c.q/n;}
+
+/* ---- the deck's four people (slides 20-21) ---- */
+const PPL=[['Ram',70000,'Doctor','Bengali',1],
+           ['Balram',50000,'DataSci','Hindi',2],
+           ['Bharat',60000,'Carpenter','Hindi',3],
+           ['Kishan',80000,'Doctor','Bhojpuri',4]];
+const ALBL=['income','profession','tongue','native place'];
+function gparts(i,j){
+  const A=PPL[i],B=PPL[j];
+  return [Math.abs((A[1]-50000)/30000-(B[1]-50000)/30000),
+          A[2]!==B[2]?1:0, A[3]!==B[3]?1:0, Math.abs(A[4]-B[4])/3];
+}
+/* mask[k]=false means attribute k is missing, so it drops out of BOTH sums */
+function gower(i,j,mask){
+  const p=gparts(i,j); let s=0,n=0;
+  for(let k=0;k<4;k++) if(!mask||mask[k]){s+=p[k];n++;}
+  return n===0?null:{sum:s,n:n,avg:s/n};
+}
+/* ---- a seeded RNG, so every reading of a demo is reproducible ---- */
+function mkrng(seed){let x=seed>>>0||1;
+  return function(){x^=x<<13;x>>>=0;x^=x>>17;x^=x<<5;x>>>=0;return x/4294967296;};}
+function gauss(rng){let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ball');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('ball',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+
+  let api=null;
+  const getH=makeSlider(ctl,{id:'mh',label:'order h',min:1,max:8,step:0.1,value:2},
+    ()=>{if(api)api.redraw();});
+  let supre=false;
+  mkbtn(ctl,'h \u2192 \u221e (supremum)',function(){supre=!supre;
+    this.textContent=supre?'back to finite h':'h \u2192 \u221e (supremum)';
+    if(api)api.redraw();});
+
+  function hv(){return supre?Infinity:getH();}
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const cx=w/2, cy=h/2, R=Math.min(w,h)*0.33;
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(cx-R*1.5,cy);ctx.lineTo(cx+R*1.5,cy);
+    ctx.moveTo(cx,cy-R*1.5);ctx.lineTo(cx,cy+R*1.5);ctx.stroke();
+    const H=hv();
+    /* every point at distance exactly 1 under this norm */
+    ctx.strokeStyle=GRN;ctx.lineWidth=2.4;ctx.beginPath();
+    for(let i=0;i<=720;i++){
+      const th=i/720*2*Math.PI, ct=Math.cos(th), st=Math.sin(th);
+      let r;
+      if(!isFinite(H)) r=1/Math.max(Math.abs(ct),Math.abs(st));
+      else r=Math.pow(Math.pow(Math.abs(ct),H)+Math.pow(Math.abs(st),H),-1/H);
+      const x=cx+r*ct*R, y=cy-r*st*R;
+      if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.closePath();ctx.stroke();
+    /* the L2 circle, faint, for comparison */
+    ctx.strokeStyle=LINE;ctx.lineWidth=1.2;ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.arc(cx,cy,R,0,2*Math.PI);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('dashed = the Euclidean circle',cx-R*1.45,cy+R*1.42);
+  });
+
+  function render(){
+    const H=hv();
+    const a=[0,0], A=[3,3,3,3], B=[6,1,1,1];
+    const q=[0,0,0,0];
+    let shape;
+    if(!isFinite(H))shape='a SQUARE \u2014 only the largest gap counts';
+    else if(Math.abs(H-1)<0.05)shape='a DIAMOND \u2014 the gaps are simply added up';
+    else if(Math.abs(H-2)<0.05)shape='a CIRCLE \u2014 the familiar Euclidean ball';
+    else if(H<2)shape='between a diamond and a circle';
+    else shape='between a circle and a square';
+    let o='';
+    o+='  h = '+(isFinite(H)?f(H,1):'\u221e')+'      the unit ball is '+shape+'\n\n';
+    o+='  the deck\'s four points at this h:\n';
+    for(const [p,r] of DPAIRS)
+      o+='    '+p+'-'+r+'   '+rpad(f(mink(DP[p],DP[r],H),4),9)+'\n';
+    const ord=DPAIRS.slice().sort((u,v)=>mink(DP[u[0]],DP[u[1]],H)-mink(DP[v[0]],DP[v[1]],H));
+    o+='\n  closest first:  '+ord.map(p=>p[0]+'-'+p[1]).join('  ')+'\n';
+    const base='x2-x4  x1-x3  x1-x2  x1-x4  x2-x3  x3-x4';
+    const now=ord.map(p=>p[0]+'-'+p[1]).join('  ');
+    o+=now===base
+      ? '\n  SAME ORDER as every other h. On this data the norm does not\n  change which pair is closest \u2014 only by how much.\n'
+      : '\n  *** THE ORDER CHANGED at this h ***\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-deck');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('deck',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null, norm=1;
+  const NAMES=['L1 (Manhattan)','L2 (Euclidean)','Linf (supremum)'];
+  const HS=[1,2,Infinity], CS=[GRN,BLU,PINK];
+  mkbtn(ctl,'show L1',function(){norm=0;this.blur();if(api)api.redraw();});
+  mkbtn(ctl,'show L2',function(){norm=1;this.blur();if(api)api.redraw();});
+  mkbtn(ctl,'show Linf',function(){norm=2;this.blur();if(api)api.redraw();});
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const pad=46, X=v=>pad+v/5*(w-2*pad), Y=v=>h-pad-v/5.5*(h-2*pad);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    for(let i=0;i<=5;i++){ctx.beginPath();ctx.moveTo(X(i),Y(0));ctx.lineTo(X(i),Y(5.5));ctx.stroke();}
+    for(let i=0;i<=5;i++){ctx.beginPath();ctx.moveTo(X(0),Y(i));ctx.lineTo(X(5),Y(i));ctx.stroke();}
+    /* every pair, thickness by how close they are under the chosen norm */
+    const H=HS[norm];
+    const ds=DPAIRS.map(p=>mink(DP[p[0]],DP[p[1]],H));
+    const mn=Math.min.apply(null,ds), mx=Math.max.apply(null,ds);
+    DPAIRS.forEach(function(p,i){
+      const t=(ds[i]-mn)/(mx-mn||1);
+      ctx.strokeStyle=CS[norm];ctx.globalAlpha=0.85-0.6*t;ctx.lineWidth=4.5-3.2*t;
+      ctx.beginPath();ctx.moveTo(X(DP[p[0]][0]),Y(DP[p[0]][1]));
+      ctx.lineTo(X(DP[p[1]][0]),Y(DP[p[1]][1]));ctx.stroke();
+      ctx.globalAlpha=1;
+    });
+    for(const k in DP){
+      ctx.fillStyle=AMB;ctx.beginPath();
+      ctx.arc(X(DP[k][0]),Y(DP[k][1]),6,0,2*Math.PI);ctx.fill();
+      ctx.fillStyle=INK;ctx.font='12px ui-monospace,monospace';
+      ctx.fillText(k,X(DP[k][0])+9,Y(DP[k][1])-8);
+    }
+    ctx.fillStyle=CS[norm];ctx.font='12px ui-monospace,monospace';
+    ctx.fillText(NAMES[norm]+' \u2014 thicker means closer',pad,22);
+  });
+
+  function render(){
+    let o='';
+    o+='  pair      L1        L2        Linf\n';
+    for(const [a,b] of DPAIRS){
+      const v=[1,2,Infinity].map(h=>mink(DP[a],DP[b],h));
+      o+='  '+a+'-'+b+'  '+v.map((x,i)=>{
+        const s=rpad(f(x,4),8);return i===norm?'['+s.trim()+']'+' '.repeat(Math.max(0,8-s.trim().length-2)):s;
+      }).join('  ')+'\n';
+    }
+    o+='\n  ranking under each norm:\n';
+    let rows=[];
+    [1,2,Infinity].forEach(function(h,i){
+      const ord=DPAIRS.slice().sort((u,v)=>mink(DP[u[0]],DP[u[1]],h)-mink(DP[v[0]],DP[v[1]],h));
+      rows.push(ord.map(p=>p[0]+'-'+p[1]).join(' '));
+      o+='    '+pad(['L1','L2','Linf'][i],5)+rows[i]+'\n';
+    });
+    o+=(rows[0]===rows[1]&&rows[1]===rows[2])
+      ? '\n  All three orderings are IDENTICAL. Every norm calls x2-x4 the\n  closest pair and x3-x4 the furthest. Here the choice of norm\n  changes the numbers but not a single decision.\n'
+      : '\n  The orderings differ.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-disagree');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('disagree',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  /* A spreads its error evenly; B concentrates it in one coordinate.
+     Both are held at the SAME L1 total, so only the shape differs. */
+  const getSpike=makeSlider(ctl,{id:'spk',label:'B\u2019s largest gap',min:1,max:11,step:0.1,value:6},
+    ()=>{if(api)api.redraw();});
+  function vecs(){
+    /* A spreads its error evenly; B keeps three small gaps and one spike.
+       L1(A)=12 always; L1(B)=spike+3, Linf(A)=3, Linf(B)=spike.  So L1 and
+       Linf disagree for 3 < spike < 9, and agree outside that band. */
+    return {A:[3,3,3,3], B:[getSpike(),1,1,1]};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const v=vecs(), q=[0,0,0,0];
+    const bw=52, gap=20, base=h-58, top=30;
+    const mx=Math.max(9,Math.max.apply(null,v.B));
+    function bars(vec,x0,col,lab){
+      for(let i=0;i<4;i++){
+        const bh=(vec[i]/mx)*(base-top);
+        ctx.fillStyle=col;ctx.globalAlpha=0.85;
+        ctx.fillRect(x0+i*(bw*0.42+4),base-bh,bw*0.42,bh);ctx.globalAlpha=1;
+        ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+        ctx.fillText(f(vec[i],1),x0+i*(bw*0.42+4),base-bh-5);
+      }
+      ctx.fillStyle=col;ctx.font='13px ui-monospace,monospace';
+      ctx.fillText(lab,x0,base+20);
+    }
+    bars(v.A,70,GRN,'A  (3,3,3,3)');
+    bars(v.B,370,AMB,'B  one big gap');
+    ctx.strokeStyle=LINE;ctx.beginPath();ctx.moveTo(40,base);ctx.lineTo(w-40,base);ctx.stroke();
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('each bar is one coordinate\u2019s gap from the query at the origin',70,20);
+  });
+  function render(){
+    const v=vecs(), q=[0,0,0,0];
+    let o='';
+    o+='  query (0,0,0,0)\n';
+    o+='  A = ('+v.A.map(x=>f(x,1)).join(', ')+')\n';
+    o+='  B = ('+v.B.map(x=>f(x,1)).join(', ')+')\n\n';
+    const rows=[['L1  ',1],['L2  ',2],['Linf',Infinity]];
+    let winners=[];
+    for(const [nm,h] of rows){
+      const da=mink(q,v.A,h), db=mink(q,v.B,h);
+      const w=da<db?'A':(db<da?'B':'tie');
+      winners.push(w);
+      o+='  '+nm+'   A = '+rpad(f(da,4),8)+'   B = '+rpad(f(db,4),8)+
+         '   nearest: '+w+'\n';
+    }
+    const uniq={};winners.forEach(w=>uniq[w]=1);
+    o+='\n';
+    if(Object.keys(uniq).length>1){
+      o+='  *** THE NORMS DISAGREE ***\n';
+      o+='  L1 adds the gaps up, so several medium errors can beat one\n';
+      o+='  large one. Linf looks ONLY at the worst gap, so the candidate\n';
+      o+='  that is never badly wrong wins instead. Same two points,\n';
+      o+='  opposite verdicts \u2014 decided entirely by which norm you picked.\n';
+    } else {
+      o+='  All three norms agree here (nearest: '+winners[0]+').\n';
+      o+=getSpike()<3
+        ? '  B\u2019s spike is still smaller than A\u2019s even gaps, so B wins\n  on every measure. Drag it past 3 and watch them split.\n'
+        : '  B\u2019s spike is now so large that it loses on every measure.\n  Drag it back below 9 and watch them split.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-prune');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('prune',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  /* 24 points, one pivot. The triangle inequality lets us discard any point
+     whose LOWER BOUND |d(q,k) - d(k,j)| already exceeds the best distance
+     found so far -- without ever computing d(q,j). */
+  const rng=mkrng(20250617);
+  const PTS=[];for(let i=0;i<24;i++)PTS.push([rng()*10,rng()*10]);
+  const Q=[5,5], K=[2.2,7.6];
+  let api=null;
+  const getR=makeSlider(ctl,{id:'pr',label:'best distance found so far',
+    min:0.5,max:7,step:0.05,value:2.5},()=>{if(api)api.redraw();});
+  const dqk=Math.hypot(Q[0]-K[0],Q[1]-K[1]);
+  function info(){
+    const R=getR();let pruned=0,checked=0;
+    const tag=PTS.map(function(p){
+      const dkj=Math.hypot(p[0]-K[0],p[1]-K[1]);
+      const lo=Math.abs(dqk-dkj);          /* guaranteed lower bound on d(q,p) */
+      const skip=lo>R;
+      if(skip)pruned++;else checked++;
+      return {p:p,lo:lo,skip:skip,d:Math.hypot(p[0]-Q[0],p[1]-Q[1])};
+    });
+    return {R:R,tag:tag,pruned:pruned,checked:checked};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const pad=34,X=v=>pad+v/10*(w-2*pad),Y=v=>h-pad-v/10*(h-2*pad);
+    const st=info();
+    ctx.strokeStyle=LINE;ctx.setLineDash([3,4]);
+    ctx.beginPath();ctx.arc(X(Q[0]),Y(Q[1]),
+      Math.abs(X(st.R)-X(0)),0,2*Math.PI);ctx.stroke();ctx.setLineDash([]);
+    st.tag.forEach(function(t){
+      ctx.fillStyle=t.skip?LINE:GRN;ctx.globalAlpha=t.skip?0.75:1;
+      ctx.beginPath();ctx.arc(X(t.p[0]),Y(t.p[1]),4.5,0,2*Math.PI);ctx.fill();
+      ctx.globalAlpha=1;
+    });
+    ctx.strokeStyle=VIO;ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(X(Q[0]),Y(Q[1]));ctx.lineTo(X(K[0]),Y(K[1]));ctx.stroke();
+    ctx.fillStyle=VIO;ctx.beginPath();ctx.arc(X(K[0]),Y(K[1]),6,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=AMB;ctx.beginPath();
+    ctx.arc(X(Q[0]),Y(Q[1]),7,0,2*Math.PI);ctx.fill();
+    ctx.font='11px ui-monospace,monospace';
+    ctx.fillStyle=AMB;ctx.fillText('query',X(Q[0])+10,Y(Q[1])-9);
+    ctx.fillStyle=VIO;ctx.fillText('pivot k',X(K[0])+10,Y(K[1])-9);
+    ctx.fillStyle=DIM;ctx.fillText('grey = discarded without measuring',pad,18);
+  });
+  function render(){
+    const st=info();
+    let o='';
+    o+='  d(query, pivot) = '+f(dqk,4)+'\n';
+    o+='  best distance found so far = '+f(st.R,2)+'\n\n';
+    o+='  For each point j, the triangle inequality guarantees\n';
+    o+=('    d(query,j)  >=  | d(query,k) - d(k,j) |\n');
+    o+='  so if that bound already exceeds the best so far, j CANNOT win\n';
+    o+='  and we never compute its real distance.\n\n';
+    o+='  points discarded on the bound alone : '+st.pruned+' of 24\n';
+    o+='  distances actually computed         : '+st.checked+'\n';
+    const saved=Math.round(st.pruned/24*100);
+    o+='  work saved                          : '+saved+'%\n\n';
+    const wrong=st.tag.filter(t=>t.skip&&t.d<st.R).length;
+    o+= wrong===0
+      ? '  SAFE: no discarded point was actually within the radius.\n  The bound never throws away a real neighbour \u2014 that is what\n  makes it a guarantee rather than a heuristic.\n'
+      : '  *** BUG: '+wrong+' discarded point(s) were really inside ***\n';
+    if(st.pruned===0)
+      o+='\n  With the radius this large nothing can be ruled out, so the\n  search degenerates to checking every point.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-scale');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('scale',{w:640,h:300});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  const NM=['A','B','C'], SAL=[52000,54000,71000], AGE=[26,58,27];
+  const QS=55000, QA=28;
+  let api=null, zmode=false;
+  /* the slider divides salary by 10^e -- the SAME data, different units */
+  const getE=makeSlider(ctl,{id:'sc',label:'salary divided by 10^',min:0,max:4,step:0.05,value:0},
+    ()=>{if(api)api.redraw();});
+  mkbtn(ctl,'z-score both columns',function(){zmode=!zmode;
+    this.textContent=zmode?'back to raw units':'z-score both columns';
+    if(api)api.redraw();});
+  function zs(col){
+    const n=col.length, m=col.reduce((a,b)=>a+b,0)/n;
+    const sd=Math.sqrt(col.reduce((a,b)=>a+(b-m)*(b-m),0)/n);
+    return sd===0?col.map(()=>0):col.map(x=>(x-m)/sd);
+  }
+  function state(){
+    const k=Math.pow(10,getE());
+    let sx,qx,sy,qy;
+    if(zmode){
+      const zz=zs(SAL.concat([QS])), za=zs(AGE.concat([QA]));
+      sx=zz.slice(0,3);qx=zz[3];sy=za.slice(0,3);qy=za[3];
+    } else {
+      sx=SAL.map(v=>v/k);qx=QS/k;sy=AGE.slice();qy=QA;
+    }
+    const d=NM.map((n,i)=>({n:n,d:Math.hypot(sx[i]-qx,sy[i]-qy),x:sx[i],y:sy[i]}));
+    const srt=d.slice().sort((a,b)=>a.d-b.d);
+    return {d:d,srt:srt,qx:qx,qy:qy,k:k};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const st=state();
+    const xs=st.d.map(p=>p.x).concat([st.qx]), ys=st.d.map(p=>p.y).concat([st.qy]);
+    const x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs);
+    const y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+    const pad=46, mx=(x1-x0)*0.18||1, my=(y1-y0)*0.18||1;
+    const X=v=>pad+(v-x0+mx)/((x1-x0)+2*mx)*(w-2*pad);
+    const Y=v=>h-pad-(v-y0+my)/((y1-y0)+2*my)*(h-2*pad);
+    ctx.strokeStyle=LINE;ctx.strokeRect(pad,pad*0.5,w-2*pad,h-1.5*pad);
+    const best=st.srt[0].n;
+    st.d.forEach(function(p){
+      const on=p.n===best;
+      ctx.strokeStyle=on?GRN:LINE;ctx.lineWidth=on?2.2:1;
+      ctx.beginPath();ctx.moveTo(X(st.qx),Y(st.qy));ctx.lineTo(X(p.x),Y(p.y));ctx.stroke();
+      ctx.fillStyle=on?GRN:DIM;ctx.beginPath();
+      ctx.arc(X(p.x),Y(p.y),6,0,2*Math.PI);ctx.fill();
+      ctx.font='12px ui-monospace,monospace';
+      ctx.fillText(p.n,X(p.x)+9,Y(p.y)-8);
+    });
+    ctx.fillStyle=AMB;ctx.beginPath();
+    ctx.arc(X(st.qx),Y(st.qy),7,0,2*Math.PI);ctx.fill();
+    ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('query',X(st.qx)-14,Y(st.qy)+20);
+    ctx.fillStyle=DIM;
+    ctx.fillText(zmode?'z-scored  \u2014  both axes comparable'
+                      :'raw  \u2014  salary axis dwarfs the age axis',pad,18);
+  });
+  function render(){
+    const st=state();
+    let o='';
+    o+=zmode?'  BOTH COLUMNS Z-SCORED\n\n'
+            :'  salary divided by '+com(Math.round(st.k))+
+             '   (the same data, different units)\n\n';
+    o+='  person      salary        age     distance\n';
+    for(const p of st.d)
+      o+='    '+p.n+'    '+rpad(f(p.x,zmode?3:2),10)+'  '+rpad(f(p.y,zmode?3:0),9)+
+         '   '+rpad(f(p.d,4),10)+'\n';
+    o+='\n  nearest: '+st.srt[0].n+'   then '+st.srt[1].n+'   then '+st.srt[2].n+'\n\n';
+    const win=st.srt[0].n;
+    if(zmode){
+      o+='  Z-scored, the nearest neighbour is A, and B \u2014 which raw units\n';
+      o+='  called nearest \u2014 is now LAST. A thirty-year age gap is more\n';
+      o+='  than two standard deviations, which raw units made invisible.\n';
+    } else if(win==='B'){
+      o+='  SALARY DOMINATES. The salary term is still far larger than the\n';
+      o+='  age term, so the distance is effectively the salary gap alone.\n';
+      o+='  Age contributes almost nothing, and B wins on salary.\n';
+    } else if(win==='A'){
+      o+='  *** THE VERDICT HAS FLIPPED TO A ***\n';
+      o+='  Not one data value changed \u2014 only the units did. The two\n';
+      o+='  columns are now comparable in size, so the thirty-year age gap\n';
+      o+='  finally counts against B. This is the regime standardising aims\n';
+      o+='  for, and a storage convention is no longer deciding for you.\n';
+    } else {
+      o+='  *** NOW AGE DOMINATES \u2014 YOU HAVE OVER-CORRECTED ***\n';
+      o+='  Squeeze salary far enough and it stops mattering at all. C is\n';
+      o+='  nearest in age (a one-year gap against A\u2019s two), so C wins\n';
+      o+='  even though C earns 16,000 more than the query.\n';
+      o+='  There is no neutral scaling. Both ends of this slider are a\n';
+      o+='  choice \u2014 which is the whole point.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-binary');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('binary',{w:640,h:250});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  /* the deck's three patients on the six asymmetric columns */
+  const BASE={Jack:[1,0,1,0,0,0],Mary:[1,0,1,0,1,0],Jim:[1,1,0,0,0,0]};
+  let R={Jack:BASE.Jack.slice(),Mary:BASE.Mary.slice(),Jim:BASE.Jim.slice()};
+  let pair=['Jack','Mary'], api=null;
+  mkbtn(ctl,'Jack \u2013 Mary',function(){pair=['Jack','Mary'];if(api)api.redraw();});
+  mkbtn(ctl,'Jack \u2013 Jim',function(){pair=['Jack','Jim'];if(api)api.redraw();});
+  mkbtn(ctl,'Jim \u2013 Mary',function(){pair=['Jim','Mary'];if(api)api.redraw();});
+  mkbtn(ctl,'flip a shared negative',function(){
+    /* turn one shared 0 into a shared 1, so only t and q move */
+    const a=R[pair[0]],b=R[pair[1]];
+    for(let i=0;i<6;i++) if(!a[i]&&!b[i]){a[i]=1;b[i]=1;break;}
+    if(api)api.redraw();});
+  mkbtn(ctl,'reset',function(){
+    R={Jack:BASE.Jack.slice(),Mary:BASE.Mary.slice(),Jim:BASE.Jim.slice()};
+    if(api)api.redraw();});
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const a=R[pair[0]],b=R[pair[1]],ct=counts(a,b);
+    const bw=118,bh=62,x0=70,y0=52;
+    const cells=[['q',ct.q,GRN,'both 1'],['r',ct.r,AMB,pair[0]+' only'],
+                 ['s',ct.s,AMB,pair[1]+' only'],['t',ct.t,PINK,'both 0']];
+    cells.forEach(function(cl,i){
+      const x=x0+(i%2)*(bw+14), y=y0+Math.floor(i/2)*(bh+14);
+      ctx.strokeStyle=cl[2];ctx.lineWidth=1.6;ctx.strokeRect(x,y,bw,bh);
+      ctx.fillStyle=cl[2];ctx.globalAlpha=0.12;ctx.fillRect(x,y,bw,bh);ctx.globalAlpha=1;
+      ctx.fillStyle=cl[2];ctx.font='bold 20px ui-monospace,monospace';
+      ctx.fillText(cl[0]+' = '+cl[1],x+12,y+30);
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(cl[3],x+12,y+48);
+    });
+    /* t is struck through: the asymmetric formula throws it away */
+    const tx=x0+(bw+14),ty=y0+(bh+14);
+    ctx.strokeStyle=PINK;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(tx+6,ty+bh-8);ctx.lineTo(tx+bw-6,ty+8);ctx.stroke();
+    ctx.fillStyle=PINK;ctx.font='10px ui-monospace,monospace';
+    ctx.fillText('thrown away',tx+bw+10,ty+bh/2);
+    ctx.fillStyle=INK;ctx.font='13px ui-monospace,monospace';
+    ctx.fillText(pair[0]+'  vs  '+pair[1],x0,30);
+    /* the six columns as filled or hollow dots */
+    ctx.font='9px ui-monospace,monospace';
+    for(let i=0;i<6;i++){
+      const x=380, y=58+i*26;
+      ctx.fillStyle=DIM;ctx.fillText(BCOLS[i],x,y+4);
+      [a,b].forEach(function(v,j){
+        const cx2=x+78+j*24;
+        ctx.beginPath();ctx.arc(cx2,y,6,0,2*Math.PI);
+        if(v[i]){ctx.fillStyle=GRN;ctx.fill();}
+        else{ctx.strokeStyle=LINE;ctx.lineWidth=1.4;ctx.stroke();}
+      });
+    }
+    ctx.fillStyle=DIM;ctx.fillText('filled = 1',458,36);
+  });
+  function render(){
+    const a=R[pair[0]],b=R[pair[1]],ct=counts(a,b);
+    const da=dAsym(a,b), ds=dSym(a,b), j=jac(a,b);
+    let o='';
+    o+='  '+pair[0]+' vs '+pair[1]+'\n\n';
+    o+='    q = '+ct.q+'   both 1\n';
+    o+='    r = '+ct.r+'   '+pair[0]+' only\n';
+    o+='    s = '+ct.s+'   '+pair[1]+' only\n';
+    o+='    t = '+ct.t+'   both 0\n\n';
+    o+='  asymmetric  d = ('+ct.r+'+'+ct.s+')/('+ct.q+'+'+ct.r+'+'+ct.s+')'+
+       '     = '+f(da,4)+'\n';
+    o+='  symmetric   d = ('+ct.r+'+'+ct.s+')/'+(ct.q+ct.r+ct.s+ct.t)+
+       '           = '+f(ds,4)+'\n';
+    o+='  Jaccard     J = '+ct.q+'/('+ct.q+'+'+ct.r+'+'+ct.s+')'+
+       '         = '+f(j,4)+'\n\n';
+    const ratio=ds>0?da/ds:1;
+    o+='  The asymmetric distance is '+f(ratio,2)+'x the symmetric one.\n';
+    o+='  The ONLY difference is t = '+ct.t+' in the denominator.\n\n';
+    if(ct.t>0)
+      o+='  Those '+ct.t+' column(s) where BOTH tested negative are being\n'+
+         '  counted as agreement by the symmetric formula. Two patients\n'+
+         '  who both tested negative for a rare disease are not thereby\n'+
+         '  alike \u2014 which is exactly what asymmetry refuses to concede.\n';
+    else
+      o+='  With t = 0 the two formulas COINCIDE. There are no shared\n'+
+         '  negatives left to disagree about, so the distinction vanishes.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ordinal');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('ordinal',{w:640,h:230});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  const ST=['Stage I','Stage II','Stage III','Stage IV'];
+  let api=null;
+  /* the even-spacing recipe puts stage r at (r-1)/(M-1); the slider lets you
+     move stage IV out to where you may actually believe it sits */
+  const getIV=makeSlider(ctl,{id:'iv',label:'where Stage IV really sits',
+    min:1.0,max:4.0,step:0.01,value:1.0},()=>{if(api)api.redraw();});
+  function pos(){
+    const far=getIV();
+    /* even spacing scaled so that the last step is `far` times the others */
+    const steps=[1,1,far], tot=steps.reduce((a,b)=>a+b,0);
+    let acc=0; const p=[0];
+    for(const s of steps){acc+=s;p.push(acc/tot);}
+    return p;
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const p=pos(), pad=64, X=v=>pad+v*(w-2*pad);
+    [[0.32,[0,0.3333,0.6667,1],DIM,'the even-spacing recipe  (r-1)/(M-1)'],
+     [0.70,p,GRN,'the spacing you actually believe']].forEach(function(row){
+      const y=h*row[0];
+      ctx.strokeStyle=LINE;ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.moveTo(X(0),y);ctx.lineTo(X(1),y);ctx.stroke();
+      row[1].forEach(function(v,i){
+        ctx.fillStyle=row[2];ctx.beginPath();ctx.arc(X(v),y,6,0,2*Math.PI);ctx.fill();
+        ctx.font='10px ui-monospace,monospace';
+        ctx.fillText(ST[i],X(v)-18,y-14);
+        ctx.fillStyle=DIM;ctx.fillText(f(v,3),X(v)-12,y+22);
+        ctx.fillStyle=row[2];
+      });
+      ctx.fillStyle=row[2];ctx.font='11px ui-monospace,monospace';
+      ctx.fillText(row[3],pad,y-34);
+    });
+  });
+  function render(){
+    const p=pos(), even=[0,1/3,2/3,1];
+    let o='';
+    o+='  Four ordered categories. The recipe maps rank r to (r-1)/(M-1),\n';
+    o+='  so M = 4 gives 0, 0.3333, 0.6667, 1 \u2014 THREE equal steps, not four.\n\n';
+    o+='  pair            even spacing     your spacing\n';
+    const pr=[[0,1],[1,2],[2,3],[0,3]];
+    for(const [i,j] of pr)
+      o+='  '+pad(ST[i]+'\u2013'+ST[j],16)+rpad(f(Math.abs(even[i]-even[j]),4),12)+
+        '  '+rpad(f(Math.abs(p[i]-p[j]),4),13)+'\n';
+    const r=Math.abs(p[2]-p[3])/Math.abs(p[0]-p[1]);
+    o+='\n  The III\u2013IV step is now '+f(r,2)+'x the I\u2013II step.\n\n';
+    if(Math.abs(r-1)<0.02){
+      o+='  At 1.00x you are using the recipe exactly as written \u2014 every\n';
+      o+='  step the same size. That is an ASSUMPTION, not a fact about\n';
+      o+='  the data, and the formula makes it silently.\n';
+    } else {
+      o+='  Nothing in the ranks themselves says the steps are equal. If\n';
+      o+='  the jump from III to IV matters far more clinically than\n';
+      o+='  I to II, the even-spacing recipe flattens exactly the\n';
+      o+='  difference you care about. Encoding the spacing you believe\n';
+      o+='  in is a modelling decision \u2014 and it should be written down.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-gower');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('gower',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let mask=[true,true,true,true], api=null;
+  ALBL.forEach(function(lab,k){
+    mkbtn(ctl,'drop '+lab,function(){
+      mask[k]=!mask[k];
+      this.textContent=(mask[k]?'drop ':'restore ')+lab;
+      if(api)api.redraw();});
+  });
+  const COLS=[BLU,VIO,AMB,GRN];
+  function rows(){
+    const out=[];
+    for(let i=0;i<4;i++)for(let j=i+1;j<4;j++){
+      const g=gower(i,j,mask);
+      out.push({i:i,j:j,nm:PPL[i][0]+'\u2013'+PPL[j][0],
+                parts:gparts(i,j),g:g});
+    }
+    out.sort((a,b)=>(a.g?a.g.avg:9)-(b.g?b.g.avg:9));
+    return out;
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const rs=rows(), pad=112, top=28, rh=(h-top-26)/6;
+    const live=mask.filter(Boolean).length;
+    const maxSum=live||1;
+    rs.forEach(function(r,i){
+      const y=top+i*rh;
+      ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+      ctx.fillText(r.nm,6,y+rh*0.62);
+      let x=pad;
+      for(let k=0;k<4;k++){
+        if(!mask[k])continue;
+        const bw=r.parts[k]/maxSum*(w-pad-120);
+        if(bw>0.5){
+          ctx.fillStyle=COLS[k];ctx.globalAlpha=0.85;
+          ctx.fillRect(x,y+rh*0.18,bw,rh*0.52);ctx.globalAlpha=1;
+        }
+        x+=bw;
+      }
+      if(r.g){
+        ctx.fillStyle=i===0?GRN:(i===rs.length-1?PINK:DIM);
+        ctx.font='11px ui-monospace,monospace';
+        ctx.fillText(f(r.g.avg,4),x+8,y+rh*0.62);
+      }
+    });
+    let lx=6;
+    ctx.font='10px ui-monospace,monospace';
+    for(let k=0;k<4;k++){
+      ctx.fillStyle=mask[k]?COLS[k]:LINE;
+      ctx.fillRect(lx,h-16,10,10);
+      ctx.fillText(ALBL[k]+(mask[k]?'':' (dropped)'),lx+14,h-7);
+      lx+=ctx.measureText(ALBL[k]+(mask[k]?'':' (dropped)')).width+30;
+    }
+    ctx.fillStyle=DIM;ctx.fillText('sorted closest first \u00b7 number is the Gower average',pad,18);
+  });
+  function render(){
+    const rs=rows(), live=mask.filter(Boolean).length;
+    let o='';
+    o+='  attributes in play: '+live+' of 4'+
+       (live<4?'   ('+ALBL.filter((l,k)=>!mask[k]).join(', ')+' dropped)':'')+'\n\n';
+    if(live===0){o+='  No attributes left \u2014 there is nothing to compare on.\n';
+      ro.textContent=o;return;}
+    o+='  pair              sum      / n     Gower\n';
+    for(const r of rs)
+      o+='  '+pad(r.nm,17)+rpad(f(r.g.sum,4),7)+'    '+r.g.n+'   '+
+         rpad(f(r.g.avg,4),8)+'\n';
+    o+='\n  most similar   : '+rs[0].nm+'   ('+f(rs[0].g.avg,4)+')\n';
+    o+='  most dissimilar: '+rs[rs.length-1].nm+'   ('+f(rs[rs.length-1].g.avg,4)+')\n\n';
+    if(live===4){
+      o+='  All four attributes. Balram\u2013Bharat are closest: they share a\n';
+      o+='  mother tongue and sit near each other in income and native\n';
+      o+='  place. Balram\u2013Kishan differ on every single attribute.\n';
+      o+='  Sums are 1.6667 and 3.6667; dividing by 4 gives the Gower\n';
+      o+='  values 0.4167 and 0.9167.\n';
+    } else {
+      o+='  Notice the denominator moved to '+rs[0].g.n+'. A missing attribute\n';
+      o+='  drops out of BOTH sums, so the pair is simply compared on what\n';
+      o+='  they do share \u2014 and the result stays inside [0,1]. Almost no\n';
+      o+='  other distance handles missing data this gracefully.\n';
+      const base=['Balram\u2013Bharat','Balram\u2013Kishan'];
+      if(rs[0].nm!==base[0])
+        o+='\n  *** THE NEAREST PAIR CHANGED to '+rs[0].nm+' ***\n'+
+           '  Which attributes you keep is itself a modelling choice.\n';
+    }
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-contrast');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('contrast',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const getD=makeSlider(ctl,{id:'dim',label:'dimensions',min:1,max:100,step:1,value:2},
+    ()=>{if(api)api.redraw();});
+  const N=600;
+  function measure(p){
+    const rng=mkrng(991+p*7919);
+    let near=Infinity, far=0, sum=0;
+    for(let i=0;i<N;i++){
+      let s=0;
+      for(let k=0;k<p;k++){const v=rng()-0.5;s+=v*v;}
+      const d=Math.sqrt(s);
+      if(d<near)near=d; if(d>far)far=d; sum+=d;
+    }
+    return {near:near,far:far,mean:sum/N,ratio:(far-near)/near};
+  }
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const pad=52, P=getD();
+    const DIMS=[];for(let d=1;d<=100;d+=1)DIMS.push(d);
+    const pts=DIMS.map(d=>({d:d,r:measure(d).ratio}));
+    const lo=Math.log10(0.2), hi=Math.log10(2000);
+    const X=d=>pad+(d-1)/99*(w-2*pad);
+    const Y=r=>h-pad-(Math.log10(Math.max(r,0.2))-lo)/(hi-lo)*(h-1.6*pad);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    [0.2,1,10,100,1000].forEach(function(g){
+      ctx.beginPath();ctx.moveTo(pad,Y(g));ctx.lineTo(w-pad,Y(g));ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(g<1?f(g,1):com(g),8,Y(g)+3);
+    });
+    ctx.strokeStyle=PINK;ctx.lineWidth=2.2;ctx.beginPath();
+    pts.forEach(function(q,i){if(i===0)ctx.moveTo(X(q.d),Y(q.r));
+      else ctx.lineTo(X(q.d),Y(q.r));});
+    ctx.stroke();
+    const cur=measure(P);
+    ctx.fillStyle=AMB;ctx.beginPath();ctx.arc(X(P),Y(cur.ratio),6,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('(farthest \u2212 nearest) / nearest,  log scale',pad,18);
+    ctx.fillText('dimensions \u2192',w-140,h-14);
+  });
+  function render(){
+    const P=getD(), m=measure(P);
+    const shell=1-Math.pow(0.8,P);
+    let o='';
+    o+='  '+N+' points scattered uniformly in a '+P+'-dimensional cube,\n';
+    o+='  query at the centre.\n\n';
+    o+='    nearest             '+f(m.near,4)+'\n';
+    o+='    farthest            '+f(m.far,4)+'\n';
+    o+='    mean                '+f(m.mean,4)+'\n';
+    o+='    (far-near)/near     '+f(m.ratio,4)+'\n\n';
+    o+='    volume in the outer 10% shell   '+f(shell*100,2)+'%\n\n';
+    if(m.ratio>5)
+      o+='  Plenty of contrast. The nearest point is dramatically nearer\n'+
+         '  than the farthest, so "nearest neighbour" picks out somebody.\n';
+    else if(m.ratio>1)
+      o+='  Contrast is fading. The farthest point is only about '+f(m.ratio+1,1)+'x\n'+
+         '  the distance of the nearest.\n';
+    else
+      o+='  *** CONTRAST HAS COLLAPSED ***\n'+
+         '  The farthest point is less than twice as far as the nearest.\n'+
+         '  Everything is at roughly the same distance, and the word\n'+
+         '  "nearest" has stopped distinguishing anybody from anybody.\n';
+    if(shell>0.98)
+      o+='\n  And '+f(shell*100,1)+'% of the cube is in its outer shell: there is\n'+
+         '  no interior left. Every point is near a face in some direction.\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+window.__demos.push(function(){
+  const host=document.querySelector('#d-noise');if(!host)return;
+  const wrap=document.createElement('div');host.appendChild(wrap);
+  const c=cv('noise',{w:640,h:280});wrap.appendChild(c);
+  const ctl=document.createElement('div');ctl.className='ctl';wrap.appendChild(ctl);
+  const ro=document.createElement('pre');ro.className='readout';wrap.appendChild(ro);
+  let api=null;
+  const getSep=makeSlider(ctl,{id:'sep',label:'class separation (sigmas)',
+    min:0.5,max:4,step:0.5,value:2},()=>{if(api)api.redraw();});
+  const getJunk=makeSlider(ctl,{id:'jnk',label:'irrelevant attributes added',
+    min:0,max:200,step:5,value:0},()=>{if(api)api.redraw();});
+  const NPT=120;
+  /* Two classes separated on TWO useful attributes, then buried in noise.
+     1-NN leave-one-out accuracy, seeded so the reading is reproducible. */
+  function trial(sep,junk){
+    const rng=mkrng(4242+Math.round(sep*10)*131+junk*17);
+    const X=[],y=[];
+    for(let i=0;i<NPT;i++){
+      const cl=i%2, row=[];
+      for(let k=0;k<2;k++)row.push(gauss(rng)+(cl?sep/2:-sep/2));
+      for(let k=0;k<junk;k++)row.push(gauss(rng));
+      X.push(row);y.push(cl);
+    }
+    let good=0;
+    for(let i=0;i<NPT;i++){
+      let best=Infinity,bj=-1;
+      for(let j=0;j<NPT;j++){
+        if(i===j)continue;
+        let d=0;const a=X[i],b=X[j];
+        for(let k=0;k<a.length;k++){const t=a[k]-b[k];d+=t*t;}
+        if(d<best){best=d;bj=j;}
+      }
+      if(y[bj]===y[i])good++;
+    }
+    return good/NPT;
+  }
+  const JS=[0,5,10,20,40,70,100,140,200];
+  const SEPS=[0.5,1,2,4];
+  const CACHE={};
+  function acc(sep,junk){const k=sep+'|'+junk;
+    if(!(k in CACHE))CACHE[k]=trial(sep,junk);return CACHE[k];}
+
+  api=setupCanvas(c,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    const pad=52;
+    const X=j=>pad+j/200*(w-2*pad);
+    const Y=a=>h-pad-(a-0.45)/0.58*(h-1.5*pad);
+    ctx.strokeStyle=LINE;ctx.lineWidth=1;
+    [0.5,0.6,0.7,0.8,0.9,1.0].forEach(function(g){
+      ctx.beginPath();ctx.moveTo(pad,Y(g));ctx.lineTo(w-pad,Y(g));ctx.stroke();
+      ctx.fillStyle=DIM;ctx.font='10px ui-monospace,monospace';
+      ctx.fillText(f(g,1),16,Y(g)+3);
+    });
+    ctx.setLineDash([4,4]);ctx.strokeStyle=DIM;
+    ctx.beginPath();ctx.moveTo(pad,Y(0.5));ctx.lineTo(w-pad,Y(0.5));ctx.stroke();
+    ctx.setLineDash([]);
+    const cur=getSep();
+    SEPS.forEach(function(sp,i){
+      const col=[PINK,AMB,BLU,GRN][i], on=Math.abs(sp-cur)<0.01;
+      ctx.strokeStyle=col;ctx.lineWidth=on?2.6:1.1;ctx.globalAlpha=on?1:0.4;
+      ctx.beginPath();
+      JS.forEach(function(j,k){const a=acc(sp,j);
+        if(k===0)ctx.moveTo(X(j),Y(a));else ctx.lineTo(X(j),Y(a));});
+      ctx.stroke();ctx.globalAlpha=1;
+      ctx.fillStyle=col;ctx.font=(on?'bold ':'')+'10px ui-monospace,monospace';
+      ctx.fillText(sp+'\u03c3',w-pad+6,Y(acc(sp,200))+3);
+    });
+    const j0=getJunk();
+    ctx.fillStyle=AMB;ctx.beginPath();
+    ctx.arc(X(j0),Y(acc(cur,JS.reduce((p,q)=>Math.abs(q-j0)<Math.abs(p-j0)?q:p))),
+            6,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle=DIM;ctx.font='11px ui-monospace,monospace';
+    ctx.fillText('1-NN accuracy  vs  junk attributes added',pad,18);
+    ctx.fillText('chance',w-pad-46,Y(0.5)-6);
+  });
+
+  function render(){
+    const sep=getSep(), j0=getJunk();
+    const near=JS.reduce((p,q)=>Math.abs(q-j0)<Math.abs(p-j0)?q:p);
+    let o='';
+    o+='  Two classes '+sep+' sigma apart on TWO useful attributes,\n';
+    o+='  then buried in pure noise. 1-NN leave-one-out, '+NPT+' points.\n\n';
+    o+='  junk added    accuracy\n';
+    for(const j of JS)
+      o+='  '+rpad(j,8)+'      '+f(acc(sep,j),4)+(j===near?'   <-- you are here':'')+'\n';
+    const a0=acc(sep,0), a200=acc(sep,200);
+    o+='\n  cost of 200 junk attributes: '+f(a0-a200,4)+' of accuracy\n\n';
+    if(sep>=4)
+      o+='  At four sigma the signal is so loud that 200 columns of noise\n'+
+         '  barely dent it. This is the case that refutes the easy slogan\n'+
+         '  "irrelevant attributes destroy kNN".\n';
+    else if(sep>=2)
+      o+='  At two sigma \u2014 an entirely ordinary separation \u2014 the collapse\n'+
+         '  is real. The useful attributes never changed and the classes\n'+
+         '  are as separable as they ever were. Euclidean distance simply\n'+
+         '  drowned.\n';
+    else
+      o+='  At this separation the noise wins outright and 1-NN lands near\n'+
+         '  chance. Most real problems have marginal signal like this,\n'+
+         '  not four-sigma signal. That is why the curse matters.\n';
+    o+='\n  The honest statement is not that noise always destroys kNN.\n';
+    o+='  It is that noise COMPETES with signal inside the distance, and\n';
+    o+='  which one wins depends on how strong the signal was.\n';
+    o+='\n  (This runs live on '+NPT+' points with a single seed, so the column\n';
+    o+='  wobbles by a few points either way \u2014 read the trend from end to\n';
+    o+='  end, not any one row. The companion\u2019s table uses 400 points\n';
+    o+='  averaged over three runs and is correspondingly smoother.)\n';
+    ro.textContent=o;
+  }
+  const _r=api.redraw;api.redraw=function(){_r();render();};render();
+});
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

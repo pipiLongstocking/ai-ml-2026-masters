@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M26 — Mixture Models, GMM and EM</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+<article class="fc-card" data-group="why" data-tag="hard vs soft">
+<div class="fc-face fc-front"><p>The lecture gives four reasons to leave k-means behind. What are they?</p></div>
+<div class="fc-face fc-back"><p><b>Overlap:</b> when clusters overlap it is genuinely hard to tell which is right — "maybe we should try to remain uncertain."</p><p><b>Shape:</b> a nearest-centroid rule cannot describe a non-circular cluster.</p><p><b>Brittleness:</b> a small shift flips a borderline point to another cluster.</p><p><b>Lost information:</b> a point near a border is better described as "roughly 50/50" than by a confident label that is wrong half the time.</p></div>
+</article>
+
+<article class="fc-card" data-group="why" data-tag="hard vs soft">
+<div class="fc-face fc-front"><p>Measured: on two overlapping clusters, how many points is a GMM genuinely unsure about?</p></div>
+<div class="fc-face fc-back"><p>Of 240 points, <b>56 (23.3%)</b> have a top responsibility below 0.9, and <b>8 (3.3%)</b> are below 0.6 — genuinely undecided.</p><p>k-means labelled every one of them without hesitation. That band of doubt is exactly the information hard assignment destroys.</p>
+<canvas class="fc-canvas" data-diagram="soft" width="430" height="200"></canvas>
+</div>
+</article>
+
+<article class="fc-card" data-group="model" data-tag="the mixture">
+<div class="fc-face fc-front"><p>Tell the two-step generative story behind a mixture model.</p></div>
+<div class="fc-face fc-back"><p><b>1.</b> Roll a weighted die with \(K\) faces; face \(k\) comes up with probability \(\pi_k\).</p><p><b>2.</b> Draw the point from distribution number \(k\).</p><p>You see the point; you never see the die. That hidden roll is the <b>latent variable</b> — the lecture's "\(K\) classes are latent."</p></div>
+</article>
+
+<article class="fc-card" data-group="model" data-tag="the mixture">
+<div class="fc-face fc-front"><p>Write the mixture density and say what each symbol means.</p></div>
+<div class="fc-face fc-back"><p>\[p(\mathbf{x}) = \sum_{j=1}^{K}\pi_j\,p_j(\mathbf{x}),\quad 0\le\pi_j\le 1,\quad \sum_j \pi_j = 1\]</p><p>\(K\): number of components. \(\pi_j\): the <b>mixture weights</b> — the die. \(p_j\): a family of distributions (Gaussian, Bernoulli, …).</p><p>The two constraints just say the die is a real die.</p></div>
+</article>
+
+<article class="fc-card" data-group="model" data-tag="the mixture">
+<div class="fc-face fc-front"><p>Why can't one Gaussian do the job of a mixture of two?</p></div>
+<div class="fc-face fc-back"><p>A Gaussian is <b>unimodal</b> — one peak, always, whatever mean and covariance you give it. The lecture's geyser data has two clumps, so no single Gaussian fits it.</p><p>The answer is not a cleverer single distribution. It is several, added together.</p><p><i>Careful in the other direction:</i> two Gaussians added can still give <b>one</b> peak. One hump does not prove one cluster.</p></div>
+</article>
+
+<article class="fc-card" data-group="model" data-tag="GMM">
+<div class="fc-face fc-front"><p>Write the Gaussian mixture model and say what \(\boldsymbol\theta\) holds.</p></div>
+<div class="fc-face fc-back"><p>\[p(\mathbf{x}\mid\boldsymbol\theta)=\sum_{j=1}^{K}\pi_j\,\mathcal{N}(\mathbf{x}\mid\boldsymbol\mu_j,\boldsymbol\Sigma_j)\]</p><p>\[\boldsymbol\theta := \{\pi_1,\dots,\pi_K,\ \boldsymbol\mu_1,\dots,\boldsymbol\mu_K,\ \boldsymbol\Sigma_1,\dots,\boldsymbol\Sigma_K\}\]</p><p>A bag holding everything to be learned: \(K\) weights, \(K\) means, \(K\) covariance matrices.</p></div>
+</article>
+
+<article class="fc-card" data-group="estep" data-tag="E-step">
+<div class="fc-face fc-front"><p>Write the E-step. What rule is it, really?</p></div>
+<div class="fc-face fc-back"><p>\[\gamma(z_{nk}) = \frac{\pi_k\,\mathcal{N}(\mathbf{x}_n\mid\boldsymbol\mu_k,\boldsymbol\Sigma_k)}{\sum_{j=1}^{K}\pi_j\,\mathcal{N}(\mathbf{x}_n\mid\boldsymbol\mu_j,\boldsymbol\Sigma_j)}\]</p><p><b>Bayes' rule</b> — prior × likelihood ÷ evidence, with the latent \(z\) where the class label used to be.</p><p>The numerator: how plausible this point is under component \(k\), weighted by how popular \(k\) is. The denominator: the same, summed over all components. So \(\gamma\) is a <b>share</b>.</p></div>
+</article>
+
+<article class="fc-card" data-group="estep" data-tag="E-step">
+<div class="fc-face fc-front"><p>Does \(\gamma(z_{nk})\) sum to 1 across \(k\), or down \(n\)?</p></div>
+<div class="fc-face fc-back"><p><b>Across \(k\), for one point.</b> It splits that point between the components.</p><p>Summing <i>down</i> a component gives \(N_k\), the effective number of points it owns — a different and equally useful number.</p></div>
+</article>
+
+<article class="fc-card" data-group="estep" data-tag="E-step">
+<div class="fc-face fc-front"><p>Name something the GMM's E-step uses that k-means' cannot.</p></div>
+<div class="fc-face fc-back"><p><b>Spread and weight</b>, not just distance.</p><p>A point 3 units from a wide, common component can be more plausible than a point 2 units from a narrow, rare one. So "nearest centre" and "highest responsibility" can genuinely disagree — and when they do, the GMM is right and k-means is guessing.</p></div>
+</article>
+
+<article class="fc-card" data-group="mstep" data-tag="M-step">
+<div class="fc-face fc-front"><p>Write the three M-step updates.</p></div>
+<div class="fc-face fc-back"><p>\[N_k=\sum_n \gamma(z_{nk})\]\[\boldsymbol\mu_k=\frac{1}{N_k}\sum_n \gamma(z_{nk})\mathbf{x}_n\]\[\boldsymbol\Sigma_k=\frac{1}{N_k}\sum_n \gamma(z_{nk})(\mathbf{x}_n-\boldsymbol\mu_k)(\mathbf{x}_n-\boldsymbol\mu_k)^{\top}\]\[\pi_k=\frac{N_k}{N}\]</p><p>Each is an ordinary statistic with the responsibilities as weights: a weighted mean, a weighted covariance, and this component's share of the data.</p></div>
+</article>
+
+<article class="fc-card" data-group="mstep" data-tag="M-step">
+<div class="fc-face fc-front"><p>What makes \(N_k\) an <i>effective</i> count?</p></div>
+<div class="fc-face fc-back"><p>It need not be a whole number. Three points owned at 0.5 each give \(N_k=1.5\).</p><p>There is no rounding anywhere in the M-step — the fractional ownership is carried right through to the means and covariances.</p></div>
+</article>
+
+<article class="fc-card" data-group="mstep" data-tag="k-means limit">
+<div class="fc-face fc-front"><p>In exactly what sense is k-means a special case of EM?</p></div>
+<div class="fc-face fc-back"><p>Set every \(\gamma(z_{nk})\) to 0 or 1 and the M-step collapses to the k-means M-step <b>exactly</b>: the weighted mean becomes the plain mean of the members and \(N_k\) becomes a plain count.</p><p><b>k-means is EM with hard responsibilities</b> — which is why it inherits every local-optimum problem EM has.</p></div>
+</article>
+
+<article class="fc-card" data-group="mstep" data-tag="objective">
+<div class="fc-face fc-front"><p>What is EM climbing, and why is its shape awkward?</p></div>
+<div class="fc-face fc-back"><p>\[\ln p(\mathbf{X}\mid\boldsymbol\pi,\boldsymbol\mu,\boldsymbol\Sigma)=\sum_{n}\ln\left\{\sum_{k}\pi_k\mathcal{N}(\mathbf{x}_n\mid\boldsymbol\mu_k,\boldsymbol\Sigma_k)\right\}\]</p><p>A <b>log of a sum</b> — which is exactly what makes it hard to maximise directly, and exactly what EM sidesteps by introducing the hidden \(z\).</p><p>Each round never lowers it.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>Doc1 is (2,2); cluster 1 has mean (3,3), spreads (4, 0.707), weight 0.5. Compute \(\pi_1\mathcal{N}_1\).</p></div>
+<div class="fc-face fc-back"><p>Word1: \(e^{-1/32}/(4\sqrt{2\pi}) = 0.96923/10.0265 = 0.096667\).</p><p>Word2: \(e^{-1}/(0.707\sqrt{2\pi}) = 0.367879/1.77217 = 0.207587\).</p><p>Multiply and weight: \(0.5 \times 0.020067 = \mathbf{0.01003}\). The slide says 0.01004.</p><p>Off-diagonal covariance is assumed zero, so the components just multiply.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>Why does a one-unit miss cost almost nothing in Word1 but a factor of \(e^{-1}\) in Word2?</p></div>
+<div class="fc-face fc-back"><p>Because cluster 1's spread is 4 in Word1 and 0.707 in Word2. The exponent is \(-(x-\mu)^2/(2\sigma^2)\), so the <b>same distance</b> is divided by a much larger number in the wide direction.</p><p><b>Spread is what turns a distance into a plausibility</b> — and it is precisely the thing k-means had no slot for.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>Doc2's densities are 0.000499 and 0.082790. Give its responsibilities and the full table.</p></div>
+<div class="fc-face fc-back"><p>\(\gamma_{21}=0.000499/0.083288=\mathbf{0.006}\), \(\gamma_{22}=\mathbf{0.994}\).</p><table><tr><td></td><td>Doc1</td><td>Doc2</td><td>Doc3</td></tr><tr><td>\(\gamma_{n1}\)</td><td>0.9999</td><td>0.006</td><td>1.0000</td></tr><tr><td>\(\gamma_{n2}\)</td><td>0.0001</td><td>0.994</td><td>0.0000</td></tr></table><p>Cluster 2 owns essentially one document — which is why it is about to get into trouble.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>Compute the log-likelihood. (Sums: 0.010032, 0.083288, 0.006277.)</p></div>
+<div class="fc-face fc-back"><p>\(-4.6002 - 2.4852 - 5.0700 = \mathbf{-12.158}\). The slide says \(-12.16\).</p><p><b>But</b> the slide writes it as \(\ln(0.010)+\ln(0.083)+\ln(0.006)\), and those three <i>rounded</i> numbers give \(-12.21\). Logs of small numbers are brutally sensitive — rounding 0.006277 to 0.006 moves its log by 0.045 on its own.</p></div>
+</article>
+
+<article class="fc-card" data-group="worked" data-tag="the worked example">
+<div class="fc-face fc-front"><p>Compute \(N_1\) and \(\boldsymbol\mu_1\) for the M-step.</p></div>
+<div class="fc-face fc-back"><p>\(N_1 = 0.9999+0.006+1 = \mathbf{2.0059}\) — not an integer, and not meant to be.</p><p>\[\boldsymbol\mu_1=\left(\frac{9.0238}{2.0059},\ \frac{4.0298}{2.0059}\right)=(\mathbf{4.4987},\ \mathbf{2.0090})\]</p><p>And \(\pi_1 = 2.0059/3 = 0.6686\). The slide: (4.49, 2.00) and 0.67.</p></div>
+</article>
+
+<article class="fc-card" data-group="trap" data-tag="sigma vs sigma squared">
+<div class="fc-face fc-front"><p>The lecture's iteration-2 table reads "SDs (6.32, 0.03)". What is wrong with that?</p></div>
+<div class="fc-face fc-back"><p>Those are <b>variances</b>, not standard deviations. We computed variances (6.2321, 0.0268) and standard deviations (2.4964, 0.1637) — the quoted figures track the first.</p><p>The slip matters because the <i>initial</i> table used the same heading to mean a real \(\sigma\): the 4 in (4, 0.707) entered the exponent as \(2\cdot 4^2\). <b>One convention going in, the other coming out.</b></p></div>
+</article>
+
+<article class="fc-card" data-group="trap" data-tag="sigma vs sigma squared">
+<div class="fc-face fc-front"><p>What happens if you feed 6.32 back into the next iteration as \(\sigma\)?</p></div>
+<div class="fc-face fc-back"><p>You use a variance of \(39.9\) instead of \(6.23\) — <b>six times too big</b>. The component is far too wide, every density is wrong, and every responsibility after it is wrong.</p><p>Equation \(\boldsymbol\Sigma_k\) produces a <b>covariance</b>. Whenever a table hands you a spread, establish which one it is before you use it: squaring the wrong quantity is one of the commonest ways a correct method gives a wrong answer.</p></div>
+</article>
+
+<article class="fc-card" data-group="blowup" data-tag="the singularity">
+<div class="fc-face fc-front"><p>Run the lecture's own example to iteration 3. What happens?</p></div>
+<div class="fc-face fc-back"><p>It <b>diverges</b>. Log-likelihood \(-12.158 \to +0.453 \to +\infty\); cluster 2's variance \((0.25, 0.5) \to (0.00055, 0.00125) \to (0,0)\).</p><p>The slide's own quoted "0.001" is the last finite step before the fall. "Repeat until convergence" never happens here.</p>
+<canvas class="fc-canvas" data-diagram="blow" width="430" height="200"></canvas>
+</div>
+</article>
+
+<article class="fc-card" data-group="blowup" data-tag="the singularity">
+<div class="fc-face fc-front"><p>Explain the mechanism of the collapse.</p></div>
+<div class="fc-face fc-back"><p>Cluster 2 owns essentially one document (Doc2, at 0.994). The M-step parks its mean on Doc2 and sets its variance to the spread of a <b>single point</b> — zero.</p><p>A Gaussian's peak height is \(1/(\sigma\sqrt{2\pi})\), which grows without bound as \(\sigma\to 0\). So the density at Doc2, and with it the likelihood, runs away to infinity.</p></div>
+</article>
+
+<article class="fc-card" data-group="blowup" data-tag="the singularity">
+<div class="fc-face fc-front"><p>Is the blow-up a bug in EM?</p></div>
+<div class="fc-face fc-back"><p><b>No — it is a defect in the objective.</b> EM is doing exactly what it promised: climbing the likelihood.</p><p>The likelihood of a Gaussian mixture is <b>unbounded</b>. You can always drive it to \(+\infty\) by parking one component on a single data point and shrinking it. Maximum likelihood applied to a GMM has no maximum to find.</p></div>
+</article>
+
+<article class="fc-card" data-group="blowup" data-tag="warning sign">
+<div class="fc-face fc-front"><p>The log-likelihood turns positive at iteration 2. Is that an error?</p></div>
+<div class="fc-face fc-back"><p><b>No — it is legal.</b> These are probability <i>densities</i>, not probabilities, so a density may exceed 1 and a log-density may exceed 0.</p><p>But on three data points in two iterations it is your <b>early warning</b> that a component is collapsing. Legal is not the same as healthy.</p></div>
+</article>
+
+<article class="fc-card" data-group="blowup" data-tag="the fix">
+<div class="fc-face fc-front"><p>What stops the collapse, and why is it not a hyperparameter?</p></div>
+<div class="fc-face fc-back"><p>A <b>variance floor</b>: refuse to let any variance fall below \(\varepsilon\) (scikit-learn's <code>reg_covar</code>, default \(10^{-6}\)).</p><p>Measured on the lecture's data after 60 iterations: floor \(10^{-6}\) gives \(+17.4\), \(10^{-3}\) gives \(+3.6\), \(10^{-2}\) gives \(-1.0\), \(10^{-1}\) gives \(-5.7\).</p><p>The smaller the floor, the higher the likelihood climbs — and <b>none of that climb is learning</b>. It is a guardrail, not a knob.</p></div>
+</article>
+
+<article class="fc-card" data-group="limits" data-tag="local optima">
+<div class="fc-face fc-front"><p>Two flat stripes that never overlap in \(y\). How does k-means do, and why?</p></div>
+<div class="fc-face fc-back"><p>Accuracy <b>0.532</b> — barely better than a coin, and no amount of restarting helps.</p><p>Its boundary is the perpendicular bisector of two centroids: a <b>straight line</b>. With the horizontal spread dominating, that line cuts the stripes down the middle instead of apart.</p><p>A GMM reaches <b>1.000</b>, because each component gets its own covariance and can be long and flat.</p>
+<canvas class="fc-canvas" data-diagram="stripes" width="430" height="200"></canvas>
+</div>
+</article>
+
+<article class="fc-card" data-group="limits" data-tag="convergence">
+<div class="fc-face fc-front"><p>What does scikit-learn's <code>converged_ = True</code> actually promise?</p></div>
+<div class="fc-face fc-back"><p>Only that <b>its stopping rule fired</b> — the log-likelihood improved by less than <code>tol</code> that round. Not that it found the answer.</p><p>On the stripes at the default <code>tol=1e-3</code> it stops after <b>7</b> iterations with accuracy <b>0.537</b> and reports convergence; at <code>tol=1e-8</code> it reaches <b>1.000</b> in 151 iterations, a solution <b>0.83 nats/point</b> better. It stopped on a plateau, not a summit.</p></div>
+</article>
+
+<article class="fc-card" data-group="limits" data-tag="covariance type">
+<div class="fc-face fc-front"><p>Name the four <code>covariance_type</code> settings, and which fail on the stripes.</p></div>
+<div class="fc-face fc-back"><p><b>full</b> (each its own tilted ellipse), <b>tied</b> (all share one shape), <b>diag</b> (any axis-aligned ellipse), <b>spherical</b> (round, each its own diameter).</p><p>Measured: full <b>1.000</b>, diag <b>1.000</b>, tied <b>1.000</b>, spherical <b>0.533</b>.</p><p><code>diag</code> suffices because the stripes are axis-aligned; <code>tied</code> works because both have the same shape. <b>Round components simply cannot describe a stripe</b> — the wrong restriction costs you the answer even from a perfect start.</p></div>
+</article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  soft(g,w,h){
+    const r=(function(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+      let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+      return((t^t>>>14)>>>0)/4294967296;};})(9);
+    function gs(){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+      return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+    const P=[]; for(let i=0;i<70;i++)P.push([gs(),gs()]);
+    for(let i=0;i<70;i++)P.push([3+gs(),gs()]);
+    const X=v=>w*0.08+(w*0.86)*(v+3.6)/10.2;
+    const Y=v=>h*0.46-(h*0.18)*v;
+    for(const p of P){
+      const d1=(p[0]+0)*(p[0]+0)+p[1]*p[1], d2=(p[0]-3)*(p[0]-3)+p[1]*p[1];
+      const a=Math.exp(-d1/2), b=Math.exp(-d2/2), gg=a/(a+b);
+      const cr=Math.round(255*(1-gg)+106*gg), cg=Math.round(107*(1-gg)+166*gg),
+            cb=Math.round(129*(1-gg)+255*gg);
+      g.fillStyle='rgb('+cr+','+cg+','+cb+')';
+      g.beginPath(); g.arc(X(p[0]),Y(p[1]),2.6,0,7); g.fill();
+      const top=Math.max(gg,1-gg);
+      if(top<0.9){ g.strokeStyle='#e8eefc'; g.lineWidth=0.8;
+        g.beginPath(); g.arc(X(p[0]),Y(p[1]),6,0,7); g.stroke(); g.lineWidth=1;}
+    }
+    g.strokeStyle='#ff6b81'; g.lineWidth=2; g.setLineDash([5,4]);
+    g.beginPath(); g.moveTo(X(1.5),h*0.14); g.lineTo(X(1.5),h*0.74); g.stroke();
+    g.setLineDash([]); g.lineWidth=1;
+    g.fillStyle='#ff6b81'; g.font='10px ui-sans-serif,system-ui'; g.textAlign='center';
+    g.fillText('where k-means cuts',X(1.5),h*0.11);
+    g.fillStyle='#93a4c8'; g.font='10px ui-sans-serif,system-ui';
+    g.fillText('ringed = top responsibility below 0.9',w*0.5,h-8);
+  },
+  blow(g,w,h){
+    const lls=[-12.158,0.453];
+    const x0=w*0.17,x1=w*0.80,yb=h*0.76,yt=h*0.20;
+    const X=i=>x0+(x1-x0)*i/2;
+    const Y=v=>yb-(yb-yt)*(v+16)/32;
+    g.strokeStyle='#2a3a5c'; g.beginPath();
+    g.moveTo(x0,yb); g.lineTo(x1+18,yb); g.moveTo(x0,yb); g.lineTo(x0,yt-6); g.stroke();
+    g.strokeStyle='#93a4c8'; g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(x0,Y(0)); g.lineTo(x1+18,Y(0)); g.stroke(); g.setLineDash([]);
+    g.fillStyle='#93a4c8'; g.font='9px ui-sans-serif,system-ui'; g.textAlign='right';
+    g.fillText('0',x0-4,Y(0)+3);
+    g.strokeStyle='#ff6b81'; g.lineWidth=2.4;
+    g.beginPath(); g.moveTo(X(0),Y(lls[0])); g.lineTo(X(1),Y(lls[1])); g.stroke();
+    g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(X(1),Y(lls[1])); g.lineTo(X(2),Y(14)); g.stroke();
+    g.setLineDash([]); g.lineWidth=1;
+    for(let i=0;i<2;i++){
+      g.fillStyle='#ff6b81';
+      g.beginPath(); g.arc(X(i),Y(lls[i]),4.5,0,7); g.fill();
+      g.fillStyle='#e8eefc'; g.font='bold 10px ui-monospace,monospace';
+      g.textAlign='center';
+      g.fillText(lls[i].toFixed(2),X(i), Y(lls[i]) + (i===0?-10:16));
+    }
+    g.fillStyle='#ff6b81'; g.font='bold 12px ui-sans-serif,system-ui'; g.textAlign='right';
+    g.fillText('+infinity',x1+16,Y(14)-4);
+    g.fillStyle='#93a4c8'; g.font='9px ui-sans-serif,system-ui'; g.textAlign='center';
+    for(let i=0;i<3;i++) g.fillText(i+1,X(i),yb+13);
+    g.fillText('iteration',w*0.5,h-6);
+    g.save(); g.translate(w*0.055,h*0.48); g.rotate(-Math.PI/2);
+    g.fillText('log-likelihood',0,0); g.restore();
+  },
+  stripes(g,w,h){
+    const r=(function(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+      let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+      return((t^t>>>14)>>>0)/4294967296;};})(4);
+    function gs(){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+      return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+    const P=[],T=[];
+    for(let i=0;i<90;i++){P.push([6*gs(),0.35*gs()]);T.push(0);}
+    for(let i=0;i<90;i++){P.push([6*gs(),3+0.35*gs()]);T.push(1);}
+    const X=v=>w*0.05+(w*0.90)*(v+16)/32;
+    const half=h*0.42;
+    const Y=v=>half-(h*0.085)*(v-1.5);
+    // left: k-means (split by x)   right: GMM (split by y) -- drawn as one panel pair
+    g.fillStyle='#93a4c8'; g.font='10px ui-sans-serif,system-ui'; g.textAlign='center';
+    g.fillText('k-means cuts across (0.532)',w*0.5,h*0.10);
+    for(let i=0;i<P.length;i++){
+      g.fillStyle = P[i][0]<0 ? '#6aa6ff' : '#ffb454';
+      g.beginPath(); g.arc(X(P[i][0]),Y(P[i][1]),2.0,0,7); g.fill();}
+    g.strokeStyle='#ff6b81'; g.lineWidth=1.8; g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(X(0),h*0.13); g.lineTo(X(0),h*0.56); g.stroke();
+    g.setLineDash([]); g.lineWidth=1;
+    const off=h*0.46;
+    g.fillStyle='#93a4c8'; g.textAlign='center';
+    g.fillText('a GMM splits them apart (1.000)',w*0.5,h*0.62);
+    for(let i=0;i<P.length;i++){
+      g.fillStyle = T[i]===0 ? '#6aa6ff' : '#ffb454';
+      g.beginPath(); g.arc(X(P[i][0]),Y(P[i][1])+off,2.0,0,7); g.fill();}
+    g.strokeStyle='#62e88a'; g.lineWidth=1.8; g.setLineDash([4,4]);
+    g.beginPath(); g.moveTo(w*0.06,Y(1.5)+off); g.lineTo(w*0.95,Y(1.5)+off); g.stroke();
+    g.setLineDash([]); g.lineWidth=1;
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

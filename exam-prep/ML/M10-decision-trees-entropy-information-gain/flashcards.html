@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML M10 — Decision Trees &middot; Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+  <article class="fc-card" data-group="shape" data-tag="what a tree is">
+    <div class="fc-front"><p>What is a decision tree, and what makes it unusual among the models in this course?</p></div>
+    <div class="fc-back"><p>A flowchart. Internal nodes ask about one attribute, branches are answers, leaves predict. Classify by walking from root to leaf.</p>
+    <p>What makes it unusual: <b>the model is its own explanation</b>. The path from root to leaf reads as a sentence &mdash; <i>it was sunny and the humidity was high, so no</i>. There is no separate interpretability step.</p></div></article>
+
+  <article class="fc-card" data-group="shape" data-tag="what a tree is">
+    <div class="fc-front"><p>What shape of decision boundary can a tree draw, and what can it <i>not</i> draw?</p></div>
+    <div class="fc-back"><p>Only <b>axis-parallel</b> cuts. Every question involves exactly one attribute, so every boundary is perpendicular to one axis.</p>
+    <p>It cannot draw a slanted line at all &mdash; it has to approximate one with a staircase, taking many cuts to do what a linear model does with one.</p>
+    <p>The flip side: where the true rule <i>is</i> axis-parallel (&ldquo;income &gt; 50k <b>and</b> age &gt; 25&rdquo;), the tree is exact and the linear model is the one approximating.</p>
+    <canvas class="fc-canvas" data-diagram="stair" width="340" height="150"></canvas></div></article>
+
+  <article class="fc-card" data-group="hunt" data-tag="the algorithm">
+    <div class="fc-front"><p>State Hunt's algorithm in three lines.</p></div>
+    <div class="fc-back"><p><b>1.</b> All rows one class? &rarr; leaf with that class.</p>
+    <p><b>2.</b> No attributes left (or no rows)? &rarr; leaf with the <b>majority</b> class.</p>
+    <p><b>3.</b> Otherwise &rarr; pick an attribute, split, recurse into each branch with that attribute <b>removed</b>.</p>
+    <p>Steps 1 and 2 are bookkeeping. Step 3 holds the only real question, and information gain is how ID3 answers it.</p></div></article>
+
+  <article class="fc-card" data-group="hunt" data-tag="the algorithm">
+    <div class="fc-front"><p>Why is ID3 called <b>greedy</b>, and why does it matter?</p></div>
+    <div class="fc-back"><p>It picks the best attribute <i>right now</i> and never reconsiders. It never asks whether a locally worse choice at the root would lead somewhere better three levels down.</p>
+    <p>It matters because such datasets exist. Finding the genuinely optimal tree is <b>NP-complete</b>, so everybody is greedy &mdash; and the tree you get is a record of which questions happened to be asked first, not a ranking of which attributes matter.</p></div></article>
+
+  <article class="fc-card" data-group="hunt" data-tag="the algorithm">
+    <div class="fc-front"><p>Why is ID3 guaranteed to terminate?</p></div>
+    <div class="fc-back"><p>Every recursive call has <b>one fewer attribute</b> available than its parent, because the attribute just used is removed from the pool.</p>
+    <p>With \(m\) attributes you cannot recurse deeper than \(m\) levels. It is structurally impossible to loop forever.</p></div></article>
+
+  <article class="fc-card" data-group="hunt" data-tag="the algorithm">
+    <div class="fc-front"><p>A branch of the chosen attribute gets <b>no rows</b>. What do you label it?</p></div>
+    <div class="fc-back"><p>The <b>majority class of the parent</b>.</p>
+    <p>You cannot take a majority of nothing, so you fall back to the best guess available &mdash; what the node above it believed.</p></div></article>
+
+  <article class="fc-card" data-group="entropy" data-tag="entropy">
+    <div class="fc-front"><p>Write the entropy formula, and say what the minus sign is doing.</p></div>
+    <div class="fc-back"><p>\[H(S) = -\sum_{c} p(c)\,\log_2 p(c)\]</p>
+    <p>Since \(p(c) \le 1\), every \(\log_2 p(c)\) is negative or zero. The minus flips the sum so \(H(S)\) comes out positive.</p>
+    <p>It is a <b>sign correction, not a subtraction</b> &mdash; a distinction worth keeping straight when you write it from memory.</p></div></article>
+
+  <article class="fc-card" data-group="entropy" data-tag="entropy">
+    <div class="fc-front"><p>What does entropy <i>mean</i>, in one sentence, and what are its units?</p></div>
+    <div class="fc-back"><p>The <b>average surprise</b> of drawing one item from the set &mdash; equivalently, how many yes/no questions you would need, on average, to pin down its class.</p>
+    <p>Units: <b>bits</b>, which is where the \(\log_2\) comes from.</p></div></article>
+
+  <article class="fc-card" data-group="entropy" data-tag="entropy">
+    <div class="fc-front"><p>What is \(0 \cdot \log_2 0\), and why?</p></div>
+    <div class="fc-back"><p><b>0</b>, by convention.</p>
+    <p>Taken literally \(\log_2 0\) is \(-\infty\), but the product tends to zero, and the intuition agrees: a class that never occurs contributes no surprise.</p>
+    <p>In practice: <b>empty classes drop out of the sum</b>. Forgetting this guard is the single most common way an entropy function crashes.</p></div></article>
+
+  <article class="fc-card" data-group="entropy" data-tag="entropy">
+    <div class="fc-front"><p>Give the entropy of: a pure set, an even two-class split, and the maximum for \(k\) classes.</p></div>
+    <div class="fc-back"><p>Pure &rarr; \(\mathbf{0}\) (both terms vanish: \(\log_2 1 = 0\), and the zero-convention kills the other).</p>
+    <p>Even two-class split &rarr; \(\mathbf{1}\) bit exactly.</p>
+    <p>\(k\) equally likely classes &rarr; \(\mathbf{\log_2 k}\). So 4 classes cap at 2 bits, 10 classes at about 3.32.</p>
+    <canvas class="fc-canvas" data-diagram="curve" width="340" height="150"></canvas></div></article>
+
+  <article class="fc-card" data-group="entropy" data-tag="the deck's error">
+    <div class="fc-front"><p><b>Numbers.</b> Compute \(E(3,1)\) &mdash; three Yes, one No &mdash; showing both terms.</p></div>
+    <div class="fc-back"><p>\(-\tfrac34\log_2\tfrac34 = 0.3113\) &nbsp;&nbsp; \(-\tfrac14\log_2\tfrac14 = 0.5000\)</p>
+    <p>\[E(3,1) = \mathbf{0.8113}\]</p>
+    <p><b>Your lecture slides print 0.94.</b> That is wrong &mdash; 0.94 is \(E(9,5)\), the entropy of the 14-row PlayTennis set, pasted in from a different example with the first term back-filled to make the sum work.</p></div></article>
+
+  <article class="fc-card" data-group="entropy" data-tag="the deck's error">
+    <div class="fc-front"><p>What single habit would have caught the deck's \(E(3,1)\) error instantly?</p></div>
+    <div class="fc-back"><p><b>Sanity-check every entropy against the curve.</b></p>
+    <p>A 75/25 split sits well below the peak, around 0.81. It <i>cannot</i> be as mixed as a near-even set. And for two classes nothing can exceed 1.0 &mdash; so any two-class entropy above 1 is an arithmetic error, full stop.</p></div></article>
+
+  <article class="fc-card" data-group="gain" data-tag="information gain">
+    <div class="fc-front"><p>Write information gain, and name the one part people leave out.</p></div>
+    <div class="fc-back"><p>\[\text{Gain}(S, A) = H(S) - \sum_{v} \frac{|S_v|}{|S|}\, H(S_v)\]</p>
+    <p>The part people leave out is <b>the weight</b> \(|S_v|/|S|\) &mdash; each child's share of the rows. Taking a plain average of the child entropies instead gives answers that look plausible and are wrong.</p>
+    <p>Write the fraction down for every branch, every time. It is visible in your working and it is where the marks are.</p></div></article>
+
+  <article class="fc-card" data-group="gain" data-tag="information gain">
+    <div class="fc-front"><p>Can information gain be negative? Can it equal \(H(S)\)? Can it be zero?</p></div>
+    <div class="fc-back"><p><b>Negative: no.</b> The weighted average of the children can never exceed the parent's entropy. A split can fail to help; it cannot make things worse.</p>
+    <p><b>Equal to \(H(S)\): yes</b> &mdash; exactly when every child is pure. All uncertainty gone in one move; the best a split can do.</p>
+    <p><b>Zero: yes</b> &mdash; when every child has the parent's class mix, so the split told you nothing.</p></div></article>
+
+  <article class="fc-card" data-group="tennis" data-tag="PlayTennis">
+    <div class="fc-front"><p><b>Numbers.</b> PlayTennis, 14 days, 9 Yes and 5 No. Give \(H(S)\) and all four root gains.</p></div>
+    <div class="fc-back"><p>\(H(S) = \mathbf{0.9403}\)</p>
+    <p>Outlook \(\mathbf{0.2467}\) &nbsp;·&nbsp; Humidity \(\mathbf{0.1518}\) &nbsp;·&nbsp; Wind \(\mathbf{0.0481}\) &nbsp;·&nbsp; Temperature \(\mathbf{0.0292}\)</p>
+    <p>Outlook wins the root by a wide margin &mdash; more than 60% clear of its nearest rival.</p></div></article>
+
+  <article class="fc-card" data-group="tennis" data-tag="the deck's error">
+    <div class="fc-front"><p>The deck lists Gain(S, Wind) as 0.084. What is it really, and why did nobody notice?</p></div>
+    <div class="fc-back"><p><b>0.0481</b> &mdash; the digits are transposed.</p>
+    <p>Nobody noticed because the error is <b>invisible from the conclusion</b>: both 0.048 and 0.084 sit third in the ranking, so Outlook still wins the root and the tree built is identical. Nothing downstream changes.</p></div></article>
+
+  <article class="fc-card" data-group="tennis" data-tag="PlayTennis">
+    <div class="fc-front"><p><b>Why</b> does Outlook win the root? (Not &ldquo;highest gain&rdquo; &mdash; what about its split earns that?)</p></div>
+    <div class="fc-back"><p>One pure branch. <b>Overcast: 4 days, all Yes, entropy exactly 0.</b></p>
+    <p>Its other branches are not tidy &mdash; Sunny and Rain both sit at 0.9710, <i>messier</i> than Humidity's Normal branch at 0.5917. But Overcast contributes nothing at all to the weighted average, and 4 of 14 days are settled permanently in one move.</p>
+    <p>A pure branch is a branch you never have to think about again.</p></div></article>
+
+  <article class="fc-card" data-group="tennis" data-tag="PlayTennis">
+    <div class="fc-front"><p><b>Numbers.</b> In the Sunny branch (5 days, 2 Yes / 3 No), which attribute wins and with what gain?</p></div>
+    <div class="fc-back"><p>\(H(S_{\text{Sunny}}) = 0.9710\).</p>
+    <p>Humidity \(\mathbf{0.9710}\) &nbsp;·&nbsp; Temperature \(0.5710\) &nbsp;·&nbsp; Wind \(0.0200\)</p>
+    <p>Humidity gains the <b>parent's entire entropy</b>, because High gives 3 days all No and Normal gives 2 days all Yes &mdash; both children pure. The branch is finished in one move.</p></div></article>
+
+  <article class="fc-card" data-group="tennis" data-tag="PlayTennis">
+    <div class="fc-front"><p>Draw the finished PlayTennis tree from memory.</p></div>
+    <div class="fc-back"><p><b>Outlook?</b><br>
+    &nbsp;&nbsp;Overcast &rarr; <b>YES</b> (4 rows)<br>
+    &nbsp;&nbsp;Sunny &rarr; <b>Humidity?</b> &nbsp; High &rarr; NO (3) &nbsp; Normal &rarr; YES (2)<br>
+    &nbsp;&nbsp;Rain &rarr; <b>Wind?</b> &nbsp; Strong &rarr; NO (2) &nbsp; Weak &rarr; YES (3)</p>
+    <p>Five leaves, all pure, 14 rows accounted for.</p>
+    <canvas class="fc-canvas" data-diagram="tree" width="340" height="150"></canvas></div></article>
+
+  <article class="fc-card" data-group="tennis" data-tag="PlayTennis">
+    <div class="fc-front"><p>Temperature never appears in the finished tree. Does that mean it is useless?</p></div>
+    <div class="fc-back"><p><b>No.</b> It lost a <i>race</i>, not an argument.</p>
+    <p>By the time ID3 had split on Outlook, then Humidity and Wind, every node was pure &mdash; nothing was left for Temperature to explain. Inside the Sunny branch it would have gained a respectable 0.5710; it simply came second to Humidity, and second place gets you nothing.</p>
+    <p>A tree records which questions were asked first, not which attributes matter.</p></div></article>
+
+  <article class="fc-card" data-group="limits" data-tag="where it breaks">
+    <div class="fc-front"><p><b>The classic trap.</b> You add a row-ID column to the PlayTennis table. What gain does it get, and what does that prove?</p></div>
+    <div class="fc-back"><p>Gain \(= \mathbf{0.9403}\) &mdash; the <b>entire entropy</b> of the set, the highest score possible. It beats Outlook and everything else.</p>
+    <p>Why: 14 branches, one row each, every branch trivially pure, so the weighted average is 0.</p>
+    <p>It is also <b>completely worthless</b> &mdash; every new day gets a new ID and falls down no branch at all. This is the cleanest proof that <b>information gain alone is not enough</b>.</p></div></article>
+
+  <article class="fc-card" data-group="limits" data-tag="where it breaks">
+    <div class="fc-front"><p>Why can plain ID3 not handle a continuous attribute like salary?</p></div>
+    <div class="fc-back"><p>It would make <b>one branch per distinct value</b> &mdash; hundreds of branches, one row each, all perfectly pure, maximum gain, and a tree that has memorised the data.</p>
+    <p>This is the many-valued bias in its extreme form: the continuous-attribute problem and the row-ID problem are the <b>same problem wearing two hats</b>. The fix is to split on a <i>threshold</i> instead, which is M11.</p></div></article>
+
+  <article class="fc-card" data-group="limits" data-tag="where it breaks">
+    <div class="fc-front"><p>Name ID3's three limitations and the fix for each.</p></div>
+    <div class="fc-back"><p><b>1.</b> No continuous attributes &rarr; threshold splits.</p>
+    <p><b>2.</b> Gain is biased towards many-valued attributes &rarr; <b>gain ratio</b>, which divides by how much information the split itself carries.</p>
+    <p><b>3.</b> Nothing stops overfitting &mdash; it grows until every leaf is pure, memorising noise &rarr; <b>pruning</b>, cutting the tree back after growing it.</p>
+    <p>All three are the content of M11.</p></div></article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+stair(g,w,h){
+    const x0=18,x1=160,y0=14,y1=h-22, x2=186,x3=w-14;
+    [[x0,x1],[x2,x3]].forEach(q=>{
+      g.strokeStyle='#2a3a5c';g.lineWidth=1;
+      g.strokeRect(q[0],y0,q[1]-q[0],y1-y0);});
+    const pts=[];
+    let s=7777;
+    const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff;};
+    for(let i=0;i<70;i++){const a=rnd(),b=rnd();pts.push([a,b,b>a?1:0]);}
+    [[x0,x1],[x2,x3]].forEach(q=>{
+      pts.forEach(p=>{
+        g.fillStyle=p[2]?'#62e88a':'#ff6b81';g.globalAlpha=0.8;
+        g.beginPath();
+        g.arc(q[0]+p[0]*(q[1]-q[0]),y1-p[1]*(y1-y0),2.1,0,7);
+        g.fill();g.globalAlpha=1;});});
+    g.strokeStyle='#6aa6ff';g.lineWidth=2.2;
+    g.beginPath();g.moveTo(x0,y1);g.lineTo(x1,y0);g.stroke();
+    g.strokeStyle='#ffb454';g.lineWidth=1.7;
+    const N=7;
+    g.beginPath();g.moveTo(x2,y1);
+    for(let i=0;i<N;i++){
+      const xa=x2+(i/N)*(x3-x2), xb=x2+((i+1)/N)*(x3-x2);
+      const ya=y1-(i/N)*(y1-y0), yb=y1-((i+1)/N)*(y1-y0);
+      g.lineTo(xa,yb);g.lineTo(xb,yb);}
+    g.stroke();
+    g.textAlign='center';g.font='bold 8px system-ui';
+    g.fillStyle='#6aa6ff';g.fillText('1 slanted cut',(x0+x1)/2,h-8);
+    g.fillStyle='#ffb454';g.fillText('many axis-parallel cuts',(x2+x3)/2,h-8);
+  },
+  curve(g,w,h){
+    const x0=34,x1=w-58,y0=16,y1=h-26;
+    const X=p=>x0+p*(x1-x0), Y=v=>y1-v*(y1-y0);
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;g.strokeRect(x0,y0,x1-x0,y1-y0);
+    g.beginPath();
+    for(let i=0;i<=300;i++){
+      const p=i/300;
+      const v=(p<=0||p>=1)?0:-(p*Math.log2(p)+(1-p)*Math.log2(1-p));
+      const px=X(p),py=Y(v); if(i===0)g.moveTo(px,py);else g.lineTo(px,py);}
+    g.strokeStyle='#6aa6ff';g.lineWidth=2.2;g.stroke();
+    const M=[[0.5,1.0,'#ff6b81','1.0'],[0.75,0.8113,'#ffb454','0.81'],
+             [1.0,0.0,'#b088ff','0']];
+    M.forEach(q=>{
+      g.fillStyle=q[2];g.beginPath();g.arc(X(q[0]),Y(q[1]),3.4,0,7);g.fill();
+      g.font='bold 7.6px system-ui';g.textAlign='center';
+      g.fillText(q[3],X(q[0]),Y(q[1])-7);});
+    g.fillStyle='#93a4c8';g.font='7.4px system-ui';g.textAlign='center';
+    g.fillText('fraction of one class \u2192',(x0+x1)/2,h-6);
+    g.textAlign='left';g.fillStyle='#ffb454';g.font='7.4px system-ui';
+    g.fillText('E(3,1)',X(0.75)+6,Y(0.8113)+10);
+  },
+  tree(g,w,h){
+    function bx(x,y,ww,hh,col,t){
+      g.fillStyle='#111a2e';g.beginPath();g.roundRect(x-ww/2,y-hh/2,ww,hh,4);g.fill();
+      g.strokeStyle=col;g.lineWidth=1.3;
+      g.beginPath();g.roundRect(x-ww/2,y-hh/2,ww,hh,4);g.stroke();
+      g.fillStyle=col;g.textAlign='center';g.font='bold 8px system-ui';
+      g.fillText(t,x,y+3);}
+    function ln(a,b,c,d){g.strokeStyle='#2a3a5c';g.lineWidth=1;
+      g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke();}
+    bx(w/2,18,62,17,'#6aa6ff','Outlook?');
+    ln(w/2-10,27,56,58); ln(w/2,27,w/2,58); ln(w/2+10,27,w-56,58);
+    g.fillStyle='#93a4c8';g.font='6.6px system-ui';g.textAlign='center';
+    g.fillText('Sunny',88,44); g.fillText('Overcast',w/2+22,44); g.fillText('Rain',w-92,44);
+    bx(56,66,66,17,'#ffb454','Humidity?');
+    bx(w/2,66,52,17,'#62e88a','YES');
+    bx(w-56,66,52,17,'#ffb454','Wind?');
+    ln(44,75,26,106); ln(68,75,88,106);
+    ln(w-68,75,w-88,106); ln(w-44,75,w-26,106);
+    g.fillStyle='#93a4c8';g.font='6.4px system-ui';
+    g.fillText('High',22,96); g.fillText('Norm',94,96);
+    g.fillText('Str',w-94,96); g.fillText('Weak',w-22,96);
+    bx(26,116,40,17,'#ff6b81','NO');
+    bx(88,116,40,17,'#62e88a','YES');
+    bx(w-88,116,40,17,'#ff6b81','NO');
+    bx(w-26,116,40,17,'#62e88a','YES');
+    g.fillStyle='#62e88a';g.font='italic 7px system-ui';g.textAlign='center';
+    g.fillText('every leaf pure \u00b7 Temperature never appears',w/2,h-5);
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>
