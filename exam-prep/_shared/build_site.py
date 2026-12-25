@@ -29,6 +29,11 @@ def unit_title(d: Path) -> str:
             return m.group(1).strip()
     return d.name.split("-", 1)[-1].replace("-", " ").title()
 
+def revision_pack(code):
+    """A subject may carry one consolidated past-paper pack beside its units."""
+    f = ROOT / code / "midsem-revision-pack.html"
+    return f"{code}/midsem-revision-pack.html" if f.exists() else None
+
 def scan():
     out = {}
     for code, _, _, _ in SUBJECTS:
@@ -69,6 +74,12 @@ h1{font-size:40px;line-height:1.1;margin:0 0 6px;letter-spacing:-.02em}
  padding:20px 24px;border-bottom:1px solid #1a2840}
 .subjhead h2{margin:0;font-size:22px}
 .subjhead .full{color:#7e93b5;font-size:14px}
+.pack{display:block;margin:0 0 14px;padding:13px 17px;border-radius:11px;
+ background:linear-gradient(90deg,#10243a,#0d1626);border:1px solid #2a4a63;
+ border-left:4px solid #38f0d8;text-decoration:none}
+.pack:hover{border-color:#38f0d8}
+.pack b{display:block;color:#38f0d8;font-size:15px;margin-bottom:2px}
+.pack span{display:block;color:#8fa3c8;font-size:13px;line-height:1.5}
 .exam{margin-left:auto;font-size:13px;color:#0a0f1a;padding:4px 12px;border-radius:999px;font-weight:700}
 table{width:100%;border-collapse:collapse}
 td,th{padding:12px 14px;border-bottom:1px solid #16233a;text-align:left;vertical-align:middle}
@@ -143,6 +154,13 @@ def build():
                     f'<h2>{code}</h2><span class="full">{full}</span>'
                     f'<span class="exam" style="background:{colour}">'
                     f'{exam if exam.startswith("self") else "exam " + exam}</span></div>')
+        pack = revision_pack(code)
+        if pack:
+            body.append(
+                f'<a class="pack" href="{pack}">'
+                f'<b>Consolidated past-paper revision pack</b>'
+                f'<span>Both midsem sets merged into one paper &mdash; worked answers, '
+                f'diagrams, formula sheet. Answers hidden until you click.</span></a>')
         if not units:
             body.append('<div class="empty">Not built yet &mdash; units are produced in exam order.</div></div>')
             continue
