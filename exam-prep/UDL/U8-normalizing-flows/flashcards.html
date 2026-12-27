@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U8 — Normalizing Flows · Flashcards</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.6;font-size:16px;
+  overflow-wrap:anywhere;word-break:break-word;
+}
+p,li,td,th{overflow-wrap:anywhere;word-break:break-word}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== top bar ===== */
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:14px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,22,.86);backdrop-filter:blur(10px)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);flex:none}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;margin-top:1px}
+.hdrctl{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.viewtabs{display:flex;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:30px;padding:3px}
+.vtab{font-family:var(--mono);font-size:12px;background:transparent;border:none;color:var(--muted);padding:7px 14px;border-radius:26px;cursor:pointer;transition:.15s}
+.vtab.active{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;font-weight:700}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:8px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+
+/* ===== group filter chips ===== */
+.groupbar{display:flex;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:960px;margin:0 auto}
+.gchip{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line);color:var(--muted);
+  background:var(--panel2);padding:6px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+.gchip:hover{color:#fff;border-color:var(--cyan)}
+.gchip.active{background:linear-gradient(90deg,rgba(56,240,216,.22),rgba(56,240,216,.04));color:#fff;border-color:rgba(56,240,216,.5)}
+
+/* ===== layout ===== */
+.wrap{max-width:960px;margin:0 auto;padding:0 22px 70px}
+.view[hidden]{display:none}
+
+/* ===== deck position ===== */
+.progresswrap{display:flex;align-items:center;gap:12px;margin:22px 0 6px}
+.progressbar{flex:1;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.progressbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow);transition:width .35s ease}
+.progresslabel{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+
+/* ===== flashcard stage ===== */
+.stage{max-width:680px;margin:22px auto 8px;text-align:center}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan);
+  display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px}
+.kicker::before,.kicker::after{content:"";width:22px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+.flashcard{cursor:pointer;margin:0 auto;outline:none;position:relative;border-radius:20px}
+.flashcard:focus-visible{outline:2px solid var(--cyan);outline-offset:4px}
+.fc-face{border-radius:20px;background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
+  padding:30px 30px;min-height:300px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;gap:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);animation:fcIn .22s ease}
+.fc-front .fc-q{font-size:20px;font-weight:700;color:#fff;line-height:1.45}
+.fc-face.fc-back{display:none;border-color:rgba(56,240,216,.35)}
+.fc-back .fc-a{font-size:16px;color:var(--ink);text-align:left;line-height:1.6}
+.fc-back .fc-a strong{color:var(--cyan)}
+.flashcard.flipped .fc-face.fc-front{display:none}
+.flashcard.flipped .fc-face.fc-back{display:flex}
+@keyframes fcIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.fc-face{animation:none}}
+.hint{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin:16px 0 4px}
+.kbd{display:inline-block;font-family:var(--mono);font-size:10.5px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:5px;padding:1px 6px;color:var(--muted)}
+
+/* eqbox + diagram (reused house style, stays dark in both themes for contrast) */
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:10px 0;overflow-x:auto;color:#e7edf9;text-align:left}
+.diagram{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;
+  display:flex;flex-direction:column;align-items:center;gap:6px}
+.diagram svg,.diagram canvas{max-width:100%;height:auto;display:block}
+.diagram .cap{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:center}
+
+/* navigation */
+.navrow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin:22px 0 0}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+  padding:10px 16px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+button.btn.primary:hover{color:#06241f;filter:brightness(1.08)}
+
+/* browse grid */
+.tilegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.tile{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:14px;
+  padding:16px;cursor:pointer;transition:.15s;text-align:left}
+.tile:hover{border-color:var(--cyan);transform:translateY(-2px)}
+.tile .ttag{font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-bottom:8px}
+.tile .tq{font-size:13.5px;color:var(--ink);line-height:1.45}
+
+.foot{max-width:960px;margin:30px auto 0;color:var(--dim);font-size:12.5px;padding:0 22px}
+
+/* ===== LIGHT THEME (page chrome only — card faces & diagrams stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] .topbar{background:rgba(255,255,255,.88);border-bottom-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .viewtabs{background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .vtab{color:#586a8a}
+[data-theme="light"] .topbtn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+[data-theme="light"] .gchip{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] .gchip:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .gchip.active{background:rgba(10,129,152,.14);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .progressbar{background:#dde4f0}
+[data-theme="light"] .progresslabel{color:#7a89a8}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before,[data-theme="light"] .kicker::after{background:#0a8198}
+[data-theme="light"] .hint{color:#7a89a8}
+[data-theme="light"] .kbd{background:#eef2f9;border-color:#d8e0ee;color:#586a8a}
+[data-theme="light"] button.btn{background:#eef2f9;border-color:#d8e0ee;color:#16223d}
+[data-theme="light"] button.btn:hover{color:#0a4a57;border-color:#0a8198}
+[data-theme="light"] .tile{background:#fff;border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .tile .tq{color:#28364f}
+[data-theme="light"] .foot{color:#7a89a8}
+/* card faces intentionally keep the dark "console" look in both themes */
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('mlk_fc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span><div>Flashcards<small>Active Recall</small></div></div>
+  <div class="hdrctl">
+    <div class="viewtabs">
+      <button class="vtab active" id="tabStudy" data-view="study">Study</button>
+      <button class="vtab" id="tabBrowse" data-view="browse">Browse all</button>
+    </div>
+    <button class="topbtn" id="themeBtn">&#9728; Light</button>
+  </div>
+</header>
+
+<div class="groupbar" id="groupbar"></div>
+
+<div class="wrap">
+
+<section class="view" id="view-study">
+  <div class="progresswrap">
+    <div class="progressbar"><i id="sessProg"></i></div>
+    <span class="progresslabel" id="progLabel">Card 1</span>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="kicker" id="stageKicker"></div>
+    <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flip flashcard">
+      <div class="fc-face fc-front" id="faceFront"></div>
+      <div class="fc-face fc-back" id="faceBack"></div>
+    </div>
+    <p class="hint" id="hint">Try to recall the answer first. Click the card or press <span class="kbd">Space</span> to flip it, then use <span class="kbd">&#8592;</span> <span class="kbd">&#8594;</span> or the buttons below to move on.</p>
+    <div class="navrow">
+      <button class="btn" id="prevBtn">&#9664; Prev</button>
+      <button class="btn" id="shuffleBtn">&#128256; Shuffle</button>
+      <button class="btn primary" id="nextBtn">Next &#9654;</button>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-browse" hidden>
+  <div class="tilegrid" id="tilegrid"></div>
+</section>
+
+</div>
+
+<!--
+  ================================================================
+  THE DECK — the only part you edit for a new lecture.
+  Each <article class="fc-card"> is one flashcard: a question on
+  the front, a concise answer (+ optional diagram) on the back.
+  This block is deliberately kept in the page (not hidden from the
+  parser) so the house lint/quality checks can read the real text.
+  See references/flashcard_style.md for the authoring rules:
+  keep the whole deck under 30 cards, one atomic recall fact per
+  card, active-recall phrasing, diagrams only where they add value.
+  ================================================================
+-->
+<div class="deck" id="deck" hidden>
+    <article class="fc-card" data-group="Change of variables" data-tag="key">
+      <div class="fc-front"><p>In one line, what <b>is</b> a normalizing flow?</p></div>
+      <div class="fc-back"><p>An <b>invertible change of coordinates</b> between the data \(x\) and a simple latent \(z\). Because the map is reversible, the change-of-variables formula gives \(p(x)\) <b>exactly</b> — no bound, no approximation.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Change of variables" data-tag="def">
+      <div class="fc-front"><p>Write the change-of-variables formula in 1-D, and say what each piece does.</p></div>
+      <div class="fc-back"><p>\(p_Y(y)=p_X\!\big(f^{-1}(y)\big)\left|\dfrac{d f^{-1}(y)}{dy}\right|\)<br><br>\(f^{-1}(y)\): which \(x\) produced this \(y\). The derivative: the local <b>stretch factor</b>. The absolute value: a decreasing map must not give a negative density.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Change of variables" data-tag="int">
+      <div class="fc-front"><p>Why does a density have to be rescaled at all when you change coordinates?</p></div>
+      <div class="fc-back"><p>Density is <b>ink on a rubber sheet</b>. Stretching a region to twice its width spreads the same probability over twice the ground, so the density must halve. What stays fixed is the <b>area</b>, which must remain 1.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Change of variables" data-tag="num">
+      <div class="fc-front"><p>\(X\sim U[0,1]\) and \(y=2x+1\). Give \(p_Y\) and its support.</p></div>
+      <div class="fc-back"><p>\(f^{-1}(y)=(y-1)/2\), so the stretch is \(\tfrac12\). Hence \(p_Y(y)=1\times\tfrac12=\mathbf{0.5}\) on \(\mathbf{[1,3]}\).<br><br>Check: \(2\times 0.5=1\). Twice as wide, half as tall.</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="stretch" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Change of variables" data-tag="def">
+      <div class="fc-front"><p>What replaces the derivative in \(m\) dimensions, and why that object?</p></div>
+      <div class="fc-back"><p>The <b>Jacobian determinant</b> \(|\det J|\). A map can stretch along one axis, squash another and shear them together; the one number that captures the <b>volume change</b> is the determinant. It is the \(m\)-dimensional word for "slope".</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="vol" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Change of variables" data-tag="trap">
+      <div class="fc-front"><p>Why must \(\dim(x)=\dim(z)\) in a flow, and what does that cost?</p></div>
+      <div class="fc-back"><p>A determinant needs a <b>square</b> matrix, and a map between spaces of different dimension cannot be invertible. So there is <b>no bottleneck</b>: no compression, and a heavy memory cost. That is the price of an exact likelihood, and it is why a flow is not an autoencoder.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The objective" data-tag="key">
+      <div class="fc-front"><p>Write the flow training objective and name its two terms.</p></div>
+      <div class="fc-back"><p>\(\mathbb{E}_x\!\left[-\log p(f_\theta(x))-\log\left|\det\frac{\partial f_\theta(x)}{\partial x}\right|\right]\)<br><br><b>Term 1</b>: move the data where the base density is high. <b>Term 2</b>: do not cheat by collapsing everything — it penalises lost volume.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The objective" data-tag="num">
+      <div class="fc-front"><p>Why is a <b>triangular</b> Jacobian the thing everyone chases?</p></div>
+      <div class="fc-back"><p>Its determinant is the <b>product of the diagonal</b> — \(O(n)\) instead of \(O(n^3)\). Every off-diagonal entry, however complicated, is simply discarded.<br><br>E.g. \(\operatorname{diag}(2,0.5,4,3)\Rightarrow \det=\mathbf{12}\), whatever sits below.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The objective" data-tag="key">
+      <div class="fc-front"><p>When flows are composed, what happens to the determinants?</p></div>
+      <div class="fc-back"><p>They <b>multiply</b>, so the log-determinants <b>add</b>:<br>\(\log\left|\det\frac{\partial f}{\partial x}\right|=\sum_s \log\left|\det\frac{\partial f_s}{\partial x_{s-1}}\right|\)<br><br>So a deep flow costs <b>linearly</b> in depth. No big matrix is ever formed.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="The objective" data-tag="trap">
+      <div class="fc-front"><p>Why are affine and elementwise flows both inadequate?</p></div>
+      <div class="fc-back"><p><b>Affine</b> \(f(x)=A^{-1}(x-b)\) is "another name for a multivariate Gaussian": it couples everything but costs \(O(n^3)\) and can only make Gaussians.<br><br><b>Elementwise</b> has a diagonal Jacobian, so \(O(n)\) — but it couples <b>nothing to anything</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="AF and IAF" data-tag="key">
+      <div class="fc-front"><p>Why may a flow's <b>conditioner</b> be any network at all?</p></div>
+      <div class="fc-back"><p>Because it is only ever <b>evaluated, never inverted</b>. When you invert, the variable it reads is already known, so it is a <b>side input</b> — a knob, not something to undo.<br><br>This one idea powers autoregressive flows <i>and</i> coupling layers.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="AF and IAF" data-tag="def">
+      <div class="fc-front"><p>MAF: which direction is fast, and what is its log-determinant?</p></div>
+      <div class="fc-back"><p>Conditioners read \(x_{&lt;i}\). So \(x\to z\) (<b>scoring, training</b>) is <b>one parallel pass</b>; \(z\to x\) (<b>sampling</b>) is \(O(n)\) serial.<br><br>\(\log\left|\det\frac{\partial z}{\partial x}\right| = -\sum_i \alpha_i\)</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="mafiaf" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="AF and IAF" data-tag="def">
+      <div class="fc-front"><p>IAF: what changes, and which direction is fast?</p></div>
+      <div class="fc-back"><p>Conditioners read \(z_{&lt;i}\) instead of \(x_{&lt;i}\). <b>That single swap is the entire difference.</b> So \(z\to x\) (<b>sampling</b>) is one parallel pass, and scoring an arbitrary \(x\) is serial — which makes direct maximum-likelihood training impractical.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="AF and IAF" data-tag="trap">
+      <div class="fc-front"><p>IAF is slow at densities — so how can it score anything cheaply?</p></div>
+      <div class="fc-back"><p>It can cheaply score <b>its own generations</b>. When IAF generates a point it started <i>from</i> \(z_1,\dots,z_n\), so there is nothing to invert — just <b>cache the noise</b>.<br><br>This row of the table looks like a footnote and is the key to Parallel WaveNet.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="AF and IAF" data-tag="num">
+      <div class="fc-front"><p>Recite the AF/IAF speed table.</p></div>
+      <div class="fc-back"><p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<b>MAF</b> &nbsp;&nbsp; <b>IAF</b><br>score any \(x\) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; fast &nbsp;&nbsp; slow<br>train by MLE &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; fast &nbsp;&nbsp; slow<br>sample &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; slow &nbsp;&nbsp; fast<br>score own sample &nbsp; fast &nbsp;&nbsp; fast</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="AF and IAF" data-tag="key">
+      <div class="fc-front"><p>Parallel WaveNet: the two training stages, and the payoff.</p></div>
+      <div class="fc-back"><p><b>1.</b> Train a <b>MAF teacher</b> by maximum likelihood (its fast direction).<br><b>2.</b> Distil an <b>IAF student</b> by minimising \(D_{\mathrm{KL}}(s,t)=\mathbb{E}_{x\sim s}[\log s(x)-\log t(x)]\).<br><br>Every piece is each model's fast direction. Result: <b>1000× faster sampling</b>. Only the student is used at test time.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Coupling layers" data-tag="def">
+      <div class="fc-front"><p>Write NICE's additive coupling layer, forward and inverse.</p></div>
+      <div class="fc-back"><p>Forward: \(x_{1:d}=z_{1:d}\), \(\;x_{d+1:n}=z_{d+1:n}+m_\theta(z_{1:d})\).<br>Inverse: \(z_{1:d}=x_{1:d}\), \(\;z_{d+1:n}=x_{d+1:n}-m_\theta(x_{1:d})\).<br><br>The inverse re-runs \(m_\theta\) <b>forwards</b> on the copied half, so \(m_\theta\) is never inverted.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Coupling layers" data-tag="num">
+      <div class="fc-front"><p>What is \(\det J\) for an additive coupling layer, and why?</p></div>
+      <div class="fc-back"><p>\(\det J=\mathbf{1}\). The Jacobian is block lower triangular with \(I_d\) and \(I_{n-d}\) on the diagonal, so the determinant is \(1\times1\). The messy bottom-left block never reaches it.<br><br>So NICE is <b>volume preserving</b>, and \(\log|\det J|=0\) drops out of the loss.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Coupling layers" data-tag="trap">
+      <div class="fc-front"><p>If every NICE layer has \(\det=1\), how does NICE change volume at all?</p></div>
+      <div class="fc-back"><p>It cannot — determinants multiply, so any stack is volume preserving too. NICE therefore ends with a <b>rescaling layer</b> \(x_i=s_iz_i\), \(s_i>0\), with \(\det J=\prod_i s_i\). <b>All</b> of NICE's volume change lives in that one layer.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Coupling layers" data-tag="def">
+      <div class="fc-front"><p>Write RealNVP's affine coupling layer and its log-determinant.</p></div>
+      <div class="fc-back"><p>\(x_{1:d}=z_{1:d}\)<br>\(x_{d+1:n}=z_{d+1:n}\odot\exp(\alpha_\theta(z_{1:d}))+\mu_\theta(z_{1:d})\)<br><br>\(\log\left|\det\frac{\partial x}{\partial z}\right|=\sum_k \alpha_k\) — still \(O(n)\), so expressiveness came <b>free</b>.<br><br><b>NICE is RealNVP with the scales switched off</b>: set every \(\alpha_k=0\).</p>
+        <div class="diagram"><canvas class="fc-canvas" data-diagram="coup" width="340" height="150"></canvas></div>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Coupling layers" data-tag="num">
+      <div class="fc-front"><p>RealNVP with \(\alpha=(0.5,-2)\), \(\mu=(2,2)\), \(z_{3:4}=(3,4)\). Give \(x_{3:4}\) and \(\log|\det|\).</p></div>
+      <div class="fc-back"><p>\(e^{0.5}=1.648721\), \(e^{-2}=0.135335\).<br>\(x_3=3(1.648721)+2=\mathbf{6.946164}\)<br>\(x_4=4(0.135335)+2=\mathbf{2.541341}\)<br>\(\log|\det|=0.5-2=\mathbf{-1.5}\), so \(|\det|=0.2231\): this layer <b>contracts</b> volume.<br><br><b>Check first</b> whether you were given \(\alpha\) or a direct scale \(s=e^{\alpha}\), and which way \(f\) points.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Masks and scale" data-tag="def">
+      <div class="fc-front"><p>Name RealNVP's two masks and the operation between them.</p></div>
+      <div class="fc-back"><p><b>Checkerboard</b>: \(b=1\) where the sum of the spatial coordinates is odd.<br><b>Squeeze</b>: reshape \(4\times4\times1\to2\times2\times4\) — trades space for channels, \(|\det|=1\).<br><b>Channel mask</b>: \(b=1\) on the first half of the channels.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Masks and scale" data-tag="trap">
+      <div class="fc-front"><p>Why is masking the top and bottom halves a <b>bad</b> partition?</p></div>
+      <div class="fc-back"><p>Because a coupling layer only lets the copied half condition the transformed half. With big blocks, nearly every transformed pixel has all its neighbours on the <b>same</b> side, so local correlations — which images are made of — cannot be reached.<br><br>Measured over an 8×8 grid: checkerboard <b>100%</b> of neighbours condition, top/bottom only <b>6.8%</b>.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Masks and scale" data-tag="map">
+      <div class="fc-front"><p>Name the four flow families and their Jacobian shapes.</p></div>
+      <div class="fc-back"><p><b>1. Autoregressive</b> (IAF/MAF/NAF) — lower triangular.<br><b>2. Block coupling</b> (NICE/RealNVP/Glow) — triangular + structured.<br><b>3. Det identity</b> (planar/radial/Sylvester) — low rank.<br><b>4. Stochastic estimation</b> (Residual Flow/FFJORD) — arbitrary.<br><br>1–2 restrict the architecture for an exact cheap determinant; 3–4 free it and pay.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Masks and scale" data-tag="def">
+      <div class="fc-front"><p>What does Glow add, and why can it afford it?</p></div>
+      <div class="fc-back"><p><b>Invertible \(1\times1\) convolutions</b> — a learned \(c\times c\) channel mixing, i.e. the affine flow applied only across channels (\(c\approx512\), not \(196{,}608\)), so \(\det\) is affordable again. It replaces RealNVP's hand-fixed masks with a learned permutation.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Dequantization" data-tag="trap">
+      <div class="fc-front"><p>What goes wrong fitting a continuous flow straight to 8-bit pixels?</p></div>
+      <div class="fc-back"><p><b>Degeneracy.</b> The data sit on integers, a set of measure zero. A continuous density can be made arbitrarily tall if narrow enough, so the training log-likelihood is <b>unbounded above</b>. The model sharpens spikes forever and learns nothing generalisable.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Dequantization" data-tag="key">
+      <div class="fc-front"><p>State the fix, and show it is principled rather than a hack.</p></div>
+      <div class="fc-back"><p>Train on \(y=x+u\) with \(u\sim U[0,1)^D\). By <b>Jensen's inequality</b> (the log is concave),<br>\(\mathbb{E}_y[\log p_{\text{model}}(y)]\le\mathbb{E}_x[\log P_{\text{model}}(x)]\),<br>where \(P_{\text{model}}(x)=\int_{[0,1)^D}p_{\text{model}}(x+u)\,du\) is a genuine discrete mass. So it maximises a <b>lower bound</b>, like the VAE's ELBO.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Dequantization" data-tag="num">
+      <div class="fc-front"><p>Uniform 3-bit pixels, properly dequantized. What is the optimal density and its cost in bits?</p></div>
+      <div class="fc-back"><p>Eight values spread over \([0,8)\), so \(p(y)=\tfrac18=\mathbf{0.125}\).<br>\(\log\tfrac18=\mathbf{-2.0794}\) nats \(=\mathbf{-3}\) bits per dimension — exactly the information content of a uniform 3-bit value. The bound is tight, and the objective finally has a finite optimum.</p>
+      </div>
+    </article>
+    <article class="fc-card" data-group="Dequantization" data-tag="map">
+      <div class="fc-front"><p>Name the three constraints the slides call possibly permanent.</p></div>
+      <div class="fc-back"><p><b>Dimensionality preserving</b> (no compression, heavy memory), <b>invertibility</b> (rules out most of the toolkit), and a <b>cheap determinant</b>.<br><br>Diffusion models discard all three — which is why they can use any architecture, at the cost of the exact likelihood flows prize.</p>
+      </div>
+    </article>
+</div>
+
+<div class="foot">
+  Flashcard deck &middot; active recall — flip the card, check yourself, then move on.
+  Math rendered with MathJax. Click <strong>Browse all</strong> to jump straight to any card.
+</div>
+
+<script>
+/* ============================================================
+   shared tiny helpers
+   ============================================================ */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* DPR-aware canvas sizing, same pattern as the lecture template. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* ============================================================
+   static illustrative diagrams — keyed by data-diagram on a
+   <canvas class="fc-canvas">. Add your own here for new cards;
+   keep them small and non-interactive (recall aids, not labs).
+   ============================================================ */
+const DIAGRAMS={
+  /* a flat density stretched to twice the width, so half the height */
+  stretch(g,w,h){
+    const base='#1d2740', teal='#38f0d8', pink='#ff6ec7', ink='#e8eeff';
+    const y0=112;
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(14,y0);g.lineTo(w-14,y0);g.stroke();
+    /* before: width 1, height 1 */
+    const x0=28, uw=52, uh=58;
+    g.fillStyle='rgba(56,240,216,0.22)';g.fillRect(x0,y0-uh,uw,uh);
+    g.strokeStyle=teal;g.lineWidth=1.4;g.strokeRect(x0,y0-uh,uw,uh);
+    g.fillStyle=teal;g.font='9px system-ui';g.textAlign='center';
+    g.fillText('p(x) = 1',x0+uw/2,y0-uh-8);
+    g.fillText('width 1',x0+uw/2,y0+14);
+    /* after: width 2, height 1/2 */
+    const x1=x0+uw+86;
+    g.fillStyle='rgba(255,110,199,0.20)';g.fillRect(x1,y0-uh/2,uw*2,uh/2);
+    g.strokeStyle=pink;g.lineWidth=1.4;g.strokeRect(x1,y0-uh/2,uw*2,uh/2);
+    g.fillStyle=pink;
+    g.fillText('p(y) = 0.5',x1+uw,y0-uh/2-8);
+    g.fillText('width 2',x1+uw,y0+14);
+    /* the map */
+    g.strokeStyle='#8aa0c8';g.lineWidth=1;
+    g.beginPath();g.moveTo(x0+uw+10,y0-28);g.lineTo(x1-10,y0-28);g.stroke();
+    g.beginPath();g.moveTo(x1-10,y0-28);g.lineTo(x1-16,y0-31);g.lineTo(x1-16,y0-25);g.closePath();
+    g.fillStyle='#8aa0c8';g.fill();
+    g.fillStyle=ink;g.font='9px system-ui';
+    g.fillText('y = 2x + 1',(x0+uw+x1)/2,y0-34);
+    g.fillStyle='#8aa0c8';g.font='9px system-ui';
+    g.fillText('same area = 1 — twice as wide, so half as tall',w/2,h-10);
+    g.textAlign='left';
+  },
+  /* unit square -> parallelogram, |det| = area multiplier */
+  vol(g,w,h){
+    const teal='#38f0d8', pink='#ff6ec7';
+    const oy=104, s=34;
+    /* before */
+    const ax=34;
+    g.fillStyle='rgba(56,240,216,0.20)';g.fillRect(ax,oy-s,s,s);
+    g.strokeStyle=teal;g.lineWidth=1.4;g.strokeRect(ax,oy-s,s,s);
+    g.fillStyle=teal;g.font='9px system-ui';g.textAlign='center';
+    g.fillText('area 1',ax+s/2,oy+15);
+    /* after: A = [[2,1],[0,1.5]] applied to the unit square */
+    const bx=150;
+    const P=[[0,0],[2,0],[3,1.5],[1,1.5]].map(p=>[bx+p[0]*s*0.78, oy-p[1]*s*0.78]);
+    g.beginPath();g.moveTo(P[0][0],P[0][1]);
+    for(let i=1;i<4;i++)g.lineTo(P[i][0],P[i][1]);
+    g.closePath();
+    g.fillStyle='rgba(255,110,199,0.18)';g.fill();
+    g.strokeStyle=pink;g.lineWidth=1.4;g.stroke();
+    g.fillStyle=pink;g.fillText('area 3',bx+s*1.1,oy+15);
+    /* arrow */
+    g.strokeStyle='#8aa0c8';g.lineWidth=1;
+    g.beginPath();g.moveTo(ax+s+12,oy-s/2);g.lineTo(bx-12,oy-s/2);g.stroke();
+    g.beginPath();g.moveTo(bx-12,oy-s/2);g.lineTo(bx-18,oy-s/2-3);g.lineTo(bx-18,oy-s/2+3);g.closePath();
+    g.fillStyle='#8aa0c8';g.fill();
+    g.fillStyle='#e8eeff';g.font='9px system-ui';
+    g.fillText('A',(ax+s+bx)/2,oy-s/2-8);
+    g.fillStyle='#ffd166';g.font='bold 10px system-ui';
+    g.fillText('|det A| = 3  →  density divided by 3',w/2,h-10);
+    g.textAlign='left';
+  },
+  /* MAF reads x_<i, IAF reads z_<i -- the one swap */
+  mafiaf(g,w,h){
+    const teal='#38f0d8', pink='#ff6ec7';
+    function row(label,yc,col,reads,fast){
+      g.fillStyle='#8aa0c8';g.font='9px system-ui';g.textAlign='left';
+      g.fillText(label,12,yc-20);
+      for(let i=0;i<4;i++){
+        const x=52+i*54;
+        g.fillStyle='rgba(255,255,255,0.05)';g.fillRect(x,yc-11,40,22);
+        g.strokeStyle=col;g.lineWidth=1.1;g.strokeRect(x,yc-11,40,22);
+        g.fillStyle=col;g.font='10px system-ui';g.textAlign='center';
+        g.fillText(reads+(i+1),x+20,yc+4);
+      }
+      g.fillStyle=fast==='parallel'?'#7ee787':'#ffb454';
+      g.font='9px system-ui';g.textAlign='left';
+      g.fillText(fast,272,yc+4);
+    }
+    row('MAF  conditioners read the DATA',40,teal,'x',' ');
+    row('IAF  conditioners read the NOISE',104,pink,'z',' ');
+    g.strokeStyle='#2a3a5c';g.lineWidth=1;
+    g.beginPath();g.moveTo(12,72);g.lineTo(w-12,72);g.stroke();
+    g.fillStyle='#7ee787';g.font='9px system-ui';g.textAlign='right';
+    g.fillText('scoring parallel · sampling serial',w-12,38);
+    g.fillStyle='#ffb454';
+    g.fillText('sampling parallel · scoring serial',w-12,102);
+    g.fillStyle='#e8eeff';g.font='bold 10px system-ui';g.textAlign='center';
+    g.fillText('x  ↔  z  is the entire difference',w/2,h-8);
+    g.textAlign='left';
+  },
+  /* coupling block: half copied, half transformed by a conditioner on the copy */
+  coup(g,w,h){
+    const teal='#38f0d8', pink='#ff6ec7', amber='#ffb454';
+    const lx=26, rx=w-66, yA=42, yB=104;
+    function box(x,y,t,c){
+      g.fillStyle='rgba(255,255,255,0.05)';g.fillRect(x,y-13,54,26);
+      g.strokeStyle=c;g.lineWidth=1.2;g.strokeRect(x,y-13,54,26);
+      g.fillStyle=c;g.font='10px system-ui';g.textAlign='center';g.fillText(t,x+27,y+4);
+    }
+    box(lx,yA,'z 1:d',teal); box(rx,yA,'x 1:d',teal);
+    box(lx,yB,'z d+1:n',pink); box(rx,yB,'x d+1:n',pink);
+    /* copy line */
+    g.strokeStyle=teal;g.lineWidth=1.3;
+    g.beginPath();g.moveTo(lx+54,yA);g.lineTo(rx,yA);g.stroke();
+    g.fillStyle=teal;g.font='9px system-ui';g.textAlign='center';
+    g.fillText('copied unchanged',(lx+54+rx)/2,yA-8);
+    /* tap-off down to the conditioner */
+    const cx=(lx+54+rx)/2-20, cy=(yA+yB)/2+4;
+    g.fillStyle=teal;g.beginPath();g.arc(cx+20,yA,2.6,0,7);g.fill();
+    g.strokeStyle=amber;g.lineWidth=1;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(cx+20,yA+3);g.lineTo(cx+20,cy-11);g.stroke();
+    g.setLineDash([]);
+    g.fillStyle='rgba(255,180,84,0.10)';g.fillRect(cx-22,cy-11,84,22);
+    g.strokeStyle=amber;g.lineWidth=1.1;g.strokeRect(cx-22,cy-11,84,22);
+    g.fillStyle=amber;g.font='9px system-ui';g.fillText('any network',cx+20,cy+3);
+    /* transform line */
+    g.strokeStyle=pink;g.lineWidth=1.3;
+    g.beginPath();g.moveTo(lx+54,yB);g.lineTo(rx,yB);g.stroke();
+    g.strokeStyle=amber;g.setLineDash([3,3]);
+    g.beginPath();g.moveTo(cx+20,cy+11);g.lineTo(cx+20,yB-3);g.stroke();g.setLineDash([]);
+    g.fillStyle=pink;g.fillText('scaled and shifted',(lx+54+rx)/2,yB+18);
+    g.fillStyle='#e8eeff';g.font='bold 10px system-ui';
+    g.fillText('the network is never inverted — only re-run forwards',w/2,h-6);
+    g.textAlign='left';
+  }
+};;
+
+/*AUTOFIT*/(function(){
+  if(typeof DIAGRAMS!=='object'||!DIAGRAMS) return;
+  var _box={};
+  Object.keys(DIAGRAMS).forEach(function(k){
+    var orig=DIAGRAMS[k];
+    if(typeof orig!=='function') return;
+    DIAGRAMS[k]=function(g,w,h){
+      var d=Math.max(1,window.devicePixelRatio||1);
+      if(!_box[k]){
+        var P=130,oc=document.createElement('canvas');
+        oc.width=340+2*P; oc.height=150+2*P;
+        var og=oc.getContext('2d');
+        og.setTransform(1,0,0,1,P,P);
+        try{ orig.call(DIAGRAMS,og,340,150); }catch(e){}
+        var im=og.getImageData(0,0,oc.width,oc.height).data;
+        var mnX=1e9,mnY=1e9,mxX=-1,mxY=-1;
+        for(var y=0;y<oc.height;y++){
+          for(var x=0;x<oc.width;x++){
+            if(im[(y*oc.width+x)*4+3]>0){
+              if(x<mnX)mnX=x; if(y<mnY)mnY=y;
+              if(x>mxX)mxX=x; if(y>mxY)mxY=y;
+            }
+          }
+        }
+        _box[k]= (mxX<0) ? {x:0,y:0,w:340,h:150}
+               : {x:mnX-P, y:mnY-P, w:(mxX-mnX+1), h:(mxY-mnY+1)};
+      }
+      var b=_box[k];
+      var s=0.97*Math.min(w/b.w, h/b.h);
+      g.setTransform(d*s,0,0,d*s,
+        d*((w-b.w*s)/2 - b.x*s), d*((h-b.h*s)/2 - b.y*s));
+      orig.call(DIAGRAMS,g,340,150);
+    };
+  });
+})();
+;
+
+/* ============================================================
+   deck bootstrap: read the authored cards from #deck
+   ============================================================ */
+const deckEl=$('#deck');
+const cards=$$('.fc-card',deckEl).map((el,i)=>({
+  id:'c'+i,
+  group:el.dataset.group||'General',
+  tag:el.dataset.tag||'',
+  front:$('.fc-front',el),
+  back:$('.fc-back',el),
+}));
+
+/* ============================================================
+   navigation state — a plain "current position in an ordered
+   list" model. No grading, no scheduling, no persisted progress:
+   just flip, move to the next/previous card, or jump from Browse.
+   ============================================================ */
+let activeGroup='All';
+let order=cards.slice();
+let pos=0;
+let flipped=false;
+
+function poolForGroup(){
+  return activeGroup==='All' ? cards : cards.filter(c=>c.group===activeGroup);
+}
+function computeOrder(){
+  order=poolForGroup().slice();
+  if(pos>=order.length) pos=0;
+}
+
+/* A card's back face is rotated in 3D, so getBoundingClientRect() reports
+   its PROJECTED width -- about zero while the card is mid-flip, and zero
+   while it faces away. setupCanvas() measures with that call, so painting a
+   back-face diagram at render time (before MathJax has even changed the
+   card's height) sizes it from a stale or degenerate width and it is never
+   repainted. paintCanvas() takes the layout width explicitly, and a
+   ResizeObserver repaints whenever that layout width really changes --
+   which covers typesetting, flipping, tab switches and window resizes. */
+function paintCanvas(cv,fn,cssW){
+  if(!(cssW>=40)) return;
+  const ctx=cv.getContext('2d');
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const ratio=cv.height/cv.width;
+  const cssH=cssW*ratio;
+  cv.style.height=cssH+'px';
+  cv.width=Math.round(cssW*dpr);
+  cv.height=Math.round(cssH*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  fn(ctx,cssW,cssH);
+}
+const _cvObserver=('ResizeObserver' in window) ? new ResizeObserver(function(es){
+  es.forEach(function(en){
+    const cv=en.target, fn=DIAGRAMS[cv.dataset.diagram];
+    const w=(en.contentRect&&en.contentRect.width)||cv.offsetWidth;
+    if(fn && w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+  });
+}) : null;
+function paintFaceCanvases(root){
+  if(!root) return;
+  $$('canvas.fc-canvas',root).forEach(function(cv){
+    const fn=DIAGRAMS[cv.dataset.diagram];
+    if(!fn) return;
+    const w=cv.offsetWidth;
+    if(w>=40 && Math.abs(w-(cv.__paintedW||0))>0.5){
+      cv.__paintedW=w; paintCanvas(cv,fn,w);
+    }
+    if(_cvObserver) _cvObserver.observe(cv);
+  });
+}
+function typeset(nodes,after){
+  if(window.MathJax&&MathJax.typesetPromise){
+    MathJax.typesetPromise(nodes)
+      .then(()=>{ if(after) after(); })
+      .catch(()=>{ if(after) after(); });
+  } else if(after) { after(); }
+}
+
+function renderGroupbar(){
+  const groups=['All',...new Set(cards.map(c=>c.group))];
+  $('#groupbar').innerHTML=groups.map(g=>
+    '<button class="gchip'+(g===activeGroup?' active':'')+'" data-g="'+g+'">'+g+
+    (g==='All'?'':' &middot; '+cards.filter(c=>c.group===g).length)+'</button>'
+  ).join('');
+  $$('.gchip').forEach(b=>b.addEventListener('click',()=>{
+    activeGroup=b.dataset.g;
+    renderGroupbar();
+    pos=0;
+    computeOrder();
+    renderStudy();
+    if(!$('#view-browse').hidden) renderBrowse();
+  }));
+}
+
+function renderStudy(){
+  if(!order.length){
+    $('#stageKicker').textContent='No cards';
+    $('#faceFront').innerHTML='<div class="fc-q">This group has no cards yet — pick a different one above.</div>';
+    $('#faceBack').innerHTML='';
+    $('#flashcard').classList.remove('flipped');
+    flipped=false;
+    $('#progLabel').textContent='0 cards';
+    $('#sessProg').style.width='0%';
+    return;
+  }
+  const card=order[pos];
+  $('#stageKicker').textContent=(card.tag?card.tag+' · ':'')+card.group;
+  const ff=$('#faceFront'), fb=$('#faceBack');
+  ff.innerHTML=''; fb.innerHTML='';
+  ff.appendChild(card.front.cloneNode(true));
+  fb.appendChild(card.back.cloneNode(true));
+  paintFaceCanvases(fb);
+  $('#flashcard').classList.remove('flipped');
+  flipped=false;
+  typeset([ff,fb],()=>paintFaceCanvases(fb));
+  $('#progLabel').textContent='Card '+(pos+1)+' of '+order.length;
+  $('#sessProg').style.width=(100*(pos+1)/order.length)+'%';
+}
+
+function flip(){
+  if(!order.length) return;
+  flipped=!flipped;
+  $('#flashcard').classList.toggle('flipped',flipped);
+  paintFaceCanvases($('#faceBack'));
+}
+window.addEventListener('resize',()=>paintFaceCanvases($('#faceBack')));
+function next(){
+  if(!order.length) return;
+  pos=(pos+1)%order.length;
+  renderStudy();
+}
+function prev(){
+  if(!order.length) return;
+  pos=(pos-1+order.length)%order.length;
+  renderStudy();
+}
+function shuffleNow(){
+  if(order.length<2) return;
+  for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+  pos=0;
+  renderStudy();
+}
+
+/* ============================================================
+   browse view
+   ============================================================ */
+function renderBrowse(){
+  const pool=poolForGroup();
+  $('#tilegrid').innerHTML=pool.map(c=>
+    '<div class="tile" data-id="'+c.id+'">'+
+      '<div class="ttag">'+(c.tag?c.tag+' &middot; ':'')+c.group+'</div>'+
+      '<div class="tq">'+c.front.textContent.trim().slice(0,110)+'</div></div>'
+  ).join('') || '<p class="hint">No cards in this group yet.</p>';
+  $$('.tile',$('#tilegrid')).forEach(t=>t.addEventListener('click',()=>{
+    const card=cards.find(c=>c.id===t.dataset.id);
+    if(card) goToCard(card);
+  }));
+}
+
+function goToCard(card){
+  if(activeGroup!=='All' && card.group!==activeGroup){
+    activeGroup='All';
+    renderGroupbar();
+  }
+  computeOrder();
+  const idx=order.indexOf(card);
+  pos=idx>=0?idx:0;
+  switchView('study');
+  renderStudy();
+}
+
+/* ============================================================
+   view switching, theme, controls, keyboard
+   ============================================================ */
+function switchView(v){
+  $('#view-study').hidden=v!=='study';
+  $('#view-browse').hidden=v!=='browse';
+  $('#tabStudy').classList.toggle('active',v==='study');
+  $('#tabBrowse').classList.toggle('active',v==='browse');
+  if(v==='browse') renderBrowse();
+}
+
+function initTheme(){
+  const btn=$('#themeBtn');
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'&#127769; Dark':'&#9728; Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('mlk_fc_theme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('mlk_fc_theme','light');}catch(e){}}
+    sync();
+  });
+}
+
+function initControls(){
+  $('#tabStudy').addEventListener('click',()=>switchView('study'));
+  $('#tabBrowse').addEventListener('click',()=>switchView('browse'));
+  $('#flashcard').addEventListener('click',flip);
+  $('#prevBtn').addEventListener('click',prev);
+  $('#nextBtn').addEventListener('click',next);
+  $('#shuffleBtn').addEventListener('click',shuffleNow);
+  /* single document-level handler avoids double-handling keys that
+     also bubble up from a focused element (e.g. Space on a button). */
+  document.addEventListener('keydown',e=>{
+    if($('#view-study').hidden) return;
+    const tag=(document.activeElement&&document.activeElement.tagName)||'';
+    if(e.key==='ArrowRight'){e.preventDefault();next();return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();prev();return;}
+    if((e.key===' '||e.key==='Enter')&&tag!=='BUTTON'&&tag!=='INPUT'&&tag!=='TEXTAREA'){
+      e.preventDefault();flip();
+    }
+  });
+}
+
+window.addEventListener('load',()=>{
+  renderGroupbar();
+  computeOrder();
+  renderStudy();
+  initTheme();
+  initControls();
+});
+</script>
+</body>
+</html>

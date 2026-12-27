@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UDL U8 — Normalizing Flows · Interactive Lecture</title>
+
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  svg: { fontCache: 'global' },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.min.js"></script>
+
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1120;
+  --panel:#0e1729;
+  --panel2:#121d36;
+  --line:#1f2d4d;
+  --ink:#e7edf9;
+  --muted:#93a4c8;
+  --dim:#64759c;
+  --cyan:#38f0d8;
+  --cyan2:#19c4ff;
+  --violet:#9b8cff;
+  --pink:#ff6ec7;
+  --amber:#ffcb6b;
+  --green:#62e88a;
+  --red:#ff6b81;
+  --glow: 0 0 18px rgba(56,240,216,.45);
+  --r:16px;
+  --mono:'SFMono-Regular',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 600px at 80% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 10%, rgba(155,140,255,.10), transparent 55%),
+    var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  line-height:1.65;font-size:16px;
+}
+a{color:var(--cyan2);text-decoration:none}
+
+/* layout */
+.shell{display:grid;grid-template-columns:288px 1fr;max-width:1500px;margin:0 auto}
+/* pin the rails: without these, grid auto-flow drops every SECOND section into
+   the 288px sidebar column, squeezing its canvases to ~176px. */
+.shell>.sidebar{grid-column:1}
+.shell>section{grid-column:2}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 60px;
+  border-right:1px solid var(--line);background:linear-gradient(180deg,var(--bg2),transparent)}
+.brand{font-weight:800;letter-spacing:.3px;font-size:15px;color:#fff;display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow)}
+.brand small{display:block;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+.toc{margin-top:18px;display:flex;flex-direction:column;gap:1px}
+.toc a{color:var(--muted);font-size:13.5px;padding:7px 12px;border-radius:9px;display:flex;gap:9px;align-items:center;border:1px solid transparent;transition:.15s}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);min-width:20px}
+.toc a:hover{background:var(--panel);color:var(--ink)}
+.toc a.active{background:linear-gradient(90deg,rgba(56,240,216,.16),rgba(56,240,216,.02));color:#fff;border-color:rgba(56,240,216,.35)}
+.toc a.active .n{color:var(--cyan)}
+.toc .grp{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:14px 12px 5px;font-weight:700}
+
+main{padding:0 0 120px}
+.progress{position:fixed;top:0;left:288px;right:0;height:3px;background:transparent;z-index:50}
+.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));box-shadow:var(--glow)}
+
+section{padding:64px 56px;border-bottom:1px solid var(--line);scroll-margin-top:10px}
+section:nth-child(even){background:linear-gradient(180deg,rgba(255,255,255,.012),transparent)}
+.wrap{max-width:920px;margin:0 auto}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan);display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:26px;height:2px;background:var(--cyan);display:inline-block;border-radius:2px}
+h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.35em 0 .2em;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,34px);margin:.25em 0 .5em;font-weight:800;letter-spacing:-.01em;color:#fff}
+h3{font-size:19px;margin:1.6em 0 .5em;color:#fff;font-weight:700}
+h4{font-size:15px;margin:1.2em 0 .4em;color:var(--cyan);font-weight:700;letter-spacing:.02em}
+p{color:var(--ink)}
+.lead{font-size:18.5px;color:var(--muted)}
+.muted{color:var(--muted)}
+strong{color:#fff}
+code{font-family:var(--mono);background:var(--panel2);padding:.12em .42em;border-radius:6px;font-size:.88em;color:var(--cyan)}
+ul.muted li{margin:4px 0}
+
+/* cards & callouts */
+.card{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:22px 0}
+.lab{background:linear-gradient(180deg,#0c1830,#0a1322);border:1px solid rgba(56,240,216,.28);border-radius:var(--r);padding:22px 24px;margin:26px 0;position:relative;overflow:hidden}
+.lab::before{content:"\26A1 INTERACTIVE";position:absolute;top:0;right:0;font-family:var(--mono);font-size:10px;letter-spacing:.15em;color:#06241f;background:var(--cyan);padding:4px 12px;border-bottom-left-radius:10px;font-weight:800}
+.note{border-left:3px solid var(--violet);background:rgba(155,140,255,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0;color:var(--muted)}
+.note b,.note strong{color:#cdc4ff}
+.key{border-left:3px solid var(--amber);background:rgba(255,203,107,.07);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.key b{color:var(--amber)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:880px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* controls */
+.ctrl{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+.ctrl label{min-width:62px;font-family:var(--mono);color:var(--muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:5px;border-radius:4px;background:var(--line);flex:1;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);cursor:pointer;border:2px solid #06241f}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:var(--cyan);cursor:pointer;border:2px solid #06241f}
+.val{font-family:var(--mono);color:var(--cyan);min-width:54px;text-align:right;font-size:13.5px}
+button.btn{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s}
+button.btn:hover{border-color:var(--cyan);color:#fff}
+button.btn.active{background:var(--cyan);color:#06241f;border-color:var(--cyan);font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+
+/* tables */
+table.tt{border-collapse:collapse;font-family:var(--mono);font-size:14px;margin:8px 0}
+table.tt th,table.tt td{border:1px solid var(--line);padding:8px 16px;text-align:center}
+table.tt th{background:var(--panel2);color:var(--muted)}
+table.tt td.one{color:var(--green);font-weight:700}
+table.tt td.zero{color:var(--dim)}
+.readout{font-family:var(--mono);font-size:14px;background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:14px;white-space:pre-wrap;color:var(--cyan)}
+.readout .hl{color:var(--amber)}
+.readout .g{color:var(--green)}
+canvas{display:block;max-width:100%}
+.eqbox{background:#06101f;border:1px solid var(--line);border-radius:12px;padding:6px 18px;margin:16px 0;overflow-x:auto;color:#e7edf9}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted);margin:2px 4px 2px 0}
+.foot{max-width:920px;margin:40px auto 0;color:var(--dim);font-size:13px;padding:0 56px}
+.pill{font-family:var(--mono);font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;color:var(--muted)}
+.hero-net{margin:34px 0 6px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);font-family:var(--mono);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== scroll-reveal ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){.reveal{opacity:1 !important;transform:none !important;transition:none}}
+body{transition:background .35s ease,color .35s ease}
+
+/* ===== top controls ===== */
+.topctl{position:fixed;top:14px;right:18px;z-index:60;display:flex;gap:9px}
+.topbtn{font-family:var(--mono);font-size:12.5px;background:rgba(18,29,54,.82);border:1px solid var(--line);color:var(--ink);
+  padding:9px 14px;border-radius:30px;cursor:pointer;display:flex;align-items:center;gap:7px;backdrop-filter:blur(8px);transition:.18s}
+.topbtn:hover{border-color:var(--cyan);color:#fff}
+.topbtn.primary{background:linear-gradient(90deg,var(--violet),var(--cyan));color:#06241f;border:none;font-weight:700}
+.topbtn.primary:hover{color:#06241f;filter:brightness(1.08)}
+[data-theme="light"] .topbtn{background:rgba(255,255,255,.9);border-color:#dde4f0;color:#16223d}
+[data-theme="light"] .topbtn:hover{color:#0a4a57}
+
+/* ===== guided story mode ===== */
+.spot{position:fixed;z-index:71;border:2px solid var(--cyan);border-radius:16px;
+  box-shadow:0 0 0 9999px rgba(2,5,12,.66), 0 0 28px rgba(56,240,216,.55);
+  transition:all .5s cubic-bezier(.3,.9,.3,1);pointer-events:none}
+.storycard{position:fixed;z-index:73;left:50%;bottom:28px;transform:translateX(-50%);width:min(640px,92vw);
+  background:linear-gradient(180deg,#0f1b33,#0a1322);border:1px solid rgba(56,240,216,.42);border-radius:18px;padding:20px 24px;
+  box-shadow:0 22px 64px rgba(0,0,0,.55);color:#e7edf9;animation:popcard .35s cubic-bezier(.2,.9,.3,1)}
+@keyframes popcard{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.storycard .stp{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--cyan)}
+.storycard h3{margin:6px 0 6px;color:#fff;font-size:21px}
+.storycard p{color:#aebbd6;font-size:14.5px;margin:0;line-height:1.6}
+.storynav{display:flex;align-items:center;gap:8px;margin-top:16px}
+.storynav .sp{flex:1}
+.storynav .btn{padding:7px 12px}
+.storydots{display:flex;gap:5px;flex-wrap:wrap;max-width:260px}
+.storydots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s;cursor:pointer}
+.storydots i.on{background:var(--cyan);transform:scale(1.35)}
+
+/* ===== LIGHT THEME (page chrome only — interactive consoles stay dark) ===== */
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 82% -5%, rgba(25,196,255,.10), transparent 55%),
+    radial-gradient(1000px 500px at 0% 8%, rgba(155,140,255,.13), transparent 55%),
+    #eef2f8;
+  color:#16223d;
+}
+[data-theme="light"] h1,[data-theme="light"] h2{color:#0d1730}
+[data-theme="light"] h3{color:#16223d}
+[data-theme="light"] h4{color:#0a8198}
+[data-theme="light"] p{color:#28364f}
+[data-theme="light"] .lead{color:#46566f}
+[data-theme="light"] .muted{color:#586a8a}
+[data-theme="light"] strong{color:#0a1326}
+[data-theme="light"] .kicker{color:#0a8198}
+[data-theme="light"] .kicker::before{background:#0a8198}
+[data-theme="light"] a{color:#0a72b8}
+[data-theme="light"] section{border-bottom-color:#dde4f0}
+[data-theme="light"] section:nth-child(even){background:linear-gradient(180deg,rgba(13,23,48,.025),transparent)}
+[data-theme="light"] .card{background:linear-gradient(180deg,#ffffff,#f5f8fe);border-color:#dde4f0;box-shadow:0 1px 3px rgba(20,40,80,.05)}
+[data-theme="light"] .card h4{color:#0a8198}
+[data-theme="light"] .card .muted,[data-theme="light"] .card p{color:#43516e}
+[data-theme="light"] .note{background:rgba(124,108,255,.09);color:#3a3357}
+[data-theme="light"] .note b,[data-theme="light"] .note strong{color:#4b3bb0}
+[data-theme="light"] .key{background:rgba(214,158,46,.11)}
+[data-theme="light"] .key b{color:#946708}
+[data-theme="light"] .sidebar{background:linear-gradient(180deg,#ffffff,transparent);border-right-color:#dde4f0}
+[data-theme="light"] .brand{color:#0d1730}
+[data-theme="light"] .toc a{color:#46566f}
+[data-theme="light"] .toc a:hover{background:#eef2fb;color:#0d1730}
+[data-theme="light"] .toc a.active{background:linear-gradient(90deg,rgba(10,129,152,.14),transparent);color:#0a4a57;border-color:rgba(10,129,152,.4)}
+[data-theme="light"] .toc a.active .n{color:#0a8198}
+[data-theme="light"] .toc .grp{color:#8693b0}
+[data-theme="light"] table.tt th{background:#eef2f9;color:#46566f}
+[data-theme="light"] table.tt td{color:#16223d;border-color:#d8e0ee}
+[data-theme="light"] .foot{color:#7a89a8}
+[data-theme="light"] .tag{color:#43516e;border-color:#d2dcec}
+[data-theme="light"] .pill{color:#43516e;background:#eef2f9;border-color:#d8e0ee}
+[data-theme="light"] .legend{color:#586a8a}
+/* keep console text light inside dark interactive panels */
+[data-theme="light"] .lab h4{color:#38f0d8}
+[data-theme="light"] .lab p,[data-theme="light"] .lab .muted{color:#93a4c8}
+[data-theme="light"] .lab strong,[data-theme="light"] .lab b{color:#fff}
+
+.key b,.note b{color:var(--ink)}
+.warn{border-left:3px solid var(--pink);background:rgba(255,110,199,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.keyidea{border-left:3px solid var(--amber);background:rgba(255,203,107,.08);padding:12px 18px;border-radius:0 10px 10px 0;margin:18px 0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tbl{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}
+.tbl th,.tbl td{border:1px solid var(--line);padding:7px 12px;text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
+blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<script>(function(){try{var t=localStorage.getItem('lectheme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();</script>
+<div class="progress"><i id="progbar"></i></div>
+
+<div class="topctl">
+  <button class="topbtn primary" id="tourBtn">&#9654; Guided tour</button>
+  <button class="topbtn" id="themeBtn">&#9728; Light</button>
+</div>
+
+<div class="spot" id="storyspot" style="display:none"></div>
+<div class="storycard" id="storycard" style="display:none">
+  <div class="stp" id="storyStep"></div>
+  <h3 id="storyTitle"></h3>
+  <p id="storyText"></p>
+  <div class="storynav">
+    <div class="storydots" id="storyDots"></div>
+    <div class="sp"></div>
+    <button class="btn" id="storyPrev">&#9664; prev</button>
+    <button class="btn" id="storyPlay">&#9208; pause</button>
+    <button class="btn" id="storyNext">next &#9654;</button>
+    <button class="btn" id="storyExit">&#10005; exit</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<aside class="sidebar">
+  <div class="brand"><span class="dot"></span><div>UDL &middot; Unit U8<small>Normalizing Flows</small></div></div>
+  <nav class="toc" id="toc">
+  <a href="#s-st" class="toc-link">1 &middot; Stretch and squeeze</a>
+  <a href="#s-de" class="toc-link">2 &middot; The determinant</a>
+  <a href="#s-ob" class="toc-link">3 &middot; The tug of war</a>
+  <a href="#s-ch" class="toc-link">4 &middot; Chaining layers</a>
+  <a href="#s-ar" class="toc-link">5 &middot; MAF, both directions</a>
+  <a href="#s-ia" class="toc-link">6 &middot; MAF vs IAF</a>
+  <a href="#s-nc" class="toc-link">7 &middot; NICE coupling</a>
+  <a href="#s-rn" class="toc-link">8 &middot; RealNVP coupling</a>
+  <a href="#s-mk" class="toc-link">9 &middot; Good and bad masks</a>
+  <a href="#s-dq" class="toc-link">10 &middot; Dequantization</a>
+</nav>
+</aside>
+
+<main>
+
+<section id="s-st" class="story">
+  <h2>1 &middot; Stretch the space, and the density has to thin out</h2>
+  <p>A density is ink on a rubber sheet. Stretch the sheet and the ink spreads
+  thinner; squeeze it and the ink piles up. The total never changes. Move the
+  sliders and watch a flat distribution grow a shape out of nothing.</p>
+  <div id="d-st" class="demo"></div>
+</section>
+
+<section id="s-de" class="story">
+  <h2>2 &middot; In many dimensions the stretch factor is a determinant</h2>
+  <p>One number told the whole story in 1-D: the slope. In 2-D the map can
+  stretch, squash and shear at once. The one number we still need is
+  \(|\det J|\), the factor by which area changes. Drag the matrix and watch it.</p>
+  <div id="d-de" class="demo"></div>
+</section>
+
+<section id="s-ob" class="story">
+  <h2>3 &middot; Training is a tug of war between two terms</h2>
+  <p>The loss is \(-\log p(f(x)) - \log|\det J|\). The first term drags the
+  data towards the origin. The second stops it collapsing. Slide the scale and
+  watch them pull against each other.</p>
+  <div id="d-ob" class="demo"></div>
+</section>
+
+<section id="s-ch" class="story">
+  <h2>4 &middot; Stack the layers, and the log-determinants just add</h2>
+  <p>One bend does little. Six bends turn a Gaussian into something with real
+  structure, and the cost grows only linearly. Push the bend past its limit and
+  the flow stops being a flow &mdash; watch for the warning.</p>
+  <div id="d-ch" class="demo"></div>
+</section>
+
+<section id="s-ar" class="story">
+  <h2>5 &middot; MAF: one pass to score, four passes to sample</h2>
+  <p>The same masked network from Unit 7, read as a map. Scoring runs in a
+  single parallel pass. Sampling has to wait for each variable in turn. Step
+  through both and count the passes.</p>
+  <div id="d-ar" class="demo"></div>
+</section>
+
+<section id="s-ia" class="story">
+  <h2>6 &middot; Swap what the conditioner reads, and the speeds swap</h2>
+  <p>MAF conditions on \(x_{&lt;i}\). IAF conditions on \(z_{&lt;i}\). That one
+  change is the entire difference. Flip the switch and build the speed table
+  yourself.</p>
+  <div id="d-ia" class="demo"></div>
+</section>
+
+<section id="s-nc" class="story">
+  <h2>7 &middot; NICE: copy one half, shift the other</h2>
+  <p>Half the variables pass through untouched. The other half is shifted by a
+  network that only ever sees the untouched half. Change anything you like and
+  the determinant stays at exactly one.</p>
+  <div id="d-nc" class="demo"></div>
+</section>
+
+<section id="s-rn" class="story">
+  <h2>8 &middot; RealNVP: let it scale as well as shift</h2>
+  <p>Add an elementwise scale \(e^{\alpha}\) and the determinant is free to
+  leave one. Set every \(\alpha\) to zero and you are back to NICE &mdash; that
+  is the cleanest way to hold the two apart.</p>
+  <div id="d-rn" class="demo"></div>
+</section>
+
+<section id="s-mk" class="story">
+  <h2>9 &middot; The mask decides what the model can learn</h2>
+  <p>A coupling layer only lets the copied half condition the transformed half.
+  So the mask decides which pixels can talk. Compare the three schemes and read
+  the number at the bottom &mdash; it is the whole good-versus-bad story.</p>
+  <div id="d-mk" class="demo"></div>
+</section>
+
+<section id="s-dq" class="story">
+  <h2>10 &middot; Dequantization stops the likelihood running away</h2>
+  <p>Pixels are integers. A continuous density fitted to integers can grow
+  infinitely tall. Shrink the noise towards zero and watch the objective
+  diverge &mdash; then put the noise back.</p>
+  <div id="d-dq" class="demo"></div>
+</section>
+
+</main>
+</div>
+
+<script>
+/* shared utilities */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(x,d=3)=>{ if(Math.abs(x)<1e-9)x=0; return x.toFixed(d); };
+const sigmoid=z=>1/(1+Math.exp(-z));
+
+/* REUSABLE HELPER 1: slider factory.
+   makeSlider(host,{id,label,min,max,step,value},onInput) builds a .ctrl row
+   (label + range + live value), wires onInput, returns a getter for the value. */
+function makeSlider(host,opt,onInput){
+  const row=document.createElement('div');row.className='ctrl';
+  const lab=document.createElement('label');lab.innerHTML=opt.label;
+  const inp=document.createElement('input');
+  inp.type='range';inp.id=opt.id;
+  inp.min=opt.min;inp.max=opt.max;inp.step=opt.step;inp.value=opt.value;
+  const val=document.createElement('span');val.className='val';
+  const dec=(opt.step+'').includes('.')?(opt.step+'').split('.')[1].length:0;
+  const show=()=>{val.textContent=parseFloat(inp.value).toFixed(dec);};
+  inp.addEventListener('input',()=>{show();if(onInput)onInput(parseFloat(inp.value));});
+  row.appendChild(lab);row.appendChild(inp);row.appendChild(val);host.appendChild(row);
+  show();
+  return ()=>parseFloat(inp.value);
+}
+
+/* REUSABLE HELPER 2: DPR-aware canvas.
+   setupCanvas(canvas,drawFn) sizes the backing store for the device pixel
+   ratio (crisp lines), keeps the authored aspect ratio, exposes CSS-pixel
+   width/height to drawFn(ctx,w,h), and redraws on resize. Returns {redraw}. */
+function setupCanvas(canvas,drawFn){
+  const ctx=canvas.getContext('2d');
+  function resize(){
+    const dpr=Math.max(1,window.devicePixelRatio||1);
+    const rect=canvas.getBoundingClientRect();
+    const cssW=rect.width||canvas.width;
+    const cssH=cssW*(canvas.height/canvas.width);
+    canvas.style.height=cssH+'px';
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawFn(ctx,cssW,cssH);
+  }
+  let raf=null;
+  window.addEventListener('resize',()=>{if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(resize);});
+  resize();
+  return {redraw:()=>{const dpr=Math.max(1,window.devicePixelRatio||1);
+    drawFn(ctx,canvas.width/dpr,canvas.height/dpr);}};
+}
+
+/* scroll progress + active nav (scroll-spy) */
+const tocLinks=$$('#toc a');
+const sections=tocLinks.map(a=>$(a.getAttribute('href')));
+function onScroll(){
+  const st=window.scrollY, h=document.body.scrollHeight-window.innerHeight;
+  $('#progbar').style.width=(100*st/(h||1))+'%';
+  let idx=0;
+  sections.forEach((sec,i)=>{ if(sec && sec.offsetTop-120<=st) idx=i; });
+  tocLinks.forEach((a,i)=>a.classList.toggle('active',i===idx));
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* registry: each demo registers itself, then runDemos() fires them */
+window.__demos=[];
+function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
+
+/* theme toggle with localStorage */
+function initTheme(){
+  const btn=$('#themeBtn'); if(!btn)return;
+  const sync=()=>{const light=document.documentElement.getAttribute('data-theme')==='light';btn.innerHTML=light?'🌙 Dark':'☀ Light';};
+  sync();
+  btn.addEventListener('click',()=>{
+    const root=document.documentElement, light=root.getAttribute('data-theme')==='light';
+    if(light){root.removeAttribute('data-theme');try{localStorage.setItem('lectheme','dark');}catch(e){}}
+    else{root.setAttribute('data-theme','light');try{localStorage.setItem('lectheme','light');}catch(e){}}
+    sync();
+  });
+}
+
+/* scroll reveal */
+function initReveal(){
+  if(!('IntersectionObserver' in window))return;
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}}),
+    {threshold:0.04,rootMargin:'0px 0px -4% 0px'});
+  $$('section .wrap > *').forEach(el=>{
+    /* never animate panels holding a canvas: promoting them to their own
+       layer can leave the canvas texture blank or frozen. */
+    if(el.classList.contains('lab')||el.querySelector('canvas')) return;
+    el.classList.add('reveal'); io.observe(el);
+  });
+}
+
+/* guided story mode */
+const STORY=[
+ {id:"s-st",t:"Stretch the space, and the density thins out"},
+ {id:"s-de",t:"In many dimensions the stretch factor is a determinant"},
+ {id:"s-ob",t:"Training is a tug of war between two terms"},
+ {id:"s-ch",t:"Stack the layers, and the log-determinants add"},
+ {id:"s-ar",t:"MAF: one pass to score, four to sample"},
+ {id:"s-ia",t:"Swap what the conditioner reads, and the speeds swap"},
+ {id:"s-nc",t:"NICE: copy one half, shift the other"},
+ {id:"s-rn",t:"RealNVP: let it scale as well as shift"},
+ {id:"s-mk",t:"The mask decides what the model can learn"},
+ {id:"s-dq",t:"Dequantization stops the likelihood running away"}
+];
+let storyI=0,storyPlaying=false,storyTimer=null,storyActive=false;
+function storySec(){return $('#'+STORY[storyI].id);}
+function positionSpot(){
+  const sec=storySec(); if(!sec)return; const el=sec.querySelector('h1,h2')||sec;
+  const r=el.getBoundingClientRect(), sp=$('#storyspot');
+  sp.style.display='block';
+  sp.style.left=(r.left-12)+'px'; sp.style.top=(r.top-10)+'px';
+  sp.style.width=(r.width+24)+'px'; sp.style.height=(r.height+20)+'px';
+}
+function showStory(){
+  const s=STORY[storyI];
+  $('#storyStep').textContent='Step '+(storyI+1)+' / '+STORY.length;
+  $('#storyTitle').textContent=s.t; $('#storyText').innerHTML=s.x;
+  $$('#storyDots i').forEach((d,i)=>d.classList.toggle('on',i===storyI));
+  const sec=storySec();
+  if(sec){const y=sec.getBoundingClientRect().top+window.scrollY-86;window.scrollTo({top:y,behavior:'smooth'});}
+  setTimeout(positionSpot,520);
+}
+function resetTimer(){clearInterval(storyTimer);if(storyPlaying)storyTimer=setInterval(()=>{if(storyI===STORY.length-1){togglePlay();}else nextStory();},9000);}
+function nextStory(){storyI=(storyI+1)%STORY.length;showStory();resetTimer();}
+function prevStory(){storyI=(storyI-1+STORY.length)%STORY.length;showStory();resetTimer();}
+function togglePlay(){storyPlaying=!storyPlaying;$('#storyPlay').innerHTML=storyPlaying?'⏸ pause':'▶ play';resetTimer();}
+function spotFollow(){if(storyActive)positionSpot();}
+function startStory(){
+  storyActive=true;storyI=0;storyPlaying=true;
+  $('#storycard').style.display='block';$('#storyPlay').innerHTML='⏸ pause';
+  $('#storyDots').innerHTML=STORY.map((_,i)=>'<i data-i="'+i+'"></i>').join('');
+  $$('#storyDots i').forEach(d=>d.addEventListener('click',()=>{storyI=+d.dataset.i;showStory();resetTimer();}));
+  showStory();resetTimer();
+  window.addEventListener('scroll',spotFollow,{passive:true});
+  window.addEventListener('resize',positionSpot);
+}
+function endStory(){
+  storyActive=false;storyPlaying=false;clearInterval(storyTimer);
+  $('#storycard').style.display='none';$('#storyspot').style.display='none';
+  window.removeEventListener('scroll',spotFollow);window.removeEventListener('resize',positionSpot);
+}
+function initStory(){
+  if(!$('#tourBtn'))return;
+  $('#tourBtn').addEventListener('click',startStory);
+  $('#storyExit').addEventListener('click',endStory);
+  $('#storyNext').addEventListener('click',nextStory);
+  $('#storyPrev').addEventListener('click',prevStory);
+  $('#storyPlay').addEventListener('click',togglePlay);
+  document.addEventListener('keydown',e=>{if(!storyActive)return;
+    if(e.key==='Escape')endStory();else if(e.key==='ArrowRight')nextStory();
+    else if(e.key==='ArrowLeft')prevStory();else if(e.key===' '){e.preventDefault();togglePlay();}});
+}
+
+/* ===== shared engine ===== */
+function cv(name,fb){const c=document.createElement('canvas');c.className='cvs';
+  c.width=fb&&fb.w||640;c.height=fb&&fb.h||240;c.setAttribute('data-name',name);return c;}
+function mkbtn(host,label,fn){const b=document.createElement('button');
+  b.className='btn';b.textContent=label;b.onclick=fn;host.appendChild(b);return b;}
+function rng(seed){let s=seed>>>0||1;return function(){s^=s<<13;s>>>=0;s^=s>>17;
+  s^=s<<5;s>>>=0;return (s>>>0)/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function pad(s,n){s=''+s;while(s.length<n)s=' '+s;return s;}
+function padR(s,n){s=''+s;while(s.length<n)s=s+' ';return s;}
+function mm(A,B){const n=A.length,m=B[0].length,K=B.length,C=[];
+  for(let i=0;i<n;i++){const r=new Array(m).fill(0);
+    for(let k=0;k<K;k++){const a=A[i][k];if(!a)continue;
+      for(let j=0;j<m;j++)r[j]+=a*B[k][j];}C.push(r);}return C;}
+
+/* ===== 1. stretch and squeeze (1-D change of variables) ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-st');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('stretch',{w:660,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let A=2, P=1, PX=0.5, BASE='uniform';
+  const gA=makeSlider(row,{id:'st-a',label:'scale \\(a\\)',min:0.4,max:3,step:0.1,value:2},v=>{A=v;draw();});
+  const gP=makeSlider(row,{id:'st-p',label:'power \\(p\\)',min:0.4,max:3,step:0.1,value:1},v=>{P=v;draw();});
+  const gX=makeSlider(row,{id:'st-x',label:'probe \\(x\\)',min:0.05,max:0.95,step:0.01,value:0.5},v=>{PX=v;draw();});
+  const br=document.createElement('div');br.className='btnrow';host.insertBefore(br,c);
+  mkbtn(br,'base: uniform / bell',()=>{BASE=(BASE==='uniform')?'bell':'uniform';draw();});
+
+  const f =x=>A*Math.pow(x,P);            // forward map on [0,1]
+  const fi=y=>Math.pow(y/A,1/P);          // inverse
+  const dfi=y=>(1/(A*P))*Math.pow(y/A,1/P-1); // |d f^-1 / dy|
+  const pX=x=>{ if(x<=0||x>=1)return 0;
+    return BASE==='uniform'?1:(Math.exp(-0.5*Math.pow((x-0.5)/0.17,2))/(0.17*Math.sqrt(2*Math.PI))); };
+  const pY=y=>{const x=fi(y); if(!(x>0&&x<1))return 0; return pX(x)*dfi(y);};
+
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const pad=34, colW=(w-4*pad)/3;
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    const ymax=A*1.0;
+    // panel helper
+    function axes(x0,title,col){
+      ctx.strokeStyle=mut;ctx.lineWidth=1;ctx.globalAlpha=.6;
+      ctx.beginPath();ctx.moveTo(x0,h-40);ctx.lineTo(x0+colW,h-40);ctx.stroke();
+      ctx.globalAlpha=1;ctx.fillStyle=col;ctx.textAlign='center';
+      ctx.fillText(title,x0+colW/2,22);
+    }
+    // ---- panel 1: p_X
+    let x0=pad; axes(x0,'base  p(x)',ac);
+    let mx=0;for(let i=0;i<=200;i++)mx=Math.max(mx,pX(i/200));mx=Math.max(mx,1e-6);
+    ctx.beginPath();ctx.strokeStyle=ac;ctx.lineWidth=2;
+    for(let i=0;i<=200;i++){const x=i/200,yy=(h-40)-(pX(x)/mx)*(h-100);
+      i?ctx.lineTo(x0+x*colW,yy):ctx.moveTo(x0+x*colW,yy);}
+    ctx.stroke();
+    ctx.fillStyle=ac;ctx.globalAlpha=.16;ctx.lineTo(x0+colW,h-40);ctx.lineTo(x0,h-40);ctx.fill();ctx.globalAlpha=1;
+    // probe marker
+    ctx.strokeStyle=pk;ctx.lineWidth=1.6;ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.moveTo(x0+PX*colW,h-40);ctx.lineTo(x0+PX*colW,(h-40)-(pX(PX)/mx)*(h-100));ctx.stroke();
+    ctx.setLineDash([]);
+    // ---- panel 2: the map
+    x0=2*pad+colW; axes(x0,'the map  y = a x^p',ink);
+    ctx.beginPath();ctx.strokeStyle=ink;ctx.lineWidth=2.2;
+    for(let i=0;i<=200;i++){const x=i/200,yy=(h-40)-(f(x)/ymax)*(h-100);
+      i?ctx.lineTo(x0+x*colW,yy):ctx.moveTo(x0+x*colW,yy);}
+    ctx.stroke();
+    // the little interval dx -> dy
+    const dx=0.06,ya=f(PX),yb=f(Math.min(0.999,PX+dx));
+    ctx.strokeStyle=pk;ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(x0+PX*colW,h-40);ctx.lineTo(x0+Math.min(1,PX+dx)*colW,h-40);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x0+2,(h-40)-(ya/ymax)*(h-100));ctx.lineTo(x0+2,(h-40)-(yb/ymax)*(h-100));ctx.stroke();
+    ctx.lineWidth=1;ctx.strokeStyle=mut;ctx.globalAlpha=.7;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.moveTo(x0+PX*colW,h-40);ctx.lineTo(x0+PX*colW,(h-40)-(ya/ymax)*(h-100));
+    ctx.lineTo(x0,(h-40)-(ya/ymax)*(h-100));ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    // ---- panel 3: p_Y
+    x0=3*pad+2*colW; axes(x0,'result  p(y)',pk);
+    let my=0;for(let i=1;i<200;i++)my=Math.max(my,pY((i/200)*ymax));my=Math.max(my,1e-6);
+    ctx.beginPath();ctx.strokeStyle=pk;ctx.lineWidth=2;let started=false;
+    for(let i=1;i<200;i++){const y=(i/200)*ymax,v=Math.min(pY(y),my),yy=(h-40)-(v/my)*(h-100);
+      if(!started){ctx.moveTo(x0+(y/ymax)*colW,yy);started=true;}else ctx.lineTo(x0+(y/ymax)*colW,yy);}
+    ctx.stroke();
+    ctx.fillStyle=pk;ctx.globalAlpha=.16;ctx.lineTo(x0+colW,h-40);ctx.lineTo(x0,h-40);ctx.fill();ctx.globalAlpha=1;
+    ctx.fillStyle=mut;ctx.textAlign='left';
+    ctx.fillText('peak height '+fmt(my,2),x0,h-18);
+  });
+
+  function draw(){
+    api.redraw();
+    const y=f(PX), s=dfi(y);
+    let t='';
+    t+='probe        x = '+fmt(PX,3)+'   ->   y = a x^p = '+fmt(A,2)+' * '+fmt(PX,3)+'^'+fmt(P,2)+' = '+fmt(y,4)+'\n';
+    t+='base density p(x)            = '+fmt(pX(PX),4)+'\n';
+    t+='stretch      |d f^-1 / dy|   = '+fmt(s,4)+'\n';
+    t+='result       p(y) = p(x) * stretch = '+fmt(pX(PX),4)+' * '+fmt(s,4)+' = '+fmt(pX(PX)*s,4)+'\n\n';
+    if(Math.abs(P-1)<0.051){
+      t+='p = 1, so the stretch is the SAME everywhere (a constant '+fmt(1/A,3)+').\n';
+      t+='A flat input stays flat. Scaling alone can never create shape.';
+    } else if(P>1){
+      t+='p > 1 crushes small x together and pulls large x apart.\n';
+      t+='Density PILES UP near y = 0 and thins out at the top. Shape appeared,\n';
+      t+='and nothing random was added -- only the stretching varies with position.';
+    } else {
+      t+='p < 1 does the opposite: it spreads small x out and crushes large x.\n';
+      t+='The density now leans the other way. This is the whole engine of a flow.';
+    }
+    out.textContent=t;
+  }
+  draw();
+});
+
+/* ===== 2. the determinant is a volume ratio ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-de');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('det',{w:660,h:260});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let a=2,b=1,cc=0,d=1.5;
+  makeSlider(row,{id:'de-a',label:'\\(a\\)',min:-2,max:3,step:0.1,value:2},v=>{a=v;draw();});
+  makeSlider(row,{id:'de-b',label:'\\(b\\)',min:-2,max:3,step:0.1,value:1},v=>{b=v;draw();});
+  makeSlider(row,{id:'de-c',label:'\\(c\\)',min:-2,max:3,step:0.1,value:0},v=>{cc=v;draw();});
+  const br=document.createElement('div');br.className='btnrow';host.insertBefore(br,c);
+  makeSlider(row,{id:'de-d',label:'\\(d\\)',min:-2,max:3,step:0.1,value:1.5},v=>{d=v;draw();});
+  mkbtn(br,'make it singular',()=>{a=2;b=1;cc=3;d=1.5;syncAll();draw();});
+  mkbtn(br,'reset',()=>{a=2;b=1;cc=0;d=1.5;syncAll();draw();});
+  function syncAll(){
+    const m={'de-a':a,'de-b':b,'de-c':cc,'de-d':d};
+    Object.keys(m).forEach(k=>{const el=document.getElementById(k);if(el){el.value=m[k];
+      el.dispatchEvent(new Event('input'));}});
+  }
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ox=w*0.30, oy=h-46, S=Math.min(w*0.11,42);
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.strokeStyle=mut;ctx.globalAlpha=.35;ctx.lineWidth=1;
+    for(let g=-3;g<=5;g++){
+      ctx.beginPath();ctx.moveTo(ox+g*S,oy-4*S);ctx.lineTo(ox+g*S,oy+1.4*S);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(ox-3*S,oy-g*S);ctx.lineTo(ox+5*S,oy-g*S);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+    const P=(x,y)=>[ox+x*S,oy-y*S];
+    // unit square
+    ctx.beginPath();let p=P(0,0);ctx.moveTo(p[0],p[1]);
+    [[1,0],[1,1],[0,1]].forEach(q=>{p=P(q[0],q[1]);ctx.lineTo(p[0],p[1]);});
+    ctx.closePath();ctx.strokeStyle=ac;ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);
+    // image
+    const V=[[0,0],[a,cc],[a+b,cc+d],[b,d]];
+    ctx.beginPath();p=P(V[0][0],V[0][1]);ctx.moveTo(p[0],p[1]);
+    for(let i=1;i<4;i++){p=P(V[i][0],V[i][1]);ctx.lineTo(p[0],p[1]);}
+    ctx.closePath();ctx.fillStyle=pk;ctx.globalAlpha=.20;ctx.fill();ctx.globalAlpha=1;
+    ctx.strokeStyle=pk;ctx.lineWidth=2.2;ctx.stroke();
+    // column vectors
+    [[a,cc,'col 1'],[b,d,'col 2']].forEach(q=>{
+      const e=P(q[0],q[1]),s0=P(0,0);
+      ctx.beginPath();ctx.strokeStyle=ink;ctx.lineWidth=2;
+      ctx.moveTo(s0[0],s0[1]);ctx.lineTo(e[0],e[1]);ctx.stroke();
+      ctx.fillStyle=ink;ctx.beginPath();ctx.arc(e[0],e[1],3.2,0,7);ctx.fill();
+      ctx.fillText(q[2],e[0]+6,e[1]-5);
+    });
+    ctx.fillStyle=ac;ctx.fillText('unit square (dashed)',ox+4,oy-1.2*S);
+  });
+  function draw(){
+    api.redraw();
+    const det=a*d-b*cc;
+    let t='';
+    t+='A = [ '+pad(fmt(a,2),6)+'  '+pad(fmt(b,2),6)+' ]\n';
+    t+='    [ '+pad(fmt(cc,2),6)+'  '+pad(fmt(d,2),6)+' ]\n\n';
+    t+='det A = a*d - b*c = ('+fmt(a,2)+')('+fmt(d,2)+') - ('+fmt(b,2)+')('+fmt(cc,2)+') = '+fmt(det,4)+'\n';
+    t+='|det A| = '+fmt(Math.abs(det),4)+'   <- the unit square\'s area is multiplied by this\n\n';
+    if(Math.abs(det)<0.02){
+      t+='NEARLY SINGULAR. The square has collapsed onto a line: area ~ 0.\n';
+      t+='The map is no longer invertible, two different inputs now give the same\n';
+      t+='output, and the density would have to be infinite. log|det| -> -infinity,\n';
+      t+='so the loss blows up. A flow layer must never be allowed to reach here --\n';
+      t+='which is exactly why RealNVP writes its scale as exp(alpha), never as a\n';
+      t+='raw number that could pass through zero.';
+    } else {
+      t+='density multiplier  p_X(x) = p_Z(z) / |det A| = p_Z(z) / '+fmt(Math.abs(det),4)+'\n';
+      t+=(Math.abs(det)>1
+        ? 'Area GREW, so the same probability is spread thinner: density goes DOWN.'
+        : 'Area SHRANK, so the same probability is concentrated: density goes UP.');
+      if(det<0) t+='\n\ndet is negative: the map flipped orientation (a mirror image).\n'+
+                   'That is harmless -- only |det| matters, which is why the formula\n'+
+                   'carries an absolute value.';
+    }
+    out.textContent=t;
+  }
+  draw();
+});
+
+/* ===== 3. the objective's tug of war ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ob');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('obj',{w:660,h:250});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let S=1.0, SD=2.0;
+  makeSlider(row,{id:'ob-s',label:'flow scale \\(s\\)',min:0.2,max:5,step:0.05,value:1},v=>{S=v;draw();});
+  makeSlider(row,{id:'ob-d',label:'data spread \\(\\sigma\\)',min:0.4,max:4,step:0.1,value:2},v=>{SD=v;draw();});
+  const br=document.createElement('div');br.className='btnrow';host.insertBefore(br,c);
+  mkbtn(br,'snap s to the optimum',()=>{const el=document.getElementById('ob-s');
+    el.value=Math.min(5,SD);el.dispatchEvent(new Event('input'));});
+
+  const LN2PI=Math.log(2*Math.PI);
+  const fit =s=>0.5*SD*SD/(s*s);      // -log p(f(x)), the data-dependent part
+  const vol =s=>Math.log(s);          // -log|det J| for z = x/s
+  const tot =s=>fit(s)+vol(s)+0.5*LN2PI;
+
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const L=52,R=w-14,T=18,B=h-30;
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    const lo=0.2,hi=5;
+    /* Frame the window around the OPTIMUM. Term 1 blows up as s -> 0, so an
+       auto-range would squash the minimum -- the thing worth looking at --
+       into the bottom few pixels. */
+    const base=tot(SD);
+    const vmin=base-3.2, vmax=base+5.0;
+    const X=s=>L+((s-lo)/(hi-lo))*(R-L);
+    const Y=v=>B-((clamp(v,vmin,vmax)-vmin)/(vmax-vmin))*(B-T);
+    ctx.strokeStyle=mut;ctx.globalAlpha=.5;ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(L,B);ctx.lineTo(R,B);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,B);ctx.stroke();ctx.globalAlpha=1;
+    [[fit,ac,'term 1: pull to origin'],[vol,pk,'term 2: do not collapse'],[tot,ink,'total loss']]
+      .forEach((q,qi)=>{
+      ctx.beginPath();ctx.strokeStyle=q[1];ctx.lineWidth=qi===2?2.6:1.8;
+      if(qi!==2){ctx.setLineDash([5,4]);}else ctx.setLineDash([]);
+      for(let i=0;i<=240;i++){const s=lo+(hi-lo)*i/240;
+        i?ctx.lineTo(X(s),Y(q[0](s))):ctx.moveTo(X(s),Y(q[0](s)));}
+      ctx.stroke();ctx.setLineDash([]);
+      /* legend on the RIGHT, where every curve has flattened out */
+      ctx.fillStyle=q[1];ctx.textAlign='right';ctx.fillText(q[2],R-6,T+10+qi*14);
+    });
+    // optimum and current
+    const sstar=SD;
+    if(sstar>=lo&&sstar<=hi){
+      ctx.strokeStyle=mut;ctx.setLineDash([3,3]);ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.moveTo(X(sstar),T);ctx.lineTo(X(sstar),B);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=mut;ctx.textAlign='center';ctx.fillText('s* = sigma',X(sstar),B+16);
+    }
+    ctx.fillStyle=ink;ctx.beginPath();ctx.arc(X(S),Y(tot(S)),5,0,7);ctx.fill();
+    ctx.textAlign='left';ctx.fillText('s',R-14,B+16);
+  });
+  function draw(){
+    api.redraw();
+    const t1=fit(S),t2=vol(S),T=t1+t2+0.5*LN2PI;
+    let s='';
+    s+='flow:  z = x / s   with s = '+fmt(S,3)+',  data spread sigma = '+fmt(SD,2)+'\n';
+    s+='log|det dz/dx| = log(1/s) = '+fmt(-Math.log(S),4)+'\n\n';
+    s+='term 1   -log p(z)  (data part)  = '+fmt(t1,4)+'   wants s LARGE\n';
+    s+='term 2   -log|det|  = log s      = '+fmt(t2,4)+'   wants s SMALL\n';
+    s+='total loss (per sample)          = '+fmt(T,4)+'\n\n';
+    s+='optimum is at s* = sigma = '+fmt(SD,3)+'.  You are at s = '+fmt(S,3)+'.\n';
+    if(S<SD*0.92) s+='Too small: the flow is not spreading the data out enough, so z lands\n'+
+                     'far from the origin and term 1 is paying for it.';
+    else if(S>SD*1.08) s+='Too large: the flow is squashing everything towards zero. Term 1 is\n'+
+                     'happy, but term 2 is charging you for the lost volume.';
+    else s+='Balanced. The flow has spread the data to exactly match the base.\n'+
+            'Neither term can improve without the other getting worse -- and that\n'+
+            'is what a trained flow looks like.';
+    out.textContent=s;
+  }
+  draw();
+});
+
+/* ===== 4. chaining layers ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ch');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const br=document.createElement('div');br.className='btnrow';host.appendChild(br);
+  const c=cv('chain',{w:660,h:230});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let K=3, BETA=0.6, W=4.0;
+  makeSlider(row,{id:'ch-k',label:'layers \\(K\\)',min:0,max:6,step:1,value:3},v=>{K=v;draw();});
+  makeSlider(row,{id:'ch-b',label:'bend \\(\\beta\\)',min:0,max:1.3,step:0.05,value:0.6},v=>{BETA=v;draw();});
+  makeSlider(row,{id:'ch-w',label:'frequency \\(\\omega\\)',min:1,max:7,step:0.5,value:4},v=>{W=v;draw();});
+  mkbtn(br,'break invertibility',()=>{const el=document.getElementById('ch-b');
+    el.value=1.2;el.dispatchEvent(new Event('input'));});
+  mkbtn(br,'back to safe',()=>{const el=document.getElementById('ch-b');
+    el.value=0.6;el.dispatchEvent(new Event('input'));});
+
+  // one layer: f(u) = u + (beta/omega) sin(omega u);  f'(u) = 1 + beta cos(omega u)
+  const lay =u=>u+(BETA/W)*Math.sin(W*u);
+  const dlay=u=>1+BETA*Math.cos(W*u);
+  function pushK(u,k){let v=u,ld=0;for(let i=0;i<k;i++){ld+=Math.log(Math.abs(dlay(v)));v=lay(v);}return [v,ld];}
+  const base=u=>Math.exp(-0.5*u*u)/Math.sqrt(2*Math.PI);
+  // density after k layers, evaluated by pushing a grid of base points forward
+  function curve(k,N){
+    const pts=[];
+    for(let i=0;i<=N;i++){
+      const u=-3.6+7.2*i/N;
+      const r=pushK(u,k);
+      pts.push([r[0], base(u)/Math.exp(r[1])]);
+    }
+    return pts;
+  }
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const L=20,R=w-20,T=16,B=h-26;
+    const X=u=>L+((u+4)/8)*(R-L);
+    const broke=BETA>=1;
+    const pts=curve(K,420);
+    let mx=0;pts.forEach(p=>{if(isFinite(p[1]))mx=Math.max(mx,p[1]);});mx=Math.max(mx,0.05);
+    ctx.strokeStyle=mut;ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(L,B);ctx.lineTo(R,B);ctx.stroke();ctx.globalAlpha=1;
+    // base, for reference
+    ctx.beginPath();ctx.strokeStyle=mut;ctx.lineWidth=1.3;ctx.setLineDash([4,4]);
+    for(let i=0;i<=200;i++){const u=-4+8*i/200,y=B-(base(u)/mx)*(B-T);
+      i?ctx.lineTo(X(u),y):ctx.moveTo(X(u),y);}
+    ctx.stroke();ctx.setLineDash([]);
+    // transformed
+    ctx.beginPath();ctx.strokeStyle=broke?pk:ac;ctx.lineWidth=2.4;
+    pts.forEach((p,i)=>{const y=B-(clamp(p[1],0,mx)/mx)*(B-T);
+      i?ctx.lineTo(X(p[0]),y):ctx.moveTo(X(p[0]),y);});
+    ctx.stroke();
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle=mut;ctx.textAlign='left';ctx.fillText('dashed: the base Gaussian',L+4,T+4);
+    ctx.fillStyle=broke?pk:ac;ctx.fillText('after '+K+' layer'+(K===1?'':'s'),L+4,T+18);
+    if(broke){ctx.fillStyle=pk;ctx.textAlign='right';
+      ctx.fillText('NOT A FLOW -- the curve has folded back on itself',R-4,T+4);}
+  });
+  function draw(){
+    api.redraw();
+    const broke=BETA>=1;
+    let s='';
+    s+='layer:  f(u) = u + (beta/omega) sin(omega u)      f\'(u) = 1 + beta cos(omega u)\n';
+    s+='beta = '+fmt(BETA,2)+',  omega = '+fmt(W,1)+',  K = '+K+'\n\n';
+    const probe=0.4;let v=probe,tot=0,lines=[];
+    for(let i=0;i<K;i++){const ld=Math.log(Math.abs(dlay(v)));tot+=ld;
+      lines.push('  layer '+(i+1)+':  log|det| = '+fmt(ld,5));v=lay(v);}
+    if(K===0) s+='  (no layers: the output IS the base Gaussian)\n';
+    else s+='log-determinants at u = 0.4, layer by layer:\n'+lines.join('\n')+'\n';
+    s+='\n  TOTAL  = sum of the above = '+fmt(tot,5)+'\n';
+    s+='  cost   = '+K+' cheap terms added up, never one big determinant\n\n';
+    if(broke){
+      s+='WARNING: beta >= 1, so f\'(u) = 1 + beta cos(omega u) goes NEGATIVE\n';
+      s+='somewhere. The map stops being monotonic, two inputs map to the same\n';
+      s+='output, and it is no longer invertible. The "density" drawn above is\n';
+      s+='meaningless -- it double-counts the folded region.\n';
+      s+='Every flow architecture exists to make this impossible by construction.';
+    } else {
+      s+='beta < 1 keeps f\'(u) > 0 everywhere, so every layer is invertible and\n';
+      s+='so is the stack. Notice how few layers it takes to put real structure\n';
+      s+='into a plain Gaussian -- and that the cost grew only linearly in K.';
+    }
+    out.textContent=s;
+  }
+  draw();
+});
+
+/* ===== 5. MAF: sampling vs scoring ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ar');if(!host)return;
+  const br=document.createElement('div');br.className='btnrow';host.appendChild(br);
+  const c=cv('maf',{w:660,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const N=4, Z=[1.0,-0.5,2.0,0.5];
+  let step=0, mode='sample';   // sample = serial; score = one parallel pass
+  mkbtn(br,'step sampling',()=>{mode='sample';step=Math.min(N,step+1);draw();});
+  mkbtn(br,'score in one pass',()=>{mode='score';step=N;draw();});
+  mkbtn(br,'reset',()=>{mode='sample';step=0;draw();});
+
+  // conditioners: mu_1 = 0.5, a_1 = 0 ; mu_i = sum of earlier x, a_i = ln 2
+  function muA(i,x){ if(i===0)return [0.5,0];
+    let m=0;for(let k=0;k<i;k++)m+=x[k];return [m,Math.LN2]; }
+  function forwardAll(){const x=[];for(let i=0;i<N;i++){const p=muA(i,x);
+    x.push(Math.exp(p[1])*Z[i]+p[0]);}return x;}
+  const XFULL=forwardAll();
+
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    ctx.font='12px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    const bw=Math.min(96,(w-70)/N), gap=(w-N*bw)/(N+1);
+    for(let i=0;i<N;i++){
+      const x0=gap+i*(bw+gap);
+      const done = mode==='score' ? true : i<step;
+      // z row
+      ctx.strokeStyle=ac;ctx.lineWidth=1.8;ctx.fillStyle='rgba(56,240,216,.10)';
+      roundRect(ctx,x0,28,bw,34,8);ctx.fill();ctx.stroke();
+      ctx.fillStyle=ac;ctx.fillText('z'+(i+1)+' = '+fmt(Z[i],2),x0+bw/2,50);
+      // x row
+      ctx.strokeStyle=done?pk:mut;ctx.lineWidth=1.8;
+      ctx.fillStyle=done?'rgba(255,110,199,.12)':'rgba(140,160,190,.06)';
+      roundRect(ctx,x0,h-62,bw,34,8);ctx.fill();ctx.stroke();
+      ctx.fillStyle=done?pk:mut;
+      ctx.fillText(done?('x'+(i+1)+' = '+fmt(XFULL[i],2)):('x'+(i+1)+' = ?'),x0+bw/2,h-40);
+      // arrow
+      ctx.strokeStyle=done?ink:mut;ctx.globalAlpha=done?1:.35;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(x0+bw/2,64);ctx.lineTo(x0+bw/2,h-66);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x0+bw/2-4,h-72);ctx.lineTo(x0+bw/2,h-66);
+      ctx.lineTo(x0+bw/2+4,h-72);ctx.stroke();ctx.globalAlpha=1;
+    }
+    ctx.fillStyle=mut;ctx.textAlign='left';ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    let cap;
+    if(mode==='score') cap='scoring: every mu and alpha computed at once, all four z recovered together';
+    else if(step===0)  cap='sampling: nothing computed yet -- press "step sampling"';
+    else if(step<N)    cap='sampling: x'+(step+1)+' cannot start until x'+step+' exists';
+    else               cap='sampling: four variables, four passes, strictly in order';
+    ctx.fillText(cap,gap,h-12);
+  });
+  function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  function draw(){
+    api.redraw();
+    let s='';
+    if(mode==='score'){
+      s+='SCORING (training direction):  x -> z\n\n';
+      s+='All of x is already known, so one masked forward pass gives every\n';
+      s+='mu_i and alpha_i at the same time. Then, in parallel:\n\n';
+      const x=XFULL;
+      for(let i=0;i<N;i++){const p=muA(i,x);
+        s+='  z'+(i+1)+' = (x'+(i+1)+' - mu'+(i+1)+') / exp(a'+(i+1)+') = ('+fmt(x[i],3)+' - '
+           +fmt(p[0],3)+') / '+fmt(Math.exp(p[1]),3)+' = '+fmt((x[i]-p[0])/Math.exp(p[1]),3)+'\n';}
+      let sa=0;for(let i=0;i<N;i++)sa+=muA(i,x)[1];
+      s+='\n  log|det dz/dx| = -(a1+a2+a3+a4) = '+fmt(-sa,5)+'\n';
+      s+='\nNETWORK PASSES: 1\n';
+      s+='This is why MAF trains fast -- it is Unit 7\'s masked network, unchanged.';
+    } else {
+      s+='SAMPLING:  z -> x    (press "step sampling" again)\n\n';
+      if(step===0) s+='  nothing computed yet\n';
+      const x=[];
+      for(let i=0;i<step;i++){const p=muA(i,x);const xi=Math.exp(p[1])*Z[i]+p[0];
+        s+='  step '+(i+1)+':  mu'+(i+1)+' = '+fmt(p[0],3)+'  exp(a'+(i+1)+') = '+fmt(Math.exp(p[1]),3)
+           +'   ->  x'+(i+1)+' = '+fmt(xi,3)+'\n';x.push(xi);}
+      s+='\nNETWORK PASSES SO FAR: '+step+' of '+N+'\n';
+      if(step<N) s+='mu'+(step+1)+' needs x1..x'+step+', which did not exist until the step above\n'+
+                    'finished. That dependency is the whole reason sampling is serial.';
+      else s+='Four variables, four passes. For a 16 kHz second of audio that is\n'+
+              '16,000 passes -- which is precisely the problem Parallel WaveNet solves.';
+    }
+    out.textContent=s;
+  }
+  draw();
+});
+
+/* ===== 6. MAF vs IAF ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-ia');if(!host)return;
+  const br=document.createElement('div');br.className='btnrow';host.appendChild(br);
+  const c=cv('iaf',{w:660,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const N=6;
+  let MODEL='MAF', TASK='sample';
+  mkbtn(br,'model: MAF / IAF',()=>{MODEL=(MODEL==='MAF')?'IAF':'MAF';draw();});
+  mkbtn(br,'task: sample / score',()=>{TASK=(TASK==='sample')?'score':'sample';draw();});
+  mkbtn(br,'score my own sample',()=>{MODEL='IAF';TASK='own';draw();});
+
+  function serialQ(){
+    if(TASK==='own') return false;                       // cached noise: always fast
+    if(MODEL==='MAF') return TASK==='sample';            // MAF: sampling is serial
+    return TASK==='score';                               // IAF: scoring is serial
+  }
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const ser=serialQ();
+    const L=58,R=w-18,T=42,B=h-40;
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    const slots=ser?N:1;
+    const colW=(R-L)/slots;
+    for(let i=0;i<N;i++){
+      const slot=ser?i:0;
+      const x0=L+slot*colW+(ser?3:3);
+      const bw=(ser?colW:colW)-6;
+      const yy=T+(ser?0:i*((B-T)/N))+2;
+      const bh=ser?(B-T)-4:((B-T)/N)-4;
+      ctx.fillStyle=ser?'rgba(255,110,199,.16)':'rgba(56,240,216,.16)';
+      ctx.strokeStyle=ser?pk:ac;ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.rect(x0,yy,bw,bh);ctx.fill();ctx.stroke();
+      ctx.fillStyle=ser?pk:ac;ctx.textAlign='center';
+      ctx.fillText('v'+(i+1),x0+bw/2,yy+bh/2+4);
+    }
+    ctx.fillStyle=mut;ctx.textAlign='left';
+    ctx.fillText('time  ->',L,B+16);
+    ctx.fillStyle=ink;ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText(MODEL+'  '+(TASK==='own'?'scoring its OWN sample':TASK==='sample'?'sampling':'scoring a given x'),L,26);
+    ctx.textAlign='right';ctx.fillStyle=ser?pk:ac;
+    ctx.fillText(ser?(N+' passes, one after another'):'1 pass, all together',R,26);
+    ctx.textAlign='left';ctx.fillStyle=mut;ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText('each block is one network pass',L,B+30);
+  });
+  function draw(){
+    api.redraw();
+    const ser=serialQ();
+    let s='';
+    s+='model = '+MODEL+'   task = '+(TASK==='own'?'density of its own sample':TASK)+'\n';
+    s+='conditioners read: '+(MODEL==='MAF'?'x_<i  (the DATA)':'z_<i  (the NOISE)')+'\n\n';
+    if(TASK==='own'){
+      s+='FAST -- 1 pass.\n\n';
+      s+='When an IAF generates a point it starts FROM z1..zn. Those values are\n';
+      s+='already in hand, so there is nothing to invert: cache them and the\n';
+      s+='density follows immediately.\n\n';
+      s+='This row of the table looks like a footnote and is the key to Parallel\n';
+      s+='WaveNet. The student only ever scores its own output.';
+    } else if(ser){
+      s+='SLOW -- '+N+' passes, strictly in order.\n\n';
+      if(MODEL==='MAF') s+='MAF sampling: mu_i needs x_<i, and x_<i does not exist until the\n'+
+                           'earlier steps have run. Nothing can be done in parallel.';
+      else s+='IAF scoring a given x: mu_i needs z_<i, and recovering z_1 is what\n'+
+              'lets you recover z_2. So training an IAF directly by maximum\n'+
+              'likelihood is impractical -- that is why it is distilled instead.';
+    } else {
+      s+='FAST -- 1 pass, everything together.\n\n';
+      if(MODEL==='MAF') s+='MAF scoring: all of x is given, so a single masked pass produces\n'+
+                           'every mu_i and alpha_i at once. This is why MAF trains fast.';
+      else s+='IAF sampling: all of z is drawn up front, so every mu_i and alpha_i\n'+
+              'can be computed together and every x_i written at once.';
+    }
+    s+='\n\n--- the table, as you build it ---\n';
+    s+='                                   MAF        IAF\n';
+    s+='score an arbitrary x               fast       slow\n';
+    s+='train by maximum likelihood        fast       slow\n';
+    s+='sample                             slow       fast\n';
+    s+='score its own sample               fast       fast';
+    out.textContent=s;
+  }
+  draw();
+});
+
+/* ===== 7. NICE additive coupling ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-nc');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('nice',{w:660,h:210});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let z=[1,3,2,5], NET=0;
+  makeSlider(row,{id:'nc-1',label:'\\(z_1\\)',min:-6,max:6,step:0.5,value:1},v=>{z[0]=v;draw();});
+  makeSlider(row,{id:'nc-2',label:'\\(z_2\\)',min:-6,max:6,step:0.5,value:3},v=>{z[1]=v;draw();});
+  makeSlider(row,{id:'nc-3',label:'\\(z_3\\)',min:-6,max:6,step:0.5,value:2},v=>{z[2]=v;draw();});
+  makeSlider(row,{id:'nc-4',label:'\\(z_4\\)',min:-6,max:6,step:0.5,value:5},v=>{z[3]=v;draw();});
+  const br=document.createElement('div');br.className='btnrow';host.insertBefore(br,c);
+  const NETS=[
+    {n:'linear:  (2z1 - z2,  z1 z2)', f:(a,b)=>[2*a-b,a*b]},
+    {n:'wild:  (sin 3z1 + z2^2,  |z1| - e^{z2/3})', f:(a,b)=>[Math.sin(3*a)+b*b,Math.abs(a)-Math.exp(b/3)]},
+    {n:'constant:  (1, -1)', f:()=>[1,-1]}
+  ];
+  mkbtn(br,'change the network',()=>{NET=(NET+1)%NETS.length;draw();});
+
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const m=NETS[NET].f(z[0],z[1]);
+    const x=[z[0],z[1],z[2]+m[0],z[3]+m[1]];
+    ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    const cw=(w-70)/4, y0=34, y1=h-66;
+    for(let i=0;i<4;i++){
+      const px=26+i*cw+4, bw=cw-12;
+      const copied=i<2;
+      ctx.strokeStyle=copied?ac:pk;ctx.lineWidth=1.7;
+      ctx.fillStyle=copied?'rgba(56,240,216,.10)':'rgba(255,110,199,.10)';
+      ctx.beginPath();ctx.rect(px,y0,bw,30);ctx.fill();ctx.stroke();
+      ctx.fillStyle=copied?ac:pk;ctx.textAlign='center';
+      ctx.fillText('z'+(i+1)+' = '+fmt(z[i],1),px+bw/2,y0+20);
+      ctx.beginPath();ctx.rect(px,y1,bw,30);ctx.fill();ctx.stroke();
+      ctx.fillText('x'+(i+1)+' = '+fmt(x[i],2),px+bw/2,y1+20);
+      ctx.strokeStyle=copied?ac:pk;ctx.globalAlpha=.8;ctx.lineWidth=copied?2.4:1.6;
+      if(copied)ctx.setLineDash([]);else ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(px+bw/2,y0+32);ctx.lineTo(px+bw/2,y1-2);ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=1;
+    }
+    ctx.fillStyle=ac;ctx.textAlign='left';ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText('copied unchanged',28,h-24);
+    ctx.fillStyle=pk;ctx.textAlign='right';
+    ctx.fillText('shifted by m(z1,z2) = ('+fmt(m[0],2)+', '+fmt(m[1],2)+')',w-28,h-24);
+    ctx.fillStyle=ink;ctx.textAlign='center';ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText('det J = 1  (always)',w/2,20);
+  });
+  function draw(){
+    api.redraw();
+    const m=NETS[NET].f(z[0],z[1]);
+    const x=[z[0],z[1],z[2]+m[0],z[3]+m[1]];
+    // invert
+    const mi=NETS[NET].f(x[0],x[1]);
+    const zi=[x[0],x[1],x[2]-mi[0],x[3]-mi[1]];
+    const ok=zi.every((v,i)=>Math.abs(v-z[i])<1e-9);
+    let s='';
+    s+='network  m(z1,z2) = '+NETS[NET].n+'\n\n';
+    s+='FORWARD\n';
+    s+='  x1 = z1 = '+fmt(z[0],2)+'        x2 = z2 = '+fmt(z[1],2)+'      (copied)\n';
+    s+='  m(z1,z2) = ('+fmt(m[0],4)+', '+fmt(m[1],4)+')\n';
+    s+='  x3 = z3 + m1 = '+fmt(z[2],2)+' + '+fmt(m[0],4)+' = '+fmt(x[2],4)+'\n';
+    s+='  x4 = z4 + m2 = '+fmt(z[3],2)+' + '+fmt(m[1],4)+' = '+fmt(x[3],4)+'\n\n';
+    s+='INVERSE  (re-run the SAME network forwards on x1,x2, then subtract)\n';
+    s+='  z3 = x3 - m1 = '+fmt(zi[2],4)+'      z4 = x4 - m2 = '+fmt(zi[3],4)+'\n';
+    s+='  recovered exactly: '+(ok?'YES':'NO')+'\n\n';
+    s+='det J = 1,   log|det J| = 0.\n\n';
+    s+='Try the wild network. The inverse still works and the determinant is\n';
+    s+='still exactly one -- because m is only ever EVALUATED, never inverted,\n';
+    s+='and its derivatives all sit off the diagonal of a triangular Jacobian.';
+    out.textContent=s;
+  }
+  draw();
+});
+
+/* ===== 8. RealNVP affine coupling ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-rn');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('rnvp',{w:660,h:200});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let a1=0.5, a2=-2.0, z3=3, z4=4;
+  makeSlider(row,{id:'rn-a1',label:'\\(\\alpha_1\\)',min:-2.5,max:2.5,step:0.1,value:0.5},v=>{a1=v;draw();});
+  makeSlider(row,{id:'rn-a2',label:'\\(\\alpha_2\\)',min:-2.5,max:2.5,step:0.1,value:-2},v=>{a2=v;draw();});
+  makeSlider(row,{id:'rn-z3',label:'\\(z_3\\)',min:-5,max:5,step:0.5,value:3},v=>{z3=v;draw();});
+  makeSlider(row,{id:'rn-z4',label:'\\(z_4\\)',min:-5,max:5,step:0.5,value:4},v=>{z4=v;draw();});
+  const br=document.createElement('div');br.className='btnrow';host.insertBefore(br,c);
+  mkbtn(br,'set both alpha to 0  (= NICE)',()=>{
+    ['rn-a1','rn-a2'].forEach(k=>{const el=document.getElementById(k);
+      el.value=0;el.dispatchEvent(new Event('input'));});});
+  const MU=[2,2];
+
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const ld=a1+a2, det=Math.exp(ld);
+    // a volume bar: unit box vs the box after scaling
+    const L=40,R=w-40,mid=h/2;
+    const unit=Math.min(110,(R-L)*0.18);
+    const s1=Math.exp(a1), s2=Math.exp(a2);
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='center';
+    // before
+    ctx.strokeStyle=ac;ctx.lineWidth=2;ctx.setLineDash([5,4]);
+    ctx.strokeRect(L,mid-unit/2,unit,unit);ctx.setLineDash([]);
+    ctx.fillStyle=ac;ctx.fillText('before: area 1',L+unit/2,mid+unit/2+18);
+    // after
+    const aw=clamp(unit*s1,2,(R-L)*0.52), ah=clamp(unit*s2,2,unit*2.6);
+    const cx=L+unit+90+aw/2;
+    ctx.fillStyle='rgba(255,110,199,.18)';ctx.strokeStyle=pk;ctx.lineWidth=2;
+    ctx.beginPath();ctx.rect(cx-aw/2,mid-ah/2,aw,ah);ctx.fill();ctx.stroke();
+    ctx.fillStyle=pk;ctx.fillText('after: area '+fmt(det,4),cx,mid+Math.max(ah/2,unit/2)+18);
+    ctx.fillStyle=mut;ctx.fillText('width x'+fmt(s1,2),cx,mid-Math.max(ah/2,unit/2)-16);
+    ctx.save();ctx.translate(cx-aw/2-14,mid);ctx.rotate(-Math.PI/2);
+    ctx.fillText('height x'+fmt(s2,2),0,0);ctx.restore();
+    ctx.fillStyle=ink;ctx.textAlign='left';ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText('log|det J| = a1 + a2 = '+fmt(ld,3),L,22);
+    ctx.textAlign='right';
+    ctx.fillStyle=Math.abs(ld)<1e-9?ac:pk;
+    ctx.fillText(Math.abs(ld)<1e-9?'volume PRESERVED -- this is NICE':'volume CHANGED -- this is RealNVP',R,22);
+  });
+  function draw(){
+    api.redraw();
+    const s1=Math.exp(a1), s2=Math.exp(a2);
+    const x3=z3*s1+MU[0], x4=z4*s2+MU[1];
+    const bz3=(x3-MU[0])/s1, bz4=(x4-MU[1])/s2;
+    const ok=Math.abs(bz3-z3)<1e-9&&Math.abs(bz4-z4)<1e-9;
+    let s='';
+    s+='x1 = z1, x2 = z2 (copied).  mu = ('+MU[0]+', '+MU[1]+').\n\n';
+    s+='FORWARD   x = z * exp(alpha) + mu\n';
+    s+='  exp(a1) = exp('+fmt(a1,2)+') = '+fmt(s1,6)+'\n';
+    s+='  exp(a2) = exp('+fmt(a2,2)+') = '+fmt(s2,6)+'\n';
+    s+='  x3 = '+fmt(z3,2)+' * '+fmt(s1,6)+' + '+MU[0]+' = '+fmt(x3,6)+'\n';
+    s+='  x4 = '+fmt(z4,2)+' * '+fmt(s2,6)+' + '+MU[1]+' = '+fmt(x4,6)+'\n\n';
+    s+='DETERMINANT\n';
+    s+='  log|det| = a1 + a2 = '+fmt(a1,2)+' + '+fmt(a2,2)+' = '+fmt(a1+a2,4)+'\n';
+    s+='  |det|    = exp('+fmt(a1+a2,4)+') = '+fmt(Math.exp(a1+a2),6)+'\n\n';
+    s+='INVERSE   z = (x - mu) * exp(-alpha)\n';
+    s+='  z3 = '+fmt(bz3,6)+'    z4 = '+fmt(bz4,6)+'    recovered: '+(ok?'YES':'NO')+'\n\n';
+    if(Math.abs(a1+a2)<1e-9){
+      s+='Both alphas are zero, so both scales are exp(0) = 1 and the layer is\n';
+      s+='just x = z + mu. det = 1. NICE IS REALNVP WITH THE SCALES SWITCHED OFF.';
+    } else if(a1+a2>0){
+      s+='The determinant is above 1, so this layer EXPANDS volume: the same\n';
+      s+='probability is spread over more room, and the density goes down.';
+    } else {
+      s+='The determinant is below 1, so this layer CONTRACTS volume: probability\n';
+      s+='is concentrated, and the density goes up. NICE could never do this --\n';
+      s+='which is why it needed a separate rescaling layer at the end.';
+    }
+    s+='\n\nNote the cost did not change: still one sum over the alphas, O(n).';
+    out.textContent=s;
+  }
+  draw();
+});
+
+/* ===== 9. masks: good vs bad partitioning ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-mk');if(!host)return;
+  const br=document.createElement('div');br.className='btnrow';host.appendChild(br);
+  const c=cv('mask',{w:660,h:300});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  const N=8;
+  const SCHEMES=[
+    {n:'checkerboard',  d:'b = 1 where i+j is odd',          f:(i,j)=>((i+j)%2===1)?1:0},
+    {n:'top / bottom',  d:'b = 1 on the top half',           f:(i,j)=>(i<N/2)?1:0},
+    {n:'left / right',  d:'b = 1 on the left half',          f:(i,j)=>(j<N/2)?1:0}
+  ];
+  let SC=0, sel=null;
+  mkbtn(br,'next mask',()=>{SC=(SC+1)%SCHEMES.length;sel=null;draw();});
+  mkbtn(br,'clear selection',()=>{sel=null;draw();});
+  c.style.cursor='pointer';
+  c.addEventListener('click',ev=>{
+    const r=c.getBoundingClientRect();
+    const cs=Math.min(r.width,r.height)*0.0;
+    const cell=Math.min((r.width-40)/N,(r.height-70)/N);
+    const ox=20, oy=46;
+    const j=Math.floor((ev.clientX-r.left-ox)/cell);
+    const i=Math.floor((ev.clientY-r.top-oy)/cell);
+    if(i>=0&&i<N&&j>=0&&j<N&&SCHEMES[SC].f(i,j)===0){sel=[i,j];draw();}
+  });
+  function neighbours(i,j){return [[i-1,j],[i+1,j],[i,j-1],[i,j+1]]
+    .filter(p=>p[0]>=0&&p[0]<N&&p[1]>=0&&p[1]<N);}
+  function condCount(i,j){return neighbours(i,j).filter(p=>SCHEMES[SC].f(p[0],p[1])===1).length;}
+  /* Report a SHARE, not a count out of 4: edge and corner cells have only 3 or 2
+     neighbours, so "of 4" would understate every scheme at the border. */
+  function avgCond(){let t=0,n=0;
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(SCHEMES[SC].f(i,j)===0){
+      t+=condCount(i,j)/neighbours(i,j).length;n++;}
+    return n?t/n:0;}
+
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const cell=Math.min((w-40)/N,(h-70)/N), ox=20, oy=46;
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+      const copied=SCHEMES[SC].f(i,j)===1;
+      ctx.fillStyle=copied?'rgba(56,240,216,.22)':'rgba(255,110,199,.10)';
+      ctx.strokeStyle=copied?ac:pk;ctx.lineWidth=1;
+      ctx.beginPath();ctx.rect(ox+j*cell,oy+i*cell,cell,cell);ctx.fill();ctx.stroke();
+    }
+    if(sel){
+      const [i,j]=sel;
+      ctx.strokeStyle=ink;ctx.lineWidth=3;
+      ctx.strokeRect(ox+j*cell,oy+i*cell,cell,cell);
+      neighbours(i,j).forEach(p=>{
+        const good=SCHEMES[SC].f(p[0],p[1])===1;
+        ctx.fillStyle=good?'rgba(56,240,216,.55)':'rgba(140,160,190,.18)';
+        ctx.beginPath();ctx.rect(ox+p[1]*cell,oy+p[0]*cell,cell,cell);ctx.fill();
+        ctx.strokeStyle=good?ac:mut;ctx.lineWidth=2;ctx.stroke();
+      });
+      ctx.fillStyle=ink;ctx.textAlign='center';
+      ctx.fillText(condCount(i,j)+' of its '+neighbours(i,j).length+
+        ' neighbours can condition it',ox+N*cell/2,oy+N*cell+22);
+    } else {
+      ctx.fillStyle=mut;ctx.textAlign='center';
+      ctx.fillText('click any pink cell to see which neighbours may condition it',ox+N*cell/2,oy+N*cell+22);
+    }
+    ctx.textAlign='left';ctx.fillStyle=ink;ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText(SCHEMES[SC].n+'  --  '+SCHEMES[SC].d,ox,24);
+    ctx.textAlign='right';ctx.fillStyle=ac;ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText('teal = copied (conditions)   pink = transformed',w-20,24);
+  });
+  function draw(){
+    api.redraw();
+    const av=avgCond();
+    let s='';
+    s+='scheme: '+SCHEMES[SC].n+'   ('+SCHEMES[SC].d+')\n\n';
+    s+='A coupling layer lets the COPIED half condition the TRANSFORMED half.\n';
+    s+='So for each transformed pixel, ask: what SHARE of its nearest\n';
+    s+='neighbours are copied, and can therefore influence it in THIS layer?\n\n';
+    s+='  average share, over all transformed pixels: '+fmt(100*av,1)+'%\n\n';
+    if(SC===0){
+      s+='100%: every transformed pixel has EVERY neighbour in the copied set.\n';
+      s+='Maximum local information flow per layer -- and natural images\n';
+      s+='are overwhelmingly made of local correlations.\n\n';
+      s+='This is why the checkerboard is the good mask.';
+    } else {
+      s+='Most transformed pixels sit in the interior of a big block, where\n';
+      s+='every neighbour is on the SAME side of the partition and so cannot\n';
+      s+='condition them. Only the pixels along the single boundary line do\n';
+      s+='any work.\n\n';
+      s+='This is the slides\' "bad partitioning". It is not an implementation\n';
+      s+='detail: a flow with this mask is a weak model no matter how large the\n';
+      s+='network inside it is, because the correlations it most needs to learn\n';
+      s+='are the ones it cannot reach.';
+    }
+    out.textContent=s;
+  }
+  draw();
+});
+
+/* ===== 10. dequantization ===== */
+window.__demos.push(function(){
+  const host=document.querySelector('#d-dq');if(!host)return;
+  const row=document.createElement('div');row.className='row';host.appendChild(row);
+  const c=cv('deq',{w:660,h:230});host.appendChild(c);
+  const out=document.createElement('pre');out.className='readout';host.appendChild(out);
+  let U=1.0;
+  makeSlider(row,{id:'dq-u',label:'noise width \\(u\\)',min:0.02,max:1,step:0.02,value:1},v=>{U=v;draw();});
+  const br=document.createElement('div');br.className='btnrow';host.insertBefore(br,c);
+  mkbtn(br,'shrink the noise away',()=>{const el=document.getElementById('dq-u');
+    el.value=0.02;el.dispatchEvent(new Event('input'));});
+  mkbtn(br,'proper dequantization',()=>{const el=document.getElementById('dq-u');
+    el.value=1;el.dispatchEvent(new Event('input'));});
+  const K=8;   // 3-bit pixel
+
+  const api=setupCanvas(c,(ctx,w,h)=>{
+    ctx.clearRect(0,0,w,h);
+    const css=getComputedStyle(document.documentElement);
+    const mut=css.getPropertyValue('--muted')||'#8fa3c8';
+    const ac =css.getPropertyValue('--accent')||'#38f0d8';
+    const pk =css.getPropertyValue('--pink')||'#ff6ec7';
+    const ink=css.getPropertyValue('--ink')||'#e8edf6';
+    const L=46,R=w-24,B=h-34,T=24;
+    const dens=1/(K*U);                       // height of each bar
+    const ref=1/(K*1.0);                      // the honest height, at u = 1
+    const scale=Math.min(1,(ref*4)/dens);     // keep tall bars on screen
+    const bw=(R-L)/K;
+    ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.strokeStyle=mut;ctx.globalAlpha=.5;
+    ctx.beginPath();ctx.moveTo(L,B);ctx.lineTo(R,B);ctx.stroke();ctx.globalAlpha=1;
+    const tall=dens*scale/(ref*4)*(B-T);
+    for(let k=0;k<K;k++){
+      const x0=L+k*bw, iw=Math.max(1.5,bw*U);
+      ctx.fillStyle=U>0.55?'rgba(56,240,216,.26)':'rgba(255,110,199,.26)';
+      ctx.strokeStyle=U>0.55?ac:pk;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.rect(x0,B-tall,iw,tall);ctx.fill();ctx.stroke();
+      ctx.fillStyle=mut;ctx.textAlign='center';ctx.fillText(k,x0+bw/2,B+16);
+    }
+    ctx.fillStyle=ink;ctx.textAlign='left';ctx.font='12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText('bar height = density = 1/(8u) = '+fmt(dens,3),L,16);
+    if(dens*scale/(ref*4)>0.98){ctx.fillStyle=pk;ctx.textAlign='right';
+      ctx.fillText('(clipped -- it is taller than the panel)',R,16);}
+    ctx.fillStyle=mut;ctx.textAlign='center';ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText('3-bit pixel value',(L+R)/2,B+30);
+  });
+  function draw(){
+    api.redraw();
+    const dens=1/(K*U), ll=Math.log(dens), bits=ll/Math.LN2;
+    let s='';
+    s+='3-bit pixels: x in {0,...,7}, each with true probability 1/8.\n';
+    s+='Each value is spread uniformly over a bin of width u = '+fmt(U,2)+'.\n\n';
+    s+='  density in a bin = (1/8) / u = '+fmt(dens,4)+'\n';
+    s+='  log-likelihood   = log('+fmt(dens,4)+') = '+fmt(ll,4)+' nats = '+fmt(bits,3)+' bits\n';
+    s+='  mass in a bin    = density * u = '+fmt(dens*U,4)+'  (always 1/8 -- mass is conserved)\n\n';
+    if(U>0.95){
+      s+='u = 1 is proper dequantization: the bins tile the line with no gaps.\n';
+      s+='The log-likelihood is -2.0794 nats, or exactly -3 bits per dimension --\n';
+      s+='precisely the information content of a uniform 3-bit value. The bound\n';
+      s+='is tight here, and the objective has a finite, meaningful optimum.';
+    } else if(U>0.3){
+      s+='The bins no longer fill the line. The density has risen, and so has the\n';
+      s+='reported log-likelihood -- without the model having learned anything.\n';
+      s+='The objective is already rewarding sharpening rather than fitting.';
+    } else {
+      s+='DEGENERACY. As u -> 0 the spikes grow without limit and the\n';
+      s+='log-likelihood runs away to +infinity. The model is being paid to pile\n';
+      s+='infinite density onto 8 isolated points, and gradient descent happily\n';
+      s+='obliges. It generalises to nothing.\n\n';
+      s+='The mass in each bin is still exactly 1/8 -- which is the clue. Nothing\n';
+      s+='useful changed; only the units did. That is why the fix is to keep the\n';
+      s+='noise at full width, and why training on dequantized data optimises a\n';
+      s+='genuine lower bound on the discrete log-likelihood.';
+    }
+    out.textContent=s;
+  }
+  draw();
+});
+
+
+/* boot */
+window.addEventListener('load',()=>{
+  runDemos(); initTheme(); initReveal(); initStory(); onScroll();
+  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise();
+});
+</script>
+</body>
+</html>

@@ -75,7 +75,7 @@ Each unit is self-contained and has four artifacts:
 7. Off-Policy Monte Carlo Methods
 8. Temporal-Difference Learning
 
-**UDL — 7 units** (exam 2 Jan)
+**UDL — 8 units** (exam 2 Jan)
 1. The Map of Unsupervised Deep Learning
 2. Principal Component Analysis
 3. Kernel PCA, ICA, CCA and LLE
@@ -83,6 +83,7 @@ Each unit is self-contained and has four artifacts:
 5. Sparse Autoencoders and the KL Penalty
 6. Likelihood-Based Models and Autoregressive Factorisation
 7. Masking-Based Autoregressive Models
+8. Normalizing Flows: Change of Variables, NICE and RealNVP
 
 **ACI — 11 units** (exam 3 Jan)
 1. What AI Is, and What It Is For

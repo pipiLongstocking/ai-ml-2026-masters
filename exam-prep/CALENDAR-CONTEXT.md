@@ -58,7 +58,7 @@ Subjects run in exam order and do not interleave except where noted.
 |---|---|---|
 | 15–20 Dec | **NLP** | N1 … N7 |
 | 21–25 Dec, + evening of 26 Dec | **DRL** | D1 … D8 |
-| 27 Dec evening – 31 Dec | **UDL** | U1 … U7 |
+| 27 Dec evening – 31 Dec | **UDL** | U1 … U8 |
 | 29 Dec afternoons – 3 Jan | **ACI** | A1 … A11 |
 
 Each event's title already names the subject, the unit and the artifact

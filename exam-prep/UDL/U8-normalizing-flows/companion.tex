@@ -1,0 +1,2759 @@
+% =============================================================================
+%  ISM COMPANION READER  —  LaTeX template  (gold-standard faithful)
+% =============================================================================
+%  Reproduces Saurabh's hand-made companion PDF:
+%    * fancyhdr running header ("ISM Companion" | "Session N · <Title>") + rule
+%    * full-width DARK NAVY title banner (label / big title / subtitle / meta)
+%    * numbered, sans, navy section headings with a rule beneath (titlesec)
+%    * FIVE pill-tab tcolorbox callouts: intuition / everyday / worked /
+%      watchout / keytake — each a rounded pill title tab on the top-left edge,
+%      a leading glyph, a thin colour frame, and a very light tint fill.
+%    * \housefig{path}{caption} for full-width matplotlib PNG figures.
+%
+%  BUILD:   pdflatex companion.tex && pdflatex companion.tex
+%           (run twice so the table of contents / hyperref refs settle)
+%
+%  KEYLESS / OFFLINE: no network, no secrets. Real companions drop matplotlib
+%  PNGs in via \housefig; this template's specimen uses an inline tikzpicture
+%  so the FILE ALONE compiles to a sensible PDF with no PNG present yet.
+%
+%  HOST AGENT: replace every {{PLACEHOLDER}}. The placeholders that drive the
+%  running header live in the three \newcommand lines just below \begin{document}
+%  is set up in the preamble (see \CourseShort / \SessionLine / \LectureTitle).
+%  One specimen section ("Bernoulli: the atom of randomness") is fully written,
+%  using ALL FIVE callouts + a fully worked example, so the template renders
+%  meaningfully. Duplicate its structure per slide-concept, then delete it.
+% =============================================================================
+
+\documentclass[a4paper,11pt]{article}
+
+% ---- Encoding & fonts -------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}              % protrusion/kerning -> fewer overfull boxes
+
+% ---- Geometry (~1in margins) ------------------------------------------------
+\usepackage[a4paper,margin=1in,headheight=15pt,headsep=14pt]{geometry}
+
+% ---- Math -------------------------------------------------------------------
+\usepackage{amsmath,amssymb}
+
+% ---- Graphics, tables, colour ----------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[table,svgnames]{xcolor}
+
+% ---- Callout boxes (breakable pill-tab tcolorboxes) -------------------------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% ---- Tikz (ONLY for the specimen's inline PMF; real figs use \housefig) -----
+\usepackage{tikz}
+
+% ---- Callout glyphs ---------------------------------------------------------
+% pifont -> crisp ✗ (\ding{55}), ✓ (\ding{51}), ☞ (\ding{43})
+% (\Pointinghand) and pencil ✎ (\Pencil). Both ship with every standard TeX
+% distribution and need no extra fonts.
+\usepackage{pifont}
+
+% ---- Lists & spacing --------------------------------------------------------
+\usepackage{enumitem}
+\setlist{leftmargin=1.5em,topsep=4pt,itemsep=3pt}
+\usepackage{parskip}                % blank-line paragraph spacing, no indent
+
+% ---- Headers / footers ------------------------------------------------------
+\usepackage{fancyhdr}
+
+% ---- Section styling --------------------------------------------------------
+\usepackage{titlesec}
+
+% ---- Links (hidden) + URL line-breaking so long URLs never overflow ---------
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{breaklinks=true}
+
+% =============================================================================
+%  COLOURS — navy chrome + the FIVE taxonomy ramps (frame + light fill)
+%  Frame hexes match the gold standard; fills approximate the tcolorbox
+%  "blue!4 / orange!7 / green!5 / red!4 / violet!6" tints with explicit HTML so
+%  the result is identical on every TeX distribution.
+% =============================================================================
+\definecolor{navy}{HTML}{21355E}        % banner + headings
+\definecolor{navyrule}{HTML}{21355E}
+\definecolor{inktext}{HTML}{1A202C}     % body ink
+\definecolor{mutedtext}{HTML}{6B7280}   % header / meta grey
+
+% Intuition — blue
+\definecolor{intuFrame}{HTML}{2C5AA0}   \definecolor{intuFill}{HTML}{F4F7FC}  % ~ blue!4
+% Everyday — amber
+\definecolor{everyFrame}{HTML}{8A5A1E}  \definecolor{everyFill}{HTML}{FBF1E3}  % ~ orange!7
+% Worked — green
+\definecolor{workFrame}{HTML}{2E7D52}   \definecolor{workFill}{HTML}{F1F8F3}  % ~ green!5
+% Watch out — red
+\definecolor{watchFrame}{HTML}{B23A48}  \definecolor{watchFill}{HTML}{FBF1F2}  % ~ red!4
+% Key takeaway — purple/violet
+\definecolor{keyFrame}{HTML}{6A4C93}    \definecolor{keyFill}{HTML}{F4F0F9}    % ~ violet!6
+
+\color{inktext}
+\hypersetup{linkcolor=navy,urlcolor=navy,citecolor=navy}
+
+% =============================================================================
+%  RUNNING HEADER / FOOTER  (fancyhdr)  — every page
+%  Left:  "{{COURSE_SHORT}}"      Right: "Session {{SESSION}} · {{LECTURE_TITLE}}"
+%  A thin rule sits below; the footer is the centred page number.
+%  Edit the three macros below (or let the host agent fill the {{...}}).
+% =============================================================================
+\newcommand{\CourseShort}{UDL Companion}          % e.g. "ISM Companion"
+\newcommand{\SessionNo}{8}                 % e.g. "6"
+\newcommand{\LectureTitle}{Normalizing Flows: Change of Variables, NICE and RealNVP}        % e.g. "Probability Distributions"
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{mutedtext}\textsf{\CourseShort}}
+\fancyhead[R]{\footnotesize\color{mutedtext}\textsf{Session \SessionNo\ \textperiodcentered\ \LectureTitle}}
+\fancyfoot[C]{\footnotesize\color{mutedtext}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{navyrule!55}\leaders\hrule height \headrulewidth\hfill}}
+
+% =============================================================================
+%  SECTION HEADINGS (titlesec) — sans, bold, navy, NUMBERED, rule beneath
+%  Produces e.g. "1  The big idea: ..." with a full-width navy hairline under it.
+% =============================================================================
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{navy}}      % font
+  {\thesection}                               % label (the number)
+  {0.8em}                                      % gap label -> title
+  {}                                           % before-code
+  [{\vspace{2pt}\color{navy!70}\titlerule[0.8pt]}]   % rule beneath
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{navy!92}}
+  {\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{16pt}{8pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+
+% =============================================================================
+%  PILL-TAB CALLOUTS  —  the FIVE taxonomy boxes
+%  Shared look: enhanced + breakable, rounded corners, boxrule 0.6pt, very light
+%  tint fill, thin colour frame, and a ROUNDED PILL boxed-title tab attached to
+%  the top-left edge (xshift 6mm, yshift -3mm) in the frame colour with white
+%  bold sans text and a leading glyph.
+%
+%  A single \housecallout style macro keeps all five visually identical; each
+%  environment only swaps the frame colour, fill colour, and the pill text.
+% =============================================================================
+\tcbset{
+  housecallout/.style 2 args={
+    % #1 = frame/pill colour,  #2 = light fill colour
+    enhanced, breakable,
+    colback=#2, colframe=#1,
+    boxrule=0.6pt, arc=2.4pt, outer arc=2.4pt,
+    left=10pt, right=10pt, top=9pt, bottom=9pt,
+    before skip=11pt, after skip=11pt,
+    fontupper=\normalsize,
+    coltitle=white,
+    fonttitle=\bfseries\sffamily\small,
+    attach boxed title to top left={xshift=6mm,yshift=-3mm},
+    boxed title style={
+      colback=#1, colframe=#1,
+      rounded corners, arc=3pt,
+      boxrule=0pt, left=6pt, right=6pt, top=2pt, bottom=2pt
+    }
+  }
+}
+
+% --- Intuition (blue, glyph ☞) ------------------------------------------------
+\newtcolorbox{intuition}{%
+  housecallout={intuFrame}{intuFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ The intuition}}
+
+% --- Everyday picture (amber, glyph ★) ---------------------------------------
+\newtcolorbox{everyday}{%
+  housecallout={everyFrame}{everyFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Everyday picture}}
+
+% --- Worked example (green, glyph ✎, takes a caption argument) -----------------
+%  Usage: \begin{worked}{The caption}  ...steps...  \end{worked}
+\newtcolorbox{worked}[1]{%
+  housecallout={workFrame}{workFill},
+  title={\raisebox{-0.05ex}{\ding{46}}\,\ Worked example: #1}}
+
+% --- Watch out (red, glyph ✗) -------------------------------------------------
+\newtcolorbox{watchout}{%
+  housecallout={watchFrame}{watchFill},
+  title={\raisebox{-0.05ex}{\ding{55}}\,\ Watch out}}
+
+% --- Key takeaway (purple, glyph ✓) ------------------------------------------
+\newtcolorbox{keytake}{%
+  housecallout={keyFrame}{keyFill},
+  title={\raisebox{-0.05ex}{\ding{51}}\,\ Key takeaway}}
+
+% =============================================================================
+%  TITLE BANNER  —  full-width dark navy tcolorbox on page 1
+%  \titlebanner{LABEL}{BIG TITLE}{SUBTITLE}{META LINE}
+%    #1 small uppercase tracked label
+%    #2 very large bold title
+%    #3 one-line lighter subtitle
+%    #4 small meta line (shown under a thin white rule)
+%  Full text width via \linewidth; white text; breakable=false keeps it whole.
+% =============================================================================
+% \addfontfeatureslike is a tiny shim so the label field stays a plain
+% pass-through even without a letterspacing package; defined as identity here so
+% it is in scope before \titlebanner is ever expanded.
+\providecommand{\addfontfeatureslike}[1]{#1}
+\newcommand{\titlebanner}[4]{%
+  \begin{tcolorbox}[
+    enhanced, breakable=false,
+    colback=navy, colframe=navy,
+    boxrule=0pt, arc=3pt, outer arc=3pt,
+    left=16pt, right=16pt, top=16pt, bottom=16pt,
+    before skip=2pt, after skip=14pt,
+    width=\linewidth ]
+    {\sffamily\footnotesize\bfseries\color{white!85}%
+      \MakeUppercase{\addfontfeatureslike{#1}}}\par
+    \vspace{6pt}
+    {\sffamily\bfseries\fontsize{30}{34}\selectfont\color{white} #2\par}
+    \vspace{5pt}
+    {\sffamily\large\color{white!88} #3\par}
+    \vspace{9pt}
+    {\color{white!55}\rule{\linewidth}{0.4pt}}\par
+    \vspace{6pt}
+    {\sffamily\footnotesize\color{white!82} #4\par}
+  \end{tcolorbox}%
+}
+
+% =============================================================================
+%  \housefig{path}{caption}  —  full-width, centred matplotlib PNG figure
+%  width=\linewidth guarantees the image never exceeds the text block (no
+%  overfull \hbox). The plot's own baked-in bold title carries the headline; the
+%  \caption gives the figure number + a short description.
+% =============================================================================
+\newcommand{\housefig}[2]{%
+  \begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}%
+    \caption{#2}
+  \end{figure}%
+}
+
+% A small inline-vocabulary helper: bold-navy first-use term.
+\newcommand{\vocab}[1]{\textbf{\color{navy}#1}}
+
+% =============================================================================
+%  OVERFLOW-SAFETY CHEAT-SHEET (read before filling)
+% =============================================================================
+%  * WIDE MATH: never one long line. Wrap with align / split / multline so it
+%        breaks at the margin, e.g.
+%            \begin{align} a &= b + c \\ &\quad + d \end{align}
+%  * WIDE TABLE: \resizebox{\linewidth}{!}{\begin{tabular}...\end{tabular}}
+%        (or booktabs columns sized with p{..} that sum under \linewidth).
+%  * LONG URL: \url{...} (xurl lets it break anywhere).
+%  * FIGURES: always \housefig (width=\linewidth) — never a raw oversized box.
+%  * CALLOUTS: all breakable, so they flow cleanly to the next page; but keep a
+%        single WORKED example coherent — don't let one example sprawl over a
+%        page break mid-step if you can split the content into two boxes.
+% =============================================================================
+
+% ---- Extra: LAB callout (teal) for the guided coding lab --------------------
+\definecolor{labFrame}{HTML}{1F6F78}   \definecolor{labFill}{HTML}{EEF6F6}
+\newtcolorbox{lab}[1]{%
+  housecallout={labFrame}{labFill},
+  title={\raisebox{-0.05ex}{\ding{43}}\,\ Lab step: #1}}
+% ---- Extra: EXAM callout (slate) for exam-style practice --------------------
+\definecolor{examFrame}{HTML}{4A4E69}  \definecolor{examFill}{HTML}{F2F2F5}
+\newtcolorbox{exam}{%
+  housecallout={examFrame}{examFill},
+  title={\raisebox{-0.05ex}{$\bigstar$}\,\ Exam-style practice}}
+
+\begin{document}
+
+\section{Why This Unit Exists}
+
+Unit 7 left us with a model that was excellent at one thing and hopeless at
+another. A masked autoregressive model --- MADE, WaveNet, PixelCNN --- gives an
+\emph{exact} likelihood, evaluates all $D$ conditionals in one forward pass, and
+trains fast. But to \emph{sample} from it you must run $D$ forward passes, one
+per pixel, each waiting on the last. A $1024\times1024$ image is a million
+sequential passes. The asymmetry is baked in: the chain rule says
+$x_i$ cannot be drawn until $x_{<i}$ exists.
+
+There is a second, quieter observation sitting in Unit 7 that we never cashed
+in. MADE's masks make the network's Jacobian \textbf{triangular}. We used that
+fact only to argue that the masking was correct --- no output peeks at its own
+input. But a triangular matrix has a famous property: its determinant is just
+the product of its diagonal entries, computable in $O(n)$ instead of $O(n^3)$.
+
+\begin{keytake}
+This unit cashes in that observation. We stop thinking of the network as
+\emph{predicting the parameters of $p(x_i \mid x_{<i})$} and start thinking of
+it as \textbf{a reversible change of coordinates} between the data $x$ and a
+simple latent $z$.
+
+Once the map is reversible, the \vocab{change-of-variables formula} hands us
+$p(x)$ exactly --- no approximation, no bound --- in terms of the base density
+and \emph{one Jacobian determinant}. And the whole art of the field becomes:
+\textbf{design transformations expressive enough to be interesting, but whose
+Jacobian determinant is cheap.}
+\end{keytake}
+
+These models are called \vocab{normalizing flows}. ``Flow'' because the data is
+carried through a sequence of transformations, like a fluid; ``normalizing''
+because the destination is a normalised, simple distribution --- usually a
+standard Gaussian.
+
+\section{What This Unit Covers}
+
+\begin{itemize}
+  \item Change of variables in one dimension --- the whole idea, with no
+  linear algebra in sight.
+  \item Change of variables in many dimensions, and why a \emph{determinant}
+  appears there and an absolute derivative appeared before.
+  \item The training objective, and the one new requirement it creates.
+  \item Composition: why log-determinants simply add.
+  \item The two easy flows --- affine and elementwise --- and why neither is
+  enough on its own.
+  \item A worked 2-D autoregressive flow, exactly as the slides set it up,
+  including the mixture-of-Gaussians CDF trick.
+  \item \vocab{MAF} and \vocab{IAF}: the same model read in two directions,
+  and the speed table that follows.
+  \item \vocab{Parallel WaveNet}: probability density distillation, which buys
+  both speeds at once --- and a $1000\times$ speed-up.
+  \item \vocab{NICE}: additive coupling, and what ``volume preserving'' means.
+  \item \vocab{RealNVP}: affine coupling, and how it breaks that restriction.
+  \item Partitioning: checkerboard masks, the squeeze operation, channel masks,
+  and what a \emph{bad} partition looks like.
+  \item Glow, Flow++, FFJORD, and the four-family taxonomy they fall into.
+  \item \vocab{Dequantization}: why continuous densities on discrete data
+  degenerate, and the fix.
+  \item Applications, the desiderata, and the open problems.
+\end{itemize}
+
+\begin{watchout}
+One housekeeping note before we start, because it trips up nearly everyone
+reading these slides for the first time. \textbf{Different slides in this deck
+point $f$ in different directions.} Some write $z = f(x)$ (data to latent,
+``inference''); others write $x = f(z)$ (latent to data, ``sampling''). Both are
+standard, and the formulas look different depending on which you pick --- one
+has $|\det \partial f/\partial x|$ multiplying, the other dividing.
+
+Nothing is wrong; they are the same statement read from opposite ends. But in
+an exam you must \textbf{say which direction your $f$ points} before you write
+a determinant, or you have a $50\%$ chance of inverting your answer. We will
+flag the convention every single time.
+\end{watchout}
+
+\section{Change of Variables in One Dimension}
+
+Everything in this unit is one idea, applied over and over. Here it is with
+the smallest possible example.
+
+\begin{everyday}
+You have a photograph printed on a sheet of rubber. The ink on the sheet is a
+fixed amount --- stretching the rubber cannot create or destroy ink. If you
+stretch a region to twice its width, the ink there must become \emph{half as
+dark}, because the same ink now covers twice the area.
+
+Probability density is exactly that ink. A probability distribution is a fixed
+total of $1$, spread over a space. Stretch the space and the density thins;
+squeeze it and the density piles up. The \emph{amount} never changes --- only
+how thickly it is spread.
+\end{everyday}
+
+\begin{intuition}
+A density is not a probability. $p(x)$ can be $5$, or $500$. What must equal
+$1$ is the \emph{area} under it. So when you change coordinates, the density has
+to be rescaled by exactly the factor by which the coordinate stretched ---
+otherwise the area stops being $1$ and you no longer have a distribution.
+
+That rescaling factor is the derivative. That is the whole formula.
+\end{intuition}
+
+Let $X$ be a random variable with density $p_X$, and let $Y = f(X)$ for some
+function $f$ that is \vocab{invertible} --- meaning every output comes from
+exactly one input, so $f^{-1}$ exists and is unambiguous. Then
+\begin{equation}
+p_Y(y) \;=\; p_X\!\left(f^{-1}(y)\right)\,
+\left|\frac{d\,f^{-1}(y)}{dy}\right| .
+\label{eq:cov1d}
+\end{equation}
+
+Let us name every piece, because each one earns its place.
+
+\begin{itemize}
+  \item $f^{-1}(y)$ --- ``which $x$ produced this $y$?'' We need it because
+  $p_X$ is a function of $x$, and we are standing at a $y$.
+  \item $p_X(f^{-1}(y))$ --- the density that \emph{was} there, at the
+  corresponding point in $x$-space.
+  \item $\left|d f^{-1}/dy\right|$ --- the stretch correction. If moving one
+  unit in $y$ corresponds to moving only half a unit in $x$, then $y$-space is
+  twice as stretched, this factor is $\tfrac12$, and the density halves.
+  \item The absolute value --- because a function can be \emph{decreasing}, and
+  then the derivative is negative. A negative density would be nonsense; what
+  matters is the size of the stretch, not its direction.
+\end{itemize}
+
+\begin{worked}
+\textbf{Example 1 (the slide's own picture): $X \sim U[0,1]$, $y = f(x) = 2x+1$.}
+
+\textbf{Step 1 --- invert the map.} From $y = 2x+1$ we get $x = (y-1)/2$, so
+$f^{-1}(y) = (y-1)/2$. \emph{Why first?} Because formula~\eqref{eq:cov1d} is
+written in terms of $f^{-1}$, not $f$. Inverting is not optional bookkeeping;
+it is the object the formula asks for.
+
+\textbf{Step 2 --- find the new support.} $x$ ranges over $[0,1]$, so $y = 2x+1$
+ranges over $[1,3]$. Outside $[1,3]$ the density is $0$. \emph{Why bother?} A
+density without its support is only half an answer --- and in an exam, half the
+marks.
+
+\textbf{Step 3 --- the base density.} $X$ is uniform on $[0,1]$, so
+$p_X(x) = 1$ for any $x$ in $[0,1]$. Hence $p_X(f^{-1}(y)) = 1$ throughout.
+
+\textbf{Step 4 --- the stretch factor.}
+\[
+\frac{d}{dy}\,f^{-1}(y) \;=\; \frac{d}{dy}\,\frac{y-1}{2} \;=\; \frac{1}{2},
+\qquad \left|\tfrac12\right| = \tfrac12 .
+\]
+
+\textbf{Step 5 --- multiply.}
+\[
+p_Y(y) \;=\; 1 \times \tfrac12 \;=\; \boxed{\tfrac12}, \qquad y \in [1,3].
+\]
+
+\textbf{Step 6 --- check it.} The area is $(3-1)\times\tfrac12 = 1$. It is a
+valid density. \emph{Always do this step.} It catches a flipped derivative
+instantly and costs five seconds.
+
+\textbf{Reading it back.} The interval of width $1$ became an interval of width
+$2$. The same unit of probability now covers twice the ground, so the density
+is half. The rubber sheet, exactly.
+\end{worked}
+
+\begin{worked}
+\textbf{Example 2 (the variation: what if the map \emph{decreases}?).} Same
+$X \sim U[0,1]$, but now $y = 1 - 2x$.
+
+$f^{-1}(y) = (1-y)/2$, and $\frac{d}{dy} f^{-1}(y) = -\tfrac12$. The derivative
+is \textbf{negative} --- the map runs backwards, sending $x=0$ to $y=1$ and
+$x=1$ to $y=-1$.
+
+Take the absolute value: $\left|-\tfrac12\right| = \tfrac12$. So again
+$p_Y(y) = \tfrac12$, now on $[-1,1]$. Area $= 2 \times \tfrac12 = 1$. Correct.
+
+\textbf{This is why the absolute value is in the formula.} Without it we would
+have produced $p_Y = -\tfrac12$: a negative density, integrating to $-1$. The
+map reversed the order of the points, but reversing order does not destroy
+probability --- it only relabels where it sits.
+\end{worked}
+
+\begin{worked}
+\textbf{Example 3 (the one that shows why it is interesting): a nonlinear map.}
+$X \sim U[0,1]$, and $z = x^2$.
+
+\textbf{Step 1.} Invert: on $[0,1]$ the map $x \mapsto x^2$ is increasing and
+one-to-one, so $x = \sqrt{z}$, i.e. $f^{-1}(z) = \sqrt z$, with $z \in [0,1]$.
+
+\textbf{Step 2.} Differentiate:
+$\dfrac{d}{dz}\sqrt z = \dfrac{1}{2\sqrt z}$.
+
+\textbf{Step 3.} Multiply, with $p_X = 1$ throughout:
+\[
+p_Z(z) \;=\; 1 \times \frac{1}{2\sqrt z} \;=\; \boxed{\frac{1}{2\sqrt z}},
+\qquad 0 < z < 1 .
+\]
+
+\textbf{Step 4 --- check.}
+$\displaystyle\int_0^1 \frac{dz}{2\sqrt z} = \Big[\sqrt z\Big]_0^1 = 1$. Valid.
+
+\textbf{Why this example matters.} The first two examples produced another
+uniform --- a flat input gave a flat output, because the stretch was the same
+everywhere. Here the stretch \emph{varies with position}: near $z=0$ the map
+$x\mapsto x^2$ crushes a wide band of $x$ into a sliver of $z$, so density
+piles up and $p_Z \to \infty$; near $z=1$ it barely compresses at all.
+
+That is the engine of this entire unit. \textbf{A nonlinear map turns a boring
+distribution into an interesting one}, purely by stretching some regions and
+squeezing others. Stack enough such maps and a Gaussian can be bent into the
+distribution of human faces.
+\end{worked}
+
+\housefig{figures/f01_change_of_vars.png}{Change of variables in one
+dimension. (a) A linear map that doubles width must halve height, so the area
+stays $1$. (b) The derivative of the map \emph{is} the local stretch factor.
+(c) A nonlinear map stretches unevenly, so a flat density becomes a shaped one
+--- this is how flows manufacture structure out of a simple base.}
+
+\begin{watchout}
+Two mistakes, both common, both expensive.
+
+\textbf{One: forgetting the derivative entirely} and writing
+$p_Y(y) = p_X(f^{-1}(y))$. This is the single most common error on this topic.
+It silently assumes the stretch factor is $1$, which is true only for maps that
+shift without scaling.
+
+\textbf{Two: using $\left|df/dx\right|$ when the formula wants
+$\left|df^{-1}/dy\right|$.} These are reciprocals of each other, so the error
+turns a $\times 2$ into a $\times \tfrac12$ --- a wrong answer that still looks
+plausible. If in doubt, derive it from scratch with the rubber-sheet picture:
+\textbf{wider means thinner}.
+\end{watchout}
+
+\begin{keytake}
+In one dimension:
+\[
+p_Y(y) = p_X\!\left(f^{-1}(y)\right)\left|\frac{d f^{-1}(y)}{dy}\right|
+\qquad\Longleftrightarrow\qquad
+p_X(x)\,|dx| = p_Y(y)\,|dy| .
+\]
+The right-hand form is the one to remember: \textbf{probability mass in
+corresponding little intervals is equal}. Everything else is algebra.
+\end{keytake}
+
+\section{Change of Variables in Many Dimensions}
+
+Now the real thing. The slides title this ``Refresher: Change of MANY
+variables'', and the capitalisation is doing real work --- the jump from one
+dimension to many is where the determinant appears.
+
+For an invertible mapping $f : \mathbb{R}^m \to \mathbb{R}^m$, with
+$X \sim p_X$ and $Y := f(X)$:
+\begin{equation}
+p_Y(y) \;=\; p_X\!\left(f^{-1}(y)\right)\,
+\left|\det \frac{\partial f^{-1}(y)}{\partial y}\right| .
+\label{eq:covnd}
+\end{equation}
+
+Compare this with~\eqref{eq:cov1d}. Only one thing changed: $\left|\,\cdot\,\right|$
+around a derivative became $\left|\det\,\cdot\,\right|$ around a matrix. Why?
+
+\begin{intuition}
+In one dimension, ``how much did space stretch'' is a single number: the slope.
+In $m$ dimensions, the map can stretch along one axis, squash along another,
+and shear the two together. All of that information lives in the
+\vocab{Jacobian matrix}
+\[
+J \;=\; \frac{\partial f^{-1}(y)}{\partial y},
+\qquad
+J_{ij} \;=\; \frac{\partial\, f^{-1}_i}{\partial y_j},
+\]
+the matrix of every partial derivative of every output with respect to every
+input.
+
+But we don't need all that detail. We only need the one number that says
+\textbf{how much the volume changed} --- and that number is the
+\vocab{determinant}. Its geometric meaning is precisely this: $|\det J|$ is the
+factor by which a unit cube's volume changes when you apply $J$ to it.
+
+So the determinant is not an arbitrary piece of linear algebra that someone
+bolted on. It is the $m$-dimensional word for ``slope''.
+\end{intuition}
+
+The slides make the same point with the volume element directly. For
+$z \sim p(z)$, the sampling process $f^{-1}$ linearly transforms a small cube
+$dz$ into a small parallelepiped $dx$ (``linearly'' because over an
+infinitesimal region, any smooth map looks like its Jacobian). Probability is
+conserved inside that region, so
+\begin{equation}
+p(x) \;=\; p(z)\,\frac{\mathrm{vol}(dz)}{\mathrm{vol}(dx)}
+\;=\; p(z)\,\left|\det \frac{dz}{dx}\right| .
+\label{eq:volratio}
+\end{equation}
+
+\housefig{figures/f02_volume.png}{The determinant is the volume ratio. A tiny
+cube in latent space becomes a parallelepiped in data space; its volume is
+multiplied by $|\det J|$. The same probability now occupies three times the
+room, so the density must be three times lower.}
+
+\begin{everyday}
+Think of a photographer's enlarger projecting a slide onto paper. The amount of
+light leaving the slide is fixed. Pull the paper further away and the image
+covers four times the area --- so every point is four times dimmer. The
+\emph{total} light is unchanged; only its concentration moved.
+
+$|\det J|$ is the ``area multiplier'' of the enlarger. Probability is the light.
+\end{everyday}
+
+The slides add a one-line intuition that is worth sitting with:
+
+\begin{quote}
+\textbf{``$x$ is likely if it maps to a `large' region in $z$ space.''}
+\end{quote}
+
+\begin{intuition}
+Unpack that. If the map takes a small neighbourhood around $x$ and \emph{opens
+it up} into a big region of $z$-space, then $x$ is drawing on probability
+collected from a wide swathe of the base distribution --- so $p(x)$ is high.
+If instead the map crushes a wide region of $x$ down to a pinprick in
+$z$-space, that $x$ gets almost no probability.
+
+This is why $|\det \partial z/\partial x|$ appears as a \emph{multiplier} when
+$f$ points from data to latent: a big determinant means ``this direction opens
+up a lot of $z$-space'', and the density goes up accordingly.
+\end{intuition}
+
+\begin{worked}
+\textbf{Worked: a 2-D linear map, by hand and by picture.}
+Let $z \sim p_Z$ on $\mathbb{R}^2$ and let the sampling map be $x = Az$ with
+\[
+A \;=\; \begin{pmatrix} 2 & 1 \\ 0 & 1.5 \end{pmatrix}.
+\]
+
+\textbf{Step 1 --- the determinant.} For a $2\times2$ matrix
+$\left(\begin{smallmatrix} a & b \\ c & d \end{smallmatrix}\right)$ the determinant is
+$ad - bc$. Here
+\[
+\det A \;=\; (2)(1.5) - (1)(0) \;=\; 3 .
+\]
+
+\textbf{Step 2 --- read it geometrically.} The unit square has corners
+$(0,0), (1,0), (1,1), (0,1)$. Apply $A$ and the first two columns of $A$ become
+the new edge vectors: $(2,0)$ and $(1,1.5)$. The parallelogram they span has
+area $|2 \times 1.5 - 0 \times 1| = 3$. Same number --- as it must be, because
+that \emph{is} what the determinant computes.
+
+\textbf{Step 3 --- the density.} Since $x = Az$, we have $z = A^{-1}x$ and
+$\partial z/\partial x = A^{-1}$, whose determinant is $1/3$. So
+\[
+p_X(x) \;=\; p_Z(A^{-1}x)\,\left|\det A^{-1}\right|
+\;=\; \frac{p_Z(A^{-1}x)}{3} .
+\]
+
+\textbf{Step 4 --- sanity-check the direction.} The map spread the data over
+three times the area, so the density should be \emph{lower} --- and it is,
+by a factor of $3$. If you had got $3\,p_Z(\cdot)$, you inverted the Jacobian
+by mistake. This two-second check will save you in the exam.
+
+\textbf{Step 5 --- the covariance, as a bonus.} If $z \sim N(0, I)$ then
+$x = Az$ is Gaussian with covariance
+\[
+AA^{\!\top} = \begin{pmatrix}2&1\\0&1.5\end{pmatrix}
+\begin{pmatrix}2&0\\1&1.5\end{pmatrix}
+= \begin{pmatrix}5 & 1.5 \\ 1.5 & 2.25\end{pmatrix}.
+\]
+A linear flow applied to a standard Gaussian just gives you another Gaussian.
+Which is exactly why linear flows alone are not enough --- the next section
+says so in the slides' own words.
+\end{worked}
+
+\begin{watchout}
+\textbf{$x$ and $z$ must have the same dimension.} The slides state this flatly
+on the ``High-dimensional data'' slide, and it is non-negotiable: a determinant
+is only defined for a square matrix, and a map between spaces of different
+dimension cannot be invertible.
+
+This is a real restriction, and it separates flows from the other families you
+have met. An \textbf{autoencoder} (Unit 4) deliberately uses a \emph{smaller}
+latent --- that bottleneck is the whole point. A \textbf{VAE} does the same.
+A flow cannot. If your images are $3\times256\times256$, your latent is
+$196{,}608$-dimensional too.
+
+The cost is memory and compute. The benefit is that the likelihood is
+\textbf{exact} --- not a lower bound like the VAE's ELBO, not an implicit
+quantity like a GAN's. The slides list ``dimensionality preserving'' under
+``requirements that might pose permanent challenges'', and they are right to.
+\end{watchout}
+
+\begin{keytake}
+In $m$ dimensions the stretch factor becomes
+$\left|\det J\right|$ --- the volume multiplier. Everything else is unchanged
+from the 1-D story. And the restriction this buys us is that $\dim(x)$ must
+equal $\dim(z)$.
+\end{keytake}
+
+\section{Flow Models: The Training Objective}
+
+We now have the density. Training is the easy part --- and it is plain maximum
+likelihood, exactly as in Unit 6.
+
+Adopt the slides' convention for this section: $f_\theta$ maps \textbf{data to
+latent}, $z = f_\theta(x)$. Then
+\begin{equation}
+p_\theta(x) \;=\; p\!\left(f_\theta(x)\right)\,
+\left|\det \frac{\partial f_\theta(x)}{\partial x}\right| ,
+\label{eq:flowdensity}
+\end{equation}
+where $p(\cdot)$ is the base density --- typically $N(0, I)$, chosen because we
+can evaluate it and sample from it instantly.
+
+Take logs, average over the data, and flip the sign to get something to
+minimise:
+\begin{equation}
+\arg\min_\theta\;
+\mathbb{E}_x\big[-\log p_\theta(x)\big]
+\;=\;
+\mathbb{E}_x\!\left[\,
+-\log p\!\left(f_\theta(x)\right)
+\;-\;
+\log\left|\det \frac{\partial f_\theta(x)}{\partial x}\right|
+\right].
+\label{eq:flowobjective}
+\end{equation}
+
+\begin{intuition}
+Read~\eqref{eq:flowobjective} as two competing instructions, because that is
+exactly how the model experiences it.
+
+\textbf{Term 1, $-\log p(f_\theta(x))$:} ``Move every data point to where the
+base density is high.'' With a standard Gaussian base, that means: drag all the
+data towards the origin.
+
+\textbf{Term 2, $-\log|\det J|$:} ``But don't cheat by collapsing everything.''
+Shrinking the data towards the origin makes $|\det J|$ small, which makes
+$-\log|\det J|$ large. This term is the penalty for squashing.
+
+The optimum balances them: spread the data out enough to fill the Gaussian,
+but not so much that you waste volume on empty regions. A flow that satisfies
+both has genuinely learned the shape of the data.
+\end{intuition}
+
+\begin{keytake}
+Then comes the line the slides put in bold, and it drives the rest of the unit:
+
+\textbf{New key requirement: the Jacobian determinant must be easy to
+calculate and differentiate.}
+
+``Calculate'' because it is in the loss; ``differentiate'' because we optimise
+by gradient descent, so the determinant must be part of the computation graph.
+A general $n\times n$ determinant costs $O(n^3)$. For $n = 196{,}608$ that is
+roughly $7\times10^{15}$ operations --- \textbf{per image, per step.}
+Flatly impossible.
+
+So every architecture from here on is an answer to one question:
+\emph{how do I restrict the transformation so its determinant is cheap, while
+keeping it expressive?}
+\end{keytake}
+
+\section{Chaining Invertible Mappings}
+
+A single simple transformation cannot turn a Gaussian into the distribution of
+faces. The fix is the one that makes deep learning work everywhere: stack them.
+
+\begin{equation}
+f \;=\; f_S \circ \cdots \circ f_2 \circ f_1,
+\qquad
+f(x) \;=\; f_S\big(\cdots f_2(f_1(x))\big) .
+\end{equation}
+
+Two facts make this work, and both are one-liners from standard mathematics.
+
+\textbf{Fact 1 --- the chain rule.} Writing $x_0 = x$ and $x_s = f_s(x_{s-1})$,
+\[
+\frac{\partial f(x)}{\partial x}
+\;=\;
+\frac{\partial f_S(x_{S-1})}{\partial x_{S-1}}
+\cdots
+\frac{\partial f_2(x_1)}{\partial x_1}
+\frac{\partial f_1(x_0)}{\partial x_0} .
+\]
+The overall Jacobian is the \emph{matrix product} of the per-layer Jacobians.
+
+\textbf{Fact 2 --- the determinant of a product.} For square matrices,
+$\det(MN) = \det(M)\det(N)$. Therefore
+\begin{equation}
+\det\!\left(\frac{\partial f(x)}{\partial x}\right)
+\;=\;
+\prod_{s=1}^{S}
+\det\!\left(\frac{\partial f_s(x_{s-1})}{\partial x_{s-1}}\right),
+\end{equation}
+and taking logs turns the product into a sum:
+\begin{equation}
+\log\left|\det \frac{\partial f(x)}{\partial x}\right|
+\;=\;
+\sum_{s=1}^{S}
+\log\left|\det \frac{\partial f_s(x_{s-1})}{\partial x_{s-1}}\right| .
+\label{eq:logdetsum}
+\end{equation}
+
+\begin{keytake}
+Equation~\eqref{eq:logdetsum} is why flows are practical at all.
+
+If each layer's log-determinant is cheap, the \emph{whole stack's} is cheap ---
+you just add them up as you go. No giant matrix is ever formed, let alone
+decomposed. A $32$-layer flow costs $32$ cheap computations, not one
+catastrophic one.
+
+It also means the composition of invertible maps is invertible (run the layers
+backwards, inverting each), so the stack is still a legal flow.
+\end{keytake}
+
+\housefig{figures/f03_chaining.png}{Composing flows. Each layer bends the
+density a little more; the base Gaussian becomes multi-modal data after enough
+layers. Because log-determinants add, the cost of the stack is linear in its
+depth.}
+
+\begin{worked}
+\textbf{Worked: log-determinants really do add.}
+Take two 2-D linear layers,
+$M_1 = \left(\begin{smallmatrix}2&0\\1&3\end{smallmatrix}\right)$ and
+$M_2 = \left(\begin{smallmatrix}1&2\\0&0.5\end{smallmatrix}\right)$.
+
+\textbf{Separately:}
+$\det M_1 = (2)(3)-(0)(1) = 6$, and $\det M_2 = (1)(0.5)-(2)(0) = 0.5$.
+Their product is $6 \times 0.5 = 3$.
+
+\textbf{Composed:} the stacked map is $M_2 M_1 =
+\left(\begin{smallmatrix}1&2\\0&0.5\end{smallmatrix}\right)
+\left(\begin{smallmatrix}2&0\\1&3\end{smallmatrix}\right)
+= \left(\begin{smallmatrix}4&6\\0.5&1.5\end{smallmatrix}\right)$, whose determinant is
+$(4)(1.5)-(6)(0.5) = 6 - 3 = 3$. \textbf{The same.} (Verified numerically.)
+
+\textbf{In logs:} $\log 6 + \log 0.5 = 1.7918 - 0.6931 = 1.0986 = \log 3$. The
+sum form works, as promised.
+
+\textbf{Why this matters in practice.} We never build $M_2M_1$. During the
+forward pass each layer reports its own $\log|\det|$, we accumulate a running
+total, and that total goes into the loss. The $O(n^3)$ determinant never
+happens.
+\end{worked}
+
+\section{The Simplest Flows, and Why Neither Is Enough}
+
+Before the clever architectures, the slides present two toy flows. Both are
+instructive precisely because of how they fail.
+
+\subsection*{Affine flows}
+
+\begin{quote}
+\emph{``Another name for affine flow: multivariate Gaussian.''}
+\end{quote}
+
+The parameters are an invertible matrix $A$ and a vector $b$, and the
+data-to-latent map is
+\[
+f(x) \;=\; A^{-1}(x - b).
+\]
+Sampling runs it backwards: $x = Az + b$ with $z \sim N(0, I)$, which gives
+$x \sim N(b,\, AA^{\!\top})$.
+
+\begin{watchout}
+Two problems, and the slides name both.
+
+\textbf{First, it is not expressive.} A linear map of a Gaussian is a Gaussian.
+Full stop. However you choose $A$ and $b$, you can only ever produce an
+ellipsoidal blob. No amount of training will make it bimodal. This is why the
+slide's aside --- ``another name for affine flow: multivariate Gaussian'' ---
+is really a warning, not a definition.
+
+\textbf{Second, it is expensive.} The Jacobian of $f$ is $A^{-1}$, so the
+log-likelihood needs $\det(A)$ --- a dense $n\times n$ determinant, $O(n^3)$.
+``Log likelihood is expensive when dimension is large,'' says the slide.
+
+An affine flow is therefore the worst of both worlds at scale: maximally
+costly, minimally expressive. It appears here as the baseline everything else
+improves on. (Glow will rescue a piece of this idea by making $A$ a
+$1\times1$ convolution --- more on that later.)
+\end{watchout}
+
+\subsection*{Elementwise flows}
+
+The opposite extreme. Apply a separate scalar function to each coordinate:
+\[
+f(x) \;=\; \big(f_1(x_1),\, f_2(x_2),\, \ldots,\, f_n(x_n)\big).
+\]
+
+Because output $i$ depends only on input $i$, the Jacobian is \textbf{diagonal}:
+\[
+J \;=\; \mathrm{diag}\!\left(f_1'(x_1), \ldots, f_n'(x_n)\right),
+\qquad
+\det J \;=\; \prod_{i=1}^{n} f_i'(x_i) .
+\]
+A product of $n$ numbers --- $O(n)$, trivially cheap and trivially
+differentiable.
+
+\begin{intuition}
+The slides note there is ``lots of freedom in elementwise flow'': each $f_i$
+can be an affine function, or a \vocab{CDF flow} (using a cumulative
+distribution function, which is monotonic and therefore automatically
+invertible), or anything else monotonic.
+
+But freedom in \emph{what each coordinate does to itself} is not the freedom we
+need. An elementwise flow cannot create any dependency \emph{between}
+coordinates. Feed it independent noise and you get independent output, forever.
+Real data is nothing but correlations between coordinates --- adjacent pixels,
+neighbouring words.
+\end{intuition}
+
+\begin{keytake}
+Two failures, pointing in opposite directions:
+
+\begin{itemize}
+  \item \textbf{Affine flow:} couples every coordinate to every other, but
+  costs $O(n^3)$ and can only make Gaussians.
+  \item \textbf{Elementwise flow:} costs $O(n)$, but couples nothing to
+  anything.
+\end{itemize}
+
+The rest of this unit is the search for the middle: \textbf{transformations
+that couple coordinates together, yet keep a triangular or diagonal
+Jacobian}. Autoregressive flows and coupling layers are the two great answers.
+\end{keytake}
+
+\section{A 2-D Autoregressive Flow}
+
+The slides build the first real flow in two dimensions, where everything can
+be written out by hand. Follow it closely --- the $N$-dimensional case that
+follows is this, repeated.
+
+The map, data to latent, is
+\begin{align}
+x_1 \;\to\; z_1 &\;=\; f_{\theta_1}(x_1), \\
+x_2 \;\to\; z_2 &\;=\; f_{\theta_2}(x_1, x_2).
+\end{align}
+And its inverse, latent to data, is
+\begin{align}
+z_1 \;\to\; x_1 &\;=\; f^{-1}_{\theta_1}(z_1), \\
+z_2,\, x_1 \;\to\; x_2 &\;=\; f^{-1}_{\theta_2}(x_1, z_2).
+\end{align}
+
+Notice the structure. $z_1$ sees only $x_1$. $z_2$ sees both. That is the
+autoregressive ordering of Unit 6, wearing a different hat.
+
+\begin{keytake}
+Now the slide's crucial aside, which is easy to skim past and is in fact the
+single most important sentence on the page:
+
+\begin{quote}
+\emph{``Note that the dependence on $x_1$ in $f_{\theta_2}$ can be arbitrarily
+complex (including any neural net), no invertibility requirements. Why?
+$x_1$ is also given when inverting from $z_2$ to $x_2$.''}
+\end{quote}
+
+Read that twice. $f_{\theta_2}$ must be invertible \textbf{in $x_2$} --- we
+need to recover $x_2$ from $z_2$. But it need not be invertible in $x_1$,
+because when we invert, we \emph{already know} $x_1$: it was recovered first,
+from $z_1$.
+
+So $x_1$ is not something to be undone. It is a \textbf{side input}, a knob
+that configures the transformation of $x_2$. And a knob can be set by any
+function you like, however wild --- a ten-layer ResNet, an attention stack,
+anything --- because nobody ever has to run it backwards.
+\end{keytake}
+
+\begin{everyday}
+A combination padlock. The dial positions ($x_1$) determine which internal
+mechanism engages, and that mechanism transforms the shackle ($x_2$). To open
+it you need the dial setting --- but once you have it, the shackle's motion is
+perfectly reversible.
+
+The dial's internal wiring can be arbitrarily baroque. It never needs to be
+``un-dialled'', only \emph{known}. That is the whole trick, and it is the trick
+behind every architecture in the rest of this unit.
+\end{everyday}
+
+\subsection*{The training objective, written out}
+
+Because each $z_i$ depends on $x_i$ plus only \emph{earlier} $x$'s, the
+Jacobian $\partial z/\partial x$ is \textbf{lower triangular}:
+\[
+\frac{\partial z}{\partial x}
+=
+\begin{pmatrix}
+\dfrac{\partial z_1}{\partial x_1} & 0 \\[8pt]
+\dfrac{\partial z_2}{\partial x_1} & \dfrac{\partial z_2}{\partial x_2}
+\end{pmatrix}.
+\]
+The top-right entry is zero because $z_1$ genuinely does not involve $x_2$.
+A triangular matrix's determinant is the product of its diagonal, so the
+off-diagonal term --- however complicated --- simply does not matter.
+
+Hence the slides' objective:
+\begin{align}
+\log p_\theta(x_1, x_2)
+&= \log p_{Z_1}(z_1) + \log\left|\frac{\partial z_1(x_1)}{\partial x_1}\right|
+\nonumber\\
+&\quad + \log p_{Z_2}(z_2) + \log\left|\frac{\partial z_2(x_1,x_2)}{\partial x_2}\right|
+\nonumber\\
+&= \log p_{Z_1}\!\big(f_{\theta_1}(x_1)\big)
+ + \log\left|\frac{\partial f_{\theta_1}(x_1)}{\partial x_1}\right|
+\nonumber\\
+&\quad + \log p_{Z_2}\!\big(f_{\theta_2}(x_1,x_2)\big)
+ + \log\left|\frac{\partial f_{\theta_2}(x_1,x_2)}{\partial x_2}\right| .
+\label{eq:2dobj}
+\end{align}
+
+\begin{watchout}
+Look carefully at the \emph{denominators} of the two derivative terms. The
+first is $\partial x_1$; the second is $\partial x_2$, \textbf{not}
+$\partial x_1$ --- even though $f_{\theta_2}$ depends on both.
+
+This is not sloppiness. These are precisely the \textbf{diagonal entries} of
+the triangular Jacobian, and only the diagonal reaches the determinant. The
+term $\partial z_2/\partial x_1$ exists and is generally nonzero, but it sits
+off the diagonal and is discarded.
+
+If you write $\partial f_{\theta_2}/\partial x_1$ anywhere in this objective,
+you have made an error --- and it is a conceptually revealing one, because it
+means you have not yet internalised why triangularity is the point.
+\end{watchout}
+
+\begin{worked}
+\textbf{Worked: a 2-D autoregressive flow, end to end with numbers.}
+
+Take the base to be $N(0,1)$ in each coordinate, and the (deliberately simple,
+so we can check everything) transformations
+\[
+f_{\theta_1}(x_1) = 2x_1 - 1,
+\qquad
+f_{\theta_2}(x_1, x_2) = \frac{x_2 - x_1}{2}.
+\]
+Evaluate the log-likelihood at $x = (1.5,\ 2.5)$.
+
+\textbf{Step 1 --- push the point to latent space.}
+\[
+z_1 = 2(1.5) - 1 = \mathbf{2.0},
+\qquad
+z_2 = \frac{2.5 - 1.5}{2} = \frac{1.0}{2} = \mathbf{0.5}.
+\]
+\emph{Why first?} Because both the base-density terms and (here) the derivative
+terms are evaluated at this point. Get $z$ before anything else.
+
+\textbf{Step 2 --- the diagonal derivatives.}
+\[
+\frac{\partial z_1}{\partial x_1} = 2,
+\qquad
+\frac{\partial z_2}{\partial x_2} = \frac{1}{2}.
+\]
+\emph{Note what we did not compute:} $\partial z_2/\partial x_1 = -\tfrac12$,
+which is real but off-diagonal, and therefore irrelevant.
+
+\textbf{Step 3 --- base log-densities.} For $N(0,1)$,
+$\log p(z) = -\tfrac12 z^2 - \tfrac12\log(2\pi)$, and
+$\tfrac12\log(2\pi) = 0.918939$.
+\[
+\log p_{Z_1}(2.0) = -\tfrac12 (4.0) - 0.918939 = -2.918939,
+\]
+\[
+\log p_{Z_2}(0.5) = -\tfrac12 (0.25) - 0.918939 = -1.043939 .
+\]
+
+\textbf{Step 4 --- log-derivatives.}
+$\log|2| = 0.693147$ and $\log|0.5| = -0.693147$.
+
+\textbf{Step 5 --- add all four terms, per equation~\eqref{eq:2dobj}.}
+\begin{align*}
+\log p_\theta(x)
+&= -2.918939 + 0.693147 - 1.043939 - 0.693147 \\
+&= \mathbf{-3.962877}.
+\end{align*}
+So $p_\theta(1.5, 2.5) = e^{-3.962877} = \mathbf{0.0190084}$.
+
+\textbf{Step 6 --- cross-check with the full Jacobian.} The complete matrix is
+\[
+\frac{\partial z}{\partial x} =
+\begin{pmatrix} 2 & 0 \\ -\tfrac12 & \tfrac12 \end{pmatrix},
+\qquad
+\det = (2)\left(\tfrac12\right) - (0)\left(-\tfrac12\right) = 1 .
+\]
+Then $\log p = \log p_Z(z) + \log|{\det}| = \left(-\tfrac12(4.0+0.25) -
+\log(2\pi)\right) + \log 1 = -3.962877$. \textbf{Identical.} (Verified
+numerically.)
+
+That cross-check is worth internalising: it is the proof that the ``sum of
+diagonal log-derivatives'' shortcut and the ``one honest determinant'' route
+are the same calculation. Note too that the $-\tfrac12$ entry made no
+difference to the answer, exactly as the theory promised.
+\end{worked}
+
+\subsection*{The slides' concrete architecture: mixture-of-Gaussian CDFs}
+
+The slides then make the 2-D flow real, on two datasets --- \emph{two moons}
+and a \emph{face} image. The architecture is identical for both:
+
+\begin{itemize}
+  \item \textbf{Base distribution:} $\mathrm{Uniform}[0,1]^2$.
+  \item \textbf{$x_1$:} a mixture of $5$ Gaussians. So $z_1$ is the
+  \emph{CDF} of that 5-component mixture, evaluated at $x_1$.
+  \item \textbf{$x_2$:} a mixture of $5$ Gaussians \emph{conditioned on $x_1$}.
+  So $z_2$ is the CDF of a mixture whose weights $w$, means $\mu$ and variances
+  $\sigma$ are produced by an arbitrary neural network fed with $x_1$.
+\end{itemize}
+
+\begin{intuition}
+Why a CDF? Because of a small, beautiful fact from first-year probability
+called the \vocab{probability integral transform}:
+
+\begin{quote}
+\textbf{If $X$ has CDF $F$, then $F(X)$ is uniform on $[0,1]$.}
+\end{quote}
+
+So if we could write down the true CDF of the data, applying it would map the
+data \emph{exactly} onto the uniform base --- a perfect flow. We cannot, so we
+approximate the CDF with a flexible family: a mixture of $5$ Gaussians, whose
+CDF is a weighted sum of $5$ Gaussian CDFs.
+
+And a CDF is an ideal flow layer for three reasons at once:
+\begin{enumerate}
+  \item It is \textbf{monotonically increasing}, hence invertible.
+  \item Its \textbf{derivative is the density} --- so the Jacobian term we need
+  is free; we already have it.
+  \item Its output lands in $[0,1]$, matching a uniform base exactly.
+\end{enumerate}
+This also explains the slides' earlier aside about ``CDF flows'' under
+elementwise flows. A conditional CDF flow is that same idea, with the mixture's
+parameters supplied by a network.
+\end{intuition}
+
+The result, shown on the slides as scatter plots: a uniform square gets bent
+into the two interlocking crescents of \emph{two moons}, and into a recognisable
+face. From $\mathrm{Uniform}[0,1]^2$ --- the most featureless distribution
+there is.
+
+\begin{watchout}
+That neural net mapping $x_1 \mapsto (w, \mu, \sigma)$ is doing the heavy
+lifting, and it is \emph{not} inverted. It is the padlock's dial wiring. If you
+are asked in an exam ``which parts of this flow must be invertible?'', the
+answer is: \textbf{only the mixture CDF, and only with respect to its own
+argument.} The conditioner network is unconstrained.
+\end{watchout}
+
+\section{Autoregressive Flows in $N$ Dimensions: MAF}
+
+Now scale up. The slides make the connecting observation first, and it is a
+genuinely surprising one:
+
+\begin{quote}
+\textbf{``The sampling process of a Bayes net is a flow. If autoregressive,
+this flow is called an autoregressive flow.''}
+\end{quote}
+
+\begin{intuition}
+Here is what that means. Consider a Gaussian autoregressive model from Unit 6:
+\[
+p(x) = \prod_{i=1}^n p(x_i \mid x_{<i}),
+\qquad
+p(x_i \mid x_{<i}) = N\!\left(\mu_i(x_{<i}),\ \exp\!\big(\alpha_i(x_{<i})\big)^2\right),
+\]
+where $\mu_i(\cdot)$ and $\alpha_i(\cdot)$ are neural networks for $i > 1$ and
+plain constants for $i = 1$.
+
+How do you sample from it? The standard reparameterisation:
+\begin{itemize}
+  \item Draw $z_i \sim N(0,1)$ for $i = 1, \ldots, n$.
+  \item Set $x_1 = \exp(\alpha_1)z_1 + \mu_1$. Compute $\mu_2(x_1), \alpha_2(x_1)$.
+  \item Set $x_2 = \exp(\alpha_2)z_2 + \mu_2$. Compute $\mu_3(x_1,x_2), \alpha_3(x_1,x_2)$.
+  \item Set $x_3 = \exp(\alpha_3)z_3 + \mu_3$, and so on.
+\end{itemize}
+
+Now step back and look at what that procedure \emph{is}. It takes
+$(z_1,\ldots,z_n)$ --- a draw from a standard Gaussian --- and deterministically
+produces $(x_1,\ldots,x_n)$. Every step is an invertible affine map. So the
+sampler \textbf{is} an invertible transformation from $N(0,I)$ to the model's
+distribution.
+
+That is a flow. It always was a flow; we simply had not noticed, because in
+Unit 6 we were looking at the conditionals rather than at the map.
+\end{intuition}
+
+\begin{keytake}
+This is the pivot of the whole unit. \textbf{Nothing about the model changed}
+--- same $\mu_i$, same $\alpha_i$, same masked network from Unit 7. What
+changed is which object we call ``the model''.
+
+\begin{itemize}
+  \item \textbf{Unit 6/7 view:} a product of conditional densities. Train by
+  maximising $\sum_i \log p(x_i \mid x_{<i})$.
+  \item \textbf{Flow view:} an invertible map $z \leftrightarrow x$. Train by
+  maximising $\log p_Z(f(x)) + \log|\det J|$.
+\end{itemize}
+
+Same numbers, same gradients. But the flow view tells us something new: that
+we are free to \emph{invert} the construction, which is where IAF comes from.
+\end{keytake}
+
+\subsection*{MAF: Masked Autoregressive Flow}
+
+When the $\mu_i, \alpha_i$ are computed by a \emph{masked} network --- MADE,
+from Unit 7 --- the model is called \vocab{MAF}, Masked Autoregressive Flow.
+
+\textbf{Forward mapping $z \mapsto x$ (sampling):}
+\begin{itemize}
+  \item $x_1 = \exp(\alpha_1)z_1 + \mu_1$; then compute $\mu_2(x_1), \alpha_2(x_1)$.
+  \item $x_2 = \exp(\alpha_2)z_2 + \mu_2$; then compute $\mu_3(x_1,x_2), \alpha_3(x_1,x_2)$.
+  \item $\ldots$ and so on through $x_n$.
+\end{itemize}
+Each $\mu_i$ needs $x_{<i}$, which does not exist until the previous steps
+finished. \textbf{Sampling is sequential: $O(n)$ network passes.}
+
+\textbf{Inverse mapping $x \mapsto z$ (density evaluation, hence training):}
+\begin{itemize}
+  \item Compute \emph{all} $\mu_i, \alpha_i$ at once --- possible with MADE,
+  because all of $x$ is already known.
+  \item $z_1 = (x_1 - \mu_1)/\exp(\alpha_1)$.
+  \item $z_2 = (x_2 - \mu_2)/\exp(\alpha_2)$.
+  \item $z_3 = (x_3 - \mu_3)/\exp(\alpha_3)$, and so on --- all in parallel.
+\end{itemize}
+\textbf{Density evaluation is one parallel pass}, exactly like MADE's. This is
+why MAF trains fast.
+
+The Jacobian $\partial z/\partial x$ is lower triangular with diagonal entries
+$\exp(-\alpha_i)$, so
+\begin{equation}
+\log\left|\det \frac{\partial z}{\partial x}\right|
+\;=\; -\sum_{i=1}^{n} \alpha_i .
+\label{eq:maflogdet}
+\end{equation}
+A sum of $n$ numbers the network already produced. Free.
+
+The slides add that \textbf{layers with different variable orderings can be
+stacked} --- reverse the order between layers so that no coordinate is
+permanently stuck at the front of the chain with nothing to condition on.
+
+\begin{worked}
+\textbf{Worked: MAF forward and inverse, with numbers.}
+
+Let $n = 3$, and let the conditioners be
+\[
+\mu_1 = 0.5,\ \alpha_1 = 0;
+\qquad
+\mu_2(x_1) = x_1,\ \alpha_2 = \ln 2;
+\qquad
+\mu_3(x_1,x_2) = x_1 + x_2,\ \alpha_3 = \ln 2 .
+\]
+Sample from $z = (1.0,\ -0.5,\ 2.0)$.
+
+\textbf{Step 1 --- $i=1$.} $\exp(\alpha_1) = e^0 = 1$, so
+\[
+x_1 = 1 \times 1.0 + 0.5 = \mathbf{1.5}.
+\]
+Only now can we evaluate $\mu_2$, because it needs $x_1$.
+
+\textbf{Step 2 --- $i=2$.} $\mu_2 = x_1 = 1.5$ and $\exp(\alpha_2) = e^{\ln 2} = 2$:
+\[
+x_2 = 2 \times (-0.5) + 1.5 = -1.0 + 1.5 = \mathbf{0.5}.
+\]
+
+\textbf{Step 3 --- $i=3$.} $\mu_3 = x_1 + x_2 = 1.5 + 0.5 = 2.0$, $\exp(\alpha_3) = 2$:
+\[
+x_3 = 2 \times 2.0 + 2.0 = \mathbf{6.0}.
+\]
+So $x = (1.5,\ 0.5,\ 6.0)$. \textbf{Three steps, strictly one after another} ---
+this is the slow direction.
+
+\textbf{Step 4 --- now invert, all at once.} Given $x$, a masked network
+produces every $\mu_i, \alpha_i$ in a single pass, and then
+\[
+z_1 = \frac{1.5 - 0.5}{1} = 1.0,
+\quad
+z_2 = \frac{0.5 - 1.5}{2} = -0.5,
+\quad
+z_3 = \frac{6.0 - 2.0}{2} = 2.0 .
+\]
+We recover $z$ exactly, in \textbf{one} pass. (Verified numerically.)
+
+\textbf{Step 5 --- the log-determinant.} By~\eqref{eq:maflogdet},
+\[
+\log\left|\det \frac{\partial z}{\partial x}\right| = -(\alpha_1+\alpha_2+\alpha_3)
+= -(0 + \ln 2 + \ln 2) = -\ln 4 = \mathbf{-1.386294}.
+\]
+Check it against the explicit matrix: the diagonal of $\partial z/\partial x$ is
+$\left(1,\ \tfrac12,\ \tfrac12\right)$, whose product is $\tfrac14$, and
+$\log \tfrac14 = -1.386294$. \textbf{Match.} (Verified numerically; the full
+matrix came out as $\left(\begin{smallmatrix}1&0&0\\-0.5&0.5&0\\-0.5&-0.5&0.5\end{smallmatrix}\right)$,
+lower triangular as promised, with the off-diagonal $-0.5$ entries playing no
+part in the determinant.)
+
+\textbf{Step 6 --- the full log-likelihood.} With a standard Gaussian base in
+$3$ dimensions, $\log p_Z(z) = -\tfrac12\|z\|^2 - \tfrac32\log(2\pi)
+= -\tfrac12(1 + 0.25 + 4) - 2.756816 = -5.381816$. Then
+\[
+\log p(x) = -5.381816 + (-1.386294) = \mathbf{-6.768110},
+\qquad p(x) = 1.1499 \times 10^{-3}.
+\]
+\end{worked}
+
+\section{Inverse Autoregressive Flows (IAF)}
+
+Here is the move that the flow view makes available and the Unit-6 view did
+not. A flow is invertible. So \textbf{the inverse of an autoregressive flow is
+also a flow} --- and it is a different, useful model. It is called
+\vocab{IAF}, the inverse autoregressive flow.
+
+The slides state the duality in exactly two lines:
+\begin{itemize}
+  \item $x \to z$ has the same structure as \textbf{sampling} in an
+  autoregressive model.
+  \item $z \to x$ has the same structure as \textbf{log-likelihood
+  computation} of an autoregressive model. So \textbf{IAF sampling is fast}.
+\end{itemize}
+
+Concretely, IAF conditions on \textbf{$z$} rather than on $x$:
+
+\textbf{Forward mapping $z \to x$ (sampling, parallel):}
+\begin{itemize}
+  \item Sample $z_i \sim N(0,1)$ for $i = 1, \ldots, n$. \emph{All of them, now.}
+  \item Compute all $\mu_i(z_{<i}), \alpha_i(z_{<i})$ --- possible in parallel,
+  because the whole of $z$ is already in hand.
+  \item $x_1 = \exp(\alpha_1)z_1 + \mu_1$, $\;x_2 = \exp(\alpha_2)z_2 + \mu_2$,
+  $\;\ldots$ --- all at once.
+\end{itemize}
+
+\textbf{Inverse mapping $x \to z$ (density of an arbitrary point, sequential):}
+\begin{itemize}
+  \item $z_1 = (x_1 - \mu_1)/\exp(\alpha_1)$; now compute $\mu_2(z_1), \alpha_2(z_1)$.
+  \item $z_2 = (x_2 - \mu_2)/\exp(\alpha_2)$; now compute $\mu_3(z_1,z_2), \alpha_3(z_1,z_2)$.
+  \item $\ldots$ one at a time.
+\end{itemize}
+
+\begin{keytake}
+\textbf{Interchanging $z$ and $x$ in the inverse transformation of MAF gives
+the forward transformation of IAF}, and vice versa. That single swap is the
+entire difference between the two models. The architecture, the parameter
+count, the masked network --- all identical.
+
+What changes is \emph{which variable the conditioner reads}, and therefore
+which direction can be done in parallel.
+\end{keytake}
+
+\housefig{figures/f04_maf_iaf.png}{MAF and IAF are the same machine, read in
+opposite directions. MAF's conditioners read $x_{<i}$, so going $x \to z$ is
+one parallel pass and $z \to x$ is a serial chain. IAF's read $z_{<i}$, so the
+speeds swap.}
+
+\begin{everyday}
+A recipe versus a shopping list.
+
+\textbf{Checking} that a finished dish matches a recipe is quick --- everything
+is on the plate, you inspect it all at once. \textbf{Cooking} it is slow: you
+cannot ice the cake before you bake it.
+
+MAF is built for checking (training on existing data). IAF is built for cooking
+(generating new samples). Same kitchen, same ingredients --- the difference is
+which task you optimised the workflow for.
+\end{everyday}
+
+\subsection*{The speed table}
+
+The slides give this comparison twice, which is a hint about how often it is
+examined.
+
+\begin{center}
+\begin{tabular}{@{}p{0.30\linewidth} p{0.30\linewidth} p{0.30\linewidth}@{}}
+\toprule
+\textbf{Operation} & \textbf{AF / MAF} & \textbf{IAF} \\
+\midrule
+Evaluate $p(x)$ for an \emph{arbitrary} $x$ & \textbf{Fast} (one parallel pass)
+& \textbf{Slow} (serial, $O(n)$) \\
+Training by maximum likelihood & \textbf{Fast} & \textbf{Slow} --- directly
+training by MLE is impractical \\
+Sampling & \textbf{Slow} (serial, $O(n)$) & \textbf{Fast} (one parallel pass) \\
+Evaluate $p(x)$ when $x$ is \emph{its own} sample & Fast & \textbf{Fast} ---
+cache the $z_i$ used to generate it \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{watchout}
+That last row looks like a technicality and is in fact the key that unlocks
+Parallel WaveNet. Read it carefully.
+
+IAF is slow at evaluating $p(x)$ for a point handed to it by someone else,
+because recovering $z$ from $x$ is the serial direction. But if \textbf{IAF
+generated the point itself}, it already \emph{has} $z_1, \ldots, z_n$ --- they
+were the noise it started from. No inversion needed; just cache them.
+
+So: \emph{IAF can cheaply evaluate the density of its own generations, but not
+of anyone else's.} Hold that thought for exactly one section.
+\end{watchout}
+
+\begin{watchout}
+\textbf{A scaling caveat the slides raise and then answer.} ``Naively, both end
+up being as deep as the number of variables! e.g.\ 1MP image $\to$ 1M
+layers\ldots''
+
+Taken literally --- one transformation per variable, each with its own
+parameters --- an autoregressive flow over a megapixel image would need a
+million layers. That is not a model, it is a disaster.
+
+The fix is the one from Unit 7: \textbf{parameter sharing}, via an RNN or via
+masking. One masked network produces all $n$ pairs $(\mu_i, \alpha_i)$ in one
+pass. The ``depth'' in the ordering is conceptual, not architectural. This is
+precisely why MAF is built on MADE and not on $n$ separate networks.
+\end{watchout}
+
+\section{Parallel WaveNet: Having It Both Ways}
+
+So MAF trains fast and samples slowly; IAF samples fast and trains slowly. The
+obvious question --- can we get both? --- has an elegant answer, and it shipped
+in a real product.
+
+\begin{keytake}
+The key idea, in the slides' own compressed form:
+\begin{itemize}
+  \item \textbf{Train an AF} --- fast, because MLE on a MAF is fast.
+  \item \textbf{Distil}: sample from the AF (a bit slow, but done offline),
+  keeping the activations. Train an IAF on those samples, using access to the
+  activations. The result samples fast.
+\end{itemize}
+This is \vocab{probability density distillation}: a \textbf{teacher} (MAF) that
+is cheap to train, and a \textbf{student} (IAF) that is cheap to sample from.
+\end{keytake}
+
+\subsection*{The two-stage training, in detail}
+
+\textbf{Step 1 --- train the teacher.} The teacher is parameterised by a MAF.
+It can be efficiently trained via maximum likelihood on real audio, exactly as
+in Unit 7. At the end we have a model that scores any waveform accurately but
+generates one sample at a time.
+
+\textbf{Step 2 --- train the student.} Initialise a student parameterised by an
+IAF. The student \emph{cannot} efficiently evaluate the density of external
+data points --- but it \emph{can} sample in parallel, and (the key observation)
+it can efficiently evaluate the density of its own generations by caching the
+noise variates $z_1, z_2, \ldots, z_n$.
+
+Train the student to minimise the KL divergence from student $s$ to teacher $t$:
+\begin{equation}
+D_{\mathrm{KL}}(s, t) \;=\; \mathbb{E}_{x \sim s}\big[\log s(x) - \log t(x)\big].
+\label{eq:pdd}
+\end{equation}
+
+\begin{intuition}
+Why is this objective the right one, and why is it computable?
+
+Every ingredient of~\eqref{eq:pdd} is something one of the two models is fast
+at:
+\begin{itemize}
+  \item \textbf{Samples $x$ from the student (IAF)} --- fast, that is IAF's
+  whole talent.
+  \item \textbf{$\log s(x)$, the student's own density at its own sample} ---
+  fast, by the caching trick. \emph{This is the row of the table that looked
+  like a footnote.}
+  \item \textbf{$\log t(x)$, the teacher's density at that point} --- fast,
+  because evaluating an arbitrary point is what a MAF is good at.
+\end{itemize}
+
+Notice how neatly the two models' weaknesses cancel. The student never has to
+evaluate someone else's point; the teacher never has to generate one. Each is
+asked only for the thing it does in one pass.
+
+Note also the \emph{direction} of the KL: $\mathbb{E}_{x \sim s}$, the
+expectation under the \textbf{student}. This matters --- it means we only ever
+need samples from the student, which we can get cheaply. The reverse KL would
+need samples from the teacher, which is the slow direction.
+\end{intuition}
+
+\textbf{Test time:} use the student only. The teacher has done its job.
+
+\begin{keytake}
+The payoff, and the slides state it plainly: \textbf{this improves sampling
+efficiency over the original WaveNet by $1000\times$.}
+
+That number is the difference between a research demo and a product. The
+original WaveNet produced beautiful speech far slower than real time; Parallel
+WaveNet runs in real time, and shipped in Google Assistant. The slides link to
+DeepMind's write-up for exactly this reason.
+
+The slides also name \textbf{IAF-VAE} as a second model exploiting IAF's fast
+sampling --- there, an IAF is used to make the VAE's approximate posterior far
+more flexible than a diagonal Gaussian.
+\end{keytake}
+
+\begin{watchout}
+Connect this back to Unit 7. There we met WaveNet as a causal dilated
+convolution --- a masking architecture --- and noted its sampling was
+hopelessly slow. We could describe the problem but not fix it.
+
+Parallel WaveNet is the fix, and it needed this unit's machinery to state. It
+is a good example of a pattern worth remembering: \textbf{a limitation that
+looks architectural often turns out to be a limitation of the
+\emph{objective}}, removable by changing what you train against.
+\end{watchout}
+
+\section{NICE: Additive Coupling Layers}
+
+Autoregressive flows gave us a triangular Jacobian by imposing an \emph{order}.
+\vocab{Coupling layers} get a triangular Jacobian a different way --- by
+splitting the variables into two halves and letting only one half move.
+
+\vocab{NICE} --- Non-linear Independent Components Estimation, Dinh, Krueger
+and Bengio, 2014 --- is the first and simplest.
+
+Partition the variables $z$ into two disjoint subsets, $z_{1:d}$ and
+$z_{d+1:n}$, for any $1 \le d < n$.
+
+\textbf{Forward mapping $z \mapsto x$:}
+\begin{align}
+x_{1:d} &\;=\; z_{1:d} && \text{(identity transformation)} \\
+x_{d+1:n} &\;=\; z_{d+1:n} + m_\theta(z_{1:d}) &&
+\end{align}
+where $m_\theta(\cdot)$ is a neural network with parameters $\theta$, $d$ input
+units and $n-d$ output units.
+
+\textbf{Inverse mapping $x \mapsto z$:}
+\begin{align}
+z_{1:d} &\;=\; x_{1:d} && \text{(identity transformation)} \\
+z_{d+1:n} &\;=\; x_{d+1:n} - m_\theta(x_{1:d}) &&
+\end{align}
+
+\begin{intuition}
+Look at how the inverse works, because it is the whole magic trick.
+
+To undo the second line, we need $m_\theta(z_{1:d})$. Do we have it? Yes ---
+because $x_{1:d} = z_{1:d}$ exactly, untouched. So we feed $x_{1:d}$ into the
+\emph{same} network, in the \emph{same} forward direction, get the identical
+output, and subtract instead of add.
+
+\textbf{We never invert $m_\theta$.} We only ever evaluate it. Which means
+$m_\theta$ can be any network at all --- non-invertible, non-monotonic,
+discontinuous, whatever --- and the layer as a whole is still perfectly
+invertible.
+
+This is the padlock idea again, now applied to a whole block of variables at
+once instead of to a single ordering.
+\end{intuition}
+
+\textbf{The Jacobian.} Differentiating the forward map,
+\begin{equation}
+J \;=\; \frac{\partial x}{\partial z}
+\;=\;
+\begin{pmatrix}
+I_d & 0 \\[4pt]
+\dfrac{\partial x_{d+1:n}}{\partial z_{1:d}} & I_{n-d}
+\end{pmatrix},
+\qquad
+\det(J) \;=\; 1 .
+\end{equation}
+
+Why is $\det J = 1$? The matrix is block lower triangular, so its determinant
+is the product of the determinants of the diagonal blocks: $\det(I_d) \times
+\det(I_{n-d}) = 1 \times 1 = 1$. The messy bottom-left block --- which contains
+every derivative of the network $m_\theta$ --- sits off the diagonal and
+contributes nothing.
+
+\begin{keytake}
+Because $\det J = 1$, NICE is a \vocab{volume preserving transformation}. It
+can move probability mass around the space, but it can never concentrate or
+dilute it.
+
+And the log-determinant term in the loss is $\log 1 = 0$ --- it vanishes
+entirely. Training a NICE flow means maximising $\log p_Z(f(x))$ alone.
+\end{keytake}
+
+\begin{worked}
+\textbf{Worked: an additive coupling layer by hand.}
+
+Let $n = 4$, $d = 2$, and let the coupling network be
+$m_\theta(z_1, z_2) = (z_1 + z_2,\ z_1 - z_2)$. Push $z = (1, 2, 3, 4)$ forward.
+
+\textbf{Step 1 --- copy the first half.} $x_1 = z_1 = 1$, $x_2 = z_2 = 2$.
+Nothing happens to them. \emph{This is not laziness; it is what makes step 3
+possible.}
+
+\textbf{Step 2 --- evaluate the network on the copied half.}
+\[
+m_\theta(1, 2) = (1 + 2,\ 1 - 2) = (3,\ -1).
+\]
+
+\textbf{Step 3 --- shift the second half.}
+\[
+x_3 = z_3 + 3 = 3 + 3 = \mathbf{6},
+\qquad
+x_4 = z_4 + (-1) = 4 - 1 = \mathbf{3}.
+\]
+So $x = (1,\ 2,\ 6,\ 3)$.
+
+\textbf{Step 4 --- invert it, to see why the trick works.} Given $x$, read off
+$z_1 = x_1 = 1$ and $z_2 = x_2 = 2$. Feed those into the \emph{same} network:
+$m_\theta(1,2) = (3,-1)$ --- identical, because its inputs are identical. Now
+subtract:
+\[
+z_3 = 6 - 3 = 3, \qquad z_4 = 3 - (-1) = 4 .
+\]
+We get $(1,2,3,4)$ back. (Verified numerically.)
+
+\textbf{Step 5 --- the determinant.} Each shifted coordinate has
+$\partial x_i/\partial z_i = 1$, so the diagonal is all ones and $\det J = 1$.
+The entries $\partial x_3/\partial z_1 = 1$ and $\partial x_4/\partial z_1 = 1$
+are nonzero --- but off-diagonal, and so discarded.
+
+\textbf{Step 6 --- the variation worth asking yourself.} What if
+$m_\theta$ had been a $12$-layer ResNet with ReLUs instead of a linear map?
+\textbf{Absolutely nothing would change} about steps 4 and 5. The inverse still
+works, the determinant is still $1$. That invariance is the design.
+\end{worked}
+
+\subsection*{NICE's rescaling layer}
+
+Additive coupling layers are composed together, with \emph{arbitrary
+partitions} of the variables in each layer --- so that over several layers,
+every coordinate gets a turn at being transformed rather than copied.
+
+But a stack of volume-preserving layers is still volume-preserving. The model
+can shuffle density but never sharpen it, and real data has sharp peaks. So
+the \textbf{final layer of NICE applies a rescaling transformation}:
+
+\textbf{Forward:} $x_i = s_i z_i$, where $s_i > 0$ is the scaling factor for
+dimension $i$. \quad \textbf{Inverse:} $z_i = x_i / s_i$.
+
+\textbf{Jacobian:} $J = \mathrm{diag}(s)$, so
+\[
+\det(J) \;=\; \prod_{i=1}^{n} s_i .
+\]
+
+\begin{intuition}
+This single layer is where all of NICE's volume change lives. The $s_i$ act
+like learned importance weights per dimension: a large $s_i$ stretches that
+coordinate, a small one compresses it.
+
+In practice a small $s_i$ means the model decided that dimension carries little
+information and squeezed it down --- which is why the learned $s_i$ of a trained
+NICE model are often read as a ranking of which latent dimensions matter. It is
+NICE's faint echo of PCA's eigenvalue spectrum from Unit 2.
+
+The requirement $s_i > 0$ is important and usually enforced by parameterising
+$s_i = \exp(\tilde{s}_i)$ for an unconstrained $\tilde s_i$. If an $s_i$ could
+pass through zero the layer would stop being invertible exactly there, and the
+log-determinant would blow up to $-\infty$.
+\end{intuition}
+
+The slides show samples generated by NICE across two slides --- recognisable
+digits and faces, from a model whose every layer but the last preserves volume.
+
+\section{RealNVP: Affine Coupling}
+
+\vocab{RealNVP} --- ``Real-valued Non-Volume Preserving'', Dinh,
+Sohl-Dickstein and Bengio, 2016 --- fixes NICE's one structural limitation in
+the most direct way possible: let the coupling \emph{scale} as well as shift.
+
+\textbf{Forward mapping $z \mapsto x$:}
+\begin{align}
+x_{1:d} &\;=\; z_{1:d} && \text{(identity transformation)} \\
+x_{d+1:n} &\;=\; z_{d+1:n} \odot \exp\!\big(\alpha_\theta(z_{1:d})\big)
+ \;+\; \mu_\theta(z_{1:d}) &&
+\end{align}
+where $\mu_\theta(\cdot)$ and $\alpha_\theta(\cdot)$ are both neural networks
+with $d$ input units and $n-d$ output units, and $\odot$ denotes the
+\textbf{elementwise product}.
+
+\textbf{Inverse mapping $x \mapsto z$:}
+\begin{align}
+z_{1:d} &\;=\; x_{1:d} \\
+z_{d+1:n} &\;=\; \big(x_{d+1:n} - \mu_\theta(x_{1:d})\big)
+ \odot \exp\!\big(-\alpha_\theta(x_{1:d})\big)
+\end{align}
+
+Same trick as NICE: $x_{1:d} = z_{1:d}$, so both networks can be re-evaluated
+in the forward direction during inversion. Subtract the shift, then divide by
+the scale (which is what multiplying by $\exp(-\alpha)$ does).
+
+\textbf{The Jacobian:}
+\begin{equation}
+\frac{\partial x}{\partial z}
+=
+\begin{pmatrix}
+I_d & 0 \\[4pt]
+\dfrac{\partial x_{d+1:n}}{\partial z_{1:d}} &
+\mathrm{diag}\!\big(\exp(\alpha_\theta(z_{1:d}))\big)
+\end{pmatrix},
+\end{equation}
+\begin{equation}
+\det\frac{\partial x}{\partial z}
+= \prod_{k=1}^{n-d} \exp\!\big(\alpha_\theta(z_{1:d})_k\big)
+= \exp\!\left(\sum_{k=1}^{n-d} \alpha_\theta(z_{1:d})_k\right).
+\label{eq:rnvpdet}
+\end{equation}
+
+\begin{keytake}
+This is a \textbf{non-volume preserving} transformation, because the
+determinant can now be greater or less than $1$ --- which is exactly what the
+``NVP'' in the name means. The slides' line is: ``Non-volume preserving
+transformation in general since determinant can be $<$ or $>$ 1.''
+
+And crucially, the cost did not go up. The determinant is still a product of
+$n-d$ diagonal entries; in logs, a plain sum of the $\alpha$ values the network
+already output. $O(n)$, as before.
+
+The slides' summary line is the one to memorise:
+\textbf{``Coupling layers allow unrestricted neural nets to be used in flows,
+while preserving invertibility and tractability.''}
+\end{keytake}
+
+\housefig{figures/f05_coupling.png}{An affine coupling layer. One half passes
+through untouched; the other is scaled and shifted by networks that see only
+the untouched half. The Jacobian is lower triangular, so whatever those
+networks compute never reaches the determinant.}
+
+\begin{watchout}
+\textbf{The deck uses two notations for the same layer, and you must be ready
+for both.}
+
+One slide writes the scale as $\exp(\alpha_\theta(\cdot))$ --- so the
+log-determinant is $\sum_k \alpha_k$.
+
+A later slide writes it as a direct multiplier,
+\[
+z_{1:d/2} = x_{1:d/2},
+\qquad
+z_{d/2:d} = x_{d/2:d} \cdot s_\theta(x_{1:d/2}) + t_\theta(x_{1:d/2}),
+\]
+with determinant $\prod_k s_\theta(x_{1:d/2})_k$.
+
+These are the \textbf{same layer} with $s = \exp(\alpha)$. In an exam, read the
+question's notation before you write anything: if it gives you $s$, the
+determinant is $\prod s_k$; if it gives you $\alpha$ (or calls it $s$ but wraps
+it in $\exp$), the log-determinant is $\sum \alpha_k$. Mixing them up costs
+you an exponential.
+
+Note also that the second slide writes $z$ as a function of $x$, i.e.\ the
+\emph{opposite} direction from the first. Same caution as before --- check
+which way $f$ points before you decide whether to multiply or divide.
+\end{watchout}
+
+\begin{worked}
+\textbf{Worked: an affine coupling layer by hand.}
+
+Let $n = 4$, $d = 2$, and let
+\[
+\alpha_\theta(z_1, z_2) = (0.5 z_1,\ -z_2),
+\qquad
+\mu_\theta(z_1, z_2) = (z_2,\ 2 z_1).
+\]
+Push $z = (1, 2, 3, 4)$ forward.
+
+\textbf{Step 1 --- copy.} $x_1 = 1$, $x_2 = 2$.
+
+\textbf{Step 2 --- evaluate both networks on $(z_1, z_2) = (1,2)$.}
+\[
+\alpha_\theta(1,2) = (0.5 \times 1,\ -2) = (0.5,\ -2),
+\qquad
+\mu_\theta(1,2) = (2,\ 2 \times 1) = (2,\ 2).
+\]
+
+\textbf{Step 3 --- exponentiate the scales.}
+\[
+e^{0.5} = 1.648721,
+\qquad
+e^{-2} = 0.135335 .
+\]
+\emph{Why exponentiate?} Two reasons. It guarantees the scale is strictly
+positive, so the layer never becomes singular; and it makes the
+log-determinant a plain sum, with no logarithm to take at runtime.
+
+\textbf{Step 4 --- scale, then shift.}
+\begin{align*}
+x_3 &= 3 \times 1.648721 + 2 = 4.946164 + 2 = \mathbf{6.946164},\\
+x_4 &= 4 \times 0.135335 + 2 = 0.541341 + 2 = \mathbf{2.541341}.
+\end{align*}
+So $x = (1,\ 2,\ 6.946164,\ 2.541341)$. Note the asymmetry: $z_3$ was stretched
+by $1.65$, while $z_4$ was crushed by a factor of about $7.4$. \textbf{That is
+non-volume-preservation in action} --- NICE could not have done this.
+
+\textbf{Step 5 --- the log-determinant.} By~\eqref{eq:rnvpdet},
+\[
+\log\left|\det\frac{\partial x}{\partial z}\right|
+= \alpha_1 + \alpha_2 = 0.5 + (-2) = \mathbf{-1.5},
+\]
+so $\det = e^{-1.5} = 0.223130$. The layer \emph{shrank} volume overall --- the
+crushing of $z_4$ outweighed the stretching of $z_3$.
+
+\textbf{Step 6 --- invert, to confirm.} From $x$, read $z_1 = 1$, $z_2 = 2$.
+Re-evaluate: $\alpha = (0.5, -2)$, $\mu = (2,2)$ --- identical, as always. Then
+\[
+z_3 = (6.946164 - 2) \times e^{-0.5} = 4.946164 \times 0.606531 = 3.0,
+\]
+\[
+z_4 = (2.541341 - 2) \times e^{2} = 0.541341 \times 7.389056 = 4.0 .
+\]
+Exactly back. (Verified numerically.)
+
+\textbf{Step 7 --- the variation.} What if every $\alpha_k$ were $0$? Then
+every scale is $e^0 = 1$, the layer reduces to $x = z + \mu$ --- and we are
+back to NICE's additive coupling, with $\det = 1$. \textbf{NICE is RealNVP
+with the scales switched off.} That is the cleanest way to hold the
+relationship between the two in your head.
+\end{worked}
+
+\section{How to Partition the Variables}
+
+Coupling layers raise a question NICE's ``arbitrary partitions'' glossed over:
+\emph{which} variables go in which half? For images the answer matters a great
+deal, and RealNVP's answer is one of its main contributions.
+
+The partition is implemented with a \textbf{binary mask} $b$, which lets the
+whole layer be written in one line:
+\begin{equation}
+f(x) \;=\; b \odot x \;+\; (1-b) \odot
+\Big( x \odot \exp\!\big(s(b \odot x)\big) + m(b \odot x) \Big).
+\label{eq:maskform}
+\end{equation}
+
+\begin{intuition}
+Read~\eqref{eq:maskform} as a switch, coordinate by coordinate.
+
+Where $b_i = 1$: the first term gives $x_i$ and the second term is multiplied
+by $(1-b_i) = 0$. Output $= x_i$. \textbf{Copied.}
+
+Where $b_i = 0$: the first term is $0$ and the second passes through. Output
+$=$ the scaled-and-shifted value. \textbf{Transformed.}
+
+And the networks only ever see $b \odot x$ --- the copied coordinates, with the
+rest zeroed out. So they cannot peek at what they are transforming, which is
+what keeps the Jacobian triangular.
+
+The merit of this form is purely practical: it is one expression, with no
+reshaping or indexing, which is exactly what you want on a GPU. The mask is a
+fixed tensor, not a learned one.
+\end{intuition}
+
+RealNVP uses two mask types, and an operation that connects them.
+
+\textbf{1. The spatial checkerboard mask.} It ``has value $1$ where the sum of
+spatial coordinates is odd, and $0$ otherwise''. On a grid it alternates like
+the dark and light squares of a chessboard, so each transformed pixel is
+surrounded by copied neighbours --- ideal for capturing local structure.
+
+\textbf{2. The squeeze operation.} ``The squeezing operation reduces the
+$4 \times 4 \times 1$ tensor into a $2 \times 2 \times 4$ tensor.'' It trades
+spatial resolution for channels: each $2\times2$ spatial block becomes $4$
+channels at a single location. No information is created or destroyed ---
+$4\times4\times1 = 16$ numbers before, $2\times2\times4 = 16$ after. It is a
+pure reshuffle, so its Jacobian is a permutation matrix with $|\det| = 1$.
+
+\textbf{3. The channel-wise mask.} After squeezing, ``$b$ is $1$ for the first
+half of the channel dimensions and $0$ for the second half.''
+
+\housefig{figures/f06_masks.png}{RealNVP's two masks and the squeeze between
+them. The checkerboard splits by position; the squeeze turns $2\times2$ blocks
+of pixels into channels; the channel mask then splits by channel. Alternating
+the two means every coordinate gets transformed, and gets to influence others.}
+
+\begin{everyday}
+Why two mask types and not just one? Think of shuffling a deck of cards.
+
+Riffling splits the deck top-from-bottom; a cut moves a block from one end to
+the other. Do either one alone, over and over, and cards never really mix ---
+some pairs stay adjacent forever. \textbf{Alternate them} and the deck
+genuinely randomises.
+
+Checkerboard masking mixes neighbouring \emph{pixels}. Channel masking mixes
+across \emph{feature maps}. Alternating them means no pair of coordinates stays
+permanently on the same side of every partition --- and a pair that is always
+on the same side can never influence each other, no matter how deep the model.
+\end{everyday}
+
+\subsection*{The full RealNVP architecture}
+
+With an input image $x$ of size $32 \times 32 \times c$, the slides give the
+architecture explicitly:
+
+\begin{itemize}
+  \item \textbf{Layer 1:} (checkerboard $\times 3$, channel squeeze,
+  channel $\times 3$). Split the result into $x_1$ of size
+  $16\times16\times2c$ and $z_1$ of size $16\times16\times2c$ --- the
+  \emph{fine-grained latents}.
+  \item \textbf{Layer 2:} (checkerboard $\times 3$, channel squeeze,
+  channel $\times 3$). Split again into $x_2$ of size $8\times8\times4c$ and
+  $z_2$ of size $8\times8\times4c$ --- \emph{coarser latents}.
+  \item \textbf{Layer 3:} (checkerboard $\times 3$, channel squeeze,
+  channel $\times 3$). Get $z_3$ of size $4\times4\times16c$ --- latents for the
+  \emph{highest-level details}.
+\end{itemize}
+
+\begin{intuition}
+Two design choices are worth naming.
+
+\textbf{Three couplings of each kind in a row.} One coupling layer transforms
+only half the coordinates. Three alternating ones ensure every coordinate has
+been both transformed and used as a conditioner.
+
+\textbf{Factoring out latents early (``multi-scale'').} At each level, half the
+variables are declared finished and sent straight to the latent space; only the
+other half continues deeper. This is why $z$ is split into $z_1, z_2, z_3$.
+
+The benefit is computational: the deeper layers operate on progressively fewer
+variables, so the network does not pay full resolution cost at every depth. The
+benefit for \emph{understanding} is that the levels specialise --- $z_1$ ends
+up encoding fine texture, $z_3$ broad structure. That is why Glow and RealNVP
+can do semantically meaningful interpolation at all.
+\end{intuition}
+
+\subsection*{Good vs bad partitioning}
+
+The slides put two schemes side by side and show their samples:
+
+\begin{itemize}
+  \item \textbf{Good:} checkerboard $\times 4$; channel squeeze;
+  channel $\times 3$; channel unsqueeze; checkerboard $\times 3$.
+  \item \textbf{Bad:} (mask top half; mask bottom half; mask left half;
+  mask right half) $\times 2$.
+\end{itemize}
+
+\begin{watchout}
+The ``bad'' scheme looks perfectly reasonable at a glance --- it does cover all
+four halves, twice over. So why does it produce visibly worse samples?
+
+Because large contiguous blocks mean that \textbf{most neighbouring pixels sit
+in the same half}. A pixel deep inside the top half is conditioned on by other
+top-half pixels and never directly interacts with the bottom half within a
+layer. Local correlations --- which are overwhelmingly what natural images are
+made of --- are exactly the ones this scheme fails to capture quickly. The
+model can only connect them through many layers, and in practice it does not
+manage.
+
+The checkerboard has the opposite property: \emph{every} transformed pixel is
+immediately adjacent to four conditioning pixels. Maximum local information
+flow per layer.
+
+\textbf{The lesson, and a likely exam question:} the partition is not an
+implementation detail. It decides which correlations the model can learn
+cheaply. A flow with a bad mask is a weak model even with an enormous network
+inside it.
+\end{watchout}
+
+\subsection*{What RealNVP can do}
+
+The slides show two results worth noting.
+
+\textbf{Samples.} Recognisable faces and bedrooms, from an exactly-evaluated
+likelihood model.
+
+\textbf{Latent space interpolation.} Using four validation examples
+$z^{(1)}, z^{(2)}, z^{(3)}, z^{(4)}$, the slides define an interpolated $z$ as
+\begin{equation}
+z = \cos\phi\big(z^{(1)}\cos\phi' + z^{(2)}\sin\phi'\big)
+  + \sin\phi\big(z^{(3)}\cos\phi' + z^{(4)}\sin\phi'\big),
+\end{equation}
+a manifold parameterised by $\phi$ and $\phi'$.
+
+\begin{intuition}
+Why this elaborate formula rather than plain linear interpolation?
+
+Because of a geometric fact about high dimensions: samples from
+$N(0, I_n)$ in $n$ dimensions almost all lie near a thin \emph{shell} of radius
+$\sqrt n$, not near the origin. Linearly interpolating between two such points
+passes through the middle, where the radius is smaller --- a region the model
+has effectively never seen. The result is blurry, washed-out images.
+
+The $\cos/\sin$ construction instead sweeps over a sphere-like surface, keeping
+the norm roughly constant, so every interpolated point stays in the region the
+model actually knows. With $\phi$ and $\phi'$ you get a 2-D grid of images
+spanning all four corners.
+
+This is \textbf{spherical interpolation}, and it is used in essentially every
+generative model with a Gaussian latent space. If you have ever seen a smooth
+grid of morphing faces, you have seen this formula.
+\end{intuition}
+
+\section{Beyond Affine Couplings}
+
+A coupling layer has three independent design choices, and the slides are
+explicit that all three matter: \textbf{the Bayes net (coupling dependency),
+the transformation function class, and the NN architecture.}
+
+\subsection*{The choice of coupling transformation}
+
+``A Bayes net defines coupling dependency, but what invertible transformation
+$f$ to use is a design question.'' The affine transformation is the most
+commonly used one --- NICE, RealNVP, IAF-VAE --- but it is only one option, and
+a fairly rigid one: it can shift and scale a coordinate, nothing more.
+
+More complex, nonlinear transformations give better performance:
+\begin{itemize}
+  \item \textbf{CDFs and inverse CDFs} for mixtures of Gaussians or logistics
+  --- used by \vocab{Flow++}.
+  \item \textbf{Piecewise linear or quadratic functions} --- used by Neural
+  Importance Sampling.
+\end{itemize}
+
+\begin{intuition}
+The connection back to the 2-D example at the start of this unit is direct.
+There, the transformation \emph{was} a mixture-of-Gaussians CDF, and it could
+bend a uniform square into a face. An affine map could not have done that.
+
+So Flow++ is, in a sense, the 2-D toy scaled up: a monotone CDF as the coupling
+transformation, which is strictly more expressive than scale-and-shift while
+remaining invertible and keeping the derivative (the mixture density) free.
+\end{intuition}
+
+\subsection*{The network architecture also matters}
+
+\textbf{Flow++ = mixture-of-logistics transformation + self-attention in the
+network.} The slides' point is that all three knobs --- dependency structure,
+transformation class, network architecture --- contribute, and Flow++ turned
+all three at once. The samples shown are $64\times64$ CelebA faces.
+
+\subsection*{Other classes of flows}
+
+\textbf{Glow} (Kingma and Dhariwal, 2018) adds \textbf{invertible
+$1\times1$ convolutions} and large-scale training.
+
+\begin{intuition}
+A $1\times1$ convolution over $c$ channels is just a $c \times c$ matrix
+applied at every spatial position. So Glow's new layer is the \emph{affine
+flow} from earlier in this unit --- the one we dismissed as $O(n^3)$ --- but
+applied only across channels, where $c$ is perhaps $512$, not across all
+$196{,}608$ dimensions.
+
+That makes $\det$ affordable again, and it buys something RealNVP lacked: a
+\textbf{learned} permutation of channels. RealNVP's masks are fixed by hand;
+Glow lets the model learn how to mix channels before each coupling. The result
+was the famous high-resolution face manipulations --- smile, age, hair colour
+--- shown on the slides as interpolation and attribute-control demos.
+\end{intuition}
+
+\textbf{Continuous-time flows (FFJORD)} take a different route entirely:
+instead of stacking discrete layers, define the transformation as the solution
+of an ordinary differential equation in time. The slides' claim is that this
+``allows for unrestricted architectures'', with ``invertibility and fast log
+probability computation guaranteed''.
+
+\begin{intuition}
+Why does going continuous lift the restriction? Because for an ODE the
+log-density change obeys
+\[
+\frac{\partial \log p(z(t))}{\partial t} = -\mathrm{tr}\!\left(\frac{\partial g}{\partial z(t)}\right),
+\]
+a \textbf{trace}, not a determinant. A trace is just the sum of the diagonal
+entries, and it can be estimated cheaply for \emph{any} network by the
+Hutchinson estimator --- no triangular structure required.
+
+Invertibility is free too: to invert, integrate the ODE backwards in time.
+
+The cost is that you now pay for an ODE solver on every forward and backward
+pass, which is slow and introduces numerical tolerance as a hyperparameter.
+Every family in this unit pays for its freedom somewhere.
+\end{intuition}
+
+\section{The Architectural Taxonomy}
+
+The slides close the architecture discussion with a single organising table,
+and it is the best one-slide summary of the field. Flows split first by how
+they achieve structure, then into four families.
+
+\begin{center}
+\begin{tabular}{@{}p{0.17\linewidth} p{0.23\linewidth} p{0.28\linewidth} p{0.20\linewidth}@{}}
+\toprule
+\textbf{Family} & \textbf{Mechanism} & \textbf{Examples} & \textbf{Jacobian} \\
+\midrule
+1. Autoregressive & sparse, $f(x)_t = g(x_{1:t})$ & IAF, MAF, NAF, UMNN
+  & lower triangular \\
+2. Block coupling & sparse, $f(x)_t = g(x_{1:t})$ & NICE, RealNVP, Glow,
+  spline flows & triangular + structured \\
+3. Det identity & residual, $f(x) = x + g(x)$ & planar, Sylvester, radial
+  & low rank \\
+4. Stochastic est. & residual, $f(x) = x + g(x)$ & Residual Flow, FFJORD
+  & arbitrary \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\housefig{figures/f07_taxonomy.png}{The four flow families, by the shape of
+their Jacobian. Reading left to right, the network gets more freedom and the
+determinant gets more expensive --- every architecture in this unit is a choice
+of where to sit on this axis.}
+
+\begin{intuition}
+The two columns at the top of the slide --- \textbf{sparse connection} versus
+\textbf{residual connection} --- name the two fundamentally different strategies.
+
+\textbf{Sparse connection} ($f(x)_t = g(x_{1:t})$): restrict \emph{what each
+output is allowed to see}. Families 1 and 2. The Jacobian is triangular
+\emph{by construction}, and the determinant is exact and cheap.
+
+\textbf{Residual connection} ($f(x) = x + g(x)$): let outputs see everything,
+but keep the perturbation small. Families 3 and 4. The Jacobian is
+$I + \partial g/\partial x$, which is dense --- so the determinant must either
+be made low-rank (family 3, using the matrix determinant lemma) or
+\emph{estimated} rather than computed (family 4).
+
+That is the field's central trade-off in one sentence:
+\textbf{restrict the architecture and compute the determinant exactly, or free
+the architecture and approximate the determinant.}
+\end{intuition}
+
+\section{Dequantization}
+
+One last problem, and it is one that bites in practice before any of the
+architecture does. It has nothing to do with Jacobians.
+
+\subsection*{The problem: degeneracy}
+
+\begin{quote}
+\emph{``A problem arises when fitting continuous density models to discrete
+data: degeneracy. When the data are 3-bit pixel values, what density does a
+model assign to values between bins like 0.4, 0.42\ldots?''}
+\end{quote}
+
+\begin{intuition}
+Image pixels are integers: $\{0, 1, \ldots, 255\}$ for 8-bit, or
+$\{0,\ldots,7\}$ for the slides' 3-bit example. A flow outputs a continuous
+density over all of $\mathbb{R}^n$.
+
+What does that density do, if we train it on integers alone? It puts all its
+mass on the integers. And since a continuous density can be arbitrarily tall at
+a point as long as it is narrow enough, there is \textbf{no finite ceiling on
+the likelihood}. The model can drive its training log-likelihood to
+$+\infty$ by making the spikes ever narrower and taller.
+
+It will never generalise --- it has learned ``the data is exactly these $8$
+numbers'' --- but gradient descent cannot tell, because the objective keeps
+improving. This is \vocab{degeneracy}: an objective that rewards a useless
+solution without bound.
+
+The slides state the right semantics directly: \emph{``we want the integral of
+probability density within a discrete interval to approximate discrete
+probability mass.''} That is what the fix enforces.
+\end{intuition}
+
+\subsection*{The solution: dequantization}
+
+\textbf{Add noise to the data.} For $x \in \{0, 1, 2, \ldots, 255\}$, draw
+noise $u$ uniformly from $[0,1)^D$ and train on $y = x + u$ instead of $x$.
+
+\housefig{figures/f08_dequant.png}{Dequantization. Without it, the model piles
+unbounded density onto isolated integers and the likelihood diverges. Adding
+uniform noise spreads each discrete value across its own unit bin, so the
+density is bounded and the integral over a bin equals the discrete probability.}
+
+\begin{everyday}
+Imagine measuring everyone's height but recording only whole centimetres. Your
+histogram has spikes at the integers and nothing between. Someone looking at it
+might conclude that no human is $170.4$\,cm tall --- which is absurd. The gaps
+are an artefact of the ruler, not of people.
+
+Dequantization is the correction: for each person recorded as $170$, assume
+they are uniformly somewhere in $[170, 171)$. The spikes become bars, the
+histogram becomes an honest density, and nothing is claimed that the
+measurement did not support.
+\end{everyday}
+
+\subsection*{Why this is the principled fix, not a hack}
+
+The slides prove that dequantized training optimises a \textbf{lower bound} on
+the true discrete log-likelihood. The derivation is three lines and worth
+following, because it explains why adding noise is not cheating.
+
+\begin{align}
+\mathbb{E}_{y \sim p_{\text{data}}}\big[\log p_{\text{model}}(y)\big]
+&= \sum_{x} P_{\text{data}}(x) \int_{[0,1)^D} \log p_{\text{model}}(x + u)\, du
+\label{eq:deq1}\\
+&\le \sum_{x} P_{\text{data}}(x) \log \int_{[0,1)^D} p_{\text{model}}(x + u)\, du
+\label{eq:deq2}\\
+&= \mathbb{E}_{x \sim P_{\text{data}}}\big[\log P_{\text{model}}(x)\big].
+\label{eq:deq3}
+\end{align}
+
+Step by step:
+
+\textbf{Line~\eqref{eq:deq1}} just writes the expectation out: average over
+discrete values $x$, and within each, average over the noise $u$.
+
+\textbf{Line~\eqref{eq:deq2} is Jensen's inequality.} The logarithm is
+\emph{concave}, so the average of the logs is at most the log of the average:
+$\mathbb{E}[\log W] \le \log \mathbb{E}[W]$. We move the log outside the
+integral and the quantity can only increase.
+
+\textbf{Line~\eqref{eq:deq3} identifies what we now have.} The integral
+$\int_{[0,1)^D} p_{\text{model}}(x+u)\,du$ is the total continuous density in
+the unit bin around $x$. Calling that $P_{\text{model}}(x)$ gives a genuine
+\emph{discrete} distribution over the integers --- the bins tile the space and
+their masses sum to $1$.
+
+\begin{keytake}
+Read the chain from bottom to top: the dequantized objective
+\eqref{eq:deq1} is \textbf{at most} the discrete log-likelihood
+\eqref{eq:deq3}. So maximising it pushes up a lower bound on the thing we
+actually care about.
+
+This means two things, both worth stating:
+\begin{itemize}
+  \item Training on noisy data is \textbf{not} an approximation we tolerate.
+  It is optimising a valid bound --- the same logical shape as the VAE's ELBO.
+  \item The reported bits-per-dimension of a flow model is a \emph{conservative}
+  number. The true discrete likelihood is at least that good.
+\end{itemize}
+
+Flow++ later improved on this with \emph{variational} dequantization --- learn
+the noise distribution instead of fixing it uniform --- which tightens the gap
+between \eqref{eq:deq1} and \eqref{eq:deq3} and measurably improves results.
+\end{keytake}
+
+\begin{worked}
+\textbf{Worked: a 3-bit pixel, concretely.}
+
+Suppose 3-bit pixels, so $x \in \{0,1,\ldots,7\}$, and suppose the true
+distribution is uniform over those $8$ values --- each has probability
+$\tfrac18$.
+
+\textbf{Without dequantization.} The model is free to place a spike of height
+$H$ and width $\varepsilon$ at each integer, with $H\varepsilon = \tfrac18$ so
+the mass is right. Its training log-density is $\log H = \log\frac{1}{8\varepsilon}$,
+which $\to +\infty$ as $\varepsilon \to 0$. \textbf{Unbounded. The objective is
+broken.}
+
+\textbf{With dequantization.} Each $x$ becomes $x + u$ with $u \sim U[0,1)$,
+so the data now fills $[0, 8)$ uniformly. The best the model can do is the
+constant density
+\[
+p(y) = \frac{1}{8} = \mathbf{0.125}, \qquad y \in [0, 8),
+\]
+giving $\log p = \log \tfrac18 = \mathbf{-2.0794}$ nats, or
+$\log_2 \tfrac18 = \mathbf{-3}$ bits per dimension.
+
+\textbf{Read that last number.} Three bits per dimension, for 3-bit data drawn
+uniformly --- precisely the information content of the data. The bound is tight
+here, and the objective now has a finite optimum that means something. That is
+the whole point of the fix.
+\end{worked}
+
+\section{Applications}
+
+The slides close with four applications, which between them show that flows
+are not only a likelihood-estimation curiosity.
+
+\begin{itemize}
+  \item \textbf{Super-resolution --- SRFlow.} A normalizing-flow-based
+  super-resolution method \textbf{allowing diversity}; it outperforms
+  state-of-the-art GAN-based approaches. The word to notice is
+  \emph{diversity}: one low-resolution image has many plausible
+  high-resolution explanations, and a flow models the whole conditional
+  distribution rather than regressing to a single blurry average.
+  \item \textbf{Text synthesis --- Language Flow.} Both non-autoregressive and
+  autoregressive flow-based models for text.
+  \item \textbf{Audio synthesis --- FloWaveNet.} A flow-based generative model
+  for raw audio that \textbf{efficiently samples raw audio in real time} ---
+  the same prize Parallel WaveNet chased, by a flow route.
+  \item \textbf{Point-cloud generation.} A mixture of normalizing flows for
+  modelling 3-D point clouds, where \textbf{each mixture component learns to
+  specialise in a distinct subregion in an unsupervised fashion}.
+\end{itemize}
+
+\section{Desiderata and Future Directions}
+
+The slides end with a checklist for flow models, which doubles as a tidy
+summary of everything above.
+
+\begin{keytake}
+\textbf{Desiderata for flow models:}
+\begin{enumerate}
+  \item A \textbf{simple prior} $p_Z(z)$ allowing efficient sampling and
+  tractable likelihood evaluation --- e.g.\ an isotropic Gaussian.
+  \item \textbf{Invertible transformations with tractable evaluation}:
+  evaluating the likelihood needs an efficient $x \mapsto z$ mapping, and
+  sampling needs an efficient $z \mapsto x$ mapping.
+  \item Computing likelihoods also requires \textbf{determinants of
+  $n \times n$ Jacobians}, where $n$ is the data dimensionality. Computing a
+  general determinant is $O(n^3)$ --- prohibitively expensive inside a learning
+  loop.
+\end{enumerate}
+
+\textbf{Key idea:} choose transformations so that the Jacobian has special
+structure. The determinant of a \textbf{triangular} matrix is the product of
+its diagonal entries --- an $O(n)$ operation.
+\end{keytake}
+
+\textbf{Future directions.} The ultimate goal is a likelihood-based model with
+fast sampling, fast inference, fast training, good samples \emph{and} good
+compression. Flows achieve some of these. ``But how exactly do we design and
+compose flows for great performance? That's an open question.''
+
+The slides then list three requirements that \textbf{might pose permanent
+challenges}:
+\begin{itemize}
+  \item \textbf{Dimensionality preserving} --- no bottleneck, so no compression
+  and a heavy memory cost.
+  \item \textbf{Invertibility} --- every layer must be reversible, which rules
+  out most of the standard deep-learning toolkit.
+  \item \textbf{Cheap determinant} --- the constraint that shaped every
+  architecture in this unit.
+\end{itemize}
+
+\begin{watchout}
+Worth saying plainly, since it explains the field's trajectory: these three
+constraints are exactly what \textbf{diffusion models} discard. A diffusion
+model is not invertible in this sense and never computes a Jacobian
+determinant, which is why it can use any architecture it likes --- at the cost
+of giving up the exact likelihood that flows prize.
+
+Flows remain the method of choice when you genuinely need an exact density:
+variational inference, importance sampling, lossless compression, and physics
+applications where the normalising constant is the quantity of interest.
+\end{watchout}
+
+\section{Review of Key Terms}
+
+\begin{center}
+\begin{tabular}{@{}p{0.30\linewidth} p{0.64\linewidth}@{}}
+\toprule
+\textbf{Term} & \textbf{Meaning} \\
+\midrule
+Normalizing flow & A generative model built from an invertible map between
+data $x$ and a simple latent $z$, giving an \emph{exact} likelihood. \\
+Change of variables & $p_Y(y) = p_X(f^{-1}(y))\,|\det \partial f^{-1}/\partial y|$.
+The rule for how a density transforms under an invertible map. \\
+Jacobian & The matrix of all first partial derivatives of a vector-valued map. \\
+Jacobian determinant & The local volume-change factor. Must be cheap, or the
+model is untrainable. \\
+Volume preserving & $|\det J| = 1$: the map rearranges density without
+concentrating or diluting it. NICE, before its rescaling layer. \\
+AF / MAF & Autoregressive flow; conditioners read $x_{<i}$. Fast density and
+training, slow sampling. \\
+IAF & Inverse autoregressive flow; conditioners read $z_{<i}$. Fast sampling,
+slow density for external points. \\
+Probability density distillation & Train a MAF teacher by MLE, then train an
+IAF student to match it by KL. Parallel WaveNet. \\
+Coupling layer & Split the variables; copy one half, transform the other using
+networks fed only by the copied half. \\
+NICE & Additive coupling: $x_{d+1:n} = z_{d+1:n} + m_\theta(z_{1:d})$.
+$\det J = 1$. \\
+RealNVP & Affine coupling: adds an elementwise scale $\exp(\alpha_\theta)$.
+$\log|\det J| = \sum_k \alpha_k$. \\
+Checkerboard mask & $b = 1$ where the sum of the spatial coordinates is odd. \\
+Squeeze & Reshape $4\times4\times1 \to 2\times2\times4$: trade space for
+channels. $|\det| = 1$. \\
+Channel mask & $b = 1$ on the first half of the channels, after a squeeze. \\
+Multi-scale architecture & Factor half the latents out at each level, so
+deeper layers act on fewer variables. \\
+Glow & RealNVP plus invertible $1\times1$ convolutions --- a learned channel
+mixing. \\
+Flow++ & Mixture-of-logistics coupling transformation, self-attention, and
+variational dequantization. \\
+FFJORD & Continuous-time flow defined by an ODE; uses a trace, not a
+determinant, so any architecture is allowed. \\
+Dequantization & Add $u \sim U[0,1)^D$ to discrete data. Prevents degenerate
+spikes; optimises a lower bound on the discrete log-likelihood. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Exam-Style Questions, Worked}
+
+\begin{exam}
+\textbf{Q1. Change of variables in 1-D.}
+Let $X \sim U[0,2]$ and $Y = X^3$. Derive $p_Y(y)$ and verify it integrates
+to $1$.
+\end{exam}
+
+\textbf{Answer.}
+
+\textbf{Step 1 --- the base density.} $X$ is uniform on an interval of width
+$2$, so $p_X(x) = \tfrac12$ for $x \in [0,2]$.
+
+\textbf{Step 2 --- the support of $Y$.} As $x$ runs over $[0,2]$, $y = x^3$
+runs over $[0,8]$.
+
+\textbf{Step 3 --- invert.} On $[0,2]$ the cube is strictly increasing, hence
+one-to-one, so $x = y^{1/3}$.
+
+\textbf{Step 4 --- differentiate the inverse.}
+\[
+\frac{dx}{dy} = \frac{d}{dy}\, y^{1/3} = \frac{1}{3} y^{-2/3}.
+\]
+This is positive on $(0,8]$, so the absolute value changes nothing.
+
+\textbf{Step 5 --- combine.}
+\[
+p_Y(y) \;=\; \frac{1}{2} \cdot \frac{1}{3} y^{-2/3}
+\;=\; \boxed{\frac{1}{6}\, y^{-2/3}}, \qquad 0 < y \le 8 .
+\]
+
+\textbf{Step 6 --- verify.}
+\[
+\int_0^8 \frac{1}{6} y^{-2/3}\,dy
+= \frac{1}{6}\left[3 y^{1/3}\right]_0^8
+= \frac{1}{2}\left(8^{1/3} - 0\right) = \frac{2}{2} = 1 . \;\checkmark
+\]
+(Verified numerically.)
+
+\textbf{Reading it.} At $y = 1$, $p_Y = \tfrac16 \approx 0.1667$; at $y = 8$,
+$p_Y = \tfrac16 \cdot \tfrac14 = 0.0417$. The density falls as $y$ grows,
+because cubing stretches the large values apart far more than the small ones
+--- and stretching thins the density.
+
+\medskip
+
+\begin{exam}
+\textbf{Q2. A RealNVP coupling layer.}
+A two-dimensional RealNVP layer maps $x \mapsto z$ by
+\[
+z_1 = x_1,
+\qquad
+z_2 = x_2 \exp\!\big(s(x_1)\big) + t(x_1),
+\]
+with $s(x_1) = 0.5x_1$ and $t(x_1) = x_1 - 1$. The base is $N(0, I_2)$.
+\textbf{(a)} Compute $z$ at $x = (2,3)$. \textbf{(b)} Give
+$\log|\det \partial z/\partial x|$. \textbf{(c)} Compute $\log p_X(x)$.
+\textbf{(d)} Recover $x_2$ from $z_2$.
+\end{exam}
+
+\textbf{Answer.}
+
+\textbf{(a)} First the conditioners, which depend only on $x_1 = 2$:
+\[
+s(2) = 0.5 \times 2 = 1.0,
+\qquad
+t(2) = 2 - 1 = 1.0,
+\qquad
+e^{s} = e^{1} = 2.718282 .
+\]
+Then
+\[
+z_1 = x_1 = \mathbf{2.0},
+\qquad
+z_2 = 3 \times 2.718282 + 1.0 = 8.154845 + 1.0 = \mathbf{9.154845}.
+\]
+
+\textbf{(b)} The Jacobian is lower triangular:
+\[
+\frac{\partial z}{\partial x} =
+\begin{pmatrix}
+1 & 0 \\[2pt]
+\dfrac{\partial z_2}{\partial x_1} & e^{s(x_1)}
+\end{pmatrix},
+\qquad
+\det = 1 \times e^{s(x_1)} = e^{1.0},
+\]
+so
+\[
+\log\left|\det \frac{\partial z}{\partial x}\right| = s(x_1) = \mathbf{1.0}.
+\]
+\emph{Note what we did not need:} $\partial z_2/\partial x_1$ is nonzero (it
+equals $5.077$), but it is off the diagonal and never enters. Computing it
+wastes time and risks an error.
+
+\textbf{(c)} Since $f$ maps data $\to$ latent here, the determinant
+\textbf{multiplies}:
+\[
+\log p_X(x) = \log p_Z(z) + \log\left|\det \frac{\partial z}{\partial x}\right|.
+\]
+For $N(0, I_2)$, $\log p_Z(z) = -\tfrac12\|z\|^2 - \log(2\pi)$. With
+$\|z\|^2 = 2.0^2 + 9.154845^2 = 4.0 + 83.811196 = 87.811196$ and
+$\log(2\pi) = 1.837877$:
+\[
+\log p_Z(z) = -43.905598 - 1.837877 = -45.743475 .
+\]
+Therefore
+\[
+\log p_X(x) = -45.743475 + 1.0 = \mathbf{-44.743475},
+\]
+i.e.\ $p_X(2,3) = 3.70 \times 10^{-20}$. (Verified numerically.)
+
+\emph{Is that absurd?} No --- it is informative. The layer pushed $x$ out to
+$z_2 \approx 9.15$, more than nine standard deviations from the base's centre.
+An untrained flow assigns such a point essentially zero density, and training
+is precisely the process of adjusting $s$ and $t$ so that real data lands near
+the origin instead.
+
+\textbf{(d)} Rearrange the forward equation:
+\begin{align*}
+x_2 &= \big(z_2 - t(x_1)\big)\exp\!\big(-s(x_1)\big) \\
+    &= (9.154845 - 1.0) \times e^{-1} \\
+    &= 8.154845 \times 0.367879 \;=\; \mathbf{3.0}. \;\checkmark
+\end{align*}
+Note that $x_1$ was available throughout, because $z_1 = x_1$ --- which is the
+only reason the inversion is possible at all.
+
+\medskip
+
+\begin{exam}
+\textbf{Q3. NICE, and what the rescaling layer is for.}
+An additive coupling layer with $n = 4$, $d = 2$ uses
+$m_\theta(z_1, z_2) = (2z_1 - z_2,\ z_1 z_2)$. \textbf{(a)} Map
+$z = (1,3,2,5)$ forward. \textbf{(b)} State $\det J$ and justify it.
+\textbf{(c)} Invert. \textbf{(d)} Explain why NICE needs a final rescaling
+layer.
+\end{exam}
+
+\textbf{Answer.}
+
+\textbf{(a)} Copy the first half: $x_1 = 1$, $x_2 = 3$. Evaluate the network on
+those two values:
+\[
+m_\theta(1,3) = \big(2(1) - 3,\ (1)(3)\big) = (-1,\ 3).
+\]
+Add to the second half:
+\[
+x_3 = 2 + (-1) = \mathbf{1},
+\qquad
+x_4 = 5 + 3 = \mathbf{8}.
+\]
+So $x = (1, 3, 1, 8)$.
+
+\textbf{(b)} $\det J = \mathbf{1}$. Justification: the Jacobian is block lower
+triangular with $I_2$ in both diagonal blocks, and the determinant of a block
+triangular matrix is the product of the diagonal blocks' determinants ---
+$1 \times 1 = 1$. The bottom-left block contains the derivatives of
+$m_\theta$ (here $\partial x_3/\partial z_1 = 2$,
+$\partial x_4/\partial z_2 = 1$, and so on), but those sit off the diagonal.
+
+\textbf{(c)} Read $z_1 = x_1 = 1$, $z_2 = x_2 = 3$. Re-evaluate the \emph{same}
+network forwards: $m_\theta(1,3) = (-1,3)$. Subtract:
+\[
+z_3 = 1 - (-1) = 2, \qquad z_4 = 8 - 3 = 5 . \;\checkmark
+\]
+(Verified numerically.) Note we never inverted $m_\theta$ --- which matters,
+because $z_1 z_2$ is not an invertible function of $(z_1, z_2)$.
+
+\textbf{(d)} Because $\det J = 1$ for \emph{every} additive coupling layer, and
+determinants multiply under composition, any stack of them also has
+$\det = 1$. The model is volume preserving however deep it is: it can move
+density around but never concentrate it. Real data has sharp, high-density
+regions, so the final diagonal rescaling $x_i = s_i z_i$ --- with
+$\det J = \prod_i s_i$ --- is where all of NICE's volume change comes from.
+RealNVP removes the need for it by letting every coupling layer scale.
+
+\medskip
+
+\begin{exam}
+\textbf{Q4. The triangular-determinant shortcut.}
+A flow layer has the Jacobian
+\[
+J = \begin{pmatrix}
+2 & 0 & 0 & 0 \\
+5 & 0.5 & 0 & 0 \\
+-1 & 3 & 4 & 0 \\
+7 & -2 & 1 & 3
+\end{pmatrix}.
+\]
+Compute $\det J$ and $\log|\det J|$, and state the complexity saving against
+the general case.
+\end{exam}
+
+\textbf{Answer.}
+
+The matrix is lower triangular --- every entry above the diagonal is zero --- so
+its determinant is the product of the diagonal entries:
+\[
+\det J = 2 \times 0.5 \times 4 \times 3 = \mathbf{12},
+\qquad
+\log|\det J| = \log 12 = \mathbf{2.4849}.
+\]
+Every off-diagonal entry ($5$, $-1$, $3$, $7$, $-2$, $1$) is irrelevant.
+
+\textbf{The saving.} A general $n \times n$ determinant via LU decomposition
+costs $O(n^3)$. Here it is a product of $n$ numbers: $O(n)$. For $n = 4$ that
+is the difference between about $64$ and $4$ operations --- unimpressive. For
+$n = 196{,}608$, the dimension of a $256\times256$ colour image, it is the
+difference between roughly $7.6 \times 10^{15}$ operations and
+$2 \times 10^{5}$.
+
+\textbf{That ratio is the entire reason this unit's architectures look the way
+they do.} Every design choice --- autoregressive ordering, coupling layers,
+masks --- exists to guarantee the matrix above is triangular.
+
+\medskip
+
+\begin{exam}
+\textbf{Q5. AF versus IAF, and Parallel WaveNet.}
+\textbf{(a)} Why is training an IAF directly by maximum likelihood
+impractical? \textbf{(b)} Yet IAF can cheaply evaluate the density of its own
+samples. Explain. \textbf{(c)} How does Parallel WaveNet use these two facts?
+\end{exam}
+
+\textbf{Answer.}
+
+\textbf{(a)} Maximum likelihood needs $p(x)$ for data points $x$ from the
+training set. For an IAF, computing $p(x)$ means recovering $z$ from $x$ ---
+and in an IAF the conditioners read $z_{<i}$, so $z_1$ must be computed before
+$\mu_2, \alpha_2$ can be evaluated, which are needed for $z_2$, and so on.
+That is a serial chain of $n$ network passes \emph{per training example}. For
+audio at $16$\,kHz, that is $16{,}000$ passes for one second of sound. Training
+would be thousands of times slower than for a MAF.
+
+\textbf{(b)} Because when the IAF \emph{generates} a sample, it starts from
+$z_1, \ldots, z_n$ drawn from the base. Those values are already in hand ---
+there is nothing to invert. Cache them, and $\log p(x)$ follows immediately
+from $\log p_Z(z) + \log|\det J|$, where the log-determinant is just
+$\sum_i \alpha_i$, already computed during generation. The expensive step was
+inverting, and for its own samples the IAF never has to.
+
+\textbf{(c)} Parallel WaveNet trains in two stages.
+
+\emph{Stage 1:} train a \textbf{teacher} parameterised by a MAF, by ordinary
+maximum likelihood on real audio. This is the direction a MAF is fast at.
+
+\emph{Stage 2:} initialise a \textbf{student} parameterised by an IAF, and
+train it to minimise
+\[
+D_{\mathrm{KL}}(s, t) = \mathbb{E}_{x \sim s}\big[\log s(x) - \log t(x)\big].
+\]
+Every piece is cheap for exactly the reason established in (a) and (b):
+sampling $x$ from the student is fast (IAF's strength); $\log s(x)$ is fast
+because $x$ is the student's own sample (part b); and $\log t(x)$ is fast
+because evaluating an arbitrary point is the MAF's strength.
+
+\emph{At test time} only the student is used. The reported gain is a
+$\mathbf{1000\times}$ improvement in sampling efficiency over the original
+WaveNet.
+
+\medskip
+
+\begin{exam}
+\textbf{Q6. Dequantization.}
+\textbf{(a)} What goes wrong when a continuous flow is fitted directly to
+8-bit pixel values? \textbf{(b)} State the fix. \textbf{(c)} Show that the
+dequantized objective is a lower bound on the discrete log-likelihood, and name
+the inequality used.
+\end{exam}
+
+\textbf{Answer.}
+
+\textbf{(a) Degeneracy.} The data live on the integers $\{0,\ldots,255\}$, a
+set of measure zero in $\mathbb{R}$. A continuous density can be made
+arbitrarily tall there provided it is narrow enough, so the training
+log-likelihood is \textbf{unbounded above}: the model improves its objective
+forever by sharpening spikes onto the $256$ integers. It learns nothing
+generalisable, and the objective gives no signal that anything is wrong.
+
+\textbf{(b)} Draw $u \sim U[0,1)^D$ and train on $y = x + u$ rather than on
+$x$. Each discrete value is spread uniformly across its own unit bin, so the
+density is bounded and the objective has a finite optimum.
+
+\textbf{(c)} Write the dequantized objective and bound it:
+\begin{align*}
+\mathbb{E}_{y}\big[\log p_{\text{model}}(y)\big]
+&= \sum_{x} P_{\text{data}}(x) \int_{[0,1)^D} \log p_{\text{model}}(x+u)\,du \\
+&\le \sum_{x} P_{\text{data}}(x) \log \int_{[0,1)^D} p_{\text{model}}(x+u)\,du \\
+&= \mathbb{E}_{x \sim P_{\text{data}}}\big[\log P_{\text{model}}(x)\big].
+\end{align*}
+The inequality is \textbf{Jensen's inequality}, applied to the concave function
+$\log$: the average of the logarithms is at most the logarithm of the average.
+
+The final line is a genuine discrete log-likelihood, because
+$P_{\text{model}}(x) := \int_{[0,1)^D} p_{\text{model}}(x+u)\,du$ is the
+model's probability mass in the unit bin around $x$, and those bins tile the
+space with total mass $1$.
+
+\textbf{Conclusion:} maximising the dequantized objective maximises a lower
+bound on the true discrete log-likelihood, so reported bits-per-dimension
+figures are conservative.
+
+\medskip
+
+\begin{exam}
+\textbf{Q7. Composition.}
+A flow has three layers whose log-determinants at a point are $0$, $1.5$ and
+$-0.4$. \textbf{(a)} Give the total $\log|\det|$ and the total $|\det|$.
+\textbf{(b)} What kind of layer is the first likely to be? \textbf{(c)} Is the
+flow overall volume preserving?
+\end{exam}
+
+\textbf{Answer.}
+
+\textbf{(a)} Log-determinants add under composition, so
+\[
+\log|\det J_{\text{total}}| = 0 + 1.5 + (-0.4) = \mathbf{1.1},
+\qquad
+|\det J_{\text{total}}| = e^{1.1} = \mathbf{3.0042}.
+\]
+
+\textbf{(b)} A log-determinant of exactly $0$ means $|\det| = 1$: a
+\textbf{volume-preserving} layer. That is the signature of a NICE additive
+coupling layer --- or of a pure permutation, such as a squeeze operation or a
+channel reversal.
+
+\textbf{(c)} No. The total determinant is $3.0042 \ne 1$, so the flow expands
+volume by about a factor of three at this point. One volume-preserving layer in
+a stack does not make the stack volume preserving --- every layer would have to
+be.
+
+\section{Points to Remember}
+
+\begin{enumerate}
+  \item \textbf{A flow is a reversible change of coordinates.} The density
+  follows exactly from the change-of-variables formula --- no bound, no
+  approximation.
+  \item \textbf{1-D:} multiply by $|df^{-1}/dy|$. \textbf{$N$-D:} multiply by
+  $|\det \partial f^{-1}/\partial y|$. The determinant is the volume
+  multiplier; that is all it is.
+  \item \textbf{Say which way $f$ points} before writing any determinant. The
+  slides use both conventions.
+  \item \textbf{$\dim(x) = \dim(z)$, always.} No bottleneck, hence no
+  compression and a real memory cost --- the price of an exact likelihood.
+  \item \textbf{The whole subject is one constraint:} make the Jacobian
+  determinant cheap. $O(n^3)$ in general; $O(n)$ if triangular.
+  \item \textbf{Log-determinants add under composition}, so deep flows cost
+  linearly in depth.
+  \item \textbf{Affine flow} $=$ multivariate Gaussian: expensive and
+  inexpressive. \textbf{Elementwise flow}: cheap but couples nothing.
+  \item \textbf{A conditioner is never inverted}, only evaluated --- which is
+  why it can be any network at all. This single idea powers autoregressive
+  flows \emph{and} coupling layers.
+  \item \textbf{MAF:} conditioners read $x_{<i}$. Fast density and training;
+  slow sampling. $\log|\det \partial z/\partial x| = -\sum_i \alpha_i$.
+  \item \textbf{IAF:} conditioners read $z_{<i}$. Fast sampling; slow density
+  for external points, fast for its own samples (cache the $z_i$).
+  \item \textbf{Parallel WaveNet:} MAF teacher trained by MLE, IAF student
+  distilled by KL. $1000\times$ faster sampling.
+  \item \textbf{NICE:} additive coupling, $\det J = 1$, volume preserving;
+  a final diagonal rescaling supplies the only volume change.
+  \item \textbf{RealNVP:} affine coupling, $\log|\det J| = \sum_k \alpha_k$,
+  non-volume preserving --- and no more expensive than NICE.
+  \item \textbf{Masks matter.} Checkerboard for local structure, squeeze, then
+  channel masks. Large contiguous blocks are a demonstrably bad partition.
+  \item \textbf{Four families:} autoregressive and block coupling restrict the
+  architecture for an exact cheap determinant; det-identity and stochastic
+  estimation free the architecture and pay for it in the determinant.
+  \item \textbf{Dequantization} is not a hack --- it optimises a Jensen lower
+  bound on the discrete log-likelihood.
+\end{enumerate}
+
+\section{Required Reading}
+
+\begin{itemize}
+  \item Simon J.D.\ Prince, \emph{Understanding Deep Learning},
+  \textbf{Chapter 16} --- the set text for this session.
+  \item The \emph{Normalizing Flow} blog post and the \emph{Normalizing Flow
+  Tutorial} linked in the slides (Eric Jang's two-part tutorial on
+  distributions and determinants, and Lilian Weng's ``Flow-based Deep
+  Generative Models'', 2018).
+  \item Notebooks: \url{https://github.com/udlbook/udlbook/tree/main/Notebooks/Chap16}
+\end{itemize}
+
+\textbf{Primary sources from the bibliography slide.}
+\begin{itemize}
+  \item \textbf{NICE:} Dinh, Krueger and Bengio, ``NICE: Non-linear
+  Independent Components Estimation'', arXiv:1410.8516 (2014).
+  \item \textbf{RealNVP:} Dinh, Sohl-Dickstein and Bengio, ``Density
+  Estimation using Real NVP'', arXiv:1605.08803 (2016).
+  \item \textbf{AF:} Chen et al., ``Variational Lossy Autoencoder'',
+  arXiv:1611.02731 (2016); Papamakarios, Pavlakou and Murray, ``Masked
+  Autoregressive Flow for Density Estimation'', NeurIPS 2017.
+  \item \textbf{IAF:} Kingma et al., ``Improved Variational Inference with
+  Inverse Autoregressive Flow'', NeurIPS 2016.
+  \item \textbf{Glow:} Kingma and Dhariwal, ``Glow: Generative Flow with
+  Invertible 1x1 Convolutions'', NeurIPS 2018.
+  \item \textbf{FFJORD:} Grathwohl et al., arXiv:1810.01367 (2018).
+  \item \textbf{Flow++:} Ho, Chen, Srinivas, Duan and Abbeel, ICML 2019,
+  arXiv:1902.00275.
+  \item \textbf{Neural Autoregressive Flow:} Huang et al., arXiv:1804.00779 (2018).
+  \item \textbf{Neural Importance Sampling:} M\"uller et al., arXiv:1808.03856.
+  \item \textbf{Residual Flows:} Chen, Behrmann, Duvenaud and Jacobsen,
+  arXiv:1906.02735.
+  \item \textbf{MintNet:} Song, Meng and Ermon, NeurIPS 2019, arXiv:1907.07945.
+  \item \textbf{Surveys:} Papamakarios, Nalisnick, Rezende, Mohamed and
+  Lakshminarayanan, ``Normalizing Flows for Probabilistic Modeling and
+  Inference'', JMLR, \url{https://arxiv.org/abs/1912.02762}; Kobyzev, Prince
+  and Brubaker, ``Normalizing Flows: An Introduction and Review of Methods'',
+  IEEE PAMI 2021.
+\end{itemize}
+
+\begin{lab}{the guided coding lab}
+The lab for this unit is \texttt{lab/lab.py}. It builds a RealNVP coupling
+flow from scratch in NumPy --- no deep-learning framework --- and asks you to
+fill in the bodies of six parts:
+
+\begin{enumerate}
+  \item the forward affine coupling and its log-determinant,
+  \item its exact inverse,
+  \item composition of several layers, accumulating the log-determinant,
+  \item the log-likelihood under a standard Gaussian base,
+  \item a numerical Jacobian, to \emph{check} your analytic log-determinant,
+  \item training a small flow on the two-moons dataset by finite-difference
+  gradient descent, and sampling from it.
+\end{enumerate}
+
+Every part has self-checks that print PASS or FAIL, nineteen in all. Two of
+them matter more than the rest. The inverse check: if your inverse does not
+return the original input to machine precision, your flow is not a flow. And
+part~5, which compares your $O(n)$ formula against a brute-force $O(n^3)$
+determinant --- that is the proof that the shortcut is not a shortcut.
+
+Run \texttt{python3 lab.py} for your own version. For the worked answers run
+either \texttt{python3 lab.py -{}-solution} or \texttt{python3 solution.py};
+both execute the same code. Part~6 trains by finite-difference gradients and
+takes about fifteen seconds, so a short pause there is expected; everything
+else is instant. Try each part before looking.
+\end{lab}
+
+\end{document}

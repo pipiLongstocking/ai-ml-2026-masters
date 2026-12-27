@@ -27,7 +27,7 @@ Each of the 33 units carries:
   - flashcards.html                (active recall, 1109 cards in total)
   - lab/lab.py + lab/solution.py   (guided coding, TODOs to fill in)
 
-Per subject: NLP 7 units, DRL 8, UDL 7, ACI 11. 223 generated figures.
+Per subject: NLP 7 units, DRL 8, UDL 8, ACI 11, ML 27 — 61 units. 352 generated figures.
 
 Every numeric claim in the prose was computed in Python before it was written,
 and each lab was run twice — unfilled to confirm it fails, filled to confirm it

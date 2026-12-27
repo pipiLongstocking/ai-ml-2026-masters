@@ -24,16 +24,15 @@ PACK_BLURB = {
             "Both midsem sets merged into one paper &mdash; worked answers, "
             "diagrams, formula sheet. Answers hidden until you click."),
     "UDL": ("Past papers, split by chapter",
-            "Four past papers sorted into the seven chapters, so you can study a "
+            "Four past papers sorted into the eight chapters, so you can study a "
             "chapter and then do its numericals. Plus a formula sheet and the traps."),
 }
 
-EXTRA_PAGES = {
-    "UDL": [("normalizing-flows-practice.html",
-             "Normalizing flows &amp; RealNVP &mdash; not covered by any chapter",
-             "RealNVP appears in every past paper but in none of the seven unit "
-             "companions. Written to be read cold, about 40 minutes.")],
-}
+# Standalone pages that sit beside a subject's units rather than inside one.
+# The UDL flows page lived here while no chapter covered RealNVP; it is now
+# U8's own practice.html, so this is empty. Entries render only if the file
+# exists, so the mechanism stays available for the next orphan.
+EXTRA_PAGES = {}
 
 def natkey(p):
     """A1, A2, ... A10 — not A1, A10, A2. Splits the leading code into letters+number."""
