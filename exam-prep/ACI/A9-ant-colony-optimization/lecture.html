@@ -221,6 +221,11 @@ body{transition:background .35s ease,color .35s ease}
 .tbl th:first-child,.tbl td:first-child{text-align:left}
 .tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
 blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+
+.animrow{display:flex;gap:10px;align-items:center;margin:10px 0 2px}
+.btn.anim{min-width:92px;font-variant-numeric:tabular-nums}
+.scrub{flex:1;accent-color:var(--accent,#38f0d8);height:4px;cursor:pointer}
+@media (prefers-reduced-motion: reduce){ .animrow .btn.anim{opacity:.55} }
 </style>
 </head>
 <body>
@@ -362,6 +367,318 @@ function onScroll(){
 window.addEventListener('scroll',onScroll,{passive:true});
 
 /* registry: each demo registers itself, then runDemos() fires them */
+/* ===== house animation layer ========================================
+   Timeline(canvas, ms, draw, opt) gives a 0..1 clock with play, pause
+   and scrub, pinned to one canvas.
+
+   It exists because these pages are single files with no build step:
+   a scientific animation needs per-frame draw control anyway, so a
+   general tweening library would add weight without removing work.
+
+   Three things it does that a bare requestAnimationFrame loop does not:
+     - stops while the demo is scrolled out of view, so ten animated
+       canvases on one page cost one canvas of battery;
+     - stops while the tab is hidden;
+     - honours prefers-reduced-motion by holding the final frame
+       instead of moving, with the scrubber still usable by hand.
+   ==================================================================== */
+const REDUCED = window.matchMedia
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const EASE = {
+  lin:  t => t,
+  out:  t => 1 - Math.pow(1 - t, 3),
+  in:   t => t * t * t,
+  io:   t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2,
+  back: t => 1 + 2.70158*Math.pow(t-1,3) + 1.70158*Math.pow(t-1,2),
+};
+const lerp  = (a, b, t) => a + (b - a) * t;
+const clamp01 = t => t < 0 ? 0 : t > 1 ? 1 : t;
+
+/* Map a sub-interval of the timeline to its own eased 0..1.
+   stage(u, 0.2, 0.5) is 0 before 20%, 1 after 50%, eased between. */
+function stage(u, a, b, ease) {
+  const e = EASE[ease || 'io'];
+  return e(clamp01((u - a) / (b - a)));
+}
+
+function Timeline(canvas, ms, draw, opt) {
+  opt = opt || {};
+  const loop = !!opt.loop;
+  let u = REDUCED ? 1 : 0;
+  let playing = false, raf = null, last = 0, onscreen = true;
+
+  const ctx = canvas.getContext('2d');
+  function paint() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(r.width * dpr)) {
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, r.width, r.height);
+    draw(ctx, u, r.width, r.height);
+  }
+
+  function frame(now) {
+    if (!playing) return;
+    const dt = last ? now - last : 16;
+    last = now;
+    u += dt / ms;
+    if (u >= 1) {
+      if (loop) { u -= 1; }
+      else { u = 1; playing = false; sync(); }
+    }
+    paint();
+    sync();                                 /* so the thumb tracks playback */
+    if (playing) raf = requestAnimationFrame(frame);
+  }
+
+  const api = {
+    get u() { return u; },
+    paint,
+    seek(v) { u = clamp01(v); paint(); sync(); },
+    play() {
+      if (REDUCED || playing) return;
+      if (u >= 1) u = 0;
+      playing = true; last = 0;
+      raf = requestAnimationFrame(frame);
+      sync();
+    },
+    pause() {
+      playing = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = null; sync();
+    },
+    toggle() { playing ? api.pause() : api.play(); },
+    get playing() { return playing; },
+  };
+
+  /* --- controls ------------------------------------------------- */
+  let btn = null, scrub = null;
+  function sync() {
+    if (btn)   btn.textContent = playing ? '\u275a\u275a pause' : (u >= 1 ? '\u21ba replay' : '\u25b6 play');
+    if (scrub && scrub !== document.activeElement) scrub.value = String(u);
+  }
+  api.controls = function (host) {
+    const row = document.createElement('div');
+    row.className = 'animrow';
+    btn = document.createElement('button');
+    btn.className = 'btn anim';
+    btn.addEventListener('click', api.toggle);
+    scrub = document.createElement('input');
+    scrub.type = 'range'; scrub.min = '0'; scrub.max = '1'; scrub.step = '0.001';
+    scrub.className = 'scrub';
+    scrub.setAttribute('aria-label', opt.label || 'scrub the animation');
+    scrub.addEventListener('input', () => {
+      const v = parseFloat(scrub.value);   /* read BEFORE pause(): pause -> sync() */
+      api.pause();                          /* would rewrite scrub.value from the  */
+      api.seek(v);                          /* old clock and we would seek to it.  */
+    });
+    row.appendChild(btn); row.appendChild(scrub);
+    host.appendChild(row);
+    sync();
+    return api;
+  };
+
+  /* --- stop when nobody is looking ------------------------------ */
+  let wasPlaying = false;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => {
+      es.forEach(e => {
+        onscreen = e.isIntersecting;
+        if (!onscreen && playing) { wasPlaying = true; api.pause(); }
+        else if (onscreen && wasPlaying) { wasPlaying = false; api.play(); }
+      });
+    }, { threshold: 0.1 }).observe(canvas);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playing) { wasPlaying = true; api.pause(); }
+    else if (!document.hidden && wasPlaying && onscreen) { wasPlaying = false; api.play(); }
+  });
+  window.addEventListener('resize', paint);
+
+  /* Defer the first paint by one microtask so the constructor RETURNS before
+     draw() ever runs. Without this, the natural way to write a callback --
+     const tl = Timeline(c, ms, (ctx,u) => { if (tl.playing) ... }) -- throws,
+     because tl is still in the temporal dead zone during construction. */
+  queueMicrotask(paint);
+  if (opt.autoplay && !REDUCED) {
+    /* only start once it is actually on screen */
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => {
+        if (es[0].isIntersecting) { io.disconnect(); api.play(); }
+      }, { threshold: 0.25 });
+      io.observe(canvas);
+    } else api.play();
+  }
+  return api;
+}
+
+/* ===== stepPlayer ===================================================
+   Most demos here are already step-driven: the student clicks "next" and
+   a counter advances. Such a demo ALREADY draws step k as a pure function
+   of k, so it needs no redrawing to become an animation -- only a clock.
+
+   stepPlayer gives it one: play walks the counter, the scrubber jumps to
+   any step, and because setStep(k) is the demo's own existing code the
+   picture at step k is identical whether you clicked, played or scrubbed.
+
+   host     where the controls go
+   nSteps   the last step index (the counter runs 0..nSteps)
+   msPer    dwell time on each step, 350-900 ms reads well
+   setStep  the demo's own "go to step k and redraw" function
+   ==================================================================== */
+function stepPlayer(host, nSteps, msPer, setStep, opt) {
+  opt = opt || {};
+  let k = 0, playing = false, raf = null, last = 0, acc = 0;
+  let wasPlaying = false, btn = null, scrub = null;
+
+  function sync() {
+    if (btn) btn.textContent = playing ? '\u275a\u275a pause'
+                                       : (k >= nSteps ? '\u21ba replay' : '\u25b6 play');
+    if (scrub && scrub !== document.activeElement) scrub.value = String(k);
+  }
+  function apply(v) {
+    k = v < 0 ? 0 : v > nSteps ? nSteps : v;
+    setStep(k);
+    sync();
+  }
+  function frame(now) {
+    if (!playing) return;
+    acc += last ? now - last : 16;
+    last = now;
+    while (acc >= msPer) {
+      acc -= msPer;
+      if (k >= nSteps) { playing = false; sync(); return; }
+      apply(k + 1);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  const api = {
+    get step() { return k; },
+    goto(v) { api.pause(); apply(v); },   /* a click is the user taking over */
+    play() {
+      if (REDUCED || playing) return;
+      if (k >= nSteps) apply(0);
+      playing = true; last = 0; acc = 0;
+      raf = requestAnimationFrame(frame); sync();
+    },
+    pause() { playing = false; if (raf) cancelAnimationFrame(raf); raf = null; sync(); },
+    toggle() { playing ? api.pause() : api.play(); },
+    get playing() { return playing; },
+    /* call this when the demo's own buttons move the counter, so the
+       scrubber and the demo never disagree about where we are */
+    notify(v) { k = v < 0 ? 0 : v > nSteps ? nSteps : v; api.pause(); },
+    /* some demos have a slider that changes how many steps there ARE */
+    setMax(n) {
+      nSteps = n;
+      scrub.max = String(n);
+      if (k > n) apply(n); else sync();
+    },
+  };
+
+  const row = document.createElement('div');
+  row.className = 'animrow';
+  btn = document.createElement('button');
+  btn.className = 'btn anim';
+  btn.addEventListener('click', api.toggle);
+  scrub = document.createElement('input');
+  scrub.type = 'range'; scrub.min = '0'; scrub.max = String(nSteps); scrub.step = '1';
+  scrub.className = 'scrub';
+  scrub.setAttribute('aria-label', opt.label || 'scrub through the steps');
+  scrub.addEventListener('input', () => {
+    const v = parseInt(scrub.value, 10);   /* read BEFORE pause(): see Timeline */
+    api.pause();
+    apply(v);
+  });
+  row.appendChild(btn); row.appendChild(scrub);
+  host.appendChild(row);
+  sync();
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting && playing) { wasPlaying = true; api.pause(); }
+      else if (e.isIntersecting && wasPlaying) { wasPlaying = false; api.play(); }
+    }), { threshold: 0.1 }).observe(host);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playing) { wasPlaying = true; api.pause(); }
+  });
+
+  if (REDUCED) apply(nSteps);   /* hold the finished picture */
+  return api;
+}
+
+/* ===== forwardPlayer =================================================
+   Some processes genuinely cannot be scrubbed. Hill climbing breaks ties
+   with a running random number generator, so "step 7" is not a function
+   of 7 -- it depends on every draw since the board was set. Giving such a
+   demo a scrubber would be a lie: dragging back would silently invent a
+   history that never happened.
+
+   So it gets a play button and no scrubber, and says so. advance() moves
+   the process on by one and redraws; isDone() stops the clock at a local
+   optimum instead of spinning on a finished board.
+   ==================================================================== */
+function forwardPlayer(host, advance, isDone, msPer, opt) {
+  opt = opt || {};
+  let playing = false, raf = null, last = 0, acc = 0, wasPlaying = false;
+
+  const row = document.createElement('div');
+  row.className = 'animrow';
+  const btn = document.createElement('button');
+  btn.className = 'btn anim';
+  const note = document.createElement('span');
+  note.style.cssText = 'font-size:12px;color:#5b6a8c';
+  note.textContent = opt.note || 'runs forward only';
+
+  function sync() {
+    btn.textContent = playing ? '\u275a\u275a pause'
+                   : isDone()  ? '\u25a0 stopped'
+                               : '\u25b6 play';
+  }
+  function frame(now) {
+    if (!playing) return;
+    acc += last ? now - last : 16;
+    last = now;
+    while (acc >= msPer) {
+      acc -= msPer;
+      if (isDone()) { playing = false; sync(); return; }
+      advance();
+    }
+    sync();
+    raf = requestAnimationFrame(frame);
+  }
+  const api = {
+    play() {
+      if (REDUCED || playing || isDone()) return;
+      playing = true; last = 0; acc = 0;
+      raf = requestAnimationFrame(frame); sync();
+    },
+    pause() { playing = false; if (raf) cancelAnimationFrame(raf); raf = null; sync(); },
+    toggle() { playing ? api.pause() : api.play(); },
+    get playing() { return playing; },
+    sync,
+  };
+  btn.addEventListener('click', api.toggle);
+  row.appendChild(btn); row.appendChild(note);
+  host.appendChild(row);
+  sync();
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting && playing) { wasPlaying = true; api.pause(); }
+      else if (e.isIntersecting && wasPlaying) { wasPlaying = false; api.play(); }
+    }), { threshold: 0.1 }).observe(host);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playing) { wasPlaying = true; api.pause(); }
+  });
+  return api;
+}
 window.__demos=[];
 function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
 
@@ -593,10 +910,15 @@ window.__demos.push(function(){
     g.fillText('no ant measures anything — '+
                'the difference is ROUND-TRIP TIME',w/2,h-6);
   });
-  mkbtn(row,'1 round',()=>{tick(1);draw.redraw();show();});
-  mkbtn(row,'10 rounds',()=>{tick(10);draw.redraw();show();});
-  mkbtn(row,'50 rounds',()=>{tick(50);draw.redraw();show();});
-  mkbtn(row,'reset',()=>{reset();});
+  mkbtn(row,'1 round',()=>{spa.goto(step+1);});
+  mkbtn(row,'10 rounds',()=>{spa.goto(step+10);});
+  mkbtn(row,'50 rounds',()=>{spa.goto(step+50);});
+  mkbtn(row,'reset',()=>{spa.goto(0);});
+  const spHost=document.createElement('div');row.parentNode.insertBefore(spHost,row.nextSibling);
+  // The pheromone totals accumulate, so round k means reset-then-tick-k.
+  // tick() draws no random numbers, so that replay is exact.
+  const spa=stepPlayer(spHost,60,120,k=>{reset();if(k)tick(k);draw.redraw();show();},
+                       {label:'watch the pheromone build up over rounds'});
   reset();
   function show(){
     const tot=tS+tL, fS=tot?tS/tot:0.5;

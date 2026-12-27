@@ -570,6 +570,169 @@ function Timeline(canvas, ms, draw, opt) {
   return api;
 }
 
+/* ===== stepPlayer ===================================================
+   Most demos here are already step-driven: the student clicks "next" and
+   a counter advances. Such a demo ALREADY draws step k as a pure function
+   of k, so it needs no redrawing to become an animation -- only a clock.
+
+   stepPlayer gives it one: play walks the counter, the scrubber jumps to
+   any step, and because setStep(k) is the demo's own existing code the
+   picture at step k is identical whether you clicked, played or scrubbed.
+
+   host     where the controls go
+   nSteps   the last step index (the counter runs 0..nSteps)
+   msPer    dwell time on each step, 350-900 ms reads well
+   setStep  the demo's own "go to step k and redraw" function
+   ==================================================================== */
+function stepPlayer(host, nSteps, msPer, setStep, opt) {
+  opt = opt || {};
+  let k = 0, playing = false, raf = null, last = 0, acc = 0;
+  let wasPlaying = false, btn = null, scrub = null;
+
+  function sync() {
+    if (btn) btn.textContent = playing ? '\u275a\u275a pause'
+                                       : (k >= nSteps ? '\u21ba replay' : '\u25b6 play');
+    if (scrub && scrub !== document.activeElement) scrub.value = String(k);
+  }
+  function apply(v) {
+    k = v < 0 ? 0 : v > nSteps ? nSteps : v;
+    setStep(k);
+    sync();
+  }
+  function frame(now) {
+    if (!playing) return;
+    acc += last ? now - last : 16;
+    last = now;
+    while (acc >= msPer) {
+      acc -= msPer;
+      if (k >= nSteps) { playing = false; sync(); return; }
+      apply(k + 1);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  const api = {
+    get step() { return k; },
+    goto(v) { api.pause(); apply(v); },   /* a click is the user taking over */
+    play() {
+      if (REDUCED || playing) return;
+      if (k >= nSteps) apply(0);
+      playing = true; last = 0; acc = 0;
+      raf = requestAnimationFrame(frame); sync();
+    },
+    pause() { playing = false; if (raf) cancelAnimationFrame(raf); raf = null; sync(); },
+    toggle() { playing ? api.pause() : api.play(); },
+    get playing() { return playing; },
+    /* call this when the demo's own buttons move the counter, so the
+       scrubber and the demo never disagree about where we are */
+    notify(v) { k = v < 0 ? 0 : v > nSteps ? nSteps : v; api.pause(); },
+    /* some demos have a slider that changes how many steps there ARE */
+    setMax(n) {
+      nSteps = n;
+      scrub.max = String(n);
+      if (k > n) apply(n); else sync();
+    },
+  };
+
+  const row = document.createElement('div');
+  row.className = 'animrow';
+  btn = document.createElement('button');
+  btn.className = 'btn anim';
+  btn.addEventListener('click', api.toggle);
+  scrub = document.createElement('input');
+  scrub.type = 'range'; scrub.min = '0'; scrub.max = String(nSteps); scrub.step = '1';
+  scrub.className = 'scrub';
+  scrub.setAttribute('aria-label', opt.label || 'scrub through the steps');
+  scrub.addEventListener('input', () => {
+    const v = parseInt(scrub.value, 10);   /* read BEFORE pause(): see Timeline */
+    api.pause();
+    apply(v);
+  });
+  row.appendChild(btn); row.appendChild(scrub);
+  host.appendChild(row);
+  sync();
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting && playing) { wasPlaying = true; api.pause(); }
+      else if (e.isIntersecting && wasPlaying) { wasPlaying = false; api.play(); }
+    }), { threshold: 0.1 }).observe(host);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playing) { wasPlaying = true; api.pause(); }
+  });
+
+  if (REDUCED) apply(nSteps);   /* hold the finished picture */
+  return api;
+}
+
+/* ===== forwardPlayer =================================================
+   Some processes genuinely cannot be scrubbed. Hill climbing breaks ties
+   with a running random number generator, so "step 7" is not a function
+   of 7 -- it depends on every draw since the board was set. Giving such a
+   demo a scrubber would be a lie: dragging back would silently invent a
+   history that never happened.
+
+   So it gets a play button and no scrubber, and says so. advance() moves
+   the process on by one and redraws; isDone() stops the clock at a local
+   optimum instead of spinning on a finished board.
+   ==================================================================== */
+function forwardPlayer(host, advance, isDone, msPer, opt) {
+  opt = opt || {};
+  let playing = false, raf = null, last = 0, acc = 0, wasPlaying = false;
+
+  const row = document.createElement('div');
+  row.className = 'animrow';
+  const btn = document.createElement('button');
+  btn.className = 'btn anim';
+  const note = document.createElement('span');
+  note.style.cssText = 'font-size:12px;color:#5b6a8c';
+  note.textContent = opt.note || 'runs forward only';
+
+  function sync() {
+    btn.textContent = playing ? '\u275a\u275a pause'
+                   : isDone()  ? '\u25a0 stopped'
+                               : '\u25b6 play';
+  }
+  function frame(now) {
+    if (!playing) return;
+    acc += last ? now - last : 16;
+    last = now;
+    while (acc >= msPer) {
+      acc -= msPer;
+      if (isDone()) { playing = false; sync(); return; }
+      advance();
+    }
+    sync();
+    raf = requestAnimationFrame(frame);
+  }
+  const api = {
+    play() {
+      if (REDUCED || playing || isDone()) return;
+      playing = true; last = 0; acc = 0;
+      raf = requestAnimationFrame(frame); sync();
+    },
+    pause() { playing = false; if (raf) cancelAnimationFrame(raf); raf = null; sync(); },
+    toggle() { playing ? api.pause() : api.play(); },
+    get playing() { return playing; },
+    sync,
+  };
+  btn.addEventListener('click', api.toggle);
+  row.appendChild(btn); row.appendChild(note);
+  host.appendChild(row);
+  sync();
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting && playing) { wasPlaying = true; api.pause(); }
+      else if (e.isIntersecting && wasPlaying) { wasPlaying = false; api.play(); }
+    }), { threshold: 0.1 }).observe(host);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playing) { wasPlaying = true; api.pause(); }
+  });
+  return api;
+}
 window.__demos=[];
 function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
 
