@@ -681,14 +681,52 @@ function stage(u, a, b, ease) {
   return e(clamp01((u - a) / (b - a)));
 }
 
+/* Put the controls where they have room, and on a line of their own.
+   A scrubber needs width to aim at. Dropped into a narrow button bar it
+   collapses to a ~130px stub: four pages shipped that way, because the bar
+   they were appended to was a 235px flex item inside a 1030px row, and the
+   row inherited the item's width rather than the picture's.
+   So: if the host is narrower than the canvas it drives, lift the controls
+   out to the demo's own column and sit them directly under the row the
+   buttons live in -- full width, and still right beside what they drive.
+   Measure, don't assume: the host looks fine in the markup either way. */
+function placeControls(host, row) {
+  let demo = host;
+  while (demo && !(demo.querySelector && demo.querySelector('canvas')))
+    demo = demo.parentElement;
+  const c = demo && demo.querySelector('canvas');
+  const want = c ? c.getBoundingClientRect().width : 0;
+  if (!demo || host.getBoundingClientRect().width >= want - 8) {
+    host.appendChild(row);          /* roomy enough: leave it where asked */
+    return;
+  }
+  let anchor = host;
+  while (anchor.parentElement && anchor.parentElement !== demo)
+    anchor = anchor.parentElement;
+  demo.insertBefore(row, anchor.nextSibling);
+}
+
 function Timeline(canvas, ms, draw, opt) {
   opt = opt || {};
   const loop = !!opt.loop;
+  /* raw: the page's own code owns this canvas -- its size, its transform and
+     its clearRect -- and Timeline supplies nothing but the clock.
+     Use it whenever you are retrofitting a clock onto a picture that already
+     draws itself. A banner authored as
+         <canvas width="900" height="220" style="width:100%;height:auto">
+     draws in those 900 x 220 units and never sets a transform; CSS stretches
+     the result. If Timeline reaches in and sets canvas.width = rect.width*dpr
+     plus a dpr transform, that draw suddenly lays itself out for an 1840-wide
+     space and is then scaled 2x on top -- so the picture lands off the canvas
+     and all you see is a corner of it. Ask who owns the canvas before you
+     resize it. */
+  const raw = !!opt.raw;
   let u = REDUCED ? 1 : 0;
   let playing = false, raf = null, last = 0, onscreen = true;
 
   const ctx = canvas.getContext('2d');
   function paint() {
+    if (raw) { draw(ctx, u); return; }   /* hands off: the page sized it */
     const r = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (canvas.width !== Math.round(r.width * dpr)) {
@@ -756,7 +794,7 @@ function Timeline(canvas, ms, draw, opt) {
       api.seek(v);                          /* old clock and we would seek to it.  */
     });
     row.appendChild(btn); row.appendChild(scrub);
-    host.appendChild(row);
+    placeControls(host, row);
     sync();
     return api;
   };
@@ -874,14 +912,18 @@ function stepPlayer(host, nSteps, msPer, setStep, opt) {
     apply(v);
   });
   row.appendChild(btn); row.appendChild(scrub);
-  host.appendChild(row);
+  placeControls(host, row);
   sync();
 
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting && playing) { wasPlaying = true; api.pause(); }
       else if (e.isIntersecting && wasPlaying) { wasPlaying = false; api.play(); }
-    }), { threshold: 0.1 }).observe(host);
+    }), { threshold: 0.1 }).observe(row);   /* the ROW, not the host:
+       placeControls may have moved the row out of the host, and the
+       host it left behind is an empty zero-area div that never counts
+       as intersecting -- so the player would think it was permanently
+       off screen and quietly refuse to play. Watch where it ended up. */
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && playing) { wasPlaying = true; api.pause(); }
@@ -944,21 +986,24 @@ function forwardPlayer(host, advance, isDone, msPer, opt) {
   };
   btn.addEventListener('click', api.toggle);
   row.appendChild(btn); row.appendChild(note);
-  host.appendChild(row);
+  placeControls(host, row);
   sync();
 
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting && playing) { wasPlaying = true; api.pause(); }
       else if (e.isIntersecting && wasPlaying) { wasPlaying = false; api.play(); }
-    }), { threshold: 0.1 }).observe(host);
+    }), { threshold: 0.1 }).observe(row);   /* the ROW, not the host:
+       placeControls may have moved the row out of the host, and the
+       host it left behind is an empty zero-area div that never counts
+       as intersecting -- so the player would think it was permanently
+       off screen and quietly refuse to play. Watch where it ended up. */
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && playing) { wasPlaying = true; api.pause(); }
   });
   return api;
 }
-
 window.__demos=[];
 function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
 
@@ -1145,7 +1190,7 @@ function walkEpisode(r){let s=2;const out=[];
     ctx.textAlign='left';
   });
   const hero=Timeline(c,PERIOD*1000,(_g,u)=>{t=u*PERIOD;redraw();},
-                      {loop:true,autoplay:true,label:'the hero animation'});
+                      {loop:true,autoplay:true,label:'the hero animation',raw:true});
   hero.controls(c.parentElement);
 })();
 
