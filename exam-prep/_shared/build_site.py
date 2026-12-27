@@ -16,6 +16,25 @@ SUBJECTS = [
     ("ML",  "Machine Learning", "self-paced review", "#7ee787"),
 ]
 
+PACK_BLURB = {
+    None: ("Consolidated past-paper revision pack",
+           "Past papers merged into one worked paper &mdash; answers, diagrams, "
+           "formula sheet. Answers hidden until you click."),
+    "NLP": ("Consolidated past-paper revision pack",
+            "Both midsem sets merged into one paper &mdash; worked answers, "
+            "diagrams, formula sheet. Answers hidden until you click."),
+    "UDL": ("Past papers, split by chapter",
+            "Four past papers sorted into the seven chapters, so you can study a "
+            "chapter and then do its numericals. Plus a formula sheet and the traps."),
+}
+
+EXTRA_PAGES = {
+    "UDL": [("normalizing-flows-practice.html",
+             "Normalizing flows &amp; RealNVP &mdash; not covered by any chapter",
+             "RealNVP appears in every past paper but in none of the seven unit "
+             "companions. Written to be read cold, about 40 minutes.")],
+}
+
 def natkey(p):
     """A1, A2, ... A10 — not A1, A10, A2. Splits the leading code into letters+number."""
     m = re.match(r"([A-Za-z]+)(\d+)", p.name)
@@ -52,6 +71,7 @@ def scan():
                 "lecture": (d / "lecture.html").exists(),
                 "cards": (d / "flashcards.html").exists(),
                 "lab": (d / "lab" / "lab.py").exists(),
+                "practice": (d / "practice.html").exists(),
             })
         out[code] = units
     return out
@@ -74,6 +94,10 @@ h1{font-size:40px;line-height:1.1;margin:0 0 6px;letter-spacing:-.02em}
  padding:20px 24px;border-bottom:1px solid #1a2840}
 .subjhead h2{margin:0;font-size:22px}
 .subjhead .full{color:#7e93b5;font-size:14px}
+.pill.prac{background:#10243a;border-color:#38f0d8;color:#38f0d8;font-weight:650}
+.pill.prac:hover{background:#163a52}
+.pack.alt{border-left-color:#ff6b81;background:linear-gradient(90deg,#241019,#0d1626)}
+.pack.alt b{color:#ff6b81}
 .pack{display:block;margin:0 0 14px;padding:13px 17px;border-radius:11px;
  background:linear-gradient(90deg,#10243a,#0d1626);border:1px solid #2a4a63;
  border-left:4px solid #38f0d8;text-decoration:none}
@@ -122,6 +146,8 @@ def links_for(u, prefix=""):
             + pill(bool(u["epub"]), u["epub"] or "", "EPUB")
             + pill(u["cards"], "flashcards.html", "Cards")
             + pill(u["lab"], "lab/lab.py", "Lab")
+            + (f'<a class="pill prac" href="{p}practice.html">Practice</a>'
+               if u.get("practice") else '')
             + '</div>')
 
 def build():
@@ -158,9 +184,12 @@ def build():
         if pack:
             body.append(
                 f'<a class="pack" href="{pack}">'
-                f'<b>Consolidated past-paper revision pack</b>'
-                f'<span>Both midsem sets merged into one paper &mdash; worked answers, '
-                f'diagrams, formula sheet. Answers hidden until you click.</span></a>')
+                f'<b>{PACK_BLURB.get(code, PACK_BLURB[None])[0]}</b>'
+                f'<span>{PACK_BLURB.get(code, PACK_BLURB[None])[1]}</span></a>')
+        for extra, label, blurb in EXTRA_PAGES.get(code, []):
+            if (ROOT / code / extra).exists():
+                body.append(f'<a class="pack alt" href="{code}/{extra}">'
+                            f'<b>{label}</b><span>{blurb}</span></a>')
         if not units:
             body.append('<div class="empty">Not built yet &mdash; units are produced in exam order.</div></div>')
             continue
