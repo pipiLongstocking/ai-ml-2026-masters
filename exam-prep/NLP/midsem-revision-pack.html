@@ -104,6 +104,23 @@ mark{background:#2a3f22;color:#c8f7a0;padding:1px 5px;border-radius:4px}
  svg{max-width:100%}
  .qhead,.box,details.ans,svg{break-inside:avoid;page-break-inside:avoid}
 }
+
+/* ---- staged answer reveal -------------------------------------------
+   A worked answer is a process, so the steps arrive in the order you
+   would write them on paper. The .staged class is added by JS on open:
+   with JS off, or before any click, the answer is simply all there.
+   Motion may sequence an answer; it must never be the only way to read
+   one -- hence the print and reduced-motion overrides. */
+.ansbody.staged > *{animation:ansIn .40s cubic-bezier(.22,.9,.3,1) backwards;
+  /* backwards, NOT both: `both` holds the final keyframe, so a staged
+     answer whose animation never ran would sit at opacity 0 and be
+     unreadable. With backwards the hidden state applies only during
+     the delay, and the element always ENDS at its natural style. */
+  animation-delay:calc(var(--i,0) * 70ms)}
+@keyframes ansIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ansbody.staged > *{animation:none}}
+@media print{.ansbody.staged > *{animation:none!important;opacity:1!important;
+  transform:none!important}}
 </style></head><body><div class="shell">
 <aside class="side">
 <h4>Start here</h4>
@@ -1322,6 +1339,27 @@ actually are.</p></div>
     wasOpen=null;
   });
   document.body.appendChild(bar);
+})();
+</script>
+
+<script>
+(function(){
+  /* Walk the steps in, one after another, when an answer opens. */
+  var RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('details.ans').forEach(function(d){
+    d.addEventListener('toggle',function(){
+      var b=d.querySelector('.ansbody'); if(!b) return;
+      if(!d.open || RM){b.classList.remove('staged');return;}
+      /* cap the stagger so a long answer never makes the reader wait */
+      Array.prototype.slice.call(b.children).forEach(function(el,i){
+        el.style.setProperty('--i', Math.min(i,8)); });
+      b.classList.remove('staged'); void b.offsetWidth; b.classList.add('staged');
+    });
+  });
+  addEventListener('beforeprint',function(){
+    document.querySelectorAll('.ansbody').forEach(function(b){
+      b.classList.remove('staged'); });
+  });
 })();
 </script>
 </body></html>

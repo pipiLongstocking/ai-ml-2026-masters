@@ -80,7 +80,11 @@ svg{display:block;margin:17px auto;max-width:100%;height:auto}
    with JS off, or before any click, the answer is simply all there.
    Motion may sequence an answer; it must never be the only way to read
    one -- hence the print and reduced-motion overrides below. */
-.ansbody.staged > *{animation:ansIn .40s cubic-bezier(.22,.9,.3,1) both;
+.ansbody.staged > *{animation:ansIn .40s cubic-bezier(.22,.9,.3,1) backwards;
+  /* backwards, NOT both: `both` holds the final keyframe, so a staged
+     answer whose animation never ran would sit at opacity 0 and be
+     unreadable. With backwards the hidden state applies only during
+     the delay, and the element always ENDS at its natural style. */
   animation-delay:calc(var(--i,0) * 70ms)}
 @keyframes ansIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.ansbody.staged > *{animation:none}}
