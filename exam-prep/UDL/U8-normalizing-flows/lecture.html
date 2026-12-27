@@ -221,6 +221,14 @@ body{transition:background .35s ease,color .35s ease}
 .tbl th:first-child,.tbl td:first-child{text-align:left}
 .tbl th{background:var(--panel2);color:var(--cyan);font-weight:700}
 blockquote{border-left:3px solid var(--cyan);margin:18px 0;padding:6px 20px;color:var(--muted);font-style:italic}
+
+/* ---- animation controls ---- */
+.animrow{display:flex;gap:10px;align-items:center;margin:10px 0 2px}
+.btn.anim{min-width:92px;font-variant-numeric:tabular-nums}
+.scrub{flex:1;accent-color:var(--accent,#38f0d8);height:4px;cursor:pointer}
+@media (prefers-reduced-motion: reduce){
+  .animrow .btn.anim{opacity:.55}
+}
 </style>
 </head>
 <body>
@@ -413,6 +421,155 @@ function onScroll(){
 window.addEventListener('scroll',onScroll,{passive:true});
 
 /* registry: each demo registers itself, then runDemos() fires them */
+/* ===== house animation layer ========================================
+   Timeline(canvas, ms, draw, opt) gives a 0..1 clock with play, pause
+   and scrub, pinned to one canvas.
+
+   It exists because these pages are single files with no build step:
+   a scientific animation needs per-frame draw control anyway, so a
+   general tweening library would add weight without removing work.
+
+   Three things it does that a bare requestAnimationFrame loop does not:
+     - stops while the demo is scrolled out of view, so ten animated
+       canvases on one page cost one canvas of battery;
+     - stops while the tab is hidden;
+     - honours prefers-reduced-motion by holding the final frame
+       instead of moving, with the scrubber still usable by hand.
+   ==================================================================== */
+const REDUCED = window.matchMedia
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const EASE = {
+  lin:  t => t,
+  out:  t => 1 - Math.pow(1 - t, 3),
+  in:   t => t * t * t,
+  io:   t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2,
+  back: t => 1 + 2.70158*Math.pow(t-1,3) + 1.70158*Math.pow(t-1,2),
+};
+const lerp  = (a, b, t) => a + (b - a) * t;
+const clamp01 = t => t < 0 ? 0 : t > 1 ? 1 : t;
+
+/* Map a sub-interval of the timeline to its own eased 0..1.
+   stage(u, 0.2, 0.5) is 0 before 20%, 1 after 50%, eased between. */
+function stage(u, a, b, ease) {
+  const e = EASE[ease || 'io'];
+  return e(clamp01((u - a) / (b - a)));
+}
+
+function Timeline(canvas, ms, draw, opt) {
+  opt = opt || {};
+  const loop = !!opt.loop;
+  let u = REDUCED ? 1 : 0;
+  let playing = false, raf = null, last = 0, onscreen = true;
+
+  const ctx = canvas.getContext('2d');
+  function paint() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(r.width * dpr)) {
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, r.width, r.height);
+    draw(ctx, u, r.width, r.height);
+  }
+
+  function frame(now) {
+    if (!playing) return;
+    const dt = last ? now - last : 16;
+    last = now;
+    u += dt / ms;
+    if (u >= 1) {
+      if (loop) { u -= 1; }
+      else { u = 1; playing = false; sync(); }
+    }
+    paint();
+    sync();                                 /* so the thumb tracks playback */
+    if (playing) raf = requestAnimationFrame(frame);
+  }
+
+  const api = {
+    get u() { return u; },
+    paint,
+    seek(v) { u = clamp01(v); paint(); sync(); },
+    play() {
+      if (REDUCED || playing) return;
+      if (u >= 1) u = 0;
+      playing = true; last = 0;
+      raf = requestAnimationFrame(frame);
+      sync();
+    },
+    pause() {
+      playing = false;
+      if (raf) cancelAnimationFrame(raf);
+      raf = null; sync();
+    },
+    toggle() { playing ? api.pause() : api.play(); },
+    get playing() { return playing; },
+  };
+
+  /* --- controls ------------------------------------------------- */
+  let btn = null, scrub = null;
+  function sync() {
+    if (btn)   btn.textContent = playing ? '\u275a\u275a pause' : (u >= 1 ? '\u21ba replay' : '\u25b6 play');
+    if (scrub && scrub !== document.activeElement) scrub.value = String(u);
+  }
+  api.controls = function (host) {
+    const row = document.createElement('div');
+    row.className = 'animrow';
+    btn = document.createElement('button');
+    btn.className = 'btn anim';
+    btn.addEventListener('click', api.toggle);
+    scrub = document.createElement('input');
+    scrub.type = 'range'; scrub.min = '0'; scrub.max = '1'; scrub.step = '0.001';
+    scrub.className = 'scrub';
+    scrub.setAttribute('aria-label', opt.label || 'scrub the animation');
+    scrub.addEventListener('input', () => {
+      const v = parseFloat(scrub.value);   /* read BEFORE pause(): pause -> sync() */
+      api.pause();                          /* would rewrite scrub.value from the  */
+      api.seek(v);                          /* old clock and we would seek to it.  */
+    });
+    row.appendChild(btn); row.appendChild(scrub);
+    host.appendChild(row);
+    sync();
+    return api;
+  };
+
+  /* --- stop when nobody is looking ------------------------------ */
+  let wasPlaying = false;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(es => {
+      es.forEach(e => {
+        onscreen = e.isIntersecting;
+        if (!onscreen && playing) { wasPlaying = true; api.pause(); }
+        else if (onscreen && wasPlaying) { wasPlaying = false; api.play(); }
+      });
+    }, { threshold: 0.1 }).observe(canvas);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && playing) { wasPlaying = true; api.pause(); }
+    else if (!document.hidden && wasPlaying && onscreen) { wasPlaying = false; api.play(); }
+  });
+  window.addEventListener('resize', paint);
+
+  /* Defer the first paint by one microtask so the constructor RETURNS before
+     draw() ever runs. Without this, the natural way to write a callback --
+     const tl = Timeline(c, ms, (ctx,u) => { if (tl.playing) ... }) -- throws,
+     because tl is still in the temporal dead zone during construction. */
+  queueMicrotask(paint);
+  if (opt.autoplay && !REDUCED) {
+    /* only start once it is actually on screen */
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => {
+        if (es[0].isIntersecting) { io.disconnect(); api.play(); }
+      }, { threshold: 0.25 });
+      io.observe(canvas);
+    } else api.play();
+  }
+  return api;
+}
+
 window.__demos=[];
 function runDemos(){ window.__demos.forEach(f=>{try{f();}catch(e){console.error(e);}}); }
 
@@ -878,10 +1035,11 @@ window.__demos.push(function(){
   const c=cv('maf',{w:660,h:210});host.appendChild(c);
   const out=document.createElement('pre');out.className='readout';host.appendChild(out);
   const N=4, Z=[1.0,-0.5,2.0,0.5];
-  let step=0, mode='sample';   // sample = serial; score = one parallel pass
-  mkbtn(br,'step sampling',()=>{mode='sample';step=Math.min(N,step+1);draw();});
-  mkbtn(br,'score in one pass',()=>{mode='score';step=N;draw();});
-  mkbtn(br,'reset',()=>{mode='sample';step=0;draw();});
+  // ONE source of truth: prog in [0,N], the continuous sampling position.
+  // The timeline writes it from its own clock, the buttons write it through
+  // tl.seek, so the picture is a pure function of prog either way and
+  // scrubbing backwards lands exactly where it did on the way up.
+  let prog=0, mode='sample';   // sample = serial; score = one parallel pass
 
   // conditioners: mu_1 = 0.5, a_1 = 0 ; mu_i = sum of earlier x, a_i = ln 2
   function muA(i,x){ if(i===0)return [0.5,0];
@@ -889,9 +1047,13 @@ window.__demos.push(function(){
   function forwardAll(){const x=[];for(let i=0;i<N;i++){const p=muA(i,x);
     x.push(Math.exp(p[1])*Z[i]+p[0]);}return x;}
   const XFULL=forwardAll();
+  const clamp01b=t=>t<0?0:t>1?1:t;
 
-  const api=setupCanvas(c,(ctx,w,h)=>{
-    ctx.clearRect(0,0,w,h);
+  function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+
+  function drawScene(ctx,w,h){
     const css=getComputedStyle(document.documentElement);
     const mut=css.getPropertyValue('--muted')||'#8fa3c8';
     const ac =css.getPropertyValue('--accent')||'#38f0d8';
@@ -901,36 +1063,44 @@ window.__demos.push(function(){
     const bw=Math.min(96,(w-70)/N), gap=(w-N*bw)/(N+1);
     for(let i=0;i<N;i++){
       const x0=gap+i*(bw+gap);
-      const done = mode==='score' ? true : i<step;
-      // z row
+      // how far this variable has materialised: 0 not started, 1 finished
+      const a = mode==='score' ? 1 : clamp01b(prog-i);
+      // z row -- always known, it is the noise we started from
       ctx.strokeStyle=ac;ctx.lineWidth=1.8;ctx.fillStyle='rgba(56,240,216,.10)';
       roundRect(ctx,x0,28,bw,34,8);ctx.fill();ctx.stroke();
       ctx.fillStyle=ac;ctx.fillText('z'+(i+1)+' = '+fmt(Z[i],2),x0+bw/2,50);
-      // x row
+      // the arrow grows as the pass runs
+      const yTop=64, yBot=h-66;
+      ctx.strokeStyle=a>0?ink:mut;ctx.globalAlpha=a>0?(0.35+0.65*a):0.35;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(x0+bw/2,yTop);
+      ctx.lineTo(x0+bw/2,yTop+(yBot-yTop)*(a>0?a:0.0));ctx.stroke();
+      if(a>=1){ctx.beginPath();ctx.moveTo(x0+bw/2-4,h-72);ctx.lineTo(x0+bw/2,h-66);
+        ctx.lineTo(x0+bw/2+4,h-72);ctx.stroke();}
+      ctx.globalAlpha=1;
+      // x row -- fills in as a goes 0 -> 1
+      const done=a>=1;
       ctx.strokeStyle=done?pk:mut;ctx.lineWidth=1.8;
       ctx.fillStyle=done?'rgba(255,110,199,.12)':'rgba(140,160,190,.06)';
       roundRect(ctx,x0,h-62,bw,34,8);ctx.fill();ctx.stroke();
+      if(a>0&&a<1){ // the pass currently running
+        ctx.save();ctx.globalAlpha=0.25+0.5*a;
+        ctx.strokeStyle=pk;ctx.lineWidth=2.4;
+        roundRect(ctx,x0,h-62,bw*a,34,8);ctx.stroke();ctx.restore();}
       ctx.fillStyle=done?pk:mut;
       ctx.fillText(done?('x'+(i+1)+' = '+fmt(XFULL[i],2)):('x'+(i+1)+' = ?'),x0+bw/2,h-40);
-      // arrow
-      ctx.strokeStyle=done?ink:mut;ctx.globalAlpha=done?1:.35;ctx.lineWidth=1.6;
-      ctx.beginPath();ctx.moveTo(x0+bw/2,64);ctx.lineTo(x0+bw/2,h-66);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(x0+bw/2-4,h-72);ctx.lineTo(x0+bw/2,h-66);
-      ctx.lineTo(x0+bw/2+4,h-72);ctx.stroke();ctx.globalAlpha=1;
     }
     ctx.fillStyle=mut;ctx.textAlign='left';ctx.font='11px ui-sans-serif,system-ui,sans-serif';
+    const st=Math.floor(prog+1e-9);
     let cap;
     if(mode==='score') cap='scoring: every mu and alpha computed at once, all four z recovered together';
-    else if(step===0)  cap='sampling: nothing computed yet -- press "step sampling"';
-    else if(step<N)    cap='sampling: x'+(step+1)+' cannot start until x'+step+' exists';
+    else if(prog<=0)   cap='sampling: nothing computed yet -- press play, or step it by hand';
+    else if(st<N)      cap='sampling: x'+(st+1)+' cannot start until x'+Math.max(1,st)+' exists';
     else               cap='sampling: four variables, four passes, strictly in order';
     ctx.fillText(cap,gap,h-12);
-  });
-  function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);
-    ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
-    ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
-  function draw(){
-    api.redraw();
+  }
+
+  function updateReadout(){
+    const st=Math.floor(prog+1e-9);
     let s='';
     if(mode==='score'){
       s+='SCORING (training direction):  x -> z\n\n';
@@ -945,21 +1115,36 @@ window.__demos.push(function(){
       s+='\nNETWORK PASSES: 1\n';
       s+='This is why MAF trains fast -- it is Unit 7\'s masked network, unchanged.';
     } else {
-      s+='SAMPLING:  z -> x    (press "step sampling" again)\n\n';
-      if(step===0) s+='  nothing computed yet\n';
+      s+='SAMPLING:  z -> x    (play it, scrub it, or step it by hand)\n\n';
+      if(st===0) s+='  nothing computed yet\n';
       const x=[];
-      for(let i=0;i<step;i++){const p=muA(i,x);const xi=Math.exp(p[1])*Z[i]+p[0];
+      for(let i=0;i<st;i++){const p=muA(i,x);const xi=Math.exp(p[1])*Z[i]+p[0];
         s+='  step '+(i+1)+':  mu'+(i+1)+' = '+fmt(p[0],3)+'  exp(a'+(i+1)+') = '+fmt(Math.exp(p[1]),3)
            +'   ->  x'+(i+1)+' = '+fmt(xi,3)+'\n';x.push(xi);}
-      s+='\nNETWORK PASSES SO FAR: '+step+' of '+N+'\n';
-      if(step<N) s+='mu'+(step+1)+' needs x1..x'+step+', which did not exist until the step above\n'+
+      s+='\nNETWORK PASSES SO FAR: '+st+' of '+N+'\n';
+      if(st<N) s+='mu'+(st+1)+' needs x1..x'+st+', which did not exist until the step above\n'+
                     'finished. That dependency is the whole reason sampling is serial.';
       else s+='Four variables, four passes. For a 16 kHz second of audio that is\n'+
               '16,000 passes -- which is precisely the problem Parallel WaveNet solves.';
     }
     out.textContent=s;
   }
-  draw();
+
+  // One beat per variable, so the clock reads as four network passes.
+  const tl=Timeline(c, N*1100, (ctx,u,w,h)=>{
+    if(tl && tl.playing) mode='sample';
+    if(mode!=='score') prog=u*N;
+    drawScene(ctx,w,h);
+    updateReadout();
+  }, {label:'scrub the four sampling passes'});
+  // controls belong directly under the canvas, above the readout
+  const ctlHost=document.createElement('div');host.insertBefore(ctlHost,out);
+  tl.controls(ctlHost);
+
+  function setProg(v){ prog=Math.max(0,Math.min(N,v)); tl.pause(); tl.seek(prog/N); }
+  mkbtn(br,'step sampling',()=>{mode='sample';setProg(Math.floor(prog+1e-9)+1);});
+  mkbtn(br,'score in one pass',()=>{mode='score';prog=N;tl.pause();tl.seek(1);});
+  mkbtn(br,'reset',()=>{mode='sample';setProg(0);});
 });
 
 /* ===== 6. MAF vs IAF ===== */
