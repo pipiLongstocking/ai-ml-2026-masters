@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UDL &middot; Numericals crash course</title>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['$$','$$']]},svg:{fontCache:'global'},options:{renderActions:{addMenu:[]}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<link rel="stylesheet" href="../_shared/crash/crash.css">
+</head><body>
+<div class="shell">
+<nav class="side">
+ <a class="back" href="../index.html">&larr; Exam prep home</a>
+ <h4>Start</h4>
+ <a href="#plan">The paper, and the plan</a>
+ <h4>The five that are the whole midsem</h4>
+ <a href="#t1">1 &middot; PCA by hand <span class="mk">5+3</span></a>
+ <a href="#t2">2 &middot; Laplace MLE <span class="mk">6</span></a>
+ <a href="#t3">3 &middot; Linear autoencoder <span class="mk">4</span></a>
+ <a href="#t4">4 &middot; RealNVP flow <span class="mk">6</span></a>
+ <a href="#t5">5 &middot; WaveNet convolution <span class="mk">6</span></a>
+ <h4>From the older papers</h4>
+ <a href="#t6">6 &middot; Autoencoder: one training step <span class="mk">8</span></a>
+ <a href="#t7">7 &middot; Sparse autoencoder step <span class="mk">5</span></a>
+ <a href="#t8">8 &middot; Transposed convolution <span class="mk">3</span></a>
+ <a href="#t9">9 &middot; Small ones: L2, triangular, change of variables <span class="mk">3&ndash;5</span></a>
+ <h4>Last</h4>
+ <a href="#theory">Theory: enough to attempt</a>
+ <a href="#sheet">Write-this-first sheet</a>
+ <a href="midsem-revision-pack.html">Full past-paper pack &rarr;</a>
+</nav>
+<main>
+<h1>UDL numericals crash course</h1>
+<p class="lede">Every numerical from the past papers, grouped by type. Each type goes: the idea in plain words &rarr; the recipe &rarr; the real exam question solved one step at a time &rarr; one for you to solve. Every number here was recomputed in Python before it was written down.</p>
+
+<h2 id="plan">The paper, and the plan</h2>
+<p>The 2025&ndash;26 midsem had four questions. Both sets used the <b>same five numerical types</b> with different numbers, and those five add up to the whole paper:</p>
+<div class="tw"><table>
+<tr><th>Slot</th><th>What it asks</th><th class="num">Marks</th><th>Section here</th><th class="num">Time to learn</th></tr>
+<tr><td>Q1A</td><td>Covariance matrix &rarr; principal components, variance kept, score of a point</td><td class="num">5</td><td><a href="#t1">1</a></td><td class="num">35 min</td></tr>
+<tr><td>Q1B</td><td>Complexity of standard / randomized / kernel PCA (pure memory)</td><td class="num">3</td><td><a href="#t1c">1</a></td><td class="num">5 min</td></tr>
+<tr><td>Q2</td><td>Fit a Laplace distribution to five numbers, then find a density</td><td class="num">6</td><td><a href="#t2">2</a></td><td class="num">20 min</td></tr>
+<tr><td>Q3A</td><td>Best weights of a tiny linear autoencoder</td><td class="num">4</td><td><a href="#t3">3</a></td><td class="num">25 min</td></tr>
+<tr><td>Q3B</td><td>Push a point through a RealNVP layer; latent density and likelihood</td><td class="num">6</td><td><a href="#t4">4</a></td><td class="num">30 min</td></tr>
+<tr><td>Q4</td><td>WaveNet causal dilated convolution on a short sequence</td><td class="num">6</td><td><a href="#t5">5</a></td><td class="num">15 min</td></tr>
+</table></div>
+<div class="box recipe"><span class="tag">How to use the day</span>
+<ol>
+<li><b>Sections 1&ndash;5 first, in order</b> (about 2.5 hours with the practice problems). That alone covers a paper shaped like the last one.</li>
+<li><b>Sections 6&ndash;8 next</b> (about 1.5 hours). These came from the 2024&ndash;25 papers and are the likeliest "surprise".</li>
+<li><b>Theory last</b> (30 minutes): short model answers, enough to write something sensible.</li>
+<li>For every worked solution: press <b>Next step</b>, and try to guess each line before you reveal it. Then do the "Your turn" on paper <i>before</i> opening its answer.</li>
+</ol></div>
+
+<!-- ============================ 1. PCA ============================ -->
+<h2 id="t1"><span class="n">1</span>PCA by hand</h2>
+<p class="asked"><b>Asked in:</b> 2025&ndash;26 SET 1 Q1A, SET 2 Q1A &middot; <b>5 marks</b> (3 for eigenvectors, 1 variance, 1 score)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Picture your data as a cloud of dots. The cloud is usually stretched more in some directions than others. <b>PCA finds those stretch directions.</b> The longest stretch is called PC1, the next longest (at right angles to it) is PC2, and so on.</p>
+<p>The <b>covariance matrix</b> \(\Sigma\) is a small table describing the cloud. The diagonal says how spread out each feature is on its own. The off-diagonal says whether two features rise and fall together.</p>
+<p>Two words do all the work:</p>
+<ul>
+<li>An <b>eigenvector</b> of \(\Sigma\) is a stretch direction of the cloud. That is a principal component.</li>
+<li>Its <b>eigenvalue</b> \(\lambda\) is <i>how much variance</i> (spread) the cloud has along that direction.</li>
+</ul>
+<p>So "do PCA" just means: find the eigenvalues and eigenvectors of \(\Sigma\), and sort them biggest first.</p>
+</div>
+
+<div class="viz" id="v-pca"><div class="cap">Try it: this is the top-left \(2\times2\) block of the exam matrix, \(\begin{bmatrix}4&2\\2&4\end{bmatrix}\). Turn the arrow. The spread along the arrow peaks at 6 and bottoms out at 2. Those two numbers are the eigenvalues, and the two directions where they happen are the eigenvectors.</div></div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li><b>Eigenvalues:</b> solve \(\det(\Sigma-\lambda I)=0\).</li>
+<li><b>Eigenvectors:</b> for each \(\lambda\), solve \((\Sigma-\lambda I)v=0\).</li>
+<li><b>Normalise:</b> divide each \(v\) by its length so it has length 1.</li>
+<li><b>Sort</b> by \(\lambda\), biggest first: PC1, PC2, PC3.</li>
+<li><b>Variance kept</b> by the top \(k\) = (sum of the top \(k\) eigenvalues) &divide; (sum of all eigenvalues).</li>
+<li><b>Score</b> of a point on a component = dot product \(x\cdot v\).</li>
+</ol>
+<p><b>Free check:</b> the eigenvalues must add up to the diagonal sum of \(\Sigma\) (the "trace").</p>
+</div>
+
+<div class="box note"><span class="tag">The shortcut that solves the exam matrix in one line</span>
+<p>Whenever the matrix looks like \(\begin{bmatrix}a&b&0\\b&a&0\\0&0&c\end{bmatrix}\) (same number twice on the diagonal, zeros around the last entry):</p>
+<p>$$\lambda = a+b,\quad a-b,\quad c \qquad\text{with}\qquad v=\tfrac{1}{\sqrt2}[1,1,0],\quad \tfrac{1}{\sqrt2}[1,-1,0],\quad [0,0,1]$$</p>
+<p>Still show the determinant working for the marks, but use this to know the answer before you start.</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2025&ndash;26 SET 1, Q1A</span>
+<p>A centred covariance matrix from three robot sensors (LiDAR \(x_1\), camera \(x_2\), IMU \(x_3\)):</p>
+$$\Sigma=\begin{bmatrix}4&2&0\\2&4&0\\0&0&1\end{bmatrix}$$
+<p>(i) Find the normalised eigenvectors and name PC1, PC2, PC3. (ii) If only the first two PCs are kept, how much variance is preserved? (iii) Project the centred point \(x=[3,\;1,\;2]^\top\) onto PC1 and give its score.</p>
+</div>
+
+<div class="stepper" data-title="SET 1 Q1A, solved">
+<div class="st"><h5>Look before you compute</h5>
+<p>The third row and column are all zeros except the 1. That means \(x_3\) is not mixed with anything. So one answer is free: direction \([0,0,1]\) with eigenvalue 1. Only the \(2\times2\) block \(\begin{bmatrix}4&2\\2&4\end{bmatrix}\) needs real work.</p></div>
+<div class="st"><h5>Write the eigenvalue equation</h5>
+<pre class="calc">det(Σ − λI) = 0
+
+| 4−λ   2     0  |
+|  2   4−λ    0  |  =  (1−λ) · [ (4−λ)(4−λ) − 2·2 ]  =  0
+|  0    0    1−λ |
+
+<i>(expand along the last row: only the 1−λ entry is non-zero)</i></pre></div>
+<div class="st"><h5>Solve it</h5>
+<pre class="calc">(1−λ) = 0            →  <b>λ = 1</b>
+(4−λ)² − 4 = 0  →  (4−λ)² = 4  →  4−λ = ±2  →  <b>λ = 2</b>  or  <b>λ = 6</b>
+
+sorted, biggest first:   λ₁ = 6,   λ₂ = 2,   λ₃ = 1
+<i>check: 6 + 2 + 1 = 9 = 4 + 4 + 1 (the diagonal sum)  ✓</i></pre></div>
+<div class="st"><h5>Eigenvector for λ = 6 (this will be PC1)</h5>
+<p>Put \(\lambda=6\) into \((\Sigma-\lambda I)v=0\) and read off what it forces.</p>
+<pre class="calc">[ −2   2   0 ] [v₁]        −2v₁ + 2v₂ = 0   →  v₁ = v₂
+[  2  −2   0 ] [v₂] = 0     
+[  0   0  −5 ] [v₃]        −5v₃ = 0         →  v₃ = 0
+
+simplest choice: v = [1, 1, 0]
+length = √(1² + 1² + 0²) = √2
+<b>PC1 = [1/√2, 1/√2, 0] = [0.7071, 0.7071, 0]</b></pre></div>
+<div class="st"><h5>Eigenvectors for λ = 2 and λ = 1</h5>
+<pre class="calc">λ = 2:   [ 2  2  0 ]            2v₁ + 2v₂ = 0  →  v₁ = −v₂
+         [ 2  2  0 ] v = 0      −v₃ = 0        →  v₃ = 0
+         [ 0  0 −1 ]
+         v = [1, −1, 0],  length √2
+         <b>PC2 = [1/√2, −1/√2, 0] = [0.7071, −0.7071, 0]</b>
+
+λ = 1:   <b>PC3 = [0, 0, 1]</b>   <i>(already length 1)</i>
+
+<i>check: PC1·PC2 = 0.5 − 0.5 + 0 = 0, so they are at right angles  ✓</i></pre>
+<p>In words: PC1 is "LiDAR and camera rising together", PC2 is "LiDAR and camera disagreeing", PC3 is the IMU alone.</p></div>
+<div class="st"><h5>(ii) Variance kept by PC1 + PC2</h5>
+<pre class="calc">total variance = 6 + 2 + 1 = 9
+kept           = (6 + 2) / 9 = 8/9 = <b>0.8889 = 88.89%</b></pre></div>
+<div class="st"><h5>(iii) Score of x = [3, 1, 2] on PC1</h5>
+<p>A score is just a dot product with the unit vector. The data is already centred, so nothing to subtract.</p>
+<pre class="calc">score = x · PC1 = 3(0.7071) + 1(0.7071) + 2(0)
+      = 2.1213 + 0.7071 + 0
+      = <b>2.8284</b>      <i>(exactly 4/√2 = 2√2)</i></pre></div>
+</div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>Leaving the eigenvector as \([1,1,0]\). It must be divided by \(\sqrt2\). The question says "normalised".</li>
+<li>Naming them in the order you found them. PC1 is always the <i>biggest</i> eigenvalue.</li>
+<li>Dividing the score by something. It is a plain dot product.</li>
+</ul></div>
+
+<div class="box note"><span class="tag">If the matrix is ugly (this happened in SET 2)</span>
+<p>SET 2 gave \(\begin{bmatrix}6&2&1\\2&5&2\\1&2&4\end{bmatrix}\). Its eigenvalues are not nice numbers (8.5047, 4.1354, 2.3600), so it cannot be finished by hand. If that happens:</p>
+<ol>
+<li>Expand the determinant and write the cubic: \(\lambda^3-15\lambda^2+65\lambda-83=0\).</li>
+<li>Say the roots are irrational and would be found numerically.</li>
+<li>Still bank the easy marks: total variance = trace = \(6+5+4=15\), and write the formulas for variance kept and score.</li>
+</ol>
+<p>For reference: PC1 = [0.6626, 0.6189, 0.4219], variance kept by two = 84.27%, score of [2,3,1] = 3.6037.</p>
+<p><b>A \(2\times2\) with different diagonal entries</b> is doable. For \(\begin{bmatrix}a&b\\b&d\end{bmatrix}\): \(\lambda=\dfrac{(a+d)\pm\sqrt{(a-d)^2+4b^2}}{2}\). Example: \(\begin{bmatrix}5&2\\2&2\end{bmatrix}\) gives \(\lambda=\frac{7\pm5}{2}=6,\,1\), and for \(\lambda=6\): \(-v_1+2v_2=0\Rightarrow v=[2,1]/\sqrt5\).</p>
+</div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p><b>A.</b> \(\Sigma=\begin{bmatrix}5&1&0\\1&5&0\\0&0&3\end{bmatrix}\), centred point \(x=[1,\;3,\;2]^\top\). Find PC1, PC2, PC3, the variance kept by the first two, and the PC1 score.</p>
+<p><b>B.</b> Same three parts for \(\Sigma=\begin{bmatrix}7&3&0\\3&7&0\\0&0&2\end{bmatrix}\), \(x=[4,\;2,\;5]^\top\).</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  (3−λ)[(5−λ)² − 1] = 0   →   5−λ = ±1   →   λ = 6, 4   and   λ = 3
+    PC1 = [0.7071,  0.7071, 0]   (λ = 6)
+    PC2 = [0.7071, −0.7071, 0]   (λ = 4)
+    PC3 = [0, 0, 1]              (λ = 3)
+    variance kept = (6 + 4)/13 = 10/13 = <b>76.92%</b>
+    score = 1(0.7071) + 3(0.7071) + 0 = 4/√2 = <b>2.8284</b>
+
+<u>B.</u>  (2−λ)[(7−λ)² − 9] = 0   →   7−λ = ±3   →   λ = 10, 4   and   λ = 2
+    PC1 = [0.7071,  0.7071, 0]   (λ = 10)
+    PC2 = [0.7071, −0.7071, 0]   (λ = 4)
+    PC3 = [0, 0, 1]              (λ = 2)
+    variance kept = 14/16 = <b>87.5%</b>
+    score = (4 + 2)/√2 = 6/√2 = <b>4.2426</b></pre>
+<p>Notice the eigenvectors are the same every time for this shape of matrix. Only the eigenvalues change.</p>
+</div></details></div>
+
+<h3 id="t1c">Q1B: the three complexities (3 marks of pure memory)</h3>
+<div class="tw"><table>
+<tr><th>Method</th><th>Complexity</th><th>How to remember it</th></tr>
+<tr><td>Standard PCA</td><td>\(O(Nd^2+d^3)\)</td><td>Build a \(d\times d\) covariance (\(Nd^2\)), then decompose it (\(d^3\)). Expensive in <b>features</b>.</td></tr>
+<tr><td>Randomized PCA</td><td>\(O(Ndk)\)</td><td>Only looks for the top \(k\) components. Linear in everything.</td></tr>
+<tr><td>Kernel PCA</td><td>\(O(N^2d+N^3)\)</td><td>Works on an \(N\times N\) table of point-to-point similarities. Expensive in <b>samples</b>.</td></tr>
+</table></div>
+<p>One sentence to add: "Standard PCA is cubic in the dimension \(d\); kernel PCA is cubic in the number of samples \(N\)."</p>
+
+<!-- ============================ 2. LAPLACE ============================ -->
+<h2 id="t2"><span class="n">2</span>Laplace maximum likelihood</h2>
+<p class="asked"><b>Asked in:</b> 2025&ndash;26 SET 1 Q2, SET 2 Q2, and both 2024&ndash;25 regular papers &middot; <b>5&ndash;6 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>You are given five numbers and told "these came from a Laplace distribution". A Laplace distribution is a <b>tent-shaped curve</b>: a sharp peak in the middle, falling away evenly on both sides. It has two knobs:</p>
+<ul>
+<li>\(\mu\): <b>where the peak sits</b>.</li>
+<li>\(b\): <b>how wide the tent is</b>.</li>
+</ul>
+<p><b>Maximum likelihood</b> means: turn the two knobs until the curve makes your five numbers look as probable as possible. For the Laplace tent, the best settings turn out to be very simple:</p>
+<ul>
+<li>Best \(\mu\) = the <b>median</b> (the middle number after sorting).</li>
+<li>Best \(b\) = the <b>average distance</b> of the numbers from that median.</li>
+</ul>
+<p>Why the median? The formula has \(|x-\mu|\) in it, so the best \(\mu\) is the one that makes the total distance to all points smallest. Move the slider below and watch: the total is smallest exactly at the middle point.</p>
+</div>
+
+<div class="viz" id="v-lap"><div class="cap">The SET 1 data: 2, 3, 5, 8, 10. Slide \(\mu\). The pink bars are the distances \(|x_i-\mu|\); the curve underneath is their total.</div></div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li><b>Sort</b> the data.</li>
+<li>\(\hat\mu\) = the middle value (median).</li>
+<li>Write \(|x_i-\hat\mu|\) for every point and add them up.</li>
+<li>\(\hat b\) = that total &divide; \(n\).</li>
+<li>Write the fitted curve: \(\hat f(x)=\dfrac{1}{2\hat b}\exp\!\Big(-\dfrac{|x-\hat\mu|}{\hat b}\Big)\).</li>
+<li>For "density at \(x=c\)": plug \(c\) in.</li>
+</ol>
+<p>For the 5 marks, also write the two lines of derivation shown in step 1 below.</p></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2025&ndash;26 SET 1, Q2</span>
+<p>Sensor errors follow \(f(x)=\dfrac{1}{2b}\exp\!\Big(-\dfrac{|x-\mu|}{b}\Big)\) with unknown \(\mu\) and \(b\). Data: \(X=\{2,3,5,8,10\}\), independent. (i) Estimate the distribution. (ii) Compute the probability density at \(x=6\).</p></div>
+
+<div class="stepper" data-title="SET 1 Q2, solved">
+<div class="st"><h5>Write the log-likelihood (this is the derivation the marks want)</h5>
+<p>Likelihood = multiply the curve's height at each data point. Take the log so the product becomes a sum.</p>
+<pre class="calc">L(μ, b) = ∏ (1/2b) · exp(−|xᵢ − μ| / b)
+
+ln L    = −n·ln(2b) − (1/b) · Σ|xᵢ − μ|
+
+For μ:  ln L is biggest when Σ|xᵢ − μ| is smallest  →  <b>μ̂ = median</b>
+For b:  d(ln L)/db = −n/b + (1/b²)·Σ|xᵢ − μ̂| = 0   →  <b>b̂ = (1/n)·Σ|xᵢ − μ̂|</b></pre></div>
+<div class="st"><h5>Sort, and take the middle value</h5>
+<pre class="calc">sorted:  2, 3, <b>5</b>, 8, 10        n = 5, so the median is the 3rd value
+
+<b>μ̂ = 5</b></pre></div>
+<div class="st"><h5>Distances from the median</h5>
+<pre class="calc">|2 − 5|  = 3
+|3 − 5|  = 2
+|5 − 5|  = 0
+|8 − 5|  = 3
+|10 − 5| = 5
+           ──
+total    = 13
+
+<b>b̂ = 13 / 5 = 2.6</b></pre></div>
+<div class="st"><h5>(i) The fitted distribution</h5>
+<pre class="calc">f̂(x) = 1/(2 × 2.6) · exp(−|x − 5| / 2.6)
+
+     = <b>(1/5.2) · exp(−|x − 5| / 2.6)</b></pre></div>
+<div class="st"><h5>(ii) Density at x = 6</h5>
+<pre class="calc">|6 − 5| = 1
+
+f̂(6) = (1/5.2) · exp(−1/2.6)
+     = 0.19231 × exp(−0.38462)
+     = 0.19231 × 0.68071
+     = <b>0.1309</b></pre>
+<p>Sanity check: the peak height is \(1/(2b)=0.1923\). Any other point must be lower. 0.1309 is lower. Good.</p></div>
+</div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>Using the <b>mean</b> (5.6 here) instead of the median. The mean is the answer for a Gaussian, not a Laplace.</li>
+<li>Forgetting to sort before picking the middle value.</li>
+<li>Forgetting the 2 in \(1/(2b)\).</li>
+<li>Calling 0.1309 a "probability". It is a <b>density</b>. (The probability of any single exact value of a continuous variable is 0.)</li>
+</ul></div>
+
+<div class="box note"><span class="tag">The other way the same question is written (2024&ndash;25 papers)</span>
+<p>Older papers write the curve as \(f(x)=\dfrac{1}{\sqrt2\,\sigma}\exp\!\Big(-\dfrac{\sqrt2\,|x-\mu|}{\sigma}\Big)\). Compare the exponents: \(\dfrac{1}{b}=\dfrac{\sqrt2}{\sigma}\), so \(\sigma=\sqrt2\,b\).</p>
+<p>Do exactly the same work, then multiply by \(\sqrt2=1.4142\) at the end.</p>
+<pre class="calc">data {2, 1, 0, −1, −3}:   sorted −3, −1, 0, 1, 2   →  μ̂ = 0
+distances 3, 1, 0, 1, 2 = 7   →  average = 7/5 = 1.4
+<b>σ̂ = √2 × 1.4 = 1.9799</b>
+
+data {−2, −1, 0, 2, 3}:   μ̂ = 0,  distances total 8  →  average 1.6
+<b>σ̂ = √2 × 1.6 = 2.2627</b></pre>
+<p><b>Even number of points?</b> Then the median is the midpoint of the two middle values (any value between them is equally good; say so).</p>
+</div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p><b>A (real exam, SET 2 Q2).</b> \(X=\{1,4,6,7,12\}\). Estimate \(f(x)\), then find the density at \(x=8\).</p>
+<p><b>B.</b> \(X=\{11,2,7,14,6\}\). Estimate \(f(x)\), then find the density at \(x=9\).</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  sorted 1, 4, 6, 7, 12        μ̂ = <b>6</b>
+    distances 5, 2, 0, 1, 6 = 14   b̂ = 14/5 = <b>2.8</b>
+    f̂(x) = (1/5.6) · exp(−|x − 6|/2.8)
+    f̂(8) = 0.17857 × exp(−2/2.8) = 0.17857 × 0.48954 = <b>0.0874</b>
+
+<u>B.</u>  sorted 2, 6, 7, 11, 14       μ̂ = <b>7</b>
+    distances 5, 1, 0, 4, 7 = 17   b̂ = 17/5 = <b>3.4</b>
+    f̂(x) = (1/6.8) · exp(−|x − 7|/3.4)
+    f̂(9) = 0.14706 × exp(−2/3.4) = 0.14706 × 0.55531 = <b>0.0817</b></pre>
+</div></details></div>
+
+<!-- ============================ 3. LINEAR AE ============================ -->
+<h2 id="t3"><span class="n">3</span>Linear autoencoder with tied weights</h2>
+<p class="asked"><b>Asked in:</b> 2025&ndash;26 SET 1 Q3A, SET 2 Q3A &middot; <b>4 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>An <b>autoencoder</b> is a network that tries to copy its input to its output, but has to squeeze it through a narrow middle. Here the input has 2 numbers and the middle has only 1. So the network must describe each 2-D point with a single number, then rebuild the point from it.</p>
+<p>"Linear, tied weights" means the squeeze is just a dot product with one vector \(W\), and the rebuild uses the same \(W\):</p>
+$$\text{code } h = W\cdot x \qquad\qquad \text{rebuilt } \hat x = h\,W$$
+<p>Geometrically, that is: <b>drop each point straight onto a line through the origin</b>. The line's direction is \(W\). Whatever is off the line is lost.</p>
+<p>Which line loses the least? The one pointing along the cloud's longest stretch. That is PC1. So:</p>
+<p><b>The trained weights of this autoencoder = the top eigenvector of the data's covariance matrix.</b> No gradient descent is needed. The learning rate in the question is a decoy.</p>
+</div>
+
+<div class="viz" id="v-lae"><div class="cap">The exam's four points after centring. Turn the line. Pink dashes are what gets lost when each point is dropped onto the line. The loss is smallest at 135&deg;, which is the direction \([1,-1]\).</div></div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li><b>Mean</b> of each column. Subtract it from every point ("centring").</li>
+<li><b>Covariance matrix:</b> \(\Sigma_{11}=\frac1N\sum x_1^2\), \(\Sigma_{22}=\frac1N\sum x_2^2\), \(\Sigma_{12}=\frac1N\sum x_1x_2\) (using the centred values).</li>
+<li><b>Eigenvalues.</b> For \(\begin{bmatrix}a&b\\b&a\end{bmatrix}\) they are \(a+b\) (direction \([1,1]\)) and \(a-b\) (direction \([1,-1]\)).</li>
+<li>Take the direction with the <b>bigger</b> eigenvalue. Divide by \(\sqrt2\). That is \(W\).</li>
+<li>Say the learning rate does not change the final answer.</li>
+</ol></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2025&ndash;26 SET 1, Q3A</span>
+<p>A linear autoencoder has 2 inputs, 1 hidden neuron, linear activations and tied weights. Training data: \([2,0],\,[0,2],\,[3,1],\,[1,3]\). Mean-centre the data and derive the optimal encoder weights after training. (Initial weights random in 0&ndash;1, learning rate 0.1.)</p></div>
+
+<div class="stepper" data-title="SET 1 Q3A, solved">
+<div class="st"><h5>State the idea (one line, worth a mark)</h5>
+<p>"A linear autoencoder with tied weights and one hidden unit learns the first principal component. So the optimal \(W\) is the unit eigenvector of the covariance matrix with the largest eigenvalue."</p></div>
+<div class="st"><h5>Centre the data</h5>
+<pre class="calc">mean of x₁ = (2 + 0 + 3 + 1)/4 = 6/4 = 1.5
+mean of x₂ = (0 + 2 + 1 + 3)/4 = 6/4 = 1.5
+
+subtract (1.5, 1.5) from every point:
+[2,0] → [ 0.5, −1.5]
+[0,2] → [−1.5,  0.5]
+[3,1] → [ 1.5, −0.5]
+[1,3] → [−0.5,  1.5]</pre>
+<p>Notice: in every row one number is positive and the other negative. The two features move in opposite directions.</p></div>
+<div class="st"><h5>Covariance matrix</h5>
+<pre class="calc">Σ₁₁ = (0.5² + 1.5² + 1.5² + 0.5²)/4 = (0.25 + 2.25 + 2.25 + 0.25)/4 = 5/4 = 1.25
+Σ₂₂ = (1.5² + 0.5² + 0.5² + 1.5²)/4                                 = 5/4 = 1.25
+Σ₁₂ = [(0.5)(−1.5) + (−1.5)(0.5) + (1.5)(−0.5) + (−0.5)(1.5)]/4
+    = (−0.75 − 0.75 − 0.75 − 0.75)/4 = −3/4 = −0.75
+
+Σ = [  1.25  −0.75 ]
+    [ −0.75   1.25 ]</pre></div>
+<div class="st"><h5>Eigenvalues and directions</h5>
+<pre class="calc">det(Σ − λI) = (1.25 − λ)² − (−0.75)² = 0
+1.25 − λ = ±0.75      →   λ = 0.5   or   λ = 2.0
+
+λ = 2.0:  [ −0.75  −0.75 ] v = 0   →  v₁ = −v₂   →  v = [1, −1]
+λ = 0.5:  [  0.75  −0.75 ] v = 0   →  v₁ =  v₂   →  v = [1,  1]
+
+<i>check: 2.0 + 0.5 = 2.5 = 1.25 + 1.25  ✓</i></pre></div>
+<div class="st"><h5>Pick the bigger one and normalise</h5>
+<pre class="calc">biggest eigenvalue: λ = 2.0, direction [1, −1], length √2
+
+<b>W = [1/√2, −1/√2] = [0.7071, −0.7071]</b>     <i>(the negative of this is equally right)</i></pre>
+<p>This matches what we saw: the features move oppositely, so the main direction has opposite signs.</p></div>
+<div class="st"><h5>Finish with two sentences</h5>
+<p>"Gradient descent from any random start converges to this direction. The learning rate (0.1) only changes how fast, not where it ends. The leftover reconstruction error per sample equals the discarded eigenvalue, 0.5."</p>
+<p><b>About "normalise for unit covariance":</b> taken literally that would make every direction equally good and there would be no single answer. State your assumption: "I centre the data and report the unit-length weight vector."</p></div>
+</div>
+
+<div class="box note"><span class="tag">SET 2 is the same question in disguise</span>
+<p>SET 2's data is \([3,1],[1,3],[4,2],[2,4]\) with learning rate 0.05. Its mean is (2.5, 2.5), and after centring you get <b>exactly the same four points</b> as SET 1. Same \(\Sigma\), same answer: \(W=[0.7071,-0.7071]\).</p>
+<p>Dividing by \(N\) or by \(N-1\) changes the eigenvalues but <b>not the eigenvectors</b>, so \(W\) is the same either way.</p></div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p>Same autoencoder. Training data: \([1,1],\,[3,3],\,[2,4],\,[4,2]\), learning rate 0.2. Find the optimal encoder weights and the reconstruction error per sample.</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">mean = (2.5, 2.5)
+centred: [−1.5, −1.5]  [0.5, 0.5]  [−0.5, 1.5]  [1.5, −0.5]
+
+Σ₁₁ = (2.25 + 0.25 + 0.25 + 2.25)/4 = 1.25        Σ₂₂ = 1.25
+Σ₁₂ = (2.25 + 0.25 − 0.75 − 0.75)/4 = 1/4 = 0.25
+
+Σ = [ 1.25  0.25 ]     λ = 1.25 + 0.25 = 1.5  (direction [1, 1])
+    [ 0.25  1.25 ]     λ = 1.25 − 0.25 = 1.0  (direction [1, −1])
+
+biggest is 1.5  →  <b>W = [0.7071, 0.7071]</b>
+reconstruction error per sample = the discarded eigenvalue = <b>1.0</b></pre>
+<p>This time the covariance is positive, so the winning direction is \([1,1]\). Always let the sign of \(\Sigma_{12}\) tell you which one wins.</p>
+</div></details></div>
+
+<!-- ============================ 4. REALNVP ============================ -->
+<h2 id="t4"><span class="n">4</span>RealNVP normalizing flow</h2>
+<p class="asked"><b>Asked in:</b> 2025&ndash;26 SET 1 Q3B, SET 2 Q3B, 2024&ndash;25 makeup Q2 &middot; <b>6&ndash;7 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>A <b>flow</b> is a way to measure "how likely is this data point?" using a simple trick:</p>
+<ol>
+<li>Take the data point \(x\) and pass it through a function that can be run backwards. Out comes \(z\).</li>
+<li>\(z\) lives in an easy world: a standard bell curve. Read off the bell's height at \(z\). That is the <b>latent density</b> \(p_Z(z)\).</li>
+<li>The function stretched or squeezed space on the way. Correct for that by multiplying by a stretch factor, \(|\det J|\). The result is the <b>data likelihood</b> \(p_X(x)\).</li>
+</ol>
+$$p_X(x) = p_Z(z)\times|\det J|$$
+<p>A <b>RealNVP coupling layer</b> is the function used. It is deliberately simple:</p>
+<ul>
+<li>Copy the first number: \(z_1=x_1\).</li>
+<li>Scale and shift the second number, by amounts that depend only on the first: \(z_2 = x_2\cdot e^{s(x_1)} + t(x_1)\).</li>
+</ul>
+<p>Because \(z_1\) is a plain copy, the stretch factor is just the scale used on \(x_2\): \(|\det J| = e^{s(x_1)}\). That is the whole reason the layer is built this way.</p>
+</div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li>Compute \(s(x_1)\) and \(t(x_1)\).</li>
+<li>\(z_1=x_1\), and \(z_2=x_2\,e^{s}+t\).</li>
+<li>Latent density: \(p_Z(z)=\dfrac{1}{2\pi}\exp\!\Big(-\dfrac{z_1^2+z_2^2}{2}\Big)\), with \(\dfrac{1}{2\pi}=0.15915\).</li>
+<li>Stretch factor: \(|\det J|=e^{s}\).</li>
+<li>Likelihood: \(p_X(x)=p_Z(z)\times e^{s}\).</li>
+</ol></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2025&ndash;26 SET 1, Q3B</span>
+<p>One RealNVP coupling layer: \(z_1=x_1\), \(z_2=x_2\exp(s(x_1))+t(x_1)\) with \(s(x_1)=0.5x_1\) and \(t(x_1)=x_1\). For \(x=[2,\;1]^\top\), compute (i) the latent density under a standard bivariate Gaussian, and (ii) the data likelihood.</p></div>
+
+<div class="stepper" data-title="SET 1 Q3B, solved" data-viz="nvp">
+<div class="st"><h5>Work out s and t from x&#8321;</h5>
+<pre class="calc">x₁ = 2,  x₂ = 1
+
+s(x₁) = 0.5 × 2 = <b>1.0</b>
+t(x₁) = x₁      = <b>2.0</b></pre></div>
+<div class="st"><h5>Push x through the layer</h5>
+<pre class="calc">z₁ = x₁ = <b>2.0</b>                        <i>(plain copy)</i>
+
+z₂ = x₂ · e^s + t
+   = 1 × e^1.0 + 2.0
+   = 2.71828 + 2.0
+   = <b>4.71828</b></pre></div>
+<div class="st"><h5>(i) Latent density: height of the bell at z</h5>
+<pre class="calc">z₁² = 4.0
+z₂² = 4.71828² = 22.26218
+sum = 26.26218          half of it = 13.13109
+
+p_Z(z) = (1/2π) · exp(−13.13109)
+       = 0.15915 × 1.98262 × 10⁻⁶
+       = <b>3.155 × 10⁻⁷</b></pre>
+<p>It is tiny because \(z_2=4.7\) is far out in the tail of the bell. That is fine. Write it in powers of ten.</p></div>
+<div class="st"><h5>The stretch factor</h5>
+<pre class="calc">J = [ ∂z₁/∂x₁   ∂z₁/∂x₂ ]  =  [ 1      0   ]
+    [ ∂z₂/∂x₁   ∂z₂/∂x₂ ]     [ ✱     e^s  ]
+
+A triangular matrix: its determinant is the product of the diagonal.
+The ✱ entry never matters.
+
+|det J| = 1 × e^s = e^1.0 = <b>2.71828</b></pre></div>
+<div class="st"><h5>(ii) Data likelihood</h5>
+<pre class="calc">p_X(x) = p_Z(z) × |det J|
+       = 3.155 × 10⁻⁷ × 2.71828
+       = <b>8.577 × 10⁻⁷</b>
+
+in logs:  ln p_X = −13.13109 − ln(2π) + s = −13.13109 − 1.83788 + 1.0 = <b>−13.969</b></pre></div>
+</div>
+
+<div class="box note"><span class="tag">The SET 2 version: you are handed z and |J| directly</span>
+<p><b>Question:</b> the latent for an observation is \(z=[0.5,\;1.5]\), the latent space is a standard bivariate Gaussian, and the determinant of the Jacobian of the inverse transformation is \(|J|=1.8\). Find the latent density and the data likelihood.</p>
+<pre class="calc">z₁² + z₂² = 0.25 + 2.25 = 2.5        half = 1.25
+p_Z(z) = 0.15915 × exp(−1.25) = 0.15915 × 0.28650 = <b>0.0456</b>
+
+p_X(x) = p_Z(z) × |J| = 0.0456 × 1.8 = <b>0.0821</b></pre>
+<p><b>Protect yourself:</b> the word "inverse" makes it arguable whether to multiply or divide. Write the formula, say "taking \(|J|\) as \(|\det \partial z/\partial x|\)", and give 0.0821. Add one line: "if \(|J|\) is instead \(|\det\partial x/\partial z|\), the answer is \(0.0456/1.8=0.0253\)." That covers both readings.</p></div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>Forgetting the \(\frac{1}{2\pi}\) in front of the bell.</li>
+<li>Squaring \(z_2\) wrongly, or forgetting to halve the sum.</li>
+<li>Trying to compute the \(\ast\) entry of the Jacobian. You never need it.</li>
+<li>Using \(x\) instead of \(z\) inside the bell formula.</li>
+</ul></div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p><b>A.</b> Same layer shape with \(s(x_1)=0.5x_1\), \(t(x_1)=-x_1\). For \(x=[1,\;2]^\top\) find \(z\), the latent density, and the data likelihood.</p>
+<p><b>B.</b> A flow maps an observation to \(z=[1,\;2]\) and has \(|\det\partial z/\partial x|=2.5\). Find the latent density and the data likelihood.</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  s = 0.5,  t = −1,  e^0.5 = 1.64872
+    z₁ = 1
+    z₂ = 2 × 1.64872 − 1 = <b>2.29744</b>
+    z₁² + z₂² = 1 + 5.27824 = 6.27824      half = 3.13912
+    p_Z = 0.15915 × exp(−3.13912) = 0.15915 × 0.043321 = <b>0.006895</b>
+    |det J| = e^0.5 = 1.64872
+    p_X = 0.006895 × 1.64872 = <b>0.011367</b>          (ln p_X = −4.477)
+
+<u>B.</u>  z₁² + z₂² = 1 + 4 = 5      half = 2.5
+    p_Z = 0.15915 × exp(−2.5) = 0.15915 × 0.082085 = <b>0.013064</b>
+    p_X = 0.013064 × 2.5 = <b>0.03266</b></pre>
+</div></details></div>
+
+<!-- ============================ 5. WAVENET ============================ -->
+<h2 id="t5"><span class="n">5</span>WaveNet causal dilated convolution</h2>
+<p class="asked"><b>Asked in:</b> 2025&ndash;26 SET 1 Q4, SET 2 Q4 &middot; <b>6 marks</b> (3 + 1 + 2)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>WaveNet predicts a signal one sample at a time. Its building block is a tiny filter with two weights that slides along the sequence.</p>
+<ul>
+<li><b>Causal</b> means it may only look at <b>now and the past</b>, never the future.</li>
+<li><b>Dilation \(d\)</b> means the two things it looks at are \(d\) steps apart. With \(d=2\) it looks at "now" and "two steps ago", skipping the one in between.</li>
+<li>If "two steps ago" is before the sequence started, that value counts as <b>0</b>.</li>
+</ul>
+$$y(t) = w_0\cdot x(t) + w_1\cdot x(t-d)$$
+<p>That is all there is. The question is pure careful indexing.</p>
+</div>
+
+<div class="viz" id="v-wav"><div class="cap">SET 1: \(x=[1,2,3,4,5]\), then \(x(6)=6\). Weights \(w_0=0.5\), \(w_1=1.0\). Move \(t\) and switch the dilation to see which two inputs feed each output.</div></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2025&ndash;26 SET 1, Q4</span>
+<p>\(x=[1,2,3,4,5]\), filter size \(k=2\), dilation \(d=2\), weights \(w=[0.5,\;1.0]\), no bias, linear activation, missing past samples are zero. (i) Compute \(y(1)\ldots y(5)\). (ii) The next input is \(x(6)=6\); compute \(y(6)\). (iii) Change to \(d=1\); compute \(y(5)\) and compare with \(d=2\).</p></div>
+
+<div class="stepper" data-title="SET 1 Q4, solved">
+<div class="st"><h5>Write the rule with d = 2</h5>
+<pre class="calc">y(t) = 0.5 · x(t) + 1.0 · x(t − 2)
+
+x(−1) = 0 and x(0) = 0     <i>(nothing existed before t = 1)</i></pre></div>
+<div class="st"><h5>(i) t = 1 and t = 2: the past is empty</h5>
+<pre class="calc">y(1) = 0.5·x(1) + 1.0·x(−1) = 0.5(1) + 1.0(0) = <b>0.5</b>
+y(2) = 0.5·x(2) + 1.0·x(0)  = 0.5(2) + 1.0(0) = <b>1.0</b></pre></div>
+<div class="st"><h5>(i) t = 3, 4, 5</h5>
+<pre class="calc">y(3) = 0.5·x(3) + 1.0·x(1) = 0.5(3) + 1.0(1) = 1.5 + 1 = <b>2.5</b>
+y(4) = 0.5·x(4) + 1.0·x(2) = 0.5(4) + 1.0(2) = 2.0 + 2 = <b>4.0</b>
+y(5) = 0.5·x(5) + 1.0·x(3) = 0.5(5) + 1.0(3) = 2.5 + 3 = <b>5.5</b>
+
+<b>y = [0.5, 1.0, 2.5, 4.0, 5.5]</b></pre></div>
+<div class="st"><h5>(ii) y(6)</h5>
+<pre class="calc">y(6) = 0.5·x(6) + 1.0·x(4) = 0.5(6) + 1.0(4) = 3 + 4 = <b>7.0</b>
+
+<i>careful: it uses x(4), not x(5). The dilation skips one.</i></pre></div>
+<div class="st"><h5>(iii) Switch to d = 1 and compare</h5>
+<pre class="calc">d = 1:  y(5) = 0.5·x(5) + 1.0·x(4) = 2.5 + 4 = <b>6.5</b>
+d = 2:  y(5) = 0.5·x(5) + 1.0·x(3) = 2.5 + 3 = <b>5.5</b>
+
+difference = 1.0</pre>
+<p>The comparison to write: "With \(d=1\) the filter sees \(x(4),x(5)\), a span of 2 samples. With \(d=2\) it sees \(x(3),x(5)\), a span of 3 samples, using the same two weights. Dilation lets the network look further back at no extra cost."</p></div>
+</div>
+
+<div class="box note"><span class="tag">If they ask "why dilation?"</span>
+<p>Stack layers with dilations \(1,2,4,8,\ldots\) and the reach doubles each layer. With filter size \(k\) and \(L\) layers the receptive field is \((k-1)(2^L-1)+1\). For \(k=2\), \(L=10\): 1024 samples from only 10 layers.</p></div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p><b>A (real exam, SET 2 Q4).</b> \(x=[2,4,6,8,10]\), \(w=[0.75,\;0.5]\), \(d=2\), then \(x(6)=12\). Find \(y(1..5)\), \(y(6)\), and \(y(5)\) with \(d=1\).</p>
+<p><b>B.</b> \(x=[3,1,4,1,5]\), \(w=[2,\;-1]\), \(d=2\), then \(x(6)=9\). Same three parts.</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  y(1) = 0.75(2)  + 0.5(0) = 1.5
+    y(2) = 0.75(4)  + 0.5(0) = 3.0
+    y(3) = 0.75(6)  + 0.5(2) = 5.5
+    y(4) = 0.75(8)  + 0.5(4) = 8.0
+    y(5) = 0.75(10) + 0.5(6) = 10.5         <b>y = [1.5, 3.0, 5.5, 8.0, 10.5]</b>
+    y(6) = 0.75(12) + 0.5(8) = <b>13.0</b>
+    d = 1:  y(5) = 0.75(10) + 0.5(8) = <b>11.5</b>   (against 10.5 with d = 2)
+
+<u>B.</u>  y(1) = 2(3) − 1(0) = 6
+    y(2) = 2(1) − 1(0) = 2
+    y(3) = 2(4) − 1(3) = 5
+    y(4) = 2(1) − 1(1) = 1
+    y(5) = 2(5) − 1(4) = 6                  <b>y = [6, 2, 5, 1, 6]</b>
+    y(6) = 2(9) − 1(1) = <b>17</b>
+    d = 1:  y(5) = 2(5) − 1(1) = <b>9</b>            (against 6 with d = 2)</pre>
+</div></details></div>
+
+<!-- ============================ 6. AE BACKPROP ============================ -->
+<h2 id="t6"><span class="n">6</span>Autoencoder: forward pass, loss, one update</h2>
+<p class="asked"><b>Asked in:</b> 2024&ndash;25 SEM 2 regular Q1 and SEM 1 Q1B (the same question twice) &middot; <b>8 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>This is "run a tiny network once, measure how wrong it is, nudge two weights". Four ideas carry it:</p>
+<ul>
+<li><b>Sigmoid</b> \(\sigma(z)=\dfrac{1}{1+e^{-z}}\) squashes any number into 0&ndash;1. Remember \(\sigma(0)=0.5\) and \(\sigma(0.5)=0.6225\).</li>
+<li>In an autoencoder the <b>target is the input itself</b>: \(y=x\).</li>
+<li>If the data is 0s and 1s, use a <b>sigmoid output</b> and <b>binary cross-entropy</b> loss. Then the error signal at each output is simply \(\delta=\text{output}-\text{target}\).</li>
+<li>To update a weight: \(\;w \leftarrow w-\eta\times(\text{error signal at its far end})\times(\text{value at its near end})\).</li>
+</ul>
+<p>For a weight going into the hidden unit, the error signal has to be carried back first: add up (output error &times; connecting weight), then multiply by the sigmoid's slope \(h(1-h)\).</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2024&ndash;25 SEM 2 regular, Q1</span>
+<p>An autoencoder has a 2-D one-hot input, one hidden sigmoid unit and 2 outputs. Weights: \(w_1=0\), \(w_2=1\) (inputs &rarr; hidden); \(w_3=1\), \(w_4=0\) (hidden &rarr; outputs). Input \(x=[1,0]\). Biases zero, learning rate 0.25, momentum 0.75. (a) Which output activation? (b) Which loss? (c) Value of the loss? (d) \(w_1\) and \(w_3\) after one step of ordinary gradient descent?</p></div>
+
+<div class="stepper" data-title="AE one-step question, solved" data-viz="ae">
+<div class="st"><h5>(a), (b): choose from the data</h5>
+<p>The input is one-hot, so every target is 0 or 1. <b>Output activation: sigmoid</b> (gives a value between 0 and 1). <b>Loss: binary cross-entropy</b>, added over the two outputs:</p>
+<pre class="calc">L = − Σ [ y·ln(o) + (1 − y)·ln(1 − o) ]</pre>
+<p>(If the input had been real numbers, the answer would be linear output + squared error.)</p></div>
+<div class="st"><h5>Forward: the hidden unit</h5>
+<pre class="calc">z_h = w₁·x₁ + w₂·x₂ = (0)(1) + (1)(0) = 0
+h   = σ(0) = <b>0.5</b></pre></div>
+<div class="st"><h5>Forward: the two outputs</h5>
+<pre class="calc">o₁ = σ(w₃·h) = σ(1 × 0.5) = σ(0.5) = <b>0.6225</b>
+o₂ = σ(w₄·h) = σ(0 × 0.5) = σ(0)   = <b>0.5</b></pre></div>
+<div class="st"><h5>(c) The loss. Target = input = [1, 0]</h5>
+<pre class="calc">output 1 (target 1):  −ln(0.6225)   = 0.4741
+output 2 (target 0):  −ln(1 − 0.5)  = 0.6931
+
+L = 0.4741 + 0.6931 = <b>1.1672</b></pre></div>
+<div class="st"><h5>Error signals at the outputs</h5>
+<pre class="calc">δ₁ = o₁ − y₁ = 0.6225 − 1 = <b>−0.3775</b>
+δ₂ = o₂ − y₂ = 0.5 − 0    = <b>+0.5</b></pre>
+<p>Do <i>not</i> multiply these by the sigmoid slope. With cross-entropy it has already cancelled.</p></div>
+<div class="st"><h5>(d) Update w&#8323; (hidden &rarr; output 1)</h5>
+<pre class="calc">gradient = δ₁ × h = (−0.3775)(0.5) = −0.18877
+
+w₃ ← 1 − 0.25 × (−0.18877) = 1 + 0.04719 = <b>1.0472</b></pre></div>
+<div class="st"><h5>(d) Update w&#8321; (input 1 &rarr; hidden)</h5>
+<pre class="calc">carry the error back to the hidden unit:
+δ_h = (δ₁·w₃ + δ₂·w₄) × h(1 − h)
+    = ((−0.3775)(1) + (0.5)(0)) × (0.5)(0.5)
+    = (−0.3775)(0.25) = −0.09439
+
+gradient = δ_h × x₁ = −0.09439 × 1
+
+w₁ ← 0 − 0.25 × (−0.09439) = <b>0.0236</b></pre>
+<p>The momentum constant 0.75 is <b>not used</b>: the question says "ordinary gradient descent".</p></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p>Same network. Now \(w_1=0.5\), \(w_2=1\), \(w_3=1\), \(w_4=-1\), input \(x=[1,0]\), learning rate 0.5. Find the loss, and the new \(w_1\) and \(w_3\).</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">z_h = 0.5(1) + 1(0) = 0.5          h = σ(0.5) = 0.62246
+o₁ = σ(1 × 0.62246)  = σ(0.62246)  = 0.65078
+o₂ = σ(−1 × 0.62246) = σ(−0.62246) = 0.34922
+
+L = −ln(0.65078) − ln(1 − 0.34922) = 0.42959 + 0.42959 = <b>0.8592</b>
+
+δ₁ = 0.65078 − 1 = −0.34922        δ₂ = 0.34922 − 0 = +0.34922
+
+w₃:  gradient = δ₁ × h = −0.34922 × 0.62246 = −0.21738
+     w₃ ← 1 − 0.5(−0.21738) = <b>1.1087</b>
+
+w₁:  δ_h = (δ₁·w₃ + δ₂·w₄) × h(1 − h)
+         = (−0.34922 − 0.34922) × (0.62246 × 0.37754)
+         = (−0.69844)(0.23500) = −0.16414
+     w₁ ← 0.5 − 0.5(−0.16414)(1) = <b>0.5821</b></pre>
+</div></details></div>
+
+<!-- ============================ 7. SPARSE AE ============================ -->
+<h2 id="t7"><span class="n">7</span>Sparse autoencoder: one update with the KL penalty</h2>
+<p class="asked"><b>Asked in:</b> 2024&ndash;25 SEM 2 makeup Q1 &middot; <b>3 + 5 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>A <b>sparse</b> autoencoder adds one extra wish: "hidden units should be mostly switched off". You pick a small target activity \(\rho\) (here 0.2). If a hidden unit is firing at \(\hat\rho\) (say 0.62), a penalty pushes it down.</p>
+<p>For the calculation you need only the <b>slope of that penalty</b>:</p>
+$$\text{KL}' = -\frac{\rho}{\hat\rho}+\frac{1-\rho}{1-\hat\rho}$$
+<p>It is the same backprop as section 6 with <b>one change</b>: when you carry the error back to a hidden unit, add \(\text{KL}'\) to it <i>before</i> multiplying by the sigmoid slope.</p>
+$$\delta_h=\big(\text{error carried back}+\beta\cdot\text{KL}'\big)\times h(1-h)$$
+<p>The question does not give \(\beta\). Write "assume \(\beta=1\)".</p>
+<p><b>Part A of the same question (3 marks, no arithmetic):</b> with no sparsity, linear units, 2 hidden units for 2 inputs, and weights limited to 0 or 1, the network simply copies: \(W^{(1)}=W^{(2)}=\begin{bmatrix}1&0\\0&1\end{bmatrix}\), loss = 0. It has learned nothing useful, which is why a sparsity penalty is added.</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2024&ndash;25 SEM 2 makeup, Q1B</span>
+<p>2 inputs, 2 sigmoid hidden units, 2 linear outputs, zero biases, \(\rho=0.2\), learning rate 0.15, \(x=[1,0]^\top\),
+\(W^{(1)}=\begin{bmatrix}0.5&-0.4\\0.3&0.2\end{bmatrix}\), \(W^{(2)}=\begin{bmatrix}0.6&0.1\\-0.2&0.3\end{bmatrix}\). Calculate \(W^{(1)}\) after one iteration.</p></div>
+
+<div class="stepper" data-title="Sparse AE update, solved">
+<div class="st"><h5>Forward: hidden layer</h5>
+<pre class="calc">z¹ = W¹·x = first column of W¹ (because x = [1, 0]) = [0.5, 0.3]
+
+a¹ = [σ(0.5), σ(0.3)] = <b>[0.62246, 0.57444]</b></pre></div>
+<div class="st"><h5>Forward: output layer (linear, so output = z)</h5>
+<pre class="calc">out₁ =  0.6(0.62246) + 0.1(0.57444) = 0.37348 + 0.05744 = <b>0.43092</b>
+out₂ = −0.2(0.62246) + 0.3(0.57444) = −0.12449 + 0.17233 = <b>0.04784</b></pre></div>
+<div class="st"><h5>Output error (target = x = [1, 0])</h5>
+<pre class="calc">δ² = out − target = [0.43092 − 1,  0.04784 − 0] = <b>[−0.56908, 0.04784]</b></pre></div>
+<div class="st"><h5>Carry it back to each hidden unit</h5>
+<p>Each hidden unit collects (output error &times; the weight that joins them). That means reading \(W^{(2)}\) down its columns.</p>
+<pre class="calc">hidden 1:  0.6(−0.56908) + (−0.2)(0.04784) = −0.34145 − 0.00957 = <b>−0.35102</b>
+hidden 2:  0.1(−0.56908) + ( 0.3)(0.04784) = −0.05691 + 0.01435 = <b>−0.04256</b></pre></div>
+<div class="st"><h5>The sparsity push, KL&prime; (with &rho; = 0.2, &rho;&#770; = a&sup1;)</h5>
+<pre class="calc">hidden 1:  −0.2/0.62246 + 0.8/(1 − 0.62246) = −0.32130 + 2.11897 = <b>1.79767</b>
+hidden 2:  −0.2/0.57444 + 0.8/(1 − 0.57444) = −0.34816 + 1.87988 = <b>1.53172</b></pre>
+<p>Both are large and positive: both units fire near 0.6 when the target is 0.2, so the push says "turn down".</p></div>
+<div class="st"><h5>Add the two, then multiply by the sigmoid slope</h5>
+<pre class="calc">slope = a(1 − a):   0.62246 × 0.37754 = 0.23500      0.57444 × 0.42556 = 0.24446
+
+δ¹₁ = (−0.35102 + 1.79767) × 0.23500 = 1.44665 × 0.23500 = <b>0.33997</b>
+δ¹₂ = (−0.04256 + 1.53172) × 0.24446 = 1.48916 × 0.24446 = <b>0.36404</b></pre></div>
+<div class="st"><h5>Update W&sup1;</h5>
+<p>Gradient for each weight = (its hidden unit's \(\delta\)) &times; (its input). Since \(x_2=0\), the second column gets no change.</p>
+<pre class="calc">w₁₁ = 0.5 − 0.15 × 0.33997 × 1 = 0.5 − 0.05100 = <b>0.44900</b>
+w₂₁ = 0.3 − 0.15 × 0.36404 × 1 = 0.3 − 0.05461 = <b>0.24539</b>
+w₁₂ = −0.4   (unchanged, input is 0)
+w₂₂ =  0.2   (unchanged, input is 0)
+
+<b>W¹ = [ 0.44900  −0.4 ]
+     [ 0.24539   0.2 ]</b></pre>
+<p>Note: the official handwritten solution has an arithmetic slip in the output layer (it writes 0.418 and 0.0707). Trust your own multiplication.</p></div>
+</div>
+
+<!-- ============================ 8. TRANSPOSED CONV ============================ -->
+<h2 id="t8"><span class="n">8</span>Transposed convolution</h2>
+<p class="asked"><b>Asked in:</b> 2024&ndash;25 SEM 1 Q1A &middot; <b>3 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Ordinary convolution shrinks an image. <b>Transposed convolution grows it</b> (decoders use it to get back to full size). The mechanism is a rubber stamp:</p>
+<ul>
+<li>Take one input pixel. Multiply the <b>whole kernel</b> by that pixel's value. That is one stamp.</li>
+<li>Press the stamp onto the output. Each next pixel's stamp is shifted by the <b>stride</b>.</li>
+<li>Where stamps overlap, <b>add</b>.</li>
+</ul>
+<p>Output size: \((\text{input}-1)\times\text{stride}+\text{kernel}\).</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; 2024&ndash;25 SEM 1, Q1A</span>
+<p>Image \(I=\begin{bmatrix}25&60\\10&30\end{bmatrix}\), kernel \(F=\begin{bmatrix}1&0&-1\\1&0&-1\\1&0&-1\end{bmatrix}\). Transposed convolution, valid padding, stride 2. Give the output size and values.</p></div>
+
+<div class="stepper" data-title="Transposed convolution, solved" data-viz="tconv">
+<div class="st"><h5>Size first</h5>
+<pre class="calc">output = (2 − 1) × 2 + 3 = <b>5</b>      →  a 5 × 5 feature map, starting as all zeros</pre></div>
+<div class="st"><h5>Stamp 1: pixel 25, top-left corner at (row 0, col 0)</h5>
+<pre class="calc">25 × F = [ 25  0  −25 ]
+         [ 25  0  −25 ]
+         [ 25  0  −25 ]</pre></div>
+<div class="st"><h5>Stamp 2: pixel 60, shifted right by the stride (row 0, col 2)</h5>
+<pre class="calc">60 × F = [ 60  0  −60 ]     column 2 now holds  −25 + 60 = <b>35</b>
+         [ 60  0  −60 ]
+         [ 60  0  −60 ]</pre></div>
+<div class="st"><h5>Stamp 3: pixel 10, shifted down by the stride (row 2, col 0)</h5>
+<pre class="calc">10 × F = [ 10  0  −10 ]     row 2, col 0 now holds  25 + 10 = <b>35</b>
+         [ 10  0  −10 ]
+         [ 10  0  −10 ]</pre></div>
+<div class="st"><h5>Stamp 4: pixel 30, at (row 2, col 2). Final answer.</h5>
+<pre class="calc">centre cell (row 2, col 2):  −25 + 60 − 10 + 30 = <b>55</b>
+row 2, col 4:                −60 − 30           = <b>−90</b>
+
+<b>[ 25  0  35  0  −60 ]
+[ 25  0  35  0  −60 ]
+[ 35  0  55  0  −90 ]
+[ 10  0  20  0  −30 ]
+[ 10  0  20  0  −30 ]</b></pre></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p>\(I=\begin{bmatrix}1&2\\3&4\end{bmatrix}\), \(F=\begin{bmatrix}1&1\\0&2\end{bmatrix}\). Transposed convolution with (a) stride 2, (b) stride 1.</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>(a) stride 2:</u> size (2−1)×2 + 2 = 4. No overlaps, so each 2×2 block is pixel × F.
+    [ 1  1  2  2 ]
+    [ 0  2  0  4 ]
+    [ 3  3  4  4 ]
+    [ 0  6  0  8 ]
+
+<u>(b) stride 1:</u> size (2−1)×1 + 2 = 3. Stamps overlap, so add.
+    [ 1  3  2 ]        e.g. centre = 1×2 + 2×0 + 3×1 + 4×1 = 9
+    [ 3  9  8 ]
+    [ 0  6  8 ]</pre>
+</div></details></div>
+
+<!-- ============================ 9. SMALL ONES ============================ -->
+<h2 id="t9"><span class="n">9</span>Three small ones from 2024&ndash;25</h2>
+
+<h3>9a &middot; Autoencoder with L2 penalty <span class="pill">5 marks, SEM 1 Q3</span></h3>
+<p><b>Question:</b> a 1-input, 1-hidden, 1-output linear autoencoder with weights \(\alpha\) then \(\beta\). \(X\sim\text{Uniform}(-2,2)\). Minimise the expected squared error plus \(\lambda(\alpha^2+\beta^2)\) with \(\lambda=0.5\).</p>
+<p><b>Plain words:</b> the output is \(\alpha\beta X\). Perfect copying needs \(\alpha\beta=1\), but the penalty wants small weights, so the answer lands a bit below 1.</p>
+<pre class="calc">E[X²] for Uniform(a, b) with a = −b:   (b − a)²/12 = 4²/12 = 4/3
+
+J = E[X²]·(1 − αβ)² + λ(α² + β²)          by symmetry α = β = c:
+J(c) = (4/3)(1 − c²)² + c²
+
+dJ/dc = 0   →   c = 0   or   1 − c² = λ/E[X²] = 0.5/(4/3) = 3/8
+
+c² = 5/8   →   <b>α = β = ±0.7906</b>      (αβ = 0.625;  J = 0.8125, lower than J(0) = 1.3333)</pre>
+<p><b>Rule to remember:</b> \(\alpha\beta = 1-\dfrac{\lambda}{E[X^2]}\). <b>Your turn:</b> \(X\sim\text{Uniform}(-3,3)\), \(\lambda=1\).</p>
+<details class="ans"><summary>Check</summary><div class="ansbody"><pre class="calc">E[X²] = 6²/12 = 3      αβ = 1 − 1/3 = 2/3      <b>α = β = ±0.8165</b></pre></div></details>
+
+<h3>9b &middot; Determinant and inverse of a triangular matrix <span class="pill">3 marks, SEM 2 Q3A</span></h3>
+<p><b>Plain words:</b> if everything above the diagonal is zero, the determinant is just the diagonal entries multiplied together. (This is exactly why flows use triangular Jacobians.)</p>
+<pre class="calc">Ω = [ 1   0   0  0 ]          det = 1 × 4 × 2 × 1 = <b>8</b>
+    [ 2   4   0  0 ]
+    [ 1  −1   2  0 ]          Ω⁻¹ = [  1      0      0    0 ]
+    [ 4  −2  −2  1 ]                [ −0.5    0.25   0    0 ]
+                                    [ −0.75   0.125  0.5  0 ]
+                                    [ −6.5    0.75   1    1 ]</pre>
+<p><b>How to get the inverse:</b> solve \(\Omega c=e_j\) top row first, one column at a time. Column 1: \(c_1=1\); \(2+4c_2=0\Rightarrow c_2=-0.5\); \(1+0.5+2c_3=0\Rightarrow c_3=-0.75\); \(4+1+1.5+c_4=0\Rightarrow c_4=-6.5\). Check: the inverse's diagonal is \(1,\tfrac14,\tfrac12,1\).</p>
+
+<h3>9c &middot; Change of variables, and "is it invertible?" <span class="pill">5 marks, SEM 2 Q3B/C</span></h3>
+<pre class="calc"><u>z uniform on [0, 1],  x = z².  Find p_X(x).</u>
+z = √x      dz/dx = 1/(2√x)
+p_X(x) = p_Z(z) · |dz/dx| = 1 · 1/(2√x) = <b>1/(2√x)</b>   for 0 &lt; x &lt; 1
+
+<u>Invertible?  (rule: a function is invertible if it only ever goes up, or only ever goes down)</u>
+(i)   z = x³ − x⁵ + 2x⁷   slope = 3x² − 5x⁴ + 14x⁶ = x²(14x⁴ − 5x² + 3) ≥ 0 always  →  <b>invertible</b>
+(ii)  z = exp(−|x|)       x = 1 and x = −1 give the same z                          →  <b>not invertible</b>
+(iii) z = x² − x          x = 0 and x = 1 both give z = 0                           →  <b>not invertible</b></pre>
+<p>For "not invertible", the quickest full-mark reason is two different inputs with the same output.</p>
+
+<!-- ============================ THEORY ============================ -->
+<h2 id="theory">Theory questions: enough to attempt</h2>
+<p>Short model answers to every theory question in the papers. Read each once, then say it back without looking.</p>
+
+<details class="ans"><summary>Complexity of standard, randomized and kernel PCA (3 marks, asked three times)</summary><div class="ansbody">
+<p>Standard: \(O(Nd^2+d^3)\). Randomized: \(O(Ndk)\). Kernel: \(O(N^2d+N^3)\). Standard PCA is cubic in the dimension \(d\); kernel PCA is cubic in the number of samples \(N\) because it decomposes an \(N\times N\) kernel matrix.</p></div></details>
+<details class="ans"><summary>One application of ICA (1 mark)</summary><div class="ansbody">
+<p>Blind source separation: for example separating individual voices from several microphones that each recorded a mixture (the "cocktail party" problem), or removing eye-blink artefacts from EEG. ICA finds statistically independent, non-Gaussian sources.</p></div></details>
+<details class="ans"><summary>Two disadvantages of incremental PCA (2 marks)</summary><div class="ansbody">
+<p>(1) It is approximate: it never sees the full covariance, and the result depends on batch size and order. (2) You must fix the number of components in advance, and it is slower than ordinary PCA when the data would have fitted in memory. What it buys: it works on data too big for memory.</p></div></details>
+<details class="ans"><summary>Why does a linear autoencoder give the same answer as PCA?</summary><div class="ansbody">
+<p>With linear units and tied weights, the reconstruction is the projection of \(x\) onto the direction \(W\). Minimising squared reconstruction error is the same as maximising the variance kept, which is the definition of the first principal component.</p></div></details>
+<details class="ans"><summary>How do you generate a sample from a trained MADE? (2 marks)</summary><div class="ansbody">
+<p>MADE gives \(p(x_1)\), \(p(x_2|x_1)\), \(p(x_3|x_1,x_2)\). Sample one variable per forward pass: (1) feed zeros, read \(p(x_1)\), sample \(x_1'\). (2) Feed \([x_1',0,0]\), read \(p(x_2|x_1')\), sample \(x_2'\). (3) Feed \([x_1',x_2',0]\), read \(p(x_3|x_1',x_2')\), sample \(x_3'\). So \(n\) variables need \(n\) passes: training is parallel, sampling is slow.</p></div></details>
+<details class="ans"><summary>Pros and cons of using more masks in MADE</summary><div class="ansbody">
+<p><b>Pros:</b> the model learns many variable orderings, so it does not depend on one arbitrary order; averaging over orderings gives better density estimates; it acts like regularisation. <b>Cons:</b> slower and harder training, more bookkeeping, and costlier inference if you average over masks.</p></div></details>
+<details class="ans"><summary>PixelCNN family: best receptive field, Gated PixelCNN, PixelCNN++</summary><div class="ansbody">
+<p><b>Best receptive field:</b> PixelSNAIL, because it adds self-attention so any pixel can look at every earlier pixel.</p>
+<p><b>Gated PixelCNN:</b> (1) two stacks, vertical and horizontal, which remove the "blind spot" of plain PixelCNN; (2) gated activations \(\tanh(\cdot)\odot\sigma(\cdot)\) for more expressive layers; (3) residual/skip connections so deep stacks train.</p>
+<p><b>PixelCNN++:</b> replaces the 256-way softmax with a mixture of discretised logistics (fewer parameters, respects that pixel values are ordered), models the colour channels jointly, uses downsampling with shortcut connections, and adds dropout.</p></div></details>
+<details class="ans"><summary>How does Parallel WaveNet fix WaveNet's drawback?</summary><div class="ansbody">
+<p><b>Drawback:</b> WaveNet generates one sample at a time, so audio generation is very slow. <b>Fix:</b> train a normal WaveNet as a teacher, then train a student (an inverse autoregressive flow) to match it. The student can produce all samples in one parallel pass. This is called probability density distillation and gives roughly a 1000&times; speed-up.</p></div></details>
+<details class="ans"><summary>Masking patterns in RealNVP and why masking is used (2 marks)</summary><div class="ansbody">
+<p><b>Patterns:</b> checkerboard masks (alternate pixels) and channel-wise masks (half the channels). <b>Purpose:</b> the mask splits the variables into a part that is copied and a part that is transformed. That makes the Jacobian triangular, so the determinant is cheap and the layer is easy to invert. The mask is flipped between layers so every variable gets transformed.</p></div></details>
+<details class="ans"><summary>What is dequantisation and why is it needed? (2 marks)</summary><div class="ansbody">
+<p>Add uniform noise in \([0,1)\) to each integer pixel value before training. Flows model continuous densities, but pixels are integers. Without the noise the model could put infinitely tall spikes on the integers and the likelihood would be meaningless.</p></div></details>
+<details class="ans"><summary>The PDF of x is a standard Gaussian. What is the probability that x = 0? (1 mark)</summary><div class="ansbody">
+<p><b>Zero.</b> For a continuous variable the probability of any exact value is 0. The <i>density</i> at 0 is \(1/\sqrt{2\pi}=0.399\), but that is not a probability.</p></div></details>
+
+<!-- ============================ SHEET ============================ -->
+<h2 id="sheet">Write-this-first sheet</h2>
+<p>When the paper starts, write these on the last page before reading anything else.</p>
+<div class="tw"><table>
+<tr><th>Topic</th><th>What to write</th></tr>
+<tr><td>PCA</td><td>\(\det(\Sigma-\lambda I)=0\); normalise \(v\); sort by \(\lambda\); kept \(=\frac{\lambda_1+\lambda_2}{\sum\lambda}\); score \(=x\cdot v\); \(\sum\lambda=\) trace</td></tr>
+<tr><td>Shortcut</td><td>\(\begin{bmatrix}a&b\\b&a\end{bmatrix}\): \(\lambda=a\pm b\), \(v=[1,\pm1]/\sqrt2\)</td></tr>
+<tr><td>Complexity</td><td>std \(O(Nd^2+d^3)\), randomized \(O(Ndk)\), kernel \(O(N^2d+N^3)\)</td></tr>
+<tr><td>Laplace</td><td>\(\hat\mu=\) median; \(\hat b=\frac1n\sum|x_i-\hat\mu|\); \(f=\frac{1}{2b}e^{-|x-\mu|/b}\); \(\sigma\)-form: \(\hat\sigma=\sqrt2\,\hat b\)</td></tr>
+<tr><td>Linear AE</td><td>\(W\) = top unit eigenvector of \(\Sigma\); learning rate irrelevant</td></tr>
+<tr><td>RealNVP</td><td>\(z_1=x_1\), \(z_2=x_2e^{s}+t\); \(p_Z=\frac{1}{2\pi}e^{-(z_1^2+z_2^2)/2}\); \(p_X=p_Z\cdot e^{s}\); \(\frac{1}{2\pi}=0.15915\)</td></tr>
+<tr><td>WaveNet</td><td>\(y(t)=w_0x(t)+w_1x(t-d)\); index \(\le 0\) is 0; receptive field \((k-1)(2^L-1)+1\)</td></tr>
+<tr><td>Backprop</td><td>\(\delta_{out}=o-y\); \(\delta_h=(\sum\delta_{out}w)\,h(1-h)\); \(w\leftarrow w-\eta\,\delta\cdot\text{input}\); sparse: add \(-\frac{\rho}{\hat\rho}+\frac{1-\rho}{1-\hat\rho}\) inside the bracket</td></tr>
+<tr><td>Transposed conv</td><td>size \(=(\text{in}-1)s+k\); stamp pixel &times; kernel, shift by stride, add overlaps</td></tr>
+<tr><td>Numbers</td><td>\(\sigma(0)=0.5\), \(\sigma(0.5)=0.6225\), \(\sigma(0.3)=0.5744\), \(e=2.71828\), \(\sqrt2=1.41421\), \(1/\sqrt2=0.70711\)</td></tr>
+</table></div>
+<p>The fuller version, with all 14 traps, is in the <a href="midsem-revision-pack.html">past-paper pack</a>.</p>
+</main></div>
+<script src="../_shared/crash/crash.js"></script>
+<script src="numericals-crash-course.js"></script>
+</body></html>

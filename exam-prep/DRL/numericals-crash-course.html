@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DRL &middot; Numericals crash course</title>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['$$','$$']]},svg:{fontCache:'global'},options:{renderActions:{addMenu:[]}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<link rel="stylesheet" href="../_shared/crash/crash.css">
+</head><body>
+<div class="shell">
+<nav class="side">
+ <a class="back" href="../index.html">&larr; Exam prep home</a>
+ <h4>Start</h4>
+ <a href="#plan">The papers, and the plan</a>
+ <h4>Mid-sem pattern</h4>
+ <a href="#t1">1 &middot; Bandit Q-table, explore or greedy <span class="mk">4&ndash;5</span></a>
+ <a href="#t2">2 &middot; &epsilon;-greedy odds and UCB <span class="mk">2&ndash;4</span></a>
+ <a href="#t3">3 &middot; Step size: constant &alpha; vs average <span class="mk">2</span></a>
+ <a href="#t4">4 &middot; Returns G<sub>t</sub> <span class="mk">2</span></a>
+ <a href="#t5">5 &middot; Bellman equations: solve v<sub>&pi;</sub> <span class="mk">4&ndash;6</span></a>
+ <a href="#t6">6 &middot; Value iteration <span class="mk">4&ndash;6</span></a>
+ <a href="#t7">7 &middot; Policy iteration <span class="mk">4</span></a>
+ <a href="#t8">8 &middot; Monte Carlo estimates <span class="mk">4&ndash;6</span></a>
+ <a href="#t9">9 &middot; Importance sampling <span class="mk">3&ndash;4</span></a>
+ <h4>Comprehensive (EC-3) extras</h4>
+ <a href="#t10">10 &middot; TD(0), SARSA, Q-learning <span class="mk">4</span></a>
+ <a href="#t11">11 &middot; Semi-gradient TD with features <span class="mk">3</span></a>
+ <a href="#t12">12 &middot; MCTS backup <span class="mk">3</span></a>
+ <h4>Last</h4>
+ <a href="#theory">Theory: enough to attempt</a>
+ <a href="#sheet">Write-this-first sheet</a>
+</nav>
+<main>
+<h1>DRL numericals crash course</h1>
+<p class="lede">Every numerical from the five past papers, grouped by type. Each type goes: the idea in plain words &rarr; the recipe &rarr; a real exam question solved one step at a time &rarr; other papers' versions for you to solve, with answers hidden. Every number was recomputed in Python before it was written down.</p>
+
+<h2 id="plan">The papers, and the plan</h2>
+<div class="tw"><table>
+<tr><th>Type</th><th>27 Dec 2026 mid-sem</th><th>EC-2 Set 1</th><th>EC-2 Set 2</th><th>EC-3 Sets 1, 2</th><th>Section</th></tr>
+<tr><td>Bandit Q-table, explore/greedy</td><td>Q1</td><td>Q1a</td><td>Q1</td><td>Q1 (Set 2)</td><td><a href="#t1">1</a></td></tr>
+<tr><td>&epsilon;-greedy odds, UCB</td><td>Q2a</td><td>Q1b, c</td><td>Q1b</td><td>Q1b, Q5a (Set 1)</td><td><a href="#t2">2</a></td></tr>
+<tr><td>Constant step size</td><td>Q2b</td><td></td><td>Q1c</td><td>Q1c</td><td><a href="#t3">3</a></td></tr>
+<tr><td>Returns</td><td></td><td>Q5a</td><td>Q5b</td><td>Q1d (Set 2)</td><td><a href="#t4">4</a></td></tr>
+<tr><td>Bellman equations</td><td>Q3</td><td>Q2</td><td>Q2</td><td></td><td><a href="#t5">5</a></td></tr>
+<tr><td>Value iteration</td><td>Q4</td><td>Q3</td><td></td><td>Q2 (Set 1)</td><td><a href="#t6">6</a></td></tr>
+<tr><td>Policy iteration</td><td></td><td></td><td>Q3</td><td>Q2 (Set 2)</td><td><a href="#t7">7</a></td></tr>
+<tr><td>Monte Carlo</td><td>Q5</td><td>Q4</td><td>Q4</td><td></td><td><a href="#t8">8</a></td></tr>
+<tr><td>Importance sampling</td><td>Q6</td><td></td><td></td><td>Q3a, b</td><td><a href="#t9">9</a></td></tr>
+<tr><td>TD, SARSA, Q-learning</td><td></td><td></td><td></td><td>Q3c, d</td><td><a href="#t10">10</a></td></tr>
+<tr><td>Semi-gradient TD, MCTS backup</td><td></td><td></td><td></td><td>Q4, Q5</td><td><a href="#t11">11</a>, <a href="#t12">12</a></td></tr>
+</table></div>
+<div class="box recipe"><span class="tag">How to use the day</span>
+<ol>
+<li><b>Sections 1 to 9</b> are the mid-semester pattern. The 27 December paper was exactly six of these, 5 marks each. Do them in order; each builds on the one before.</li>
+<li><b>Sections 10 to 12</b> appear only in the comprehensive (EC-3) papers. Each is one formula with numbers put in, so they are quick marks.</li>
+<li>Almost every question ends with a one-mark "explain why". Those answers are inside each section and collected again under <a href="#theory">Theory</a>.</li>
+</ol>
+<p>One idea runs through the whole subject: <b>keep an estimate of how good something is, then nudge it toward what you just saw.</b></p>
+<pre class="calc"><b>new estimate = old estimate + step size × (target − old estimate)</b></pre>
+<p>Sections 1, 3, 8, 10 and 11 are all this one line with a different "target".</p></div>
+
+<!-- ============================ 1 ============================ -->
+<h2 id="t1"><span class="n">1</span>Bandit Q-table, and "was this step exploring?"</h2>
+<p class="asked"><b>Asked in:</b> 27 Dec Q1 (5 marks), EC-2 Set 1 Q1a, EC-2 Set 2 Q1, EC-3 Set 2 Q1</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>A <b>bandit</b> problem: you have a few choices (called arms, here three ads). Each time you pick one and get a reward. You do not know which is best, so you learn from experience.</p>
+<ul>
+<li>\(Q(a)\) = your current estimate of arm \(a\): simply the <b>average reward</b> you have got from it so far.</li>
+<li>\(N(a)\) = how many times you have picked it.</li>
+<li><b>Greedy</b> = pick the arm with the highest \(Q\). <b>Exploring</b> = pick something else to learn more.</li>
+<li><b>&epsilon;-greedy</b>: with probability \(1-\varepsilon\) be greedy; with probability \(\varepsilon\) pick an arm completely at random.</li>
+</ul>
+<p>You do not need to re-add everything to get the new average. Use the shortcut:</p>
+$$Q_{\text{new}}=Q_{\text{old}}+\frac{1}{N}\,(R-Q_{\text{old}})$$
+<p>Read it as: "move the old average toward the new reward by a fraction \(1/N\)".</p>
+</div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li>Make a table with one row per step and one column per arm. Only the arm that was pulled changes; copy the others down.</li>
+<li>For the pulled arm: add 1 to \(N\), then apply the shortcut.</li>
+<li><b>To classify a step:</b> look at the \(Q\)-values <b>before</b> that step. Find the greedy arm (or the tied set).
+ <ul><li>Chosen arm is <b>not</b> the greedy one &rarr; <b>surely exploration</b> (a greedy step could not have done that).</li>
+ <li>Chosen arm <b>is</b> greedy (or among the tied best) &rarr; <b>possibly greedy</b>. You cannot be sure: a random pick can also land on the best arm.</li></ul></li>
+</ol></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 27 Dec 2026, Q1 (5 marks)</span>
+<p>A news website shows one of three ads (A, B, C) per visit. All estimates start at \(Q(a)=0\). Ties are broken at random. The agent uses &epsilon;-greedy with sample-average estimates.</p>
+<div class="tw"><table style="width:auto"><tr><th>Step</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td></tr>
+<tr><th>Ad shown</th><td>A</td><td>B</td><td>C</td><td>C</td><td>A</td><td>B</td></tr>
+<tr><th>Reward</th><td>1</td><td>0</td><td>2</td><td>1</td><td>3</td><td>1</td></tr></table></div>
+<p>(a) Calculate Q(A), Q(B), Q(C) after every step, in a table. (b) Classify each step as surely exploration or possibly greedy, with a reason; can the exact &epsilon; be found? (c) Name two other ways a bandit agent can explore.</p></div>
+
+<div class="stepper" data-title="27 Dec Q1, solved" data-viz="bq">
+<div class="st"><h5>Step 1: ad A, reward 1</h5>
+<pre class="calc">N(A) = 1
+Q(A) = 0 + (1/1)(1 − 0) = <b>1</b>          Q(B) = 0      Q(C) = 0</pre></div>
+<div class="st"><h5>Step 2: ad B, reward 0</h5>
+<pre class="calc">N(B) = 1
+Q(B) = 0 + (1/1)(0 − 0) = <b>0</b>          Q(A) = 1      Q(C) = 0</pre></div>
+<div class="st"><h5>Step 3: ad C, reward 2</h5>
+<pre class="calc">N(C) = 1
+Q(C) = 0 + (1/1)(2 − 0) = <b>2</b>          Q(A) = 1      Q(B) = 0</pre></div>
+<div class="st"><h5>Step 4: ad C again, reward 1</h5>
+<pre class="calc">N(C) = 2
+Q(C) = 2 + (1/2)(1 − 2) = 2 − 0.5 = <b>1.5</b>       (check: (2 + 1)/2 = 1.5)</pre></div>
+<div class="st"><h5>Step 5: ad A again, reward 3</h5>
+<pre class="calc">N(A) = 2
+Q(A) = 1 + (1/2)(3 − 1) = 1 + 1 = <b>2</b></pre></div>
+<div class="st"><h5>Step 6: ad B again, reward 1</h5>
+<pre class="calc">N(B) = 2
+Q(B) = 0 + (1/2)(1 − 0) = <b>0.5</b></pre></div>
+<div class="st"><h5>(a) The table to hand in</h5>
+<div class="tw"><table style="width:auto">
+<tr><th>After step</th><th>Shown</th><th>Reward</th><th>Q(A)</th><th>Q(B)</th><th>Q(C)</th></tr>
+<tr><td>1</td><td>A</td><td>1</td><td><b>1</b></td><td>0</td><td>0</td></tr>
+<tr><td>2</td><td>B</td><td>0</td><td>1</td><td><b>0</b></td><td>0</td></tr>
+<tr><td>3</td><td>C</td><td>2</td><td>1</td><td>0</td><td><b>2</b></td></tr>
+<tr><td>4</td><td>C</td><td>1</td><td>1</td><td>0</td><td><b>1.5</b></td></tr>
+<tr><td>5</td><td>A</td><td>3</td><td><b>2</b></td><td>0</td><td>1.5</td></tr>
+<tr><td>6</td><td>B</td><td>1</td><td>2</td><td><b>0.5</b></td><td>1.5</td></tr>
+</table></div></div>
+<div class="st"><h5>(b) Classify each step, using the Q-values just before it</h5>
+<div class="tw"><table>
+<tr><th>Step</th><th>Q before (A, B, C)</th><th>Greedy arm</th><th>Shown</th><th>Verdict</th></tr>
+<tr><td>1</td><td>0, 0, 0</td><td>all tied</td><td>A</td><td>possibly greedy (any arm is a valid greedy pick in a tie)</td></tr>
+<tr><td>2</td><td>1, 0, 0</td><td>A</td><td>B</td><td><b>surely exploration</b></td></tr>
+<tr><td>3</td><td>1, 0, 0</td><td>A</td><td>C</td><td><b>surely exploration</b></td></tr>
+<tr><td>4</td><td>1, 0, 2</td><td>C</td><td>C</td><td>possibly greedy</td></tr>
+<tr><td>5</td><td>1, 0, 1.5</td><td>C</td><td>A</td><td><b>surely exploration</b></td></tr>
+<tr><td>6</td><td>2, 0, 1.5</td><td>A</td><td>B</td><td><b>surely exploration</b></td></tr>
+</table></div>
+<p><b>Can &epsilon; be found exactly? No.</b> A "possibly greedy" step might itself be a random pick that happened to land on the best arm, so the number of exploring steps is not known exactly. All we can say is that at least 4 of 6 steps explored, which suggests a large &epsilon;. Six steps is far too few to estimate a probability.</p></div>
+<div class="st"><h5>(c) Two other ways to explore</h5>
+<ul>
+<li><b>Upper Confidence Bound (UCB):</b> add a bonus to arms tried few times, then pick the highest total (section 2).</li>
+<li><b>Optimistic initial values:</b> start every \(Q\) unrealistically high so every arm gets tried and "disappoints" before the agent settles.</li>
+</ul>
+<p>Also acceptable: gradient bandit (softmax over preferences), Thompson sampling.</p></div>
+</div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>Classifying with the \(Q\)-values <i>after</i> the step. Always use the values the agent had when it chose.</li>
+<li>Writing "greedy" as a certainty. The correct phrase is "possibly greedy".</li>
+<li>Forgetting that at step 1 everything is tied, so nothing can be called exploration.</li>
+</ul></div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-3 Set 2, Q1a and b</span>
+<p>Three ad formats St, Vd, Cr; all Q start at 0. Sequence (format, reward): (St,1) (Vd,0) (Cr,1) (St,0) (Vd,1) (Cr,1) (St,1) (Vd,0). (a) Track the Q-values after every step. (b) Classify steps 4, 6 and 8 as "definitely random" or "possibly greedy".</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">step  shown  R     Q(St)    Q(Vd)    Q(Cr)
+ 1    St     1     <b>1</b>        0        0
+ 2    Vd     0     1        <b>0</b>        0
+ 3    Cr     1     1        0        <b>1</b>
+ 4    St     0     <b>0.5</b>      0        1          1 + ½(0 − 1)
+ 5    Vd     1     0.5      <b>0.5</b>      1          0 + ½(1 − 0)
+ 6    Cr     1     0.5      0.5      <b>1</b>          1 + ½(1 − 1)
+ 7    St     1     <b>0.667</b>    0.5      1          0.5 + ⅓(1 − 0.5)
+ 8    Vd     0     0.667    <b>0.333</b>    1          0.5 + ⅓(0 − 0.5)
+
+Step 4: before it Q = (1, 0, 1). Greedy set {St, Cr}. Shown St  → <b>possibly greedy</b>
+Step 6: before it Q = (0.5, 0.5, 1). Greedy Cr. Shown Cr        → <b>possibly greedy</b>
+Step 8: before it Q = (0.667, 0.5, 1). Greedy Cr. Shown Vd      → <b>definitely random</b></pre>
+<p>The same table for EC-2 Set 2 Q1 (V, Q, T over 8 steps) ends at Q(V) = 0.667, Q(Q) = 0.667, Q(T) = 1; step 1 is possibly random (all tied), steps 2 and 5 are definitely random (Q was picked while V had the highest estimate).</p>
+</div></details></div>
+
+<!-- ============================ 2 ============================ -->
+<h2 id="t2"><span class="n">2</span>&epsilon;-greedy probabilities and UCB</h2>
+<p class="asked"><b>Asked in:</b> 27 Dec Q2a, EC-2 Set 1 Q1b/c, EC-2 Set 2 Q1b, EC-3 Set 1 Q1b and Q5a</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p><b>&epsilon;-greedy probabilities.</b> With \(k\) arms: the random part (\(\varepsilon\)) is shared equally among all \(k\) arms, <i>including</i> the best one. So</p>
+<pre class="calc">P(best arm)       = (1 − ε) + ε/k
+P(each other arm) = ε/k</pre>
+<p><b>UCB</b> ("upper confidence bound"). Instead of exploring at random, give each arm the benefit of the doubt. An arm you have tried only a few times might be better than it looks, so add a bonus that is big when \(N(a)\) is small:</p>
+$$\text{score}(a)=Q(a)+c\,\sqrt{\frac{\ln t}{N(a)}}$$
+<p>\(t\) is the number of the step you are about to take. \(c\) sets how curious the agent is. Pick the arm with the highest score. Use the natural log (the <code>ln</code> key).</p>
+</div>
+
+<div class="viz" id="v-ucb"><div class="cap">The 27 Dec data. Teal = the estimate \(Q\). Amber = the exploration bonus. Slide \(c\) and switch between the two decision times. At \(c=0\) UCB is plain greedy.</div></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 27 Dec 2026, Q2a (2 marks)</span>
+<p>Use the data from Q1 (after six steps: Q(A) = 2, Q(B) = 0.5, Q(C) = 1.5, each ad shown twice). Apply UCB with \(c=1.5\). Calculate the scores at \(t=7\) and state which ad is chosen. That ad then gets reward 2. Calculate the scores again at \(t=8\).</p></div>
+
+<div class="stepper" data-title="27 Dec Q2a, solved">
+<div class="st"><h5>t = 7: the bonus is the same for all three</h5>
+<pre class="calc">ln 7 = 1.9459          every N = 2
+
+bonus = 1.5 × √(1.9459 / 2) = 1.5 × 0.9864 = <b>1.4796</b></pre></div>
+<div class="st"><h5>t = 7: scores and choice</h5>
+<pre class="calc">A:  2.0 + 1.4796 = <b>3.4796</b>   ← highest
+B:  0.5 + 1.4796 = 1.9796
+C:  1.5 + 1.4796 = 2.9796
+
+<b>Ad A is chosen.</b></pre></div>
+<div class="st"><h5>Update A with its new reward of 2</h5>
+<pre class="calc">N(A) = 3
+Q(A) = 2 + (1/3)(2 − 2) = <b>2</b>      (the reward equals the average, so nothing moves)</pre></div>
+<div class="st"><h5>t = 8: A's bonus has shrunk, the others' have grown</h5>
+<pre class="calc">ln 8 = 2.0794
+
+A (N = 3):  bonus = 1.5 × √(2.0794 / 3) = 1.5 × 0.8326 = 1.2488     score = 2.0 + 1.2488 = <b>3.2488</b>
+B (N = 2):  bonus = 1.5 × √(2.0794 / 2) = 1.5 × 1.0197 = 1.5295     score = 0.5 + 1.5295 = 2.0295
+C (N = 2):  bonus = 1.5 × √(2.0794 / 2) = 1.5295                    score = 1.5 + 1.5295 = 3.0295
+
+<b>Ad A is chosen again</b> (3.2488 against 3.0295), but C is catching up.</pre></div>
+</div>
+
+<div class="box q"><span class="tag">Second example &middot; EC-2 Set 1, Q1 (6 marks)</span>
+<p>Three restaurants. History (restaurant, reward): (R1,1) (R2,0) (R3,1) (R1,1) (R2,1) (R3,0) (R2,1). (a) Q after all 7 sessions. (b) UCB with \(c=2\) at session 8. (c) With &epsilon;-greedy, \(\varepsilon=0.3\): probability of each restaurant at session 8.</p></div>
+<pre class="calc"><u>(a)</u>  R1: rewards 1, 1      →  Q = 1,  then 1 + ½(1 − 1) = <b>1</b>             N = 2
+     R2: rewards 0, 1, 1   →  Q = 0,  0 + ½(1 − 0) = 0.5,  0.5 + ⅓(1 − 0.5) = <b>0.667</b>     N = 3
+     R3: rewards 1, 0      →  Q = 1,  then 1 + ½(0 − 1) = <b>0.5</b>           N = 2
+
+<u>(b)</u>  t = 8,  ln 8 = 2.0794,  c = 2
+     R1:  1     + 2 × √(2.0794/2) = 1     + 2.0393 = <b>3.0393</b>   ← chosen
+     R2:  0.667 + 2 × √(2.0794/3) = 0.667 + 1.6651 = 2.3318
+     R3:  0.5   + 2 × √(2.0794/2) = 0.5   + 2.0393 = 2.5393
+
+<u>(c)</u>  best arm is R1 (Q = 1),  k = 3,  ε = 0.3
+     P(R1) = 0.7 + 0.3/3 = <b>0.8</b>        P(R2) = P(R3) = 0.3/3 = <b>0.1</b></pre>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-3 Set 1, Q1b and Q5a</span>
+<p><b>A.</b> After 12 patients (so \(t=13\)): T1 chosen 4 times, Q = 0.6; T2 6 times, Q = 0.5; T3 2 times, Q = 0.3. With \(c=1\), find the UCB scores and the next treatment. Then find the critical \(c^*\) at which T1 and T3 tie; which wins above it, and below it?</p>
+<p><b>B.</b> In a search tree the root has been visited \(N=6\) times. Children: C1 mean 5.0, 3 visits; C2 mean 4.5, 2 visits; C3 mean 4.7, 1 visit. Score = mean \(+\,c\sqrt{\ln N/n_i}\), \(c=1\). Which child is selected? And with \(c=0\)?</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  ln 13 = 2.5649
+    T1:  0.6 + √(2.5649/4) = 0.6 + 0.8008 = 1.4008
+    T2:  0.5 + √(2.5649/6) = 0.5 + 0.6538 = 1.1538
+    T3:  0.3 + √(2.5649/2) = 0.3 + 1.1325 = <b>1.4325</b>   ← recommended
+
+    Tie:  0.6 + c × 0.8008 = 0.3 + c × 1.1325
+          0.3 = c × (1.1325 − 0.8008) = c × 0.3317
+          <b>c* = 0.904</b>
+    c above c*  →  the bonus matters more  →  <b>T3</b> (tried least)
+    c below c*  →  the estimate matters more  →  <b>T1</b> (highest Q)
+
+<u>B.</u>  ln 6 = 1.7918
+    C1:  5.0 + √(1.7918/3) = 5.0 + 0.7728 = 5.7728
+    C2:  4.5 + √(1.7918/2) = 4.5 + 0.9465 = 5.4465
+    C3:  4.7 + √(1.7918/1) = 4.7 + 1.3386 = <b>6.0386</b>   ← selected
+    With c = 0 the bonus vanishes: <b>C1</b> (mean 5.0) is selected.
+    The contrast: the bonus term is what makes the search try the rarely visited child;
+    without it the search only exploits and may never discover that C3 is better.</pre>
+</div></details></div>
+
+<!-- ============================ 3 ============================ -->
+<h2 id="t3"><span class="n">3</span>Step size: constant &alpha; against the sample average</h2>
+<p class="asked"><b>Asked in:</b> 27 Dec Q2b/c, EC-2 Set 2 Q1c, EC-3 Set 1 Q1c, EC-3 Set 2 Q1c</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>The sample average uses step size \(1/N\), which keeps shrinking: after 100 pulls a new reward moves the estimate by only 1%. That is perfect if the arm never changes, and bad if it does, because old data drowns out new data.</p>
+<p>The fix is a <b>constant</b> step size \(\alpha\):</p>
+$$Q_{n+1}=Q_n+\alpha\,(R_n-Q_n)$$
+<p>Now every new reward gets weight \(\alpha\), and each older reward is multiplied by \((1-\alpha)\) once more every step. So old rewards fade away. Unrolling the formula:</p>
+$$Q_{n+1}=(1-\alpha)^n\,Q_1+\sum_{i=1}^{n}\alpha\,(1-\alpha)^{\,n-i}\,R_i$$
+<p>Read it as: the weight on a reward = \(\alpha\) times \((1-\alpha)\) for every update that came <i>after</i> it. The weights always add up to 1.</p>
+</div>
+
+<div class="viz" id="v-alpha"><div class="cap">Weights inside \(Q_6\) after five updates. Teal = constant step size. Grey = sample average (0 on \(Q_1\), one-fifth on each reward). Slide \(\alpha\).</div></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 27 Dec 2026, Q2b and c (3 marks)</span>
+<p>(b) An estimate is updated five times with constant \(\alpha=0.2\). Calculate the weights on the initial estimate \(Q_1\) and on the first reward \(R_1\) in \(Q_6\). Do the same for the sample-average method and comment. (c) Ad clicks change a lot in the festival season. Recommend one of the two and justify.</p></div>
+<div class="stepper" data-title="27 Dec Q2b and c, solved">
+<div class="st"><h5>Constant &alpha; = 0.2: weight on the initial estimate</h5>
+<pre class="calc">Q₁ is multiplied by (1 − α) at each of the 5 updates:
+
+weight on Q₁ = (1 − 0.2)⁵ = 0.8⁵ = <b>0.32768</b></pre></div>
+<div class="st"><h5>Constant &alpha; = 0.2: weight on the first reward</h5>
+<pre class="calc">R₁ enters with weight α, then is multiplied by 0.8 at each of the 4 later updates:
+
+weight on R₁ = 0.2 × 0.8⁴ = 0.2 × 0.4096 = <b>0.08192</b>
+
+(for reference: R₂ 0.1024, R₃ 0.128, R₄ 0.16, R₅ 0.2;   all six weights add to 1)</pre></div>
+<div class="st"><h5>Sample average</h5>
+<pre class="calc">Q₆ = (R₁ + R₂ + R₃ + R₄ + R₅) / 5
+
+weight on Q₁ = <b>0</b>      (the first update uses step size 1/1 and overwrites it)
+weight on R₁ = 1/5 = <b>0.2</b>   (the same as every other reward)</pre></div>
+<div class="st"><h5>Comment, and part (c)</h5>
+<p><b>Comment:</b> with constant \(\alpha\) the weights fall off with age (0.2 for the newest reward down to 0.082 for the oldest), so recent rewards count more, and the initial guess still has a 33% say. The sample average treats all rewards equally and forgets the initial guess completely.</p>
+<p><b>(c)</b> Festival-season click rates change, so the problem is <b>non-stationary</b>. Recommend the <b>constant step size</b>: it keeps weighting recent clicks most and so tracks the change. The sample average's step \(1/N\) shrinks toward zero, so it would respond more and more slowly and stay anchored to stale data.</p></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-3 Set 1, Q1c</span>
+<p>T3 has been chosen 2 times and has Q = 0.3. It is chosen again and the reward is 1. Update Q(T3) with (i) the sample average, (ii) constant \(\alpha=0.4\). Which would you trust if patient demographics shift during the trial?</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">(i)  N becomes 3:   Q = 0.3 + (1/3)(1 − 0.3) = 0.3 + 0.2333 = <b>0.533</b>
+(ii) α = 0.4:       Q = 0.3 + 0.4 × (1 − 0.3) = 0.3 + 0.28   = <b>0.58</b></pre>
+<p>Trust the constant-\(\alpha\) update if demographics shift: it gives recent patients more weight, so the estimate follows the current population instead of averaging over patients who are no longer representative.</p>
+</div></details></div>
+
+<!-- ============================ 4 ============================ -->
+<h2 id="t4"><span class="n">4</span>Returns \(G_t\)</h2>
+<p class="asked"><b>Asked in:</b> EC-2 Set 1 Q5a, EC-2 Set 2 Q5b, EC-3 Set 2 Q1d &middot; needed inside every Monte Carlo question</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>The <b>return</b> \(G_t\) is the total reward you collect from time \(t\) onward, with later rewards shrunk by the discount \(\gamma\) for every step of delay:</p>
+$$G_t=R_{t+1}+\gamma R_{t+2}+\gamma^2R_{t+3}+\dots$$
+<p>Do not expand that sum each time. Use the one-line shortcut, working <b>backward from the end</b>:</p>
+$$G_t=R_{t+1}+\gamma\,G_{t+1}\qquad\text{and}\qquad G_T=0$$
+<p>Small \(\gamma\) = impatient (only near rewards matter). \(\gamma\) near 1 = far-sighted.</p>
+<p>If the same reward \(r\) repeats forever: \(r+\gamma r+\gamma^2 r+\dots=\dfrac{r}{1-\gamma}\).</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; EC-2 Set 1, Q5a (2 marks)</span>
+<p>\(\gamma=0.8\), terminal time \(T=6\), rewards \(R_1=3,\ R_2=-1,\ R_3=5,\ R_4=2,\ R_5=4,\ R_6=1\). Compute \(G_0\) to \(G_6\).</p></div>
+<div class="stepper" data-title="EC-2 Set 1 Q5a, solved" data-viz="ret">
+<div class="st"><h5>Start at the end</h5>
+<pre class="calc">G₆ = <b>0</b>                         (nothing comes after the terminal step)
+G₅ = R₆ + 0.8 × G₆ = 1 + 0 = <b>1</b></pre></div>
+<div class="st"><h5>Step back twice</h5>
+<pre class="calc">G₄ = R₅ + 0.8 × G₅ = 4 + 0.8 × 1    = <b>4.8</b>
+G₃ = R₄ + 0.8 × G₄ = 2 + 0.8 × 4.8  = 2 + 3.84 = <b>5.84</b></pre></div>
+<div class="st"><h5>Step back twice more</h5>
+<pre class="calc">G₂ = R₃ + 0.8 × G₃ = 5 + 0.8 × 5.84   = 5 + 4.672  = <b>9.672</b>
+G₁ = R₂ + 0.8 × G₂ = −1 + 0.8 × 9.672 = −1 + 7.7376 = <b>6.7376</b></pre></div>
+<div class="st"><h5>The last one</h5>
+<pre class="calc">G₀ = R₁ + 0.8 × G₁ = 3 + 0.8 × 6.7376 = 3 + 5.39008 = <b>8.39008</b>
+
+Answer:  G₀ = 8.390   G₁ = 6.738   G₂ = 9.672   G₃ = 5.84   G₄ = 4.8   G₅ = 1   G₆ = 0</pre></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-2 Set 2 Q5b and EC-3 Set 2 Q1d</span>
+<p><b>A.</b> \(\gamma=0.7\). The rewards are \(R_1=4\) followed by 3 forever. Compute \(G_1\) and \(G_0\).</p>
+<p><b>B.</b> Rewards over four steps: 1, 1, 0, 1. Compute \(G_0\) with \(\gamma=0.8\) and with \(\gamma=0.5\). How does \(\gamma\) change the weight on the fourth reward?</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  G₁ = 3 + 0.7×3 + 0.7²×3 + … = 3 / (1 − 0.7) = <b>10</b>
+    G₀ = R₁ + 0.7 × G₁ = 4 + 7 = <b>11</b>
+
+<u>B.</u>  γ = 0.8:  G₀ = 1 + 0.8×1 + 0.64×0 + 0.512×1 = <b>2.312</b>
+    γ = 0.5:  G₀ = 1 + 0.5×1 + 0.25×0 + 0.125×1 = <b>1.625</b>
+    The fourth reward is multiplied by γ³:  0.512 at γ = 0.8, only 0.125 at γ = 0.5.
+    Lower γ makes the agent care much less about delayed clicks.</pre>
+</div></details></div>
+
+<!-- ============================ 5 ============================ -->
+<h2 id="t5"><span class="n">5</span>Bellman equations: solving for \(v_\pi\), and checking optimality</h2>
+<p class="asked"><b>Asked in:</b> 27 Dec Q3 (5 marks), EC-2 Set 1 Q2 (6 marks), EC-2 Set 2 Q2 (6 marks)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>An <b>MDP</b> is a bandit with <i>situations</i>: what you do now changes where you end up next. Its parts: states \(S\), actions \(A\), transition probabilities \(p\), rewards \(r\), discount \(\gamma\). A <b>policy</b> \(\pi\) says which action to take in each state.</p>
+<p>\(v_\pi(s)\) = the return you expect if you start in state \(s\) and follow \(\pi\) forever. The <b>Bellman equation</b> says this value must be consistent with the values of the next states:</p>
+<pre class="calc"><b>value of a state = reward now + γ × (average value of where you land)</b></pre>
+$$v_\pi(s)=r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)\,v_\pi(s')\qquad\text{with } a=\pi(s)$$
+<p>With two states this is just two equations in two unknowns. Solve by substitution.</p>
+<p>\(q_\pi(s,a)\) = the same thing, but taking action \(a\) first (any action, not necessarily the policy's) and following \(\pi\) afterwards. A policy is <b>optimal</b> when in every state its own action has the highest \(q\).</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; 27 Dec 2026, Q3 (5 marks)</span>
+<p>A learner is Fresh (F) or Tired (T) and can Study or Rest. \(\gamma=0.8\).</p>
+<div class="tw"><table style="width:auto">
+<tr><th>State</th><th>Action</th><th>Expected reward</th><th>Next state</th></tr>
+<tr><td>F</td><td>Study</td><td>+6</td><td>F: 0.6, T: 0.4</td></tr>
+<tr><td>F</td><td>Rest</td><td>0</td><td>F: 1.0</td></tr>
+<tr><td>T</td><td>Study</td><td>+1</td><td>T: 1.0</td></tr>
+<tr><td>T</td><td>Rest</td><td>0</td><td>F: 1.0</td></tr>
+</table></div>
+<p>(a) List the parts of the MDP. (b) Policy \(\pi\): Study when F, Rest when T. Solve the Bellman expectation equations for \(v_\pi(F)\), \(v_\pi(T)\). (c) Is \(\pi\) optimal? Calculate all action values and check.</p></div>
+
+<div class="stepper" data-title="27 Dec Q3, solved" data-viz="bell">
+<div class="st"><h5>(a) The five parts</h5>
+<pre class="calc">S = {F, T}                        A = {Study, Rest}
+p:  p(F | F, Study) = 0.6    p(T | F, Study) = 0.4
+    p(F | F, Rest)  = 1      p(T | T, Study) = 1      p(F | T, Rest) = 1
+r:  r(F, Study) = 6    r(F, Rest) = 0    r(T, Study) = 1    r(T, Rest) = 0
+γ = 0.8</pre></div>
+<div class="st"><h5>(b) Write one equation per state</h5>
+<p>In F the policy studies; in T it rests.</p>
+<pre class="calc">v(F) = 6 + 0.8 × [0.6 × v(F) + 0.4 × v(T)]
+v(T) = 0 + 0.8 × [1.0 × v(F)]        =  0.8 × v(F)</pre></div>
+<div class="st"><h5>(b) Substitute and solve</h5>
+<pre class="calc">v(F) = 6 + 0.48 v(F) + 0.32 v(T)
+     = 6 + 0.48 v(F) + 0.32 × 0.8 v(F)
+     = 6 + 0.48 v(F) + 0.256 v(F)
+     = 6 + 0.736 v(F)
+
+0.264 v(F) = 6        →     <b>v(F) = 22.727</b>
+v(T) = 0.8 × 22.727   →     <b>v(T) = 18.182</b></pre></div>
+<div class="st"><h5>(c) All four action values</h5>
+<p>\(q(s,a)=r(s,a)+\gamma\sum p\,v_\pi(s')\), using the values just found.</p>
+<pre class="calc">q(F, Study) = 6 + 0.8 × (0.6 × 22.727 + 0.4 × 18.182) = 6 + 0.8 × 20.909 = <b>22.727</b>
+q(F, Rest)  = 0 + 0.8 × 22.727                                          = 18.182
+q(T, Study) = 1 + 0.8 × 18.182                                          = 15.545
+q(T, Rest)  = 0 + 0.8 × 22.727                                          = <b>18.182</b></pre></div>
+<div class="st"><h5>(c) The verdict</h5>
+<pre class="calc">In F:  Study (22.727)  >  Rest (18.182)      → best action is Study  = what π does  ✓
+In T:  Rest  (18.182)  >  Study (15.545)     → best action is Rest   = what π does  ✓
+
+v(F) = max over actions of q(F, ·) = 22.727  ✓      v(T) = max of q(T, ·) = 18.182  ✓</pre>
+<p><b>\(\pi\) is optimal.</b> Its values satisfy the Bellman <i>optimality</i> equations \(v(s)=\max_a q(s,a)\) in both states, so no single change of action can improve it.</p></div>
+</div>
+
+<div class="box q"><span class="tag">Second example &middot; EC-2 Set 2, Q2 (6 marks): the iterative way</span>
+<p>A machine is Good (G) or Worn (W). Under a fixed policy: G gives \(r=3\), stays G with 0.8, goes to W with 0.2. W gives \(r=1\), goes to G with 0.5, stays W with 0.5. \(\gamma=0.9\), \(V_0=0\). (a) Write the update. (b) \(V_1\). (c) \(V_2\).</p></div>
+<p>Instead of solving the equations exactly, <b>iterative policy evaluation</b> applies the Bellman equation repeatedly, each time using the previous round's values on the right-hand side.</p>
+<pre class="calc"><u>(a)</u>  V<sub>k+1</sub>(s) = r(s) + γ × Σ P(s′ | s) × V<sub>k</sub>(s′)
+     V<sub>k+1</sub>(G) = 3 + 0.9 × [0.8 V<sub>k</sub>(G) + 0.2 V<sub>k</sub>(W)]
+     V<sub>k+1</sub>(W) = 1 + 0.9 × [0.5 V<sub>k</sub>(G) + 0.5 V<sub>k</sub>(W)]
+
+<u>(b)</u>  V₁(G) = 3 + 0.9 × 0 = <b>3</b>               V₁(W) = 1 + 0.9 × 0 = <b>1</b>
+
+<u>(c)</u>  V₂(G) = 3 + 0.9 × (0.8 × 3 + 0.2 × 1) = 3 + 0.9 × 2.6 = <b>5.34</b>
+     V₂(W) = 1 + 0.9 × (0.5 × 3 + 0.5 × 1) = 1 + 0.9 × 2.0 = <b>2.8</b></pre>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p><b>A.</b> States A and B, \(\gamma=0.5\), fixed policy. In A: reward 4, then A with 0.5 or B with 0.5. In B: reward 2, then A for sure. Solve for \(v(A)\) and \(v(B)\).</p>
+<p><b>B. EC-2 Set 1, Q2.</b> A triage agent can <i>admit</i> a patient now: recovers (0.8, reward +10) or deteriorates (0.2, reward &minus;5). Or <i>observe</i>: discharged (0.6, reward +3) or still needs admission (0.4, reward +2) and is then admitted with the same outcomes. \(\gamma=0.9\). Write the Bellman optimality equations and decide. What changes if the deterioration reward becomes 0?</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  v(A) = 4 + 0.5 × [0.5 v(A) + 0.5 v(B)]        v(B) = 2 + 0.5 v(A)
+    v(A) = 4 + 0.25 v(A) + 0.25 × (2 + 0.5 v(A)) = 4.5 + 0.375 v(A)
+    0.625 v(A) = 4.5   →   <b>v(A) = 7.2</b>,   v(B) = 2 + 3.6 = <b>5.6</b>
+
+<u>B.</u>  States: s₀ (new patient), s₁ (observed, still needs admission), terminal: recovered, deteriorated, discharged.
+    Actions: s₀: {admit, observe};  s₁: {admit}.
+
+    V*(s₁) = 0.8 × 10 + 0.2 × (−5) = <b>7</b>
+    V*(s₀) = max{ admit:    0.8 × 10 + 0.2 × (−5)                 = 7,
+                  observe:  0.6 × 3 + 0.4 × (2 + 0.9 × V*(s₁))    = 1.8 + 0.4 × 8.3 = 5.12 }
+           = <b>7  →  admit immediately</b>
+
+    If deterioration gives 0:  admit = 8;  observe = 1.8 + 0.4 × (2 + 0.9 × 8) = 5.48.
+    The agent still admits immediately. Admitting becomes even more attractive (the gap grows
+    from 1.88 to 2.52) because the only downside of admitting has been removed.</pre>
+<p>The paper prints the deterioration reward as "5" in the stem and "&minus;5" in part (c). Take &minus;5, and say so as an assumption.</p>
+</div></details></div>
+
+<!-- ============================ 6 ============================ -->
+<h2 id="t6"><span class="n">6</span>Value iteration</h2>
+<p class="asked"><b>Asked in:</b> 27 Dec Q4 (5 marks), EC-2 Set 1 Q3 (6 marks), EC-3 Set 1 Q2 (8 marks)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Section 5 found the value of a <i>given</i> policy. Now we want the <b>best</b> policy and we have the model (all probabilities and rewards). Value iteration does it by repeating one move for every state:</p>
+<pre class="calc"><b>new V(s) = the best action's  [ reward + γ × average old V of where you land ]</b></pre>
+$$V_{k+1}(s)=\max_a\sum_{s'}p(s'\mid s,a)\,\big[r+\gamma V_k(s')\big]$$
+<p>It is the Bellman equation with a <b>max</b> over actions in place of the policy. Each round, good news spreads one step further back from the rewards.</p>
+<ul>
+<li><b>Synchronous</b> ("updating all states together"): every state uses the <i>old</i> table. Finish the round, then swap.</li>
+<li><b>In-place</b> (asynchronous): use each new value immediately for the states updated after it. The order matters.</li>
+</ul>
+<p>The <b>greedy policy</b> is read off at the end: in each state, the action that gave the max.</p>
+</div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li>For each state, for each action: compute \(Q(s,a)=\sum p\,[r+\gamma V(s')]\). Terminal states have \(V=0\).</li>
+<li>\(V_{\text{new}}(s)\) = the largest of those.</li>
+<li>Put everything in a table: one row per (state, action), the working, and the max marked.</li>
+</ol></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 27 Dec 2026, Q4 (5 marks)</span>
+<p>A gambler has ₹1, ₹2 or ₹3 and wants to reach ₹4 before hitting ₹0. Allowed bets: at ₹1 bet ₹1; at ₹2 bet ₹1 or ₹2; at ₹3 bet ₹1. A bet is won with probability 0.4 (the amount is added) and lost with 0.6 (deducted). Reward +1 on reaching ₹4, otherwise 0. States 0 and 4 are terminal. \(\gamma=1\), all values start at 0.</p>
+<p>(a) What does \(V(s)\) mean here, and why is \(\gamma=1\) fine? (b) Two rounds of value iteration, updating all states together; show the value of every bet. (c) The greedy bet for each amount using \(V_2\).</p></div>
+
+<div class="stepper" data-title="27 Dec Q4, solved" data-viz="gam">
+<div class="st"><h5>(a) Meaning of V(s), and why &gamma; = 1 is allowed</h5>
+<p>The only reward is +1 for reaching ₹4, and nothing is discounted. So \(V(s)\) = <b>the probability of reaching ₹4 before ₹0</b>, starting with ₹\(s\) and betting in the best way.</p>
+<p>\(\gamma=1\) is fine because the task is <b>episodic</b>: every game ends at ₹0 or ₹4, so the return is finite (it is 0 or 1). Discounting is only needed to keep infinite sums finite.</p></div>
+<div class="st"><h5>(b) Round 1, from V₀ = 0 everywhere</h5>
+<p>Each bet's value = 0.4 &times; [reward + V(amount after winning)] + 0.6 &times; [reward + V(amount after losing)].</p>
+<pre class="calc">₹1, bet 1:   0.4 × [0 + V₀(2)] + 0.6 × [0 + V₀(0)] = 0.4 × 0 + 0.6 × 0 = 0
+
+₹2, bet 1:   0.4 × [0 + V₀(3)] + 0.6 × [0 + V₀(1)] = 0
+₹2, bet 2:   0.4 × [<u>1</u> + V₀(4)] + 0.6 × [0 + V₀(0)] = 0.4 × 1 + 0     = <b>0.4</b>   ← max
+
+₹3, bet 1:   0.4 × [<u>1</u> + V₀(4)] + 0.6 × [0 + V₀(2)] = 0.4 + 0         = <b>0.4</b>
+
+<b>V₁(1) = 0      V₁(2) = 0.4      V₁(3) = 0.4</b></pre></div>
+<div class="st"><h5>(b) Round 2, using only the V₁ values</h5>
+<pre class="calc">₹1, bet 1:   0.4 × V₁(2) + 0.6 × V₁(0) = 0.4 × 0.4 + 0          = <b>0.16</b>
+
+₹2, bet 1:   0.4 × V₁(3) + 0.6 × V₁(1) = 0.4 × 0.4 + 0.6 × 0    = 0.16
+₹2, bet 2:   0.4 × 1     + 0.6 × V₁(0) = 0.4                    = <b>0.4</b>    ← max
+
+₹3, bet 1:   0.4 × 1     + 0.6 × V₁(2) = 0.4 + 0.6 × 0.4        = <b>0.64</b>
+
+<b>V₂(1) = 0.16      V₂(2) = 0.4      V₂(3) = 0.64</b></pre></div>
+<div class="st"><h5>(c) Greedy bets using V₂</h5>
+<p>Only ₹2 has a real choice. Evaluate both bets once more with \(V_2\):</p>
+<pre class="calc">₹2, bet 1:   0.4 × V₂(3) + 0.6 × V₂(1) = 0.4 × 0.64 + 0.6 × 0.16 = 0.256 + 0.096 = 0.352
+₹2, bet 2:   0.4 × 1 + 0                                                         = <b>0.4</b>   ← larger
+
+Greedy policy:   ₹1 → bet ₹1 (only option)     <b>₹2 → bet ₹2</b>     ₹3 → bet ₹1 (only option)</pre>
+<p>Makes sense: the odds are against the gambler (0.4), so one bold bet beats two timid ones.</p></div>
+</div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>In a synchronous round, using a value you just computed in the same round. Keep two columns: old and new.</li>
+<li>Forgetting the +1 when the bet reaches ₹4. The reward is in the transition, and \(V(4)=0\) because it is terminal.</li>
+<li>Giving only \(V\). The question asks for "the value of every bet".</li>
+</ul></div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-2 Set 1 Q3 and EC-3 Set 1 Q2</span>
+<p><b>A. Recycling robot.</b> States High, Medium, Low; actions Search, Wait; \(\gamma=0.9\); \(V_0=0\). Do <b>one</b> synchronous iteration, give the policy, and say what happens if \(\gamma\) is reduced to 0.1.</p>
+<div class="tw"><table style="width:auto"><tr><th>State</th><th>Action</th><th>Outcomes (next state, probability, reward)</th></tr>
+<tr><td>H</td><td>Search</td><td>H 0.7 +3; M 0.3 &minus;2</td></tr><tr><td>H</td><td>Wait</td><td>H 1.0 +1</td></tr>
+<tr><td>M</td><td>Search</td><td>H 0.4 +2; L 0.6 &minus;2</td></tr><tr><td>M</td><td>Wait</td><td>M 1.0 0</td></tr>
+<tr><td>L</td><td>Search</td><td>H 0.3 +4; L 0.7 &minus;3</td></tr><tr><td>L</td><td>Wait</td><td>L 1.0 &minus;1</td></tr></table></div>
+<p><b>B. Server cluster.</b> States L, M, H; actions Cl, Do; \(\gamma=0.9\). Current values V(L) = 0, V(M) = 4, V(H) = 8. Do one <b>in-place</b> sweep in the order H, M, L and give the greedy policy. Then, with the <i>original</i> values, recompute Q(M, Cl) and Q(M, Do) with \(\gamma=0.2\).</p>
+<div class="tw"><table style="width:auto"><tr><th>State</th><th>Action</th><th>Outcomes (next state, probability, reward)</th></tr>
+<tr><td>H</td><td>Cl</td><td>H 0.7 +5; M 0.3 +5</td></tr><tr><td>H</td><td>Do</td><td>H 1.0 &minus;1</td></tr>
+<tr><td>M</td><td>Cl</td><td>M 0.6 +3; L 0.4 +3</td></tr><tr><td>M</td><td>Do</td><td>H 1.0 +1</td></tr>
+<tr><td>L</td><td>Cl</td><td>L 1.0 &minus;3</td></tr><tr><td>L</td><td>Do</td><td>M 1.0 +1</td></tr></table></div>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  With V₀ = 0 the γ × V₀ part is zero, so each Q is just the expected immediate reward.
+    Q(H, Search) = 0.7 × 3 + 0.3 × (−2) = <b>1.5</b>      Q(H, Wait) = 1       → V₁(H) = 1.5,  Search
+    Q(M, Search) = 0.4 × 2 + 0.6 × (−2) = −0.4     Q(M, Wait) = <b>0</b>       → V₁(M) = 0,    Wait
+    Q(L, Search) = 0.3 × 4 + 0.7 × (−3) = <b>−0.9</b>     Q(L, Wait) = −1      → V₁(L) = −0.9, Search
+    Policy after iteration 1:  H Search, M Wait, L Search.
+    γ = 0.1: iteration 1 does not change at all (γ multiplies V₀ = 0). In later iterations a small γ
+    makes the future almost worthless, so the agent stays myopic and keeps choosing by immediate
+    expected reward, which is exactly this policy.
+
+<u>B.</u>  In-place, order H, M, L (each new value is used straight away):
+    Q(H, Cl) = 5 + 0.9 × (0.7 × 8 + 0.3 × 4) = 5 + 0.9 × 6.8 = <b>11.12</b>     Q(H, Do) = −1 + 0.9 × 8 = 6.2
+        → V(H) = 11.12, Cl
+    Q(M, Cl) = 3 + 0.9 × (0.6 × 4 + 0.4 × 0) = 3 + 2.16 = 5.16
+    Q(M, Do) = 1 + 0.9 × <u>11.12</u> = <b>11.008</b>                               (uses the new V(H))
+        → V(M) = 11.008, Do
+    Q(L, Cl) = −3 + 0.9 × 0 = −3
+    Q(L, Do) = 1 + 0.9 × <u>11.008</u> = <b>10.907</b>                              (uses the new V(M))
+        → V(L) = 10.907, Do
+    Greedy policy:  H Cl,  M Do,  L Do.
+
+    γ = 0.2, original values:   Q(M, Cl) = 3 + 0.2 × 2.4 = <b>3.48</b>      Q(M, Do) = 1 + 0.2 × 8 = 2.6
+    At γ = 0.9 the same two are 5.16 and 8.2, so the greedy action <b>flips from Do to Cl</b>.
+    Do pays little now (+1) but leads to the valuable state H; Cl pays more now (+3).
+    A low γ shrinks the value of the next state, so the bigger immediate reward wins.</pre>
+</div></details></div>
+
+<!-- ============================ 7 ============================ -->
+<h2 id="t7"><span class="n">7</span>Policy iteration</h2>
+<p class="asked"><b>Asked in:</b> EC-2 Set 2 Q3 (6 marks), EC-3 Set 2 Q2 (8 marks)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Policy iteration reaches the best policy by alternating two jobs:</p>
+<ol>
+<li><b>Policy evaluation:</b> "how good is my current policy?" Compute \(V\) for it (section 5; no max, just the policy's action).</li>
+<li><b>Policy improvement:</b> "knowing those values, would a different first action be better?" In each state compute \(Q(s,a)\) for every action and switch to the best.</li>
+</ol>
+<p>Repeat until the policy stops changing. In the exam you do one round of each.</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; EC-2 Set 2, Q3a (4 marks)</span>
+<p>Two states, two actions, \(\gamma=0.8\). Start with \(\pi_0\): A1 in both states, and \(V_0=0\). Do one round of policy evaluation and one round of policy improvement.</p>
+<div class="tw"><table style="width:auto"><tr><th>State</th><th>Action</th><th>Outcomes (next state, probability, reward)</th></tr>
+<tr><td>S1</td><td>A1</td><td>S1 0.5 +4; S2 0.5 +2</td></tr><tr><td>S1</td><td>A2</td><td>S2 1.0 +6</td></tr>
+<tr><td>S2</td><td>A1</td><td>S1 0.4 +3; S2 0.6 +1</td></tr><tr><td>S2</td><td>A2</td><td>S1 0.9 +5; S2 0.1 0</td></tr></table></div></div>
+
+<div class="stepper" data-title="EC-2 Set 2 Q3a, solved">
+<div class="st"><h5>Evaluation: one sweep under &pi;₀ (A1 everywhere), from V₀ = 0</h5>
+<pre class="calc">V₁(S1) = 0.5 × (4 + 0.8 × 0) + 0.5 × (2 + 0.8 × 0) = 2 + 1     = <b>3</b>
+V₁(S2) = 0.4 × (3 + 0.8 × 0) + 0.6 × (1 + 0.8 × 0) = 1.2 + 0.6 = <b>1.8</b></pre></div>
+<div class="st"><h5>Improvement at S1: try both actions with V₁</h5>
+<pre class="calc">Q(S1, A1) = 0.5 × (4 + 0.8 × 3) + 0.5 × (2 + 0.8 × 1.8)
+          = 0.5 × 6.4 + 0.5 × 3.44 = 3.2 + 1.72                = 4.92
+Q(S1, A2) = 1.0 × (6 + 0.8 × 1.8) = 6 + 1.44                   = <b>7.44</b>   ← larger
+
+π₁(S1) = <b>A2</b></pre></div>
+<div class="st"><h5>Improvement at S2</h5>
+<pre class="calc">Q(S2, A1) = 0.4 × (3 + 0.8 × 3) + 0.6 × (1 + 0.8 × 1.8)
+          = 0.4 × 5.4 + 0.6 × 2.44 = 2.16 + 1.464              = 3.624
+Q(S2, A2) = 0.9 × (5 + 0.8 × 3) + 0.1 × (0 + 0.8 × 1.8)
+          = 0.9 × 7.4 + 0.1 × 1.44 = 6.66 + 0.144              = <b>6.804</b>  ← larger
+
+π₁(S2) = <b>A2</b></pre></div>
+<div class="st"><h5>Result</h5>
+<pre class="calc">π₀ = (A1, A1)     →     <b>π₁ = (A2, A2)</b>        the policy changed in both states</pre>
+<p>Because the policy changed, it is not yet stable: the next round would evaluate \(\pi_1\) and improve again.</p></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-3 Set 2, Q2b</span>
+<p>Thermostat: states Cold (C), Warm (Wr), Hot (H); actions Heat (Ht), Idle (Id); \(\gamma=0.9\). Current values V(C) = 0, V(Wr) = 4, V(H) = 8. Start from \(\pi_0\): Heat at H, Heat at Wr, Idle at C. (i) One round of policy evaluation starting from the given values. (ii) One round of improvement with the updated values. Where does the policy change?</p>
+<div class="tw"><table style="width:auto"><tr><th>State</th><th>Action</th><th>Outcomes (next state, probability, reward)</th></tr>
+<tr><td>H</td><td>Ht</td><td>H 0.6 +6; Wr 0.4 +6</td></tr><tr><td>H</td><td>Id</td><td>Wr 1.0 0</td></tr>
+<tr><td>Wr</td><td>Ht</td><td>H 0.7 +2; Wr 0.3 +2</td></tr><tr><td>Wr</td><td>Id</td><td>C 1.0 0</td></tr>
+<tr><td>C</td><td>Ht</td><td>Wr 1.0 &minus;2</td></tr><tr><td>C</td><td>Id</td><td>C 1.0 &minus;1</td></tr></table></div>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc"><u>(i) Evaluation under π₀</u> (all three use the given values 8, 4, 0):
+    V(H)  = 6 + 0.9 × (0.6 × 8 + 0.4 × 4) = 6 + 0.9 × 6.4 = <b>11.76</b>
+    V(Wr) = 2 + 0.9 × (0.7 × 8 + 0.3 × 4) = 2 + 0.9 × 6.8 = <b>8.12</b>
+    V(C)  = −1 + 0.9 × 0                                  = <b>−1</b>
+
+<u>(ii) Improvement</u> with V = (H 11.76, Wr 8.12, C −1):
+    Q(H, Ht)  = 6 + 0.9 × (0.6 × 11.76 + 0.4 × 8.12) = 6 + 0.9 × 10.304 = <b>15.274</b>
+    Q(H, Id)  = 0 + 0.9 × 8.12                                         = 7.308         → Heat
+    Q(Wr, Ht) = 2 + 0.9 × (0.7 × 11.76 + 0.3 × 8.12) = 2 + 0.9 × 10.668 = <b>11.601</b>
+    Q(Wr, Id) = 0 + 0.9 × (−1)                                         = −0.9          → Heat
+    Q(C, Ht)  = −2 + 0.9 × 8.12                                        = <b>5.308</b>
+    Q(C, Id)  = −1 + 0.9 × (−1)                                        = −1.9          → Heat
+
+π₁ = Heat everywhere.   The policy changes <b>only at C</b> (Idle → Heat).</pre>
+</div></details></div>
+
+<!-- ============================ 8 ============================ -->
+<h2 id="t8"><span class="n">8</span>Monte Carlo estimates</h2>
+<p class="asked"><b>Asked in:</b> 27 Dec Q5 (5 marks), EC-2 Set 1 Q4 (6 marks), EC-2 Set 2 Q4 (6 marks)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Sections 5 to 7 needed the model (all the probabilities). <b>Monte Carlo</b> needs none: it just plays whole episodes and <b>averages the returns it actually saw</b>.</p>
+<ul>
+<li>Value of a state = average of the returns that followed visits to that state.</li>
+<li><b>First-visit:</b> in each episode count only the <i>first</i> time the state (or state-action pair) appears.</li>
+<li><b>Every-visit:</b> count every appearance.</li>
+</ul>
+<p>The return from a step is computed backward exactly as in section 4. The reward written in a step is the one received <i>for</i> that step, so it is the first term of that step's return.</p>
+</div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li>Under each episode, write the return of every step, working from the last step backward: \(G=r+\gamma\times(\text{the next step's } G)\).</li>
+<li>For first-visit: in each episode, circle the first occurrence of each state (or pair). Ignore repeats.</li>
+<li>Average the circled returns across episodes.</li>
+<li>If asked to improve the policy: the greedy action is the one with the larger \(Q\). With &epsilon;-greedy over \(k\) actions the greedy one gets \(1-\varepsilon+\varepsilon/k\), each other \(\varepsilon/k\).</li>
+</ol></div>
+
+<div class="box q"><span class="tag">Exam question &middot; 27 Dec 2026, Q5 (5 marks)</span>
+<p>A robot vacuum is in a Room (R) or the Hall (H) and can Clean or Move. \(\gamma=0.9\). Each item is (state, action, reward).</p>
+<pre class="calc">Episode 1:  (R, clean, +3) → (H, move, −1) → (R, clean, +3) → Terminal
+Episode 2:  (H, clean, +2) → (R, move, −1) → Terminal
+Episode 3:  (R, move, −1)  → (H, clean, +2) → (R, clean, +3) → Terminal</pre>
+<p>(a) Calculate the returns, then the first-visit MC estimates of all four Q-values. (b) Identify the greedy action in each state and the new &epsilon;-greedy probabilities for \(\varepsilon=0.1\). (c) Why does MC control need action values when there is no model?</p></div>
+
+<div class="stepper" data-title="27 Dec Q5, solved" data-viz="mc">
+<div class="st"><h5>(a) Returns for episode 1, from the last step backward</h5>
+<pre class="calc">step 3  (R, clean, +3):   G = 3
+step 2  (H, move, −1):    G = −1 + 0.9 × 3   = <b>1.7</b>
+step 1  (R, clean, +3):   G = 3 + 0.9 × 1.7  = <b>4.53</b></pre></div>
+<div class="st"><h5>(a) Returns for episodes 2 and 3</h5>
+<pre class="calc">Episode 2:   step 2  (R, move, −1):    G = −1
+             step 1  (H, clean, +2):   G = 2 + 0.9 × (−1) = <b>1.1</b>
+
+Episode 3:   step 3  (R, clean, +3):   G = 3
+             step 2  (H, clean, +2):   G = 2 + 0.9 × 3    = <b>4.7</b>
+             step 1  (R, move, −1):    G = −1 + 0.9 × 4.7 = <b>3.23</b></pre></div>
+<div class="st"><h5>(a) First-visit averages</h5>
+<p>(R, clean) appears twice in episode 1. First-visit keeps only the first one (4.53) and drops the second (3).</p>
+<pre class="calc">Q(R, clean):  episode 1 → 4.53,  episode 3 → 3          average = 7.53 / 2 = <b>3.765</b>
+Q(R, move):   episode 2 → −1,    episode 3 → 3.23       average = 2.23 / 2 = <b>1.115</b>
+Q(H, clean):  episode 2 → 1.1,   episode 3 → 4.7        average = 5.8 / 2  = <b>2.9</b>
+Q(H, move):   episode 1 → 1.7                           average            = <b>1.7</b></pre></div>
+<div class="st"><h5>(b) Greedy actions, then the &epsilon;-greedy policy</h5>
+<pre class="calc">In R:  clean 3.765  >  move 1.115     →  greedy = <b>clean</b>
+In H:  clean 2.9    >  move 1.7       →  greedy = <b>clean</b>
+
+ε = 0.1, two actions:
+  greedy action:   1 − ε + ε/2 = 1 − 0.1 + 0.05 = <b>0.95</b>
+  other action:    ε/2                          = <b>0.05</b>
+
+π(clean | R) = 0.95    π(move | R) = 0.05        π(clean | H) = 0.95    π(move | H) = 0.05</pre></div>
+<div class="st"><h5>(c) Why action values?</h5>
+<p>To improve a policy from state values \(V(s)\) you must look one step ahead: "which action leads to the best next state?" That needs the transition probabilities and rewards, which is the model. Without a model that look-ahead is impossible. With \(Q(s,a)\) the agent just picks \(\arg\max_a Q(s,a)\) directly; no model needed.</p></div>
+</div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>First-visit is per <b>episode</b>. A state seen in three episodes contributes three returns, one from each.</li>
+<li>Computing returns forward and forgetting powers of \(\gamma\). Go backward; it is one multiplication per step.</li>
+<li>For Q-values, the pair matters: (R, clean) and (R, move) are different rows.</li>
+</ul></div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-2 Set 1 Q4 and EC-2 Set 2 Q4</span>
+<p><b>A. Self-driving car</b>, \(\gamma=0.8\). Episodes are state, action, reward:</p>
+<pre class="calc">E1:  S1, A1, −10    S2, A2, −20    S1, A3, −30    Terminal
+E2:  S1, A2, −15    S2, A1, −25    Terminal
+E3:  S1, A3, −5     S2, A2, −10    S1, A1, −20    S2, A3, −30    Terminal</pre>
+<p>Estimate V(S1) and V(S2) by (a) first-visit MC, (b) every-visit MC.</p>
+<p><b>B. News recommender</b>, \(\gamma=0.9\), first-visit MC. Each item is state(reward):</p>
+<pre class="calc">Episode 1:  T(+4) → R(+6) → T(+2) → R(+8) → Terminal
+Episode 2:  R(+3) → T(+5) → T(+4) → Terminal
+Episode 3:  T(+7) → R(+2) → R(+5) → Terminal</pre>
+<p>Estimate V(T) and V(R). Then give the new action probabilities under &epsilon;-soft improvement with \(\varepsilon=0.2\) (two choices: recommend Trending or Recent).</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A. Returns</u> (backward, γ = 0.8):
+   E1:  S1 → −45.2     S2 → −44      S1 → −30
+        (−20 + 0.8 × −30 = −44;   −10 + 0.8 × −44 = −45.2)
+   E2:  S1 → −35       S2 → −25
+   E3:  S1 → −41.16    S2 → −45.2    S1 → −44    S2 → −30
+
+   <u>First-visit</u> (first S1 and first S2 of each episode):
+   V(S1) = (−45.2 − 35 − 41.16) / 3 = −121.36 / 3 = <b>−40.45</b>
+   V(S2) = (−44 − 25 − 45.2) / 3    = −114.2 / 3  = <b>−38.07</b>
+
+   <u>Every-visit</u> (all occurrences):
+   V(S1) = (−45.2 − 30 − 35 − 41.16 − 44) / 5 = −195.36 / 5 = <b>−39.07</b>
+   V(S2) = (−44 − 25 − 45.2 − 30) / 4         = −144.2 / 4  = <b>−36.05</b>
+
+<u>B. Returns</u> (backward, γ = 0.9):
+   Ep 1:  T 16.852    R 14.28    T 9.2    R 8
+   Ep 2:  R 10.74     T 8.6      T 4
+   Ep 3:  T 12.85     R 6.5      R 5
+
+   V(T) = (16.852 + 8.6 + 12.85) / 3 = 38.302 / 3 = <b>12.767</b>
+   V(R) = (14.28 + 10.74 + 6.5) / 3  = 31.52 / 3  = <b>10.507</b>
+
+   V(T) > V(R), so the greedy choice is Trending.  ε = 0.2, two actions:
+   π(Trending) = 1 − 0.2 + 0.2/2 = <b>0.9</b>        π(Recent) = 0.2/2 = <b>0.1</b>     (was 0.6 / 0.4)</pre>
+</div></details></div>
+
+<!-- ============================ 9 ============================ -->
+<h2 id="t9"><span class="n">9</span>Importance sampling (off-policy Monte Carlo)</h2>
+<p class="asked"><b>Asked in:</b> 27 Dec Q6 (5 marks), EC-3 Set 1 Q3a/b, EC-3 Set 2 Q3a/b</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>You want to know how good a <b>new</b> policy \(\pi\) (the target) is, but your data was collected by an <b>old</b> policy \(b\) (the behaviour). You cannot simply average the old returns: \(b\) took some actions more often, and some less often, than \(\pi\) would.</p>
+<p>Fix: give each episode a <b>weight</b> that says "how much more likely would \(\pi\) have been to do exactly this than \(b\) was?"</p>
+$$\rho=\prod_{k}\frac{\pi(A_k\mid S_k)}{b(A_k\mid S_k)}\qquad\text{(one fraction for every action in the episode, multiplied together)}$$
+<ul>
+<li>\(\rho>1\): \(\pi\) would do this more often, so count the episode more.</li>
+<li>\(\rho=0\): \(\pi\) would <i>never</i> do this; the episode tells us nothing about \(\pi\).</li>
+</ul>
+<p>Two ways to combine \(n\) episodes:</p>
+<pre class="calc">ordinary importance sampling:   V = Σ ρ·G / n          (divide by the number of episodes)
+weighted importance sampling:   V = Σ ρ·G / Σ ρ        (divide by the total weight)</pre>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; 27 Dec 2026, Q6 (5 marks)</span>
+<p>A hospital tests a new plan \(\pi\) using records that followed the doctors' usual policy \(b\). States: Initial (I), Follow-up (F). Actions: drug A, drug B. \(\gamma=1\).</p>
+<div class="tw"><table style="width:auto"><tr><th>State</th><th>&pi;(A|s)</th><th>&pi;(B|s)</th><th>b(A|s)</th><th>b(B|s)</th></tr>
+<tr><td>I</td><td>1.0</td><td>0.0</td><td>0.5</td><td>0.5</td></tr><tr><td>F</td><td>0.2</td><td>0.8</td><td>0.6</td><td>0.4</td></tr></table></div>
+<pre class="calc">Episode 1:  (I, A, +2) → (F, B, +6) → Terminal
+Episode 2:  (I, A, +2) → (F, A, +1) → Terminal
+Episode 3:  (I, B, +4) → Terminal
+Episode 4:  (I, A, 0)  → (F, B, +4) → Terminal</pre>
+<p>(a) Write the importance-sampling ratio. (b) Calculate \(\rho\) for each episode from state I; estimate \(v_\pi(I)\) by ordinary and weighted importance sampling. (c) The ordinary estimate is larger than every return in the data. Which should the hospital trust?</p></div>
+
+<div class="stepper" data-title="27 Dec Q6, solved" data-viz="is">
+<div class="st"><h5>(a) The ratio</h5>
+$$\rho_{t:T-1}=\prod_{k=t}^{T-1}\frac{\pi(A_k\mid S_k)}{b(A_k\mid S_k)}$$
+<p>The product runs over every step from \(t\) to the end of the episode. The transition probabilities cancel, so only the two policies appear.</p></div>
+<div class="st"><h5>(b) &rho; for each episode</h5>
+<pre class="calc">Episode 1:  (I, A) then (F, B):   (1.0 / 0.5) × (0.8 / 0.4) = 2 × 2      = <b>4</b>
+Episode 2:  (I, A) then (F, A):   (1.0 / 0.5) × (0.2 / 0.6) = 2 × 0.3333 = <b>0.667</b>
+Episode 3:  (I, B):               (0.0 / 0.5)                            = <b>0</b>
+Episode 4:  (I, A) then (F, B):   (1.0 / 0.5) × (0.8 / 0.4)              = <b>4</b></pre></div>
+<div class="st"><h5>(b) Return of each episode (&gamma; = 1, so just add the rewards)</h5>
+<pre class="calc">G₁ = 2 + 6 = 8        G₂ = 2 + 1 = 3        G₃ = 4        G₄ = 0 + 4 = 4
+
+ρ × G:    4 × 8 = 32       0.667 × 3 = 2       0 × 4 = 0       4 × 4 = 16
+Σ ρ·G = 32 + 2 + 0 + 16 = <b>50</b>             Σ ρ = 4 + 0.667 + 0 + 4 = <b>8.667</b></pre></div>
+<div class="st"><h5>(b) Ordinary importance sampling</h5>
+<pre class="calc">V(I) = Σ ρ·G / n = 50 / 4 = <b>12.5</b></pre></div>
+<div class="st"><h5>(b) Weighted importance sampling</h5>
+<pre class="calc">V(I) = Σ ρ·G / Σ ρ = 50 / 8.667 = <b>5.77</b></pre></div>
+<div class="st"><h5>(c) Which to trust</h5>
+<p>Trust the <b>weighted</b> estimate, 5.77.</p>
+<ul>
+<li>The ordinary estimate (12.5) is larger than the best return ever observed (8). No policy could average more than the best outcome, so it is clearly unreliable here.</li>
+<li><b>Ordinary:</b> unbiased, but very high variance, because a few large ratios (here 4) blow up individual terms.</li>
+<li><b>Weighted:</b> slightly biased with little data (the bias goes to zero as data grows), but much lower variance, and always a weighted average of real returns, so it stays between 3 and 8.</li>
+</ul></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-3 Set 1 Q3b and EC-3 Set 2 Q3a/b</span>
+<p><b>A.</b> \(\gamma=0.9\). At \(s_1\): \(\pi=(0.7,0.3)\), \(b=(0.5,0.5)\). At \(s_2\): \(\pi=(0.6,0.4)\), \(b=(0.4,0.6)\) (probabilities of \(a_1,a_2\)). Episodes: E1 = \(s_1,a_1,2,\ s_2,a_1,5\), end. E2 = \(s_1,a_2,1\), end. Find the ratio and return of each, and both estimates of \(v_\pi(s_1)\).</p>
+<p><b>B.</b> \(\gamma=0.8\). At \(s_1\): \(\pi=(1.0,0.0)\), \(b=(0.5,0.5)\). At \(s_2\): \(\pi=(0.4,0.6)\), \(b=(0.5,0.5)\). Episodes: E1 = \(s_1,a_1,4,\ s_2,a_2,3\), end. E2 = \(s_1,a_2,2\), end. Which episode gets zero weight and why? Find both estimates and explain why they differ.</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  E1:  ρ = (0.7/0.5) × (0.6/0.4) = 1.4 × 1.5 = <b>2.1</b>       G = 2 + 0.9 × 5 = <b>6.5</b>
+    E2:  ρ = 0.3/0.5 = <b>0.6</b>                             G = <b>1</b>
+    Σ ρ·G = 2.1 × 6.5 + 0.6 × 1 = 13.65 + 0.6 = 14.25         Σ ρ = 2.7
+    Ordinary:  14.25 / 2   = <b>7.125</b>
+    Weighted:  14.25 / 2.7 = <b>5.278</b>
+    Ordinary has the higher variance: its terms ρ·G are unbounded, while the weighted
+    estimate is always an average of observed returns (between 1 and 6.5).
+
+<u>B.</u>  E2 takes a₂ at s₁, which π never does:  ρ = 0.0/0.5 = <b>0</b>. It carries no information about π.
+    E1:  ρ = (1.0/0.5) × (0.6/0.5) = 2 × 1.2 = <b>2.4</b>         G = 4 + 0.8 × 3 = <b>6.4</b>
+    Σ ρ·G = 2.4 × 6.4 = 15.36                                 Σ ρ = 2.4
+    Ordinary:  15.36 / 2   = <b>7.68</b>     (the zero-weight episode still counts in n = 2)
+    Weighted:  15.36 / 2.4 = <b>6.4</b>      (the zero-weight episode drops out completely;
+                                         the estimate is just E1's return)</pre>
+</div></details></div>
+
+<!-- ============================ 10 ============================ -->
+<h2 id="t10"><span class="n">10</span>TD(0), SARSA, Q-learning, Expected SARSA</h2>
+<p class="asked"><b>Asked in:</b> EC-3 Set 1 Q3c/d (4 marks), EC-3 Set 2 Q3c/d (4 marks)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Monte Carlo waits for the episode to end. <b>Temporal-difference (TD)</b> learning updates after <b>one step</b>: it uses the reward it just got plus its own current estimate of the next state as a stand-in for the rest of the return.</p>
+<pre class="calc"><b>new = old + α × (target − old)</b>           the bracket is called the TD error, δ
+
+TD(0), state values:   target = R + γ × V(next state)</pre>
+<p>For action values there are three versions. They differ <b>only</b> in which value of the next state goes into the target:</p>
+<div class="tw"><table>
+<tr><th>Method</th><th>Target</th><th>In words</th></tr>
+<tr><td><b>SARSA</b> (on-policy)</td><td>\(R+\gamma\,Q(S',A')\)</td><td>the action the agent <i>actually took</i> next</td></tr>
+<tr><td><b>Q-learning</b> (off-policy)</td><td>\(R+\gamma\,\max_a Q(S',a)\)</td><td>the <i>best</i> next action, whatever was actually taken</td></tr>
+<tr><td><b>Expected SARSA</b></td><td>\(R+\gamma\sum_a\pi(a\mid S')\,Q(S',a)\)</td><td>the <i>average</i> over what the policy would do next</td></tr>
+</table></div>
+</div>
+
+<div class="viz" id="v-td"><div class="cap">The EC-3 Set 1 numbers. Q-learning and SARSA do not depend on \(\varepsilon\). Expected SARSA slides between them: at \(\varepsilon=0\) the policy is fully greedy and it equals Q-learning.</div></div>
+
+<div class="box q"><span class="tag">Exam question &middot; EC-3 Set 1, Q3c and d (4 marks)</span>
+<p>(c) A TD(0) learner has V(S1) = 5, observes R = 3 and moves to S2 with V(S2) = 4. \(\alpha=0.3\), \(\gamma=0.9\). Update V(S1).</p>
+<p>(d) Q(s1, a1) = 2.0, R = 3, \(\alpha=0.5\), \(\gamma=0.9\). In the next state Q(s2, a1) = 4.0 and Q(s2, a2) = 1.0. The behaviour policy actually picks a2 next and is &epsilon;-greedy with \(\varepsilon=0.2\). Update Q(s1, a1) with Q-learning, SARSA and Expected SARSA. Rank them and explain where Expected SARSA lies.</p></div>
+<div class="stepper" data-title="EC-3 Set 1 Q3c and d, solved">
+<div class="st"><h5>(c) TD(0)</h5>
+<pre class="calc">target = R + γ × V(S2) = 3 + 0.9 × 4 = 6.6
+δ      = 6.6 − 5 = 1.6
+V(S1)  = 5 + 0.3 × 1.6 = <b>5.48</b></pre></div>
+<div class="st"><h5>(d) Q-learning: use the best next action</h5>
+<pre class="calc">max over a of Q(s2, a) = max(4.0, 1.0) = 4.0
+target = 3 + 0.9 × 4.0 = 6.6
+Q(s1, a1) = 2 + 0.5 × (6.6 − 2) = 2 + 2.3 = <b>4.3</b></pre></div>
+<div class="st"><h5>(d) SARSA: use the action actually taken, a2</h5>
+<pre class="calc">Q(s2, a2) = 1.0
+target = 3 + 0.9 × 1.0 = 3.9
+Q(s1, a1) = 2 + 0.5 × (3.9 − 2) = 2 + 0.95 = <b>2.95</b></pre></div>
+<div class="st"><h5>(d) Expected SARSA: average over the &epsilon;-greedy policy</h5>
+<pre class="calc">Greedy action at s2 is a1.  With ε = 0.2 and 2 actions:
+  π(a1 | s2) = 1 − 0.2 + 0.2/2 = 0.9          π(a2 | s2) = 0.2/2 = 0.1
+
+expected value = 0.9 × 4.0 + 0.1 × 1.0 = 3.7
+target = 3 + 0.9 × 3.7 = 6.33
+Q(s1, a1) = 2 + 0.5 × (6.33 − 2) = 2 + 2.165 = <b>4.165</b></pre></div>
+<div class="st"><h5>(d) Rank and explain</h5>
+<pre class="calc">Q-learning 4.3   >   Expected SARSA 4.165   >   SARSA 2.95</pre>
+<p>Expected SARSA averages the next-state values using the policy's probabilities. The policy is mostly greedy (0.9 on the best action), so the average (3.7) is just below the max (4.0): slightly under Q-learning. SARSA is lowest because it used the one sampled action, which happened to be the unlucky exploratory one (value 1.0). Expected SARSA removes that sampling luck, so it has lower variance than SARSA.</p></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-3 Set 2, Q3c and d</span>
+<p>(c) V(S1) = 3, R = 4, V(S2) = 6, \(\alpha=0.2\), \(\gamma=0.8\). TD(0) update.</p>
+<p>(d) Q(S1, a1) = 1.5, R = 4, \(\alpha=0.5\), \(\gamma=0.8\); Q(S2, a1) = 5.0, Q(S2, a2) = 2.0; the next action taken is a2; &epsilon;-greedy with \(\varepsilon=0.4\). All three updates, the ranking, and what happens to Expected SARSA as \(\varepsilon\to0\).</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">(c)  V(S1) = 3 + 0.2 × (4 + 0.8 × 6 − 3) = 3 + 0.2 × 5.8 = <b>4.16</b>
+
+(d)  Q-learning:      target = 4 + 0.8 × 5 = 8       Q = 1.5 + 0.5 × 6.5  = <b>4.75</b>
+     SARSA:           target = 4 + 0.8 × 2 = 5.6     Q = 1.5 + 0.5 × 4.1  = <b>3.55</b>
+     Expected SARSA:  π(a1) = 1 − 0.4 + 0.2 = 0.8,  π(a2) = 0.2
+                      expected = 0.8 × 5 + 0.2 × 2 = 4.4
+                      target = 4 + 0.8 × 4.4 = 7.52  Q = 1.5 + 0.5 × 6.02 = <b>4.51</b>
+
+     Rank:  Q-learning 4.75  >  Expected SARSA 4.51  >  SARSA 3.55
+     As ε → 0 the policy becomes fully greedy: π(a1) → 1, the expectation → the max,
+     and Expected SARSA becomes identical to Q-learning (4.75).</pre>
+</div></details></div>
+
+<!-- ============================ 11 ============================ -->
+<h2 id="t11"><span class="n">11</span>Semi-gradient TD(0) with a linear value function</h2>
+<p class="asked"><b>Asked in:</b> EC-3 Set 1 Q4b (3 marks), EC-3 Set 2 Q4a (3 marks)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>When there are too many states for a table, describe each state by a short list of numbers, its <b>features</b> \(\phi(s)\), and learn one <b>weight</b> per feature. The value estimate is the dot product:</p>
+$$\hat v(s,\mathbf w)=\mathbf w^{\top}\phi(s)=w_1\phi_1+w_2\phi_2+w_3\phi_3$$
+<p>The update is the same TD idea, applied to the weights. Each weight moves in proportion to how much its feature was "switched on" in the state you just left:</p>
+$$\delta=R+\gamma\,\hat v(s')-\hat v(s)\qquad\qquad\mathbf w\leftarrow\mathbf w+\alpha\,\delta\,\phi(s)$$
+<p>Note it is \(\phi(s)\), the <b>old</b> state's features, that multiplies \(\delta\). A weight whose feature is 0 in \(s\) does not change.</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; EC-3 Set 1, Q4b (3 marks)</span>
+<p>\(\phi(s)=[1,2,0]\), \(\phi(s')=[1,0,1]\), \(\mathbf w=[0.1,0.3,0.2]\), \(R=3\), \(\gamma=0.9\), \(\alpha=0.1\). Do one semi-gradient TD(0) update.</p></div>
+<div class="stepper" data-title="EC-3 Set 1 Q4b, solved">
+<div class="st"><h5>The two value estimates</h5>
+<pre class="calc">v̂(s)  = 0.1 × 1 + 0.3 × 2 + 0.2 × 0 = 0.1 + 0.6 + 0   = <b>0.7</b>
+v̂(s′) = 0.1 × 1 + 0.3 × 0 + 0.2 × 1 = 0.1 + 0 + 0.2   = <b>0.3</b></pre></div>
+<div class="st"><h5>The TD error</h5>
+<pre class="calc">δ = R + γ × v̂(s′) − v̂(s) = 3 + 0.9 × 0.3 − 0.7 = 3 + 0.27 − 0.7 = <b>2.57</b></pre></div>
+<div class="st"><h5>Move the weights</h5>
+<pre class="calc">α × δ = 0.1 × 2.57 = 0.257
+
+w₁ = 0.1 + 0.257 × 1 = <b>0.357</b>
+w₂ = 0.3 + 0.257 × 2 = <b>0.814</b>
+w₃ = 0.2 + 0.257 × 0 = <b>0.2</b>          (feature 3 is 0 in s, so this weight does not move)
+
+<b>w′ = [0.357, 0.814, 0.2]</b></pre></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn &middot; EC-3 Set 2, Q4a</span>
+<p>\(\phi(s)=[1,1,0]\), \(\phi(s')=[1,0,2]\), \(\mathbf w=[0.2,0.5,0.1]\), \(R=5\), \(\gamma=0.8\), \(\alpha=0.1\).</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">v̂(s)  = 0.2 + 0.5 + 0   = <b>0.7</b>
+v̂(s′) = 0.2 + 0 + 0.2   = <b>0.4</b>
+δ = 5 + 0.8 × 0.4 − 0.7 = <b>4.62</b>
+w′ = [0.2 + 0.462 × 1,  0.5 + 0.462 × 1,  0.1 + 0.462 × 0] = <b>[0.662, 0.962, 0.1]</b></pre>
+</div></details></div>
+
+<!-- ============================ 12 ============================ -->
+<h2 id="t12"><span class="n">12</span>MCTS backup</h2>
+<p class="asked"><b>Asked in:</b> EC-3 Set 2 Q5a (3 marks) &middot; the selection formula (UCB) is in <a href="#t2">section 2</a></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Monte Carlo Tree Search repeats four moves: <b>select</b> a path down the tree (using UCB), <b>expand</b> one new node, <b>simulate</b> a random playout from it, and <b>back up</b> the result. The backup is plain bookkeeping: every node on the path from the root to the new leaf gets</p>
+<pre class="calc">visits ← visits + 1          total reward ← total reward + playout result          average = total / visits</pre>
+</div>
+<div class="box q"><span class="tag">Exam question &middot; EC-3 Set 2, Q5a (3 marks)</span>
+<p>A rollout from a newly expanded node returns +8. Path: Root &rarr; A &rarr; B &rarr; Leaf. Before the update: Root 20 visits, total 100; A 8 visits, total 32; B 4 visits, total 12. Update the visit counts and totals, and give B's new average.</p></div>
+<pre class="calc">node     visits        total reward       average
+Root     20 → <b>21</b>       100 → <b>108</b>          5.00 → 5.14
+A         8 → <b>9</b>         32 → <b>40</b>           4.00 → 4.44
+B         4 → <b>5</b>         12 → <b>20</b>           3.00 → <b>4.00</b>
+Leaf      0 → 1          0 → 8            8.00
+
+<b>New average value of B = 20 / 5 = 4.0</b></pre>
+
+<!-- ============================ THEORY ============================ -->
+<h2 id="theory">Theory questions: enough to attempt</h2>
+<p>Every "explain / justify" part from the five papers, with an answer short enough to reproduce. Tie each answer to the story in the question; the papers say vague answers are penalised.</p>
+
+<h3>Bandits</h3>
+<details class="ans" open><summary>Why does the sample average fail when rewards drift? What rule instead? (EC-2 Set 2 Q1c, EC-3 Set 2 Q1c, 27 Dec Q2c)</summary><div class="ansbody">
+<p>The sample average weights every past reward equally and its step size \(1/N\) shrinks toward zero. After many pulls a new reward barely moves the estimate, so it stays stuck near the old, outdated average. Use a constant step size: \(Q_{n+1}=Q_n+\alpha(R_n-Q_n)\), \(0<\alpha\le1\). It weights recent rewards exponentially more, so the estimate tracks the change.</p></div></details>
+<details class="ans"><summary>Is this a bandit or an MDP? (EC-2 Set 1 Q5b drone landing; EC-2 Set 2 Q5a clinical trial)</summary><div class="ansbody">
+<p><b>The test:</b> does the action change the situation the agent faces next? If no, bandit. If yes, MDP.</p>
+<p><b>Drone landing on a moving ship: not a bandit.</b> Each thrust or tilt changes the drone's position and velocity, so the next state depends on the action, and success depends on a whole sequence of actions (delayed reward). Use the full RL / <b>MDP</b> framework; because the ship's motion is unknown and stochastic, a model-free method (and a POMDP view if the ship state is only partly observed).</p>
+<p><b>Dosage trial: a multi-armed bandit.</b> (1) There is a single situation, no state: patient history does not influence the assignment. (2) Outcomes are independent across patients, so an assignment does not affect future patients; each reward is immediate and there are no sequences.</p></div></details>
+<details class="ans"><summary>Why could the "stationary" assumption mislead the clinician? (EC-3 Set 1 Q1a)</summary><div class="ansbody">
+<p>Patients enter the trial one after another over time, and the kind of patient arriving can change (for example, milder cases early, more severe ones later, or a different age mix). Then each treatment's true relief rate is not constant, and an estimate averaged over early patients would misrepresent how the treatment works for the patients arriving now.</p></div></details>
+<details class="ans"><summary>Why does recording patient features make it a contextual bandit? (EC-3 Set 1 Q1d)</summary><div class="ansbody">
+<p>(i) The decision now depends on information observed before acting. The <b>context</b> is the patient's age, baseline pain severity and prior medication history. The best treatment can differ from patient to patient, but the action still does not affect which patient arrives next, so it is not a full MDP.</p>
+<p>(ii) A single \(Q_t(a)\) per treatment averages over all patients and hides the fact that a treatment may work well for one group and badly for another. The learner must estimate \(Q(x,a)\): the expected relief for each treatment <i>given the context</i> \(x\), usually with a function approximator.</p></div></details>
+<details class="ans"><summary>What does c = 0 show about the exploration term in UCB / MCTS? (EC-3 Set 1 Q5a)</summary><div class="ansbody">
+<p>With \(c=0\) the score is just the mean, so the search always picks the child that currently looks best (pure exploitation) and a child with few visits and a noisy estimate may never be tried again. The bonus \(c\sqrt{\ln N/n_i}\) is large for rarely visited children, so it forces the search to check them before committing.</p></div></details>
+
+<h3>Dynamic programming</h3>
+<details class="ans"><summary>Policy iteration vs value iteration (EC-2 Set 1 Q5c, EC-2 Set 2 Q3b, EC-3 Set 1 Q2d, EC-3 Set 2 Q2a/c)</summary><div class="ansbody">
+<div class="tw"><table>
+<tr><th></th><th>Policy iteration</th><th>Value iteration</th></tr>
+<tr><td>Evaluation effort</td><td>Full policy evaluation (many sweeps, or solving linear equations) every round</td><td>One sweep only; evaluation is cut to a single backup</td></tr>
+<tr><td>Max operator</td><td>Only in the improvement step</td><td>Inside every backup</td></tr>
+<tr><td>Cost per iteration</td><td>High</td><td>Low</td></tr>
+<tr><td>Number of iterations</td><td>Few: each round jumps to a strictly better policy, and there are finitely many policies</td><td>Many: values creep toward \(v^*\) by a factor \(\gamma\) per sweep</td></tr>
+<tr><td>Stopping rule</td><td>The policy no longer changes</td><td>The largest change in \(V\) falls below a small threshold</td></tr>
+<tr><td>Policy stable before values converge</td><td>Stops immediately</td><td>Keeps sweeping until the values settle, even though the greedy policy stopped changing long ago</td></tr>
+</table></div>
+<p><b>When policy iteration wins:</b> when \(\gamma\) is close to 1 (value iteration then converges very slowly) or when there are few actions and the policy stabilises after a handful of rounds, e.g. a large inventory problem with only "order / do not order".</p>
+<p><b>When value iteration is preferable:</b> a very large state space where a full policy evaluation is too expensive, e.g. a big grid-world or a game where one cheap sweep at a time is all you can afford.</p></div></details>
+<details class="ans"><summary>The Bellman optimality backup, and what it averages over (EC-3 Set 1 Q2a)</summary><div class="ansbody">
+$$V(s)\leftarrow\max_a\sum_{s'}p(s'\mid s,a)\,\big[r(s,a,s')+\gamma V(s')\big]$$
+<p>The sum is an <b>average over the environment's dynamics</b>: the controller does not know which load state the cluster will move to, so each outcome is weighted by its probability. Over <b>actions</b> it does not average; it takes the <b>max</b>, because value iteration assumes the best action is chosen (the policy is implicit and greedy). The policy-evaluation backup, in contrast, would average over the policy's action probabilities too.</p></div></details>
+<details class="ans"><summary>Why is dynamic programming unsuitable for the self-driving case? (EC-2 Set 1 Q4c)</summary><div class="ansbody">
+<p>DP needs the complete model \(p(s',r\mid s,a)\), but the car only has sampled episodes of sensor data; the true transition probabilities of real roads and other drivers are unknown. Also DP sweeps over every state, which is infeasible for real, continuous driving situations, whereas Monte Carlo learns directly from the episodes it has.</p></div></details>
+<details class="ans"><summary>Recursive form of \(Q_\pi(s,a)\), and the role of recursion (EC-2 Set 2 Q5c)</summary><div class="ansbody">
+$$Q_\pi(s,a)=\sum_{s',r}p(s',r\mid s,a)\Big[r+\gamma\sum_{a'}\pi(a'\mid s')\,Q_\pi(s',a')\Big]$$
+<p>Recursion expresses the value of a state-action pair in terms of the immediate reward plus the discounted value of the next pair. It breaks a long-horizon problem into one-step problems, so values can be computed by repeated backups (DP) or learned by bootstrapping (TD), without enumerating whole future trajectories.</p></div></details>
+
+<h3>Monte Carlo and off-policy learning</h3>
+<details class="ans"><summary>Two limitations of first-visit MC compared with DP (EC-2 Set 2 Q4c)</summary><div class="ansbody">
+<ol><li><b>Must wait for the episode to end</b> before any update; it cannot be used for continuing tasks and is slow for long episodes. DP updates from one-step look-ahead (bootstrapping).</li>
+<li><b>High variance and coverage:</b> the estimate depends on sampled returns, so it needs many episodes, and states that are rarely or never visited get poor or no estimates. DP uses the model to update every state with exact expectations.</li></ol></div></details>
+<details class="ans"><summary>Why is importance sampling needed, and what is the coverage condition? (EC-3 Set 1 Q3a)</summary><div class="ansbody">
+<p>The episodes were generated by the behaviour policy \(b\), so their returns have expectation \(v_b\), not \(v_\pi\). Importance sampling reweights each return by \(\rho=\prod\pi/b\) so that the weighted average has the right expectation for \(\pi\).</p>
+<p><b>Coverage:</b> every action that \(\pi\) might take must also be possible under \(b\): \(\pi(a\mid s)>0\Rightarrow b(a\mid s)>0\). Here \(b\) gives both actions positive probability in both states, so it holds.</p></div></details>
+<details class="ans"><summary>Ordinary vs weighted importance sampling: bias and variance</summary><div class="ansbody">
+<div class="tw"><table><tr><th></th><th>Ordinary</th><th>Weighted</th></tr>
+<tr><td>Formula</td><td>\(\sum\rho G/n\)</td><td>\(\sum\rho G/\sum\rho\)</td></tr>
+<tr><td>Bias</td><td>Unbiased</td><td>Biased (the bias shrinks to zero with more episodes)</td></tr>
+<tr><td>Variance</td><td>Can be very large, even unbounded</td><td>Much lower; the estimate is a weighted average of observed returns</td></tr>
+<tr><td>In practice</td><td>Can give impossible values</td><td>Preferred</td></tr></table></div></div></details>
+
+<h3>Function approximation and deep RL (EC-3 Q4)</h3>
+<details class="ans"><summary>Two reasons function approximation is needed (EC-3 Set 1 Q4a)</summary><div class="ansbody">
+<ol><li><b>Size:</b> the learner's state (knowledge level, history, engagement&hellip;) is huge or continuous, so a table with one entry per state cannot be stored or filled.</li>
+<li><b>Generalisation:</b> the tutor will meet learner states it has never seen. With features, similar states share weights, so experience with one learner informs the estimate for similar ones.</li></ol></div></details>
+<details class="ans"><summary>Two techniques that stabilise DQN, and the benefits of experience replay (EC-3 Set 1 Q4c, Set 2 Q4c)</summary><div class="ansbody">
+<p><b>Experience replay:</b> store transitions \((s,a,r,s')\) in a buffer and train on random mini-batches. Three benefits: (1) it <b>breaks the correlation</b> between consecutive samples, which neural-network training needs; (2) <b>data efficiency</b>, each transition is reused many times; (3) it <b>smooths the training distribution</b>, averaging over many past behaviours and avoiding feedback loops and oscillation.</p>
+<p><b>Target network:</b> the TD target uses a separate copy of the network whose weights are frozen and only refreshed every so often. This stops the target from moving at every step ("chasing its own tail"), which otherwise causes divergence.</p>
+<p><b>Why replay means off-policy:</b> the stored transitions were generated by older versions of the policy (older parameters, different &epsilon;), not by the current one. Learning from them is learning about one policy from another's data, so an off-policy method (Q-learning with the max target) is required.</p></div></details>
+<details class="ans"><summary>Policy-gradient or value-based for a continuous action? (EC-3 Set 2 Q4b)</summary><div class="ansbody">
+<p><b>Policy gradient.</b> A value-based method must compute \(\max_a Q(s,a)\); with a continuous blend ratio there are infinitely many actions, so that max is an optimisation problem at every step. A policy-gradient method outputs the action (or the parameters of a distribution over it) directly.</p></div></details>
+<details class="ans"><summary>Design an actor-critic (EC-3 Set 1 Q4d drone; Set 2 Q4d surge pricing)</summary><div class="ansbody">
+<p><b>Drone, continuous thrust in [0,1] and tilt in [&minus;30&deg;, +30&deg;].</b> (i) <b>Actor:</b> takes the state (attitude, velocities, wind estimate) and outputs the two real-valued actions: either directly (deterministic) or as the mean and standard deviation of a Gaussian per action, squashed into the allowed ranges. <b>Critic:</b> outputs a scalar, \(Q(s,a)\) (or \(V(s)\)), used to compute the actor's gradient. (ii) A categorical policy is unsuitable: it would need the continuous actions chopped into bins, losing the fine control needed in gusts. Use a continuous policy; a <b>deterministic</b> one (DDPG/TD3 style, with exploration noise added during training) gives smooth, repeatable control, or a Gaussian stochastic policy (PPO/SAC) if built-in exploration is wanted.</p>
+<p><b>Surge pricing, 200 discrete multipliers.</b> (i) <b>Actor:</b> a softmax over the 200 values, i.e. a probability for each multiplier given the region's state (demand, supply, time). <b>Critic:</b> \(V(s)\) (or \(Q(s,a)\)), giving the advantage used to update the actor. (ii) Recommend a <b>stochastic</b> policy: sampling from the softmax explores different prices naturally and avoids locking on to one value. The trade-off: sampling adds variance to the gradient and so makes training noisier; a deterministic policy is more stable but explores only if noise is added by hand and can get stuck.</p></div></details>
+
+<h3>Search and imitation (EC-3 Q5)</h3>
+<details class="ans"><summary>AlphaGo: policy network, value network, AlphaGo Zero's targets (EC-3 Set 1 Q5b, Set 2 Q5b)</summary><div class="ansbody">
+<p>(i) The <b>policy network</b> gives a prior probability for each move. MCTS uses it to concentrate the search on promising moves, cutting the effective branching factor (the breadth).</p>
+<p>(ii) The <b>value network</b> estimates the chance of winning from a leaf position, so the search does not have to play every simulation to the end; it cuts the depth.</p>
+<p>(iii) In <b>AlphaGo Zero</b>, self-play produces both targets: the policy target is the normalised <b>MCTS visit-count distribution</b> at each position, and the value target is the <b>final game outcome</b> (+1 / &minus;1) from that player's view.</p>
+<p><b>Why visit counts are a policy improvement:</b> MCTS starts from the network's own priors and then adds look-ahead search, so the moves it ends up visiting most are better than the raw network's choice. Training the network to match the visit counts moves it toward this stronger, search-improved policy. Search is the improvement step; the game outcome is the evaluation step: together, policy iteration.</p></div></details>
+<details class="ans"><summary>Behaviour cloning: why errors compound, and how DAgger fixes it (EC-3 Set 1 Q5c, Set 2 Q5c)</summary><div class="ansbody">
+<p><b>Why errors compound.</b> (1) The cloned policy was trained only on states the expert visited (centre of the aisle, the ideal racing line). (2) A small mistake puts it in a slightly different state. (3) That state is outside the training distribution, so the policy's output there is unreliable and the next mistake is likely bigger. (4) That takes it further still from familiar states. The training data contains no examples of <i>recovering</i>, because the expert never needed to. This is <b>distribution shift</b>; the error grows roughly with the square of the horizon instead of linearly.</p>
+<p><b>More expert laps alone do not solve it:</b> they add more data from the same on-track distribution and still contain no recovery behaviour.</p>
+<p><b>DAgger (dataset aggregation):</b> (1) run the <i>learner's</i> current policy so it visits its own mistaken states; (2) ask the expert to label those states with the correct action; (3) add them to the dataset; (4) retrain; repeat. The training distribution now matches the states the learner actually reaches, including off-centre ones, so it learns to recover and the drift stays bounded.</p></div></details>
+
+<!-- ============================ SHEET ============================ -->
+<h2 id="sheet">Write-this-first sheet</h2>
+<div class="tw"><table>
+<tr><th>Topic</th><th>Formula</th></tr>
+<tr><td>Incremental average</td><td>\(Q\leftarrow Q+\frac1N(R-Q)\)</td></tr>
+<tr><td>Constant step</td><td>\(Q\leftarrow Q+\alpha(R-Q)\); weight on \(Q_1\): \((1-\alpha)^n\); on \(R_i\): \(\alpha(1-\alpha)^{n-i}\)</td></tr>
+<tr><td>&epsilon;-greedy, \(k\) actions</td><td>best: \(1-\varepsilon+\varepsilon/k\); others: \(\varepsilon/k\)</td></tr>
+<tr><td>UCB</td><td>\(Q(a)+c\sqrt{\ln t/N(a)}\) (natural log)</td></tr>
+<tr><td>Return</td><td>\(G_t=R_{t+1}+\gamma G_{t+1}\); constant \(r\) forever: \(r/(1-\gamma)\)</td></tr>
+<tr><td>Bellman expectation</td><td>\(v_\pi(s)=\sum_a\pi(a|s)\sum_{s'}p(s'|s,a)[r+\gamma v_\pi(s')]\)</td></tr>
+<tr><td>Action value</td><td>\(q(s,a)=\sum_{s'}p(s'|s,a)[r+\gamma v(s')]\)</td></tr>
+<tr><td>Bellman optimality / value iteration</td><td>\(V(s)\leftarrow\max_a\sum_{s'}p(s'|s,a)[r+\gamma V(s')]\)</td></tr>
+<tr><td>Policy iteration</td><td>evaluate \(V^\pi\) &rarr; improve \(\pi(s)=\arg\max_a q(s,a)\) &rarr; repeat until stable</td></tr>
+<tr><td>Monte Carlo</td><td>\(V(s)\) = average of returns after (first / every) visits to \(s\)</td></tr>
+<tr><td>Importance sampling</td><td>\(\rho=\prod\pi(A_k|S_k)/b(A_k|S_k)\); ordinary \(\sum\rho G/n\); weighted \(\sum\rho G/\sum\rho\)</td></tr>
+<tr><td>TD(0)</td><td>\(V(S)\leftarrow V(S)+\alpha[R+\gamma V(S')-V(S)]\)</td></tr>
+<tr><td>SARSA / Q-learning / Expected SARSA</td><td>target \(R+\gamma Q(S',A')\) / \(R+\gamma\max_aQ(S',a)\) / \(R+\gamma\sum_a\pi(a|S')Q(S',a)\)</td></tr>
+<tr><td>Semi-gradient TD</td><td>\(\delta=R+\gamma\mathbf w^\top\phi(s')-\mathbf w^\top\phi(s)\); \(\mathbf w\leftarrow\mathbf w+\alpha\delta\,\phi(s)\)</td></tr>
+<tr><td>MCTS backup</td><td>every node on the path: visits + 1, total + result</td></tr>
+</table></div>
+</main></div>
+<script src="../_shared/crash/crash.js"></script>
+<script src="numericals-crash-course.js"></script>
+</body></html>

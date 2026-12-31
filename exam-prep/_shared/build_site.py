@@ -32,7 +32,14 @@ PACK_BLURB = {
 # The UDL flows page lived here while no chapter covered RealNVP; it is now
 # U8's own practice.html, so this is empty. Entries render only if the file
 # exists, so the mechanism stays available for the next orphan.
-EXTRA_PAGES = {}
+EXTRA_PAGES = {
+    code: [("numericals-crash-course.html",
+            "Numericals crash course \u2014 start here if short on time",
+            "Every past-paper numerical by type: the idea in plain words, the real "
+            "question solved step by step with animations, then one to solve yourself. "
+            "Short theory answers at the end.")]
+    for code in ("UDL", "ACI", "DRL")
+}
 
 def natkey(p):
     """A1, A2, ... A10 — not A1, A10, A2. Splits the leading code into letters+number."""

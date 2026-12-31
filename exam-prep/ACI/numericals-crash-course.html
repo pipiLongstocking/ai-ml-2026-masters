@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ACI &middot; Numericals crash course</title>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['$$','$$']]},svg:{fontCache:'global'},options:{renderActions:{addMenu:[]}}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<link rel="stylesheet" href="../_shared/crash/crash.css">
+</head><body>
+<div class="shell">
+<nav class="side">
+ <a class="back" href="../index.html">&larr; Exam prep home</a>
+ <h4>Start</h4>
+ <a href="#plan">The papers, and the plan</a>
+ <h4>Numericals</h4>
+ <a href="#t1">1 &middot; Genetic algorithm <span class="mk">4&ndash;7</span></a>
+ <a href="#t2">2 &middot; Minimax and alpha-beta <span class="mk">5</span></a>
+ <a href="#t3">3 &middot; A* search: g, h, f <span class="mk">3&ndash;9</span></a>
+ <a href="#t4">4 &middot; A* on the warehouse grid, IDA* <span class="mk">9</span></a>
+ <a href="#t5">5 &middot; Uniform-cost search <span class="mk">4</span></a>
+ <a href="#t6">6 &middot; Heuristics: admissible, consistent, doubled <span class="mk">3</span></a>
+ <a href="#t7">7 &middot; ACO transition probability <span class="mk">2</span></a>
+ <h4>Last</h4>
+ <a href="#theory">Theory: enough to attempt</a>
+ <a href="#sheet">Write-this-first sheet</a>
+</nav>
+<main>
+<h1>ACI numericals crash course</h1>
+<p class="lede">Every numerical from the three past papers, grouped by type. Each type goes: the idea in plain words &rarr; the recipe &rarr; the real exam question solved one step at a time &rarr; one for you to solve. Every number was recomputed in Python before it was written down.</p>
+
+<h2 id="plan">The papers, and the plan</h2>
+<p>There are three different papers in your folder (two of the four files are the same paper). This is what they asked:</p>
+<div class="tw"><table>
+<tr><th>Type</th><th>Dec 2026 midsem</th><th>Sample 1</th><th>Sample 2</th><th>Section</th></tr>
+<tr><td>Genetic algorithm</td><td>Q5 &middot; 5 marks</td><td>Q4 &middot; 7 marks</td><td>Q4 &middot; 4 marks</td><td><a href="#t1">1</a></td></tr>
+<tr><td>Minimax + alpha-beta pruning</td><td>Q7 &middot; 5 marks</td><td>&mdash;</td><td>&mdash;</td><td><a href="#t2">2</a></td></tr>
+<tr><td>A* with g, h, f</td><td>Q3 &middot; 3 marks (argument)</td><td>Q2 &middot; 9 marks</td><td>Q3 &middot; 11 marks</td><td><a href="#t3">3</a>, <a href="#t4">4</a>, <a href="#t6">6</a></td></tr>
+<tr><td>Uniform-cost search</td><td>&mdash;</td><td>&mdash;</td><td>Q2 &middot; 7 marks</td><td><a href="#t5">5</a></td></tr>
+<tr><td>ACO probability formula</td><td>&mdash;</td><td>Q1d &middot; 2 marks</td><td>&mdash;</td><td><a href="#t7">7</a></td></tr>
+<tr><td>Written answers (PEAS, agents, formulation, NEAT&hellip;)</td><td>17 marks</td><td>12 marks</td><td>8 marks</td><td><a href="#theory">Theory</a></td></tr>
+</table></div>
+<div class="box recipe"><span class="tag">How to use the day</span>
+<ol>
+<li><b>Sections 1 and 2 first</b> (about 75 minutes). The genetic algorithm is in every paper, and alpha-beta is the other 5-mark numerical in the latest one.</li>
+<li><b>Sections 3 to 5</b> (about 90 minutes): the search numericals. They all use the same habit: keep a list of open nodes, always take the cheapest.</li>
+<li><b>Sections 6 and 7</b> (20 minutes): short.</li>
+<li><b>Theory</b> (45 minutes). In ACI more than half the marks are written answers, so do not skip it. The answers there are short and structured so you can reproduce them.</li>
+</ol></div>
+
+<!-- ============================ 1. GA ============================ -->
+<h2 id="t1"><span class="n">1</span>Genetic algorithm</h2>
+<p class="asked"><b>Asked in:</b> all three papers &middot; <b>4 to 7 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>A genetic algorithm solves a problem the way breeders improve a crop: keep a small group of candidate answers, let the good ones "have children", and repeat.</p>
+<ul>
+<li>A <b>chromosome</b> is one candidate answer written as a string, for example <code>1100</code>.</li>
+<li>The <b>population</b> is the group of chromosomes you currently hold.</li>
+<li><b>Fitness</b> is a score: how good is this candidate? Higher is better.</li>
+<li><b>Selection</b>: choose parents, favouring high fitness.</li>
+<li><b>Crossover</b>: cut two parents at the same place and swap the tails. That makes two children.</li>
+<li><b>Mutation</b>: flip one bit of a child. This brings in something new.</li>
+<li><b>Replacement</b>: put the children into the population in place of weak members.</li>
+</ul>
+<p>The exam always asks for <b>one round</b> of this by hand. It is bookkeeping: score, pick, cut, flip, replace.</p>
+</div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li>Write the fitness formula. Count 1s (\(N_1\)) and 0s (\(N_0\)) in each chromosome and score it.</li>
+<li>Select parents using the rule the question names (elitist = top two; tournament = pick a few at random, best of those wins; roulette = chance proportional to fitness).</li>
+<li>Crossover: draw a bar at the cut point. Child 1 = head of parent 1 + tail of parent 2. Child 2 = head of parent 2 + tail of parent 1.</li>
+<li>Score both children.</li>
+<li>Mutate as the question says. If it says "best single flip", try all flips and score each.</li>
+<li>Replace as the question says, then name the best chromosome in the new population.</li>
+</ol></div>
+
+<div class="box q"><span class="tag">Exam question &middot; Dec 2026 midsem, Q5 (5 marks)</span>
+<p>A startup allocates 4 employees to a sprint. A chromosome is 4 bits (1 = assigned). Each assigned employee gives <b>+4</b>; each unassigned one costs <b>&minus;1</b>. If all four are assigned (1111) an over-budget penalty of <b>&minus;10</b> applies (\(P=1\) if \(N_1=4\)). If the first two bits are 11 there is a <b>+3</b> synergy bonus (\(S=1\)).</p>
+<p>Initial population: <b>A: 1100 &nbsp; B: 1010 &nbsp; C: 0111 &nbsp; D: 1001</b></p>
+<p>(a) Write the fitness function. (b) Evaluate the population and select the top two parents by elitist selection (ties: higher synergy, then alphabetical). (c) Single-point crossover after the 2nd bit; compute the offspring fitness; take the lower-fitness offspring (tie: Offspring 1) and apply the one 1-bit mutation that maximises its fitness without breaking the budget. (d) Steady-state replacement of the two weakest initial chromosomes; name the best chromosome of the new generation.</p></div>
+
+<div class="stepper" data-title="Dec 2026 Q5, solved" data-viz="ga">
+<div class="st"><h5>(a) The fitness function</h5>
+<p>Translate each rule into one term.</p>
+<pre class="calc"><b>f(x) = 4·N₁ − 1·N₀ + 3·S − 10·P</b>
+
+N₁ = number of 1s      N₀ = number of 0s = 4 − N₁
+S  = 1 if the string starts with 11, else 0
+P  = 1 if N₁ = 4 (string is 1111), else 0</pre></div>
+<div class="st"><h5>(b) Score the four chromosomes</h5>
+<pre class="calc">A = 1100:  N₁=2, N₀=2, S=1, P=0   →  8 − 2 + 3 − 0 = <b>9</b>
+B = 1010:  N₁=2, N₀=2, S=0, P=0   →  8 − 2 + 0 − 0 = <b>6</b>
+C = 0111:  N₁=3, N₀=1, S=0, P=0   → 12 − 1 + 0 − 0 = <b>11</b>
+D = 1001:  N₁=2, N₀=2, S=0, P=0   →  8 − 2 + 0 − 0 = <b>6</b></pre></div>
+<div class="st"><h5>(b) Elitist selection: take the top two</h5>
+<pre class="calc">ranking:  C (11)  >  A (9)  >  B (6) = D (6)
+
+<b>Parent 1 = C = 0111      Parent 2 = A = 1100</b></pre>
+<p>No tie at the top, so the tie-break rule is not needed here. Say so.</p></div>
+<div class="st"><h5>(c) Crossover after the 2nd bit</h5>
+<pre class="calc">Parent 1 (C):   0 1 | 1 1
+Parent 2 (A):   1 1 | 0 0
+
+Offspring 1 = head of P1 + tail of P2 = 01 | 00 = <b>0100</b>
+Offspring 2 = head of P2 + tail of P1 = 11 | 11 = <b>1111</b>
+
+f(0100): N₁=1, N₀=3, S=0, P=0  →  4 − 3 = <b>1</b>
+f(1111): N₁=4, N₀=0, S=1, P=1  → 16 − 0 + 3 − 10 = <b>9</b></pre></div>
+<div class="st"><h5>(c) Mutate the weaker offspring (0100, fitness 1)</h5>
+<p>Try each of the four possible single flips and score it.</p>
+<pre class="calc">flip bit 1:  <b>1100</b>  →  8 − 2 + 3 = <b>9</b>     ← best
+flip bit 2:  0000  →  0 − 4     = −4
+flip bit 3:  0110  →  8 − 2     = 6
+flip bit 4:  0101  →  8 − 2     = 6
+
+Mutated Offspring 1 = <b>1100</b>, fitness 9.   N₁ = 2, so the budget (at most 3) is respected.</pre></div>
+<div class="st"><h5>(d) Steady-state replacement, and the best chromosome</h5>
+<pre class="calc">weakest two of the initial population:  B (6) and D (6)  →  removed
+they are replaced by:  mutated Offspring 1 = 1100 (9)  and  Offspring 2 = 1111 (9)
+
+New generation:
+  A   1100    9
+  C   0111   11    ← best
+  O1′ 1100    9
+  O2  1111    9
+
+<b>Best chromosome: C = 0111, fitness 11.</b></pre>
+<p>Worth one extra line: this is only a <b>local</b> optimum. Strings 1110 and 1101 would score \(12-1+3=14\), but this generation has not found them yet.</p></div>
+</div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>Forgetting the idle penalty for the 0s. Every 0 costs 1.</li>
+<li>Giving 1111 the synergy bonus but forgetting its &minus;10 penalty (or the other way round). It gets both.</li>
+<li>Mixing up which head goes with which tail. Write the bar and label the parents.</li>
+<li>Mutating the wrong child. The question says the <i>lower</i>-fitness one.</li>
+</ul></div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p>Same kind of problem with new rules. Each 1 gives <b>+3</b>, each 0 costs <b>&minus;2</b>. If the <b>last two</b> bits are 11 there is a <b>+4</b> bonus (\(S\)). If all four bits are 1 there is a <b>&minus;12</b> penalty (\(P\)).</p>
+<p>Population: <b>A: 0011 &nbsp; B: 1100 &nbsp; C: 1110 &nbsp; D: 0100</b>. Do the same four parts: fitness function; evaluate and pick the top two; crossover after the 2nd bit and mutate the weaker child with its best single flip; replace the two weakest and name the best.</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">f(x) = 3·N₁ − 2·N₀ + 4·S − 12·P
+
+A 0011:  6 − 4 + 4 = <b>6</b>        B 1100:  6 − 4 = <b>2</b>
+C 1110:  9 − 2     = <b>7</b>        D 0100:  3 − 6 = <b>−3</b>
+
+Top two:  Parent 1 = C = 1110 (7),  Parent 2 = A = 0011 (6)
+
+Crossover after bit 2:   11 | 10   and   00 | 11
+  Offspring 1 = 11 | 11 = 1111  →  12 − 0 + 4 − 12 = <b>4</b>
+  Offspring 2 = 00 | 10 = 0010  →  3 − 6           = <b>−3</b>
+
+Weaker child is 0010.  Single flips:
+  1010 → 2      0110 → 2      0000 → −8      <b>0011 → 6</b>   ← best
+
+Replace the two weakest (B = 2, D = −3) with 1111 (4) and 0011 (6):
+  A 0011 (6),  C 1110 (7),  O1 1111 (4),  O2′ 0011 (6)
+
+<b>Best: C = 1110, fitness 7.</b></pre>
+</div></details></div>
+
+<h3>The other two GA questions: you design everything yourself</h3>
+<p>Sample 1 and Sample 2 give you a problem in words and ask you to <i>invent</i> the chromosomes, the fitness function and one iteration. The marks are for showing each step with a title. Use these as templates.</p>
+
+<div class="box q"><span class="tag">Sample 1, Q4 (7 marks): nurse scheduling</span>
+<p>5 nurses (N1&ndash;N5), three shifts a day (Morning, Evening, Night). A chromosome is 15 bits (5 nurses &times; 3 shifts). Fitness rewards full coverage and penalises uncovered shifts and overworked nurses. (a) Show 4 random chromosomes with fitness. (b) Show one full iteration with tournament selection of size 2, 1-point crossover and a single bit-flip mutation.</p></div>
+<div class="stepper" data-title="Nurse scheduling GA, a model answer">
+<div class="st"><h5>Step 1: Encoding (say what a bit means)</h5>
+<p>Three bits per nurse, in the order Morning, Evening, Night. A 1 means "this nurse works this shift". The same daily pattern repeats Monday to Friday, so a nurse with two shifts a day would do 10 a week. The limit is 5, so <b>a nurse is overworked if she has two or more 1s</b>.</p>
+<pre class="calc">        N1    N2    N3    N4    N5
+        MEN   MEN   MEN   MEN   MEN</pre></div>
+<div class="st"><h5>Step 2: Fitness function (state it clearly)</h5>
+<pre class="calc"><b>f = 10 × (shifts covered) − 10 × (shifts uncovered) − 5 × (overworked nurses)</b>
+
+a shift is "covered" if at least one nurse has a 1 for it.   Best possible = 30.</pre></div>
+<div class="st"><h5>Step 3: Initial population of 4, with fitness</h5>
+<pre class="calc">        N1  N2  N3  N4  N5     covered   uncovered  overworked   fitness
+C1 =   100 010 001 000 000     M E N        0           0         <b>30</b>
+C2 =   110 000 000 100 000     M E          N         N1          20 − 10 − 5 = <b>5</b>
+C3 =   000 011 000 000 010     E N          M         N2          20 − 10 − 5 = <b>5</b>
+C4 =   100 100 100 000 000     M            E N         0         10 − 20     = <b>−10</b></pre></div>
+<div class="st"><h5>Step 4: Tournament selection, size 2</h5>
+<p>Pick two chromosomes at random; the fitter one becomes a parent. Do it twice.</p>
+<pre class="calc">Tournament 1:  C2 (5)  vs  C4 (−10)   →  <b>C2 wins</b>
+Tournament 2:  C3 (5)  vs  C1 (30)    →  <b>C1 wins</b>
+
+Parents:  C2 = 110000 000100000      C1 = 100010 001000000</pre></div>
+<div class="st"><h5>Step 5: One-point crossover (cut after bit 6)</h5>
+<pre class="calc">C2:  110 000 | 000 100 000
+C1:  100 010 | 001 000 000
+
+O1 = 110 000 | 001 000 000    covered M E N, N1 overworked   →  30 − 5 = <b>25</b>
+O2 = 100 010 | 000 100 000    covered M E, Night uncovered   →  20 − 10 = <b>10</b></pre></div>
+<div class="st"><h5>Step 6: Single bit-flip mutation, and the new population</h5>
+<pre class="calc">Flip bit 9 of O2 (N3's Night shift, 0 → 1):
+
+O2′ = 100 010 00<b>1</b> 100 000    covered M E N, nobody overworked   →  <b>30</b>
+
+Replace the two weakest (C4 = −10 and C3 = 5) with O1 (25) and O2′ (30).
+New population fitness: 30, 5, 25, 30.   Average went from 7.5 to 22.5.</pre></div>
+</div>
+
+<div class="box q"><span class="tag">Sample 2, Q4 (4 marks): solve 2a + 7b &minus; 5c + d = 0</span>
+<p>\(a,b,c,d\) are integers in \([-20,20]\). Show the first iteration of every GA step, each with a number and a title.</p></div>
+<pre class="calc"><u>Step 1. Encoding.</u>  Chromosome = [a, b, c, d], four integers in −20..20.
+
+<u>Step 2. Initial population</u> (random):
+   P1 = [ 3,  2,  3,   1]      P2 = [−4,  5,  7,  10]
+   P3 = [10, −3,  2,  −6]      P4 = [ 0,  6,  8, −12]
+
+<u>Step 3. Fitness.</u>  error = |2a + 7b − 5c + d|   (smaller is better; 0 means solved)
+   P1:  6 + 14 − 15 + 1   =   6   →  error 6
+   P2: −8 + 35 − 35 + 10  =   2   →  error <b>2</b>
+   P3: 20 − 21 − 10 − 6   = −17   →  error 17
+   P4:  0 + 42 − 40 − 12  = −10   →  error 10
+
+<u>Step 4. Selection.</u>  Keep the two with the smallest error: P2 and P1.
+
+<u>Step 5. Crossover</u> after the 2nd gene:
+   P2 = [−4, 5 | 7, 10]     P1 = [3, 2 | 3, 1]
+   O1 = [−4, 5, 3, 1]    →  −8 + 35 − 15 + 1  = 13   →  error 13
+   O2 = [ 3, 2, 7, 10]   →   6 + 14 − 35 + 10 = −5   →  error 5
+
+<u>Step 6. Mutation.</u>  Replace one gene with a new random value in range.
+   In O2 change d from 10 to 15:  [3, 2, 7, 15]  →  6 + 14 − 35 + 15 = <b>0</b>   →  solved
+
+<u>Step 7. Replacement and stop test.</u>  Children replace the two worst (P3, P4).
+   Stop when some chromosome has error 0, otherwise repeat from step 3.</pre>
+
+<!-- ============================ 2. MINIMAX ============================ -->
+<h2 id="t2"><span class="n">2</span>Minimax and alpha-beta pruning</h2>
+<p class="asked"><b>Asked in:</b> Dec 2026 midsem Q7 &middot; <b>5 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Two players take turns. <b>MAX</b> wants the final score as high as possible. <b>MIN</b> wants it as low as possible. The game tree lists every sequence of moves, with a score at each end (a "leaf").</p>
+<p><b>Minimax</b> fills in the tree from the bottom up:</p>
+<ul>
+<li>At a MAX node, write the <b>largest</b> value among its children.</li>
+<li>At a MIN node, write the <b>smallest</b> value among its children.</li>
+</ul>
+<p>The value that reaches the top is what MAX can guarantee, and the branch it came from is the move to play.</p>
+<p><b>Alpha-beta pruning</b> gets the same answer while skipping leaves that cannot matter. It carries two numbers down the tree:</p>
+<ul>
+<li>\(\alpha\) = the best score <b>MAX</b> is already sure of, somewhere above. It starts at \(-\infty\) and only goes up.</li>
+<li>\(\beta\) = the best (lowest) score <b>MIN</b> is already sure of, somewhere above. It starts at \(+\infty\) and only goes down.</li>
+</ul>
+<p><b>The one rule:</b> the moment \(\alpha\ge\beta\) at a node, stop looking at that node's remaining children. Someone above already has a better option and will never let play reach here.</p>
+</div>
+
+<div class="box recipe"><span class="tag">The recipe for an alpha-beta trace</span>
+<ol>
+<li>Go depth-first, left to right.</li>
+<li>At a <b>MAX</b> node, after each child: value = max so far. If value \(\ge\beta\): <b>prune the rest</b>. Otherwise set \(\alpha\) = max(\(\alpha\), value).</li>
+<li>At a <b>MIN</b> node, after each child: value = min so far. If value \(\le\alpha\): <b>prune the rest</b>. Otherwise set \(\beta\) = min(\(\beta\), value).</li>
+<li>Children inherit the current \(\alpha,\beta\) of their parent.</li>
+<li>At the end: count evaluated leaves, list pruned leaves.</li>
+</ol></div>
+
+<div class="box q"><span class="tag">Exam question &middot; Dec 2026 midsem, Q7 (5 marks)</span>
+<p>A kabaddi coach AI: MAX (raiders) picks one of three raid plans; for each, MIN (defenders) picks one of two formations; then MAX picks one of two follow-ups. Leaf scores left to right:</p>
+<p><b>Bonus-line:</b> [5, 8] and [9, 3] &nbsp;&middot;&nbsp; <b>Toe-touch:</b> [6, 2] and [7, 4] &nbsp;&middot;&nbsp; <b>Escape:</b> [1, 10] and [9, 6]</p>
+<p>(a) Minimax value of every node and the recommended plan. (b) Trace alpha-beta left to right with \(\alpha,\beta\); name every pruned leaf; give the saving. (c) Design the best move ordering, count the leaves evaluated then, and generalise.</p></div>
+
+<div class="stepper" data-title="Dec 2026 Q7, solved" data-viz="ab">
+<div class="st"><h5>(a) Bottom MAX level: take the larger of each pair</h5>
+<pre class="calc">Bonus-line:  max(5, 8) = <b>8</b>     max(9, 3)  = <b>9</b>
+Toe-touch:   max(6, 2) = <b>6</b>     max(7, 4)  = <b>7</b>
+Escape:      max(1,10) = <b>10</b>    max(9, 6)  = <b>9</b></pre></div>
+<div class="st"><h5>(a) MIN level, then the root</h5>
+<pre class="calc">Bonus-line:  min(8, 9)  = <b>8</b>
+Toe-touch:   min(6, 7)  = <b>6</b>
+Escape:      min(10, 9) = <b>9</b>
+
+Root (MAX):  max(8, 6, 9) = <b>9</b>     →  recommend the <b>Escape raid</b></pre></div>
+<div class="st"><h5>(b) Alpha-beta begins: first pair of leaves</h5>
+<p>Start at the root with \(\alpha=-\infty\), \(\beta=+\infty\). Go down the far left.</p>
+<pre class="calc">leaf 5  →  MAX node = 5
+leaf 8  →  MAX node = <b>8</b>
+
+Back up to the Bonus-line MIN node:  it can hold MAX to 8, so its <b>β = 8</b>.</pre></div>
+<div class="st"><h5>(b) First prune: leaf 3</h5>
+<p>The second MAX node under Bonus-line starts with \(\beta=8\) from its parent.</p>
+<pre class="calc">leaf 9  →  this MAX node is at least 9.
+9 ≥ β = 8   →   MIN will never choose this branch (it already has 8).
+<s>PRUNE leaf 3</s>
+
+Bonus-line MIN node = 8.   Back at the root:  <b>α = 8</b>.</pre></div>
+<div class="st"><h5>(b) Second prune: leaves 7 and 4</h5>
+<p>Toe-touch starts with \(\alpha=8\) (MAX already has a plan worth 8).</p>
+<pre class="calc">leaf 6, leaf 2  →  MAX node = 6
+Toe-touch MIN node is now at most 6.
+6 ≤ α = 8   →   MAX will never choose Toe-touch (it already has 8).
+<s>PRUNE the whole second formation: leaves 7 and 4</s>
+
+Root stays at α = 8.</pre></div>
+<div class="st"><h5>(b) Escape raid: no prune possible</h5>
+<pre class="calc">leaf 1, leaf 10  →  MAX node = 10.   Escape MIN node: β = 10.   10 > α = 8, keep going.
+
+second MAX node (α = 8, β = 10):
+  leaf 9  →  value 9.  Is 9 ≥ β = 10?  No, so continue.
+  leaf 6  →  value stays 9.
+
+Escape MIN node = min(10, 9) = <b>9</b>.     Root = max(8, 9) = <b>9</b>   →  Escape raid.</pre></div>
+<div class="st"><h5>(b) The saving</h5>
+<pre class="calc">leaves evaluated:  5, 8, 9, 6, 2, 1, 10, 9, 6   =  <b>9 of 12</b>
+leaves pruned:     <s>3, 7, 4</s>                   =  3
+
+saving = 3/12 = <b>25%</b> of the expensive evaluation calls, with the same answer (9, Escape).</pre></div>
+<div class="st"><h5>(c) Best ordering: look at the strongest move first</h5>
+<p>Pruning happens when a good bound arrives early. So: at MAX nodes put the highest-valued child first; at MIN nodes put the lowest-valued child first.</p>
+<pre class="calc">Root order:      Escape (9), Bonus-line (8), Toe-touch (6)
+Inside Escape:   formation worth 9 first:  [9, 6]  then  [10, 1]
+Inside Bonus:    formation worth 8 first:  [8, 5]  then  [9, 3]
+Inside Toe:      formation worth 6 first:  [6, 2]  then  [7, 4]
+
+Trace:
+  9, 6       → MAX = 9, Escape β = 9
+  10         → 10 ≥ 9, <s>prune 1</s>          Escape = 9, root α = 9
+  8, 5       → MAX = 8 ≤ α = 9, <s>prune (9, 3)</s>
+  6, 2       → MAX = 6 ≤ α = 9, <s>prune (7, 4)</s>
+
+Leaves evaluated: <b>7 of 12</b>   (against 9 with the original order)</pre></div>
+<div class="st"><h5>(c) Generalise</h5>
+<p>With branching factor \(b\) and depth \(d\):</p>
+<pre class="calc">plain minimax:                 O(b^d) leaves
+alpha-beta, best ordering:     O(b^(d/2)) leaves      exactly  b^⌈d/2⌉ + b^⌊d/2⌋ − 1  for a uniform tree
+alpha-beta, worst ordering:    O(b^d), no saving</pre>
+<p>The sentence to write: "With perfect ordering alpha-beta examines about the square root of the nodes, so in the same time it can search <b>twice as deep</b>. The effective branching factor drops from \(b\) to \(\sqrt b\). So a good move-ordering heuristic is worth more as the search gets deeper."</p></div>
+</div>
+
+<div class="box trap"><span class="tag">Where the marks leak</span>
+<ul>
+<li>Pruning at a MAX node by comparing with \(\alpha\). MAX nodes prune against \(\beta\); MIN nodes prune against \(\alpha\).</li>
+<li>Forgetting that a child inherits its parent's \(\alpha,\beta\) at the moment it is visited.</li>
+<li>Listing a pruned <i>subtree</i> without naming its leaves. The question asks for "every pruned leaf".</li>
+</ul></div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p><b>A.</b> Same shape of tree (MAX root, three MIN nodes, two MAX nodes each, two leaves each). Leaves left to right: <b>[4, 6] [7, 9] &nbsp;|&nbsp; [1, 2] [0, 5] &nbsp;|&nbsp; [8, 3] [9, 2]</b>. Find the minimax value and move, run alpha-beta left to right, list pruned leaves, and count leaves with the best ordering.</p>
+<p><b>B.</b> A two-level tree: MAX root with three MIN children, each with three leaves: <b>[3, 12, 8] &nbsp;|&nbsp; [2, 4, 6] &nbsp;|&nbsp; [14, 5, 2]</b>. Minimax value, and which leaves does alpha-beta prune?</p>
+<details class="ans"><summary>Check your answers</summary><div class="ansbody">
+<pre class="calc"><u>A.</u>  MAX level:  6, 9 | 2, 5 | 8, 9        MIN level:  6, 2, 8        Root = <b>8</b> → third move
+
+    Alpha-beta:
+      4, 6  → MAX 6, β = 6
+      7     → 7 ≥ 6, <s>prune 9</s>.          First MIN = 6, root α = 6
+      1, 2  → MAX 2 ≤ α = 6, <s>prune (0, 5)</s>
+      8, 3  → MAX 8, β = 8  (8 > 6, continue)
+      9     → 9 ≥ 8, <s>prune 2</s>.          Third MIN = 8, root = 8
+
+    Evaluated <b>8 of 12</b>;  pruned 9, 0, 5, 2.
+    Best ordering (third move first, lowest formation first, highest leaf first):
+      [8,3] [9,2] | [6,4] [9,7] | [2,1] [5,0]   →  8, 3, 9 (prune 2), 6, 4 (prune 9,7), 2, 1 (prune 5,0)  =  <b>7 leaves</b>
+
+<u>B.</u>  MIN values: 3, 2, 2.   Root = <b>3</b> → first move.
+    First MIN: 3, 12, 8 all needed → 3, root α = 3.
+    Second MIN: leaf 2 → 2 ≤ 3, <s>prune 4 and 6</s>.
+    Third MIN: 14, 5, 2 → no prune until the last leaf (14 > 3, 5 > 3, then 2).
+    Evaluated <b>7 of 9</b>.</pre>
+</div></details></div>
+
+<!-- ============================ 3. A* ============================ -->
+<h2 id="t3"><span class="n">3</span>A* search: g, h and f</h2>
+<p class="asked"><b>Asked in:</b> Sample 2 Q3 (11 marks), Sample 1 Q2 (9 marks), Dec 2026 Q3 (3 marks)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>You are searching for the cheapest route from a start to a goal. A* gives every node three numbers:</p>
+<ul>
+<li>\(g\) = the cost <b>already paid</b> to reach this node from the start. This is exact.</li>
+<li>\(h\) = a <b>guess</b> of the cost still to go from here to the goal. This is the "heuristic".</li>
+<li>\(f=g+h\) = the estimated total cost of a route through this node.</li>
+</ul>
+<p>The whole algorithm is one sentence: <b>keep a list of nodes you could expand next (OPEN), and always expand the one with the smallest \(f\).</b> "Expand" means: generate its children, give each its \(g,h,f\), and add them to OPEN. Expanded nodes go to CLOSED.</p>
+<p>If \(h\) never over-estimates (it is "admissible"), the first time A* takes the goal off OPEN, that route is the cheapest possible.</p>
+</div>
+
+<div class="box recipe"><span class="tag">The recipe</span>
+<ol>
+<li>Start node: \(g=0\), compute \(h\), \(f=h\). Put it in OPEN.</li>
+<li>Take the node with the smallest \(f\) out of OPEN (expand it).</li>
+<li>For each child: \(g_{child}=g_{parent}+\text{step cost}\); compute \(h\); \(f=g+h\). Write all three beside the node.</li>
+<li>Repeat from 2. Stop when the node you <i>take out</i> is the goal.</li>
+</ol>
+<p>In the exam, draw the tree and write <code>g, h, f</code> next to <b>every</b> node. The marking scheme says a tree without them does not get full credit.</p></div>
+
+<div class="box q"><span class="tag">Exam question &middot; Sample 2, Q3 (11 marks): the sliding-tile puzzle</span>
+<p>Seven cells hold three black tiles (B), three white tiles (W) and one empty space. Goal: <b>B B B _ W W W</b>. Moves: (1) a tile slides into the adjacent empty cell, cost 1; (2) a tile hops over one or two tiles into the empty cell, cost = number of tiles jumped.</p>
+<p>(a) Measures of state-space complexity, with values. (b) An admissible heuristic, with reason. (c) The A* search tree (tree search) from start <b>W B W B B W _</b> to depth 3, annotated with \(f,g,h\). (d) Argue optimality. (e) Would a consistent heuristic change the solution?</p></div>
+
+<div class="stepper" data-title="Sample 2 Q3, solved" data-viz="tile">
+<div class="st"><h5>(a) Size of the state space</h5>
+<pre class="calc">Number of states:   7! / (3! · 3! · 1!) = 5040 / 36 = <b>140</b>
+Branching factor:   the empty cell can be filled from up to 3 cells on each side
+                    → between <b>3</b> (empty cell at an end) and <b>6</b> (empty cell in the middle)
+Depth / path cost:  the cheapest solution from this start costs 9 (7 moves)
+Also name:          time and space complexity, O(b^d)</pre></div>
+<div class="st"><h5>(b) The heuristic, and why it is admissible</h5>
+<p>In the goal every W is to the right of every B. So count what is wrong:</p>
+<pre class="calc"><b>h(n) = for each black tile, the number of white tiles on its wrong (left) side</b>
+
+Start  W B W B B W _ :
+  1st B has 1 W to its left
+  2nd B has 2 W to its left
+  3rd B has 2 W to its left          <b>h = 1 + 2 + 2 = 5</b>      goal: h = 0</pre>
+<p><b>Admissible because</b> a slide (cost 1) fixes no wrong pair, a hop over one tile (cost 1) fixes at most one, and a hop over two tiles (cost 2) fixes at most two. So every unit of cost removes at most one wrong pair, and \(h\) never exceeds the true remaining cost.</p>
+<p><i>Note:</i> the official marking note counts whites on the <i>right</i> of each black, which fits a mirror-image goal. For the goal given here, "left" is the wrong side. State your definition and stay consistent.</p></div>
+<div class="st"><h5>(c) Expand the start node (g = 0, h = 5, f = 5)</h5>
+<p>The empty cell is at the right end. Three tiles can move into it.</p>
+<pre class="calc">move                         new state        cost   g   h   <b>f</b>
+slide the W next to it       W B W B B _ W     1     1   5   <b>6</b>   ← smallest f
+B hops over 1 tile           W B W B _ W B     1     1   6   7
+B hops over 2 tiles          W B W _ B W B     2     2   6   8</pre></div>
+<div class="st"><h5>(c) Expand W B W B B _ W (g = 1, f = 6)</h5>
+<pre class="calc">move                         new state        cost   g   h   <b>f</b>
+slide B right                W B W B _ B W     1     2   5   7
+slide W left (undo)          W B W B B W _     1     2   5   7
+B hops over 1 tile           W B W _ B B W     1     2   5   7
+W hops over 2 tiles          W B _ B B W W     2     3   3   <b>6</b>   ← smallest f</pre>
+<p>The hop moved a white past two blacks, fixing two wrong pairs at once (\(h\): 5 &rarr; 3).</p></div>
+<div class="st"><h5>(c) Expand W B _ B B W W (g = 3, f = 6): depth 3 reached</h5>
+<pre class="calc">move                         new state        cost   g   h   <b>f</b>
+left B slides right          W _ B B B W W     1     4   3   7
+right B slides left          W B B _ B W W     1     4   3   7
+W hops over 1 tile           _ B W B B W W     1     4   2   <b>6</b>   ← smallest f
+B hops over 1 tile           W B B B _ W W     1     4   3   7
+W hops over 2 tiles (undo)   W B W B B _ W     2     5   5   10</pre>
+<p>That is depth 3, so the required tree stops here. Best node on OPEN: <b>_ B W B B W W</b> with \(g=4,h=2,f=6\).</p></div>
+<div class="st"><h5>(d) Optimality argument</h5>
+<p>"The heuristic is admissible: \(h(n)\le\) the true cost to the goal. A* expands nodes in increasing \(f\). Suppose A* returned a goal \(G_2\) with cost greater than the optimum \(C^*\). Some node \(n\) on the optimal path is still on OPEN, with \(f(n)=g(n)+h(n)\le C^*<f(G_2)\). A* would have expanded \(n\) before \(G_2\). Contradiction. So the first goal A* removes from OPEN is optimal."</p>
+<p>For reference, continuing the search gives the optimal cost <b>9</b>: &hellip; &rarr; _BWBBWW &rarr; BBW_BWW &rarr; BB_WBWW &rarr; BBBW_WW &rarr; BBB_WWW.</p></div>
+<div class="st"><h5>(e) If the heuristic is also consistent</h5>
+<p>"The solution <b>cost</b> does not change: admissibility already guarantees an optimal solution with tree search. Consistency (\(h(n)\le c(n,n')+h(n')\)) additionally guarantees that \(f\) never decreases along a path, so each state is expanded at most once and <b>graph search</b> is also optimal. It affects efficiency, not the answer." (This heuristic is consistent: one move changes \(h\) by no more than its cost.)</p></div>
+</div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p>Graph with edge costs: S&rarr;A 2, S&rarr;B 4, A&rarr;C 4, A&rarr;D 6, B&rarr;C 2, B&rarr;D 7, C&rarr;G 5, D&rarr;G 1. Heuristic: h(S)=7, h(A)=6, h(B)=6, h(C)=4, h(D)=1, h(G)=0. Run A* from S to G. Give the order of expansion with \(g,h,f\), the path and its cost.</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">Expand S (g 0, h 7, f 7):     A: g 2, h 6, f <b>8</b>       B: g 4, h 6, f 10
+Expand A (f 8):               C: g 6, h 4, f 10      D: g 8, h 1, f <b>9</b>
+Expand D (f 9):               G: g 9, h 0, f <b>9</b>
+Take G off OPEN (f 9)  →  goal.
+
+Order of expansion:  S, A, D, G          (B and C are never expanded)
+<b>Path S → A → D → G, cost 9.</b></pre>
+</div></details></div>
+
+<!-- ============================ 4. GRID ============================ -->
+<h2 id="t4"><span class="n">4</span>A* on the warehouse grid, and IDA*</h2>
+<p class="asked"><b>Asked in:</b> Sample 1 Q2 &middot; <b>9 marks</b> (3 + 3 + 3)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Same A* as section 3, but the "graph" is a grid and the heuristic has three parts added together. Nothing new to learn; the difficulty is only careful counting. The question leaves some costs unstated, so <b>write your assumptions first</b>. That is what the paper's instructions ask for, and it makes any consistent answer markable.</p>
+<p><b>IDA*</b> ("iterative deepening A*") is a memory-saving version: do a depth-first search, but refuse to go past any node whose \(f\) is bigger than a limit. The first limit is \(f(\text{start})\). If the goal is not found, raise the limit to the smallest \(f\) that was refused, and start again.</p>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; Sample 1, Q2 (9 marks)</span>
+<p>A robot starts at C1 and must reach the dock DV at C4 on this grid. It moves Up, Down, Left, Right and cannot enter blocked cells (#).</p>
+<div class="tw"><table style="width:auto">
+<tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th></tr>
+<tr><th>A</th><td>It</td><td>E</td><td>#</td><td>SP</td></tr>
+<tr><th>B</th><td>SP</td><td>It</td><td>E</td><td>SP</td></tr>
+<tr><th>C</th><td><b>S</b></td><td>E</td><td>It</td><td><b>DV</b></td></tr>
+<tr><th>D</th><td>It</td><td>SP</td><td>SP</td><td>E</td></tr>
+</table></div>
+<p>Entering a spill SP: +12. Collecting an item It: &minus;8 (a reward). Energy pack E: +1.<br>
+Heuristic: \(h(n)\) = Manhattan distance(robot, DV) + (number of remaining items) + (number of SP cells adjacent to the robot in the new state).</p>
+<p>(a) Expand the search tree for exactly 2 levels (level 0 = start). (b) Give \(g/h/f\) for all generated nodes. (c) Apply IDA* and show the first 3 CLOSED-list updates with OPEN/CLOSED status.</p></div>
+
+<div class="stepper" data-title="Sample 1 Q2, solved" data-viz="grid">
+<div class="st"><h5>Write the assumptions</h5>
+<ul>
+<li>The cost of a move is the cost of the cell entered: SP = 12, uncollected It = &minus;8, E = 1.</li>
+<li>Any other cell (the start cell, the dock, an item cell already emptied) costs 1.</li>
+<li>Tree search: a node may move back to where it came from.</li>
+<li>Children are generated in the order Up, Down, Left, Right.</li>
+<li>"Adjacent" means the four neighbours (not diagonals).</li>
+</ul></div>
+<div class="st"><h5>Level 0: the start node C1</h5>
+<pre class="calc">Manhattan(C1, C4) = 0 rows + 3 columns = 3
+remaining items   = 4   (A1, B2, C3, D1)
+adjacent SP       = 1   (B1 above;  D1 below is It,  C2 to the right is E)
+
+g = 0      h = 3 + 4 + 1 = <b>8</b>      f = <b>8</b></pre></div>
+<div class="st"><h5>Level 1: three children (Left is off the grid)</h5>
+<pre class="calc">move    cell       step     g      Manhattan + items + adj SP  =  h      <b>f</b>
+Up      B1 (SP)    +12      12        4      +   4   +   0     =  8     <b>20</b>
+Down    D1 (It)    −8       −8        4      +   3   +   1     =  8     <b>0</b>
+Right   C2 (E)     +1        1        2      +   4   +   1     =  7     <b>8</b></pre>
+<p>Check one: D1 is 1 row and 3 columns from C4 (Manhattan 4); the item at D1 is now collected (3 left); its neighbour D2 is a spill (1).</p></div>
+<div class="st"><h5>Level 2: expand all three (9 new nodes)</h5>
+<pre class="calc">parent B1 (g 12)        step     g     Man + items + SP = h      <b>f</b>
+  Up     A1 (It)        −8       4      5  +  3  +  1   = 9     <b>13</b>
+  Down   C1             +1      13      3  +  4  +  1   = 8     <b>21</b>
+  Right  B2 (It)        −8       4      3  +  3  +  1   = 7     <b>11</b>
+
+parent D1 (g −8)
+  Up     C1             +1      −7      3  +  3  +  1   = 7     <b>0</b>
+  Right  D2 (SP)        +12      4      3  +  3  +  1   = 7     <b>11</b>
+
+parent C2 (g 1)
+  Up     B2 (It)        −8      −7      3  +  3  +  1   = 7     <b>0</b>
+  Down   D2 (SP)        +12     13      3  +  4  +  1   = 8     <b>21</b>
+  Left   C1             +1       2      3  +  4  +  1   = 8     <b>10</b>
+  Right  C3 (It)        −8      −7      1  +  3  +  1   = 5     <b>−2</b>   ← lowest f in the tree</pre>
+<p>That is the required 2-level tree: 1 + 3 + 9 = 13 nodes, each with \(g/h/f\). A* itself would expand in order of \(f\): C1 (8), then D1 (0), and so on.</p></div>
+<div class="st"><h5>(c) IDA*: first limit = f(start) = 8</h5>
+<pre class="calc">Depth-first, children in order Up, Down, Left, Right, never passing f > 8.
+
+update   node expanded        f      CLOSED after           OPEN (waiting)                refused (f > 8)
+  1      C1 (start)           8      {C1}                   D1 (f 0), C2 (f 8)            B1 (f 20)
+  2      D1  via C1           0      {C1, D1}               C1′ (f 0), C2 (f 8)           D2 (f 11)
+  3      C1′ via C1→D1        0      {C1, D1, C1′}          D1′ (f 2), C2′ (f 0), C2      B1 (f 12)</pre>
+<p>C1&prime; is the start cell reached again with the D1 item already collected: \(g=-7\), \(h=3+3+1=7\), \(f=0\). If this pass ended without reaching DV, the next limit would be the smallest refused \(f\).</p>
+<p>One sentence worth adding: "Negative step costs (the &minus;8 reward) mean \(f\) can decrease along a path, so the heuristic is not guaranteed admissible and A* loses its optimality guarantee here."</p></div>
+</div>
+
+<!-- ============================ 5. UCS ============================ -->
+<h2 id="t5"><span class="n">5</span>Uniform-cost search</h2>
+<p class="asked"><b>Asked in:</b> Sample 2 Q2 &middot; <b>4 + 2 + 1 marks</b></p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>Uniform-cost search (UCS) is A* with no guess: it uses only \(g\), the cost paid so far. <b>Always expand the open node with the smallest \(g\).</b> It spreads out from the start like water, reaching cheaper places first, so the first time it takes the goal off the list, that path is the cheapest.</p>
+<p>Two habits earn the marks:</p>
+<ul>
+<li>Test for the goal when a node is <b>taken off</b> the list, not when it is first generated. A cheaper route to the goal may still turn up.</li>
+<li>If a node is already on the list with a higher cost, keep the lower cost.</li>
+</ul>
+</div>
+
+<div class="box q"><span class="tag">Exam question &middot; Sample 2, Q2a (4 marks)</span>
+<p>Start A, goal F. Directed edges: A&rarr;B 3, A&rarr;C 1, B&rarr;D 3, B&rarr;E 1, C&rarr;E 2, D&rarr;F 1, E&rarr;F 3. Show the result of uniform-cost search.</p></div>
+
+<div class="stepper" data-title="Sample 2 Q2a, solved" data-viz="ucs">
+<div class="st"><h5>Start</h5>
+<pre class="calc">OPEN:   A(0)
+CLOSED: —</pre></div>
+<div class="st"><h5>Expand A (cost 0)</h5>
+<pre class="calc">children:  B = 0 + 3 = 3      C = 0 + 1 = 1
+
+OPEN:   <b>C(1)</b>, B(3)
+CLOSED: A</pre></div>
+<div class="st"><h5>Expand C (cost 1), the cheapest</h5>
+<pre class="calc">child:  E = 1 + 2 = 3   (path A-C-E)
+
+OPEN:   <b>B(3)</b>, E(3)
+CLOSED: A, C</pre></div>
+<div class="st"><h5>Expand B (cost 3; tie with E, take alphabetical order)</h5>
+<pre class="calc">children:  D = 3 + 3 = 6      E = 3 + 1 = 4  → worse than the E(3) already on OPEN, discard
+
+OPEN:   <b>E(3)</b>, D(6)
+CLOSED: A, C, B</pre></div>
+<div class="st"><h5>Expand E (cost 3)</h5>
+<pre class="calc">child:  F = 3 + 3 = 6   (path A-C-E-F)       F is generated, but not yet accepted
+
+OPEN:   <b>D(6)</b>, F(6)
+CLOSED: A, C, B, E</pre></div>
+<div class="st"><h5>Expand D (cost 6), then take F</h5>
+<pre class="calc">child:  F = 6 + 1 = 7  → worse than F(6), discard
+
+OPEN:   <b>F(6)</b>
+F is taken off OPEN  →  it is the goal  →  stop.
+
+Order of expansion:  A, C, B, E, D, F
+<b>Path A → C → E → F, cost 6.</b></pre></div>
+</div>
+
+<div class="box note"><span class="tag">The two follow-up parts</span>
+<p><b>(b) Is UCS a tree search or a graph search? Why?</b> As presented in the textbook it is a <b>graph search</b>: it keeps an explored (CLOSED) set and replaces a frontier node if a cheaper path to it is found. This is needed because the same state can be reached by several paths with different costs (E was reached by A-C-E at 3 and A-B-E at 4). Without the check it would re-expand states and waste work.</p>
+<p><b>(c) If \(h(n)\ge\varepsilon\) for a small positive constant, are the states expanded by A* a subset of those expanded by UCS?</b> Yes, provided \(h\) is admissible and consistent. UCS expands every node with \(g(n)<C^*\). A* expands only nodes with \(g(n)+h(n)<C^*\) (plus some on the boundary), and since \(h\ge0\) every such node also satisfies \(g(n)<C^*\). So A* never expands a node UCS would not, and usually expands fewer. UCS is just A* with \(h=0\).</p></div>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p>Start S, goal G. Edges: S&rarr;A 2, S&rarr;B 5, A&rarr;C 4, A&rarr;D 7, B&rarr;D 1, C&rarr;G 6, D&rarr;G 3. Give the order of expansion and the path.</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">Expand S(0):   OPEN  A(2), B(5)
+Expand A(2):   OPEN  B(5), C(6), D(9)
+Expand B(5):   D = 5 + 1 = 6, better than D(9)  →  OPEN  C(6), D(6)
+Expand C(6):   G = 12                          →  OPEN  D(6), G(12)
+Expand D(6):   G = 6 + 3 = 9, better than 12   →  OPEN  G(9)
+Take G(9)  →  goal.
+
+Order:  S, A, B, C, D, G
+<b>Path S → B → D → G, cost 9.</b>   (Not S-A-C-G = 12, even though A was expanded first.)</pre>
+</div></details></div>
+
+<!-- ============================ 6. HEURISTICS ============================ -->
+<h2 id="t6"><span class="n">6</span>Heuristics: admissible, consistent, and "what if I double it?"</h2>
+<p class="asked"><b>Asked in:</b> Dec 2026 Q3 (3 marks), Dec 2026 Q6 (3 marks), Sample 2 Q3b/e</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<ul>
+<li><b>Admissible</b>: the guess \(h\) is never more than the real remaining cost. It may be too low, never too high. Think "optimistic".</li>
+<li><b>Consistent</b>: the guess does not drop by more than the step you just paid: \(h(n)\le c(n,n')+h(n')\). Consistent implies admissible.</li>
+<li>A bigger (but still admissible) \(h\) is <b>better informed</b>: A* expands fewer nodes.</li>
+<li>An \(h\) that over-estimates can make A* faster, but it may return a route that is not the cheapest.</li>
+</ul></div>
+
+<div class="box q"><span class="tag">Exam question &middot; Dec 2026 midsem, Q3 (3 marks)</span>
+<p>An engineer doubles an admissible and consistent heuristic, claiming "a larger heuristic guides the search more aggressively, making it faster without compromising optimality." Evaluate: what happens to admissibility, consistency, efficiency and optimality?</p></div>
+
+<div class="box key recipe"><span class="tag">Model answer (four short points + a tiny example)</span>
+<ol>
+<li><b>Admissibility: lost (in general).</b> If \(h(n)\le h^*(n)\), then \(2h(n)\) can exceed \(h^*(n)\) whenever \(h(n)>h^*(n)/2\). A good heuristic is close to \(h^*\), so doubling it over-estimates.</li>
+<li><b>Consistency: lost (in general).</b> \(2h(n)\le c(n,n')+2h(n')\) does not follow from \(h(n)\le c(n,n')+h(n')\). Since it is no longer admissible it cannot be consistent.</li>
+<li><b>Efficiency: usually better.</b> \(f=g+2h\) is weighted A* with \(w=2\). It trusts the guess more, behaves more greedily and typically expands fewer nodes.</li>
+<li><b>Optimality: no longer guaranteed.</b> The solution found can cost up to \(2\times\) the optimum (the bound for weighted A* is \(w\cdot C^*\)).</li>
+</ol>
+<p><b>Verdict:</b> she is right about "faster" and wrong about "without compromising optimality".</p>
+<pre class="calc">Tiny example.   S→A 3, A→G 3  (route cost 6)      S→B 1, B→G 6  (route cost 7)
+                h(A) = 3, h(B) = 2   (admissible and consistent)
+
+original h:   f(A) = 3 + 3 = 6,   f(B) = 1 + 2 = 3   →  expand B: G via B has f = 7
+              then A (f 6) is expanded before that G:  G via A has f = 6   →  returns cost <b>6</b>  ✓ optimal
+
+doubled h:    f(A) = 3 + 6 = 9,   f(B) = 1 + 4 = 5   →  expand B: G via B has f = 7
+              G (f 7) comes off OPEN before A (f 9)                        →  returns cost <b>7</b>  ✗ not optimal</pre>
+</div>
+
+<h3>Relaxed problems (Dec 2026 Q6, 3 marks)</h3>
+<div class="box recipe"><span class="tag">Model answer</span>
+<p><b>What is relaxed:</b> the <i>restrictions on the actions</i> (the rules of the problem), not the states and not the goal. A relaxed problem has fewer restrictions on what moves are allowed.</p>
+<p><b>What that does:</b> removing restrictions <b>adds edges</b> to the state-space graph. The set of states stays the same size; the graph becomes a "supergraph" of the original, so shortcuts appear. It simplifies the problem by removing constraints, and so changes the structure (more connections), not the number of states.</p>
+<p><b>How it gives a heuristic:</b> the cost of the <i>optimal solution of the relaxed problem</i> is used as \(h(n)\) for the original. Any real solution is also a solution of the relaxed problem, so the relaxed optimum can only be cheaper: the heuristic is <b>admissible</b>. It is also consistent. The relaxed problem must be easy to solve (ideally without search).</p>
+<p><b>Example (8-puzzle):</b> rule "a tile can move from A to B if A is adjacent to B <i>and</i> B is blank". Drop both conditions &rarr; \(h_1\) = number of misplaced tiles. Drop only "B is blank" &rarr; \(h_2\) = Manhattan distance. \(h_2\ge h_1\), so \(h_2\) dominates and expands fewer nodes.</p></div>
+
+<!-- ============================ 7. ACO ============================ -->
+<h2 id="t7"><span class="n">7</span>ACO transition probability</h2>
+<p class="asked"><b>Asked in:</b> Sample 1 Q1d &middot; <b>2 marks</b> (definition; be ready for a small calculation)</p>
+
+<div class="box plain"><span class="tag">In plain words</span>
+<p>In ant colony optimisation, artificial ants build a route one step at a time. At each city an ant chooses the next city by a weighted dice roll. Two things make a road attractive:</p>
+<ul>
+<li>\(\tau\) (tau), the <b>pheromone</b> on that road: how much earlier ants liked it. This is the colony's memory.</li>
+<li>\(\eta\) (eta), the <b>heuristic desirability</b>, usually \(1/\text{distance}\): shorter roads look better right now.</li>
+</ul>
+$$p_{ij}=\frac{\tau_{ij}^{\,\alpha}\cdot\eta_{ij}^{\,\beta}}{\sum_{k\,\in\,\text{allowed}}\tau_{ik}^{\,\alpha}\cdot\eta_{ik}^{\,\beta}}$$
+<p><b>\(\alpha\)</b> = how much weight pheromone gets. Large \(\alpha\): ants follow the crowd (fast convergence, risk of getting stuck). \(\alpha=0\): pheromone ignored, pure greedy.<br>
+<b>\(\beta\)</b> = how much weight distance gets. Large \(\beta\): ants prefer the nearest city (greedy). \(\beta=0\): only pheromone matters.</p>
+<p>After the tours, pheromone evaporates and is topped up: \(\tau\leftarrow(1-\rho)\tau+\sum\Delta\tau\), where each ant adds \(Q/L\) (\(L\) = its tour length) to the roads it used.</p>
+</div>
+
+<div class="box q"><span class="tag">Worked example</span>
+<p>An ant at city A can go to B, C or D. Pheromone: 0.5, 0.8, 0.3. Distances: 4, 8, 2. \(\alpha=1\), \(\beta=2\). Find the three probabilities.</p></div>
+<pre class="calc">η = 1/distance:        B: 0.25        C: 0.125        D: 0.5
+η²  (β = 2):           B: 0.0625      C: 0.015625     D: 0.25
+τ¹ × η²:               B: 0.5 × 0.0625 = 0.03125
+                       C: 0.8 × 0.015625 = 0.0125
+                       D: 0.3 × 0.25 = 0.075
+sum = 0.11875
+
+p(B) = 0.03125 / 0.11875 = <b>0.263</b>
+p(C) = 0.0125  / 0.11875 = <b>0.105</b>
+p(D) = 0.075   / 0.11875 = <b>0.632</b>          (they add to 1)</pre>
+<p>D wins because it is the nearest, even though it has the least pheromone: \(\beta=2\) makes distance count twice.</p>
+
+<div class="box turn"><span class="tag">Your turn</span>
+<p>Pheromone to B, C, D: 2, 1, 3. Distances: 5, 2, 10. \(\alpha=1\), \(\beta=1\). Find the probabilities.</p>
+<details class="ans"><summary>Check your answer</summary><div class="ansbody">
+<pre class="calc">τ × η:   B: 2 × 0.2 = 0.4      C: 1 × 0.5 = 0.5      D: 3 × 0.1 = 0.3       sum = 1.2
+
+p(B) = 0.4/1.2 = <b>0.333</b>      p(C) = 0.5/1.2 = <b>0.417</b>      p(D) = 0.3/1.2 = <b>0.25</b></pre>
+</div></details></div>
+
+<!-- ============================ THEORY ============================ -->
+<h2 id="theory">Theory questions: enough to attempt</h2>
+<p>More than half the ACI marks are written answers. Each one below is the question from the paper with a short answer you can reproduce. They are structured as lists and tables because that is how these are marked.</p>
+
+<h3>Agents and environments</h3>
+
+<details class="ans" open><summary>PEAS + environment + agent type + rationality: the JalBot question (Dec 2026 Q2, 5 marks)</summary><div class="ansbody">
+<p><b>The tool:</b> PEAS = <b>P</b>erformance measure, <b>E</b>nvironment, <b>A</b>ctuators, <b>S</b>ensors. Read the story and sort every noun into one of the four.</p>
+<div class="tw"><table>
+<tr><th>P</th><td>High crop yield, low water use, low pumping cost, water lasting the whole week, fair supply to all 20 plots</td></tr>
+<tr><th>E</th><td>The 20-plot farm, soil and crops, the shared tank, pipes (some partly clogged), the weather</td></tr>
+<tr><th>A</th><td>Valves for each plot (open/close, duration), the pump</td></tr>
+<tr><th>S</th><td>Moisture sensors in 8 plots, the weather forecast feed, tank level</td></tr>
+</table></div>
+<p><b>(B) Environment, one line each with evidence:</b></p>
+<ul>
+<li><b>Partially observable:</b> sensors exist in only 8 of 20 plots.</li>
+<li><b>Stochastic:</b> the same 10-minute valve opening raises moisture by a varying amount (clogged pipes); rain is uncertain.</li>
+<li><b>Sequential:</b> the tank refills weekly, so water used today is not available tomorrow.</li>
+</ul>
+<p><b>(C) In under 40 words:</b> "It is a <b>simple reflex agent</b>. It ignores unsensed plots, the forecast, the tank level and the cost trade-off. A <b>utility-based agent</b> (with an internal model) is best, because yield, water and cost conflict and outcomes are uncertain."</p>
+<p><b>(D) In under 30 words:</b> "<b>No.</b> Rationality means choosing the action with the best <i>expected</i> outcome given what was known. With 5% rain chance and dry soil, irrigating was rational. Rational is not omniscient."</p>
+</div></details>
+
+<details class="ans"><summary>The five agent types and the environment dimensions (the vocabulary these questions need)</summary><div class="ansbody">
+<div class="tw"><table>
+<tr><th>Agent type</th><th>How it decides</th><th>Use when</th></tr>
+<tr><td>Simple reflex</td><td>IF current percept THEN action</td><td>Fully observable, trivial rules</td></tr>
+<tr><td>Model-based reflex</td><td>Keeps an internal state of what it cannot see</td><td>Partially observable</td></tr>
+<tr><td>Goal-based</td><td>Searches/plans for actions that reach a goal</td><td>A clear goal, several steps</td></tr>
+<tr><td>Utility-based</td><td>Chooses the action with the highest expected utility</td><td>Conflicting objectives, uncertainty</td></tr>
+<tr><td>Learning</td><td>Improves any of the above from experience</td><td>Unknown or changing environment</td></tr>
+</table></div>
+<div class="tw"><table>
+<tr><th>Dimension</th><th>The question to ask</th></tr>
+<tr><td>Fully / partially observable</td><td>Can the sensors see the whole relevant state?</td></tr>
+<tr><td>Deterministic / stochastic</td><td>Does the same action always give the same result?</td></tr>
+<tr><td>Episodic / sequential</td><td>Does today's action affect future decisions?</td></tr>
+<tr><td>Static / dynamic</td><td>Does the world change while the agent is thinking?</td></tr>
+<tr><td>Discrete / continuous</td><td>Are states, time and actions countable or real-valued?</td></tr>
+<tr><td>Single / multi-agent</td><td>Are there other agents whose behaviour matters?</td></tr>
+</table></div>
+</div></details>
+
+<details class="ans"><summary>Quality-control system: problem formulation, PEAS, environment (Sample 1 Q3, 6 marks)</summary><div class="ansbody">
+<p><b>(a) Problem formulation</b> (always these five headings):</p>
+<ul>
+<li><b>States:</b> the component at a checkpoint with its sensor readings (crack, alignment, solder, voltage), its Pass/Fail label, and the running defect count.</li>
+<li><b>Initial state:</b> a new, uninspected component enters the conveyor; defect count as it stands.</li>
+<li><b>Actions:</b> sense the component, compare with the standards database, classify Accept/Reject, divert to the Reject bin or pass to Packaging, write the log, raise an alert.</li>
+<li><b>Goal test:</b> the component is correctly classified and routed, the log is updated, and an alert is raised if the defect rate is over the threshold.</li>
+<li><b>Path cost:</b> inspection time plus the cost of wrong decisions (a shipped defect costs far more than a wrongly rejected good part).</li>
+</ul>
+<p><b>(b) PEAS:</b> <b>P</b>: classification accuracy, few defects shipped, few good parts rejected, throughput, timely alerts. <b>E</b>: conveyor belt, components, standards database, Reject bin, Packaging line. <b>A</b>: conveyor diverters, alarm/alert, log writer. <b>S</b>: cameras and sensors for cracks, misalignment, missing solder points, irregular voltage.</p>
+<p><b>(c) Environment:</b> partially observable (sensors are noisy and cannot see internal faults); stochastic (defects and sensor noise are random); episodic (each component is judged independently; the alert count is the only memory); dynamic (the belt keeps moving while it decides); continuous (voltages and positions are real-valued); single agent.</p>
+</div></details>
+
+<details class="ans"><summary>Four approaches to AI in a healthcare system (Dec 2026 Q1, 3 marks)</summary><div class="ansbody">
+<div class="tw"><table>
+<tr><th>Proposal</th><th>Approach</th><th>Strength in healthcare</th><th>Limitation</th></tr>
+<tr><td>Respond like an experienced doctor</td><td><b>Acting humanly</b> (Turing test)</td><td>Natural, trusted communication with patients</td><td>Sounding like a doctor is not the same as being right; imitates human errors too</td></tr>
+<tr><td>Model how doctors perceive, recall and decide</td><td><b>Thinking humanly</b> (cognitive modelling)</td><td>Explanations doctors can follow</td><td>Human reasoning is hard to observe and includes biases</td></tr>
+<tr><td>Formal rules, logically valid conclusions</td><td><b>Thinking rationally</b> (laws of thought)</td><td>Verifiable, traceable conclusions</td><td>Medical knowledge is uncertain and incomplete; pure logic cannot handle that, and is slow at scale</td></tr>
+<tr><td>Evaluate alternatives, choose the best expected outcome</td><td><b>Acting rationally</b> (rational agent)</td><td>Handles uncertainty and trade-offs; aims directly at the patient's outcome</td><td>Needs a well-defined performance measure and good probability estimates</td></tr>
+</table></div>
+<p><b>Recommendation:</b> the rational-agent approach. Healthcare decisions are made under uncertainty with competing goals, and what matters is the best expected outcome for the patient. It is also the most general: it can use logic where rules exist and human-like dialogue for communication.</p>
+</div></details>
+
+<details class="ans"><summary>Turing test: one point for, one against (Sample 2 Q1a)</summary><div class="ansbody">
+<p><b>For:</b> it is an objective, practical test of intelligent <i>behaviour</i>. It avoids arguing about what "thinking" means: if a judge cannot tell the machine from a human, call it intelligent.</p>
+<p><b>Against:</b> it only tests human-like conversation. A program can pass by trickery without understanding anything, and a truly intelligent system that does not imitate humans would fail.</p>
+</div></details>
+
+<details class="ans"><summary>Two application domains of AI and their challenges (Sample 1 Q1a)</summary><div class="ansbody">
+<p><b>Healthcare</b> (diagnosis from scans, treatment recommendation). Challenges: patient data privacy, biased or scarce training data, need for explanations doctors can trust, liability for wrong advice.</p>
+<p><b>Autonomous vehicles</b> (perception, route planning, control). Challenges: safety in rare unseen situations, real-time decisions under uncertainty, sensor failure in bad weather, ethical and legal responsibility.</p>
+</div></details>
+
+<h3>Search</h3>
+
+<details class="ans"><summary>Tree search vs graph search, with an example (Sample 1 Q1b)</summary><div class="ansbody">
+<div class="tw"><table>
+<tr><th></th><th>Tree search</th><th>Graph search</th></tr>
+<tr><td>Remembers visited states?</td><td>No</td><td>Yes: an explored (CLOSED) set</td></tr>
+<tr><td>Repeated states</td><td>Re-expanded; can loop forever</td><td>Each state expanded at most once</td></tr>
+<tr><td>Memory</td><td>Lower</td><td>Higher</td></tr>
+</table></div>
+<p><b>Graph search is better for</b> route finding on a road map: cities are connected in cycles and the same city can be reached by many roads, so tree search would revisit it again and again.</p>
+</div></details>
+
+<details class="ans"><summary>Forward (data-driven) or backward (goal-driven) search? (Sample 2 Q1b, 1c)</summary><div class="ansbody">
+<p><b>Rule:</b> search backward when the goal is known and few things lead to it. Search forward when the goal is not known in advance, or there are too many possible goals.</p>
+<p><b>Finding a common ancestor with "cousin" Dr. Rajiv:</b> <b>forward (data-driven)</b>. The ancestor is not known, so there is no goal to start from. Start from the two known people and work up their family trees until they meet. The branching is small (two parents each).</p>
+<p><b>Classifying a plant by species:</b> <b>forward (data-driven)</b>. Start from the observed features of the specimen and narrow down. There are far too many species to take each one as a goal and test it.</p>
+</div></details>
+
+<details class="ans"><summary>Farmer, wolf, goat, cabbage: state representation; DFS or BFS? (Sample 2 Q1d, 1e)</summary><div class="ansbody">
+<p><b>State:</b> a tuple <code>(F, W, G, C)</code>; each entry is <code>L</code> or <code>R</code> for the river bank that item is on. \(2^4=16\) possible states.</p>
+<p><b>Start:</b> <code>(L, L, L, L)</code> &nbsp; <b>Goal:</b> <code>(R, R, R, R)</code></p>
+<p><b>Illegal states:</b> wolf and goat on the same bank without the farmer; goat and cabbage on the same bank without the farmer.</p>
+<p><b>Node structure for search:</b> the state tuple, a pointer to the parent node, the action that produced it (farmer crosses alone / with wolf / with goat / with cabbage), depth or path cost, and a visited list to avoid repeating states.</p>
+<p><b>DFS or BFS:</b> the paper's marking note says <b>DFS</b>: the state space is tiny (only 10 legal states) and, with a check for repeated states, DFS reaches the goal while expanding the fewest nodes and using little memory. (BFS would also work and guarantees the shortest plan, 7 crossings; mention it in one clause.)</p>
+</div></details>
+
+<details class="ans"><summary>Measures of state-space complexity (Sample 2 Q3a)</summary><div class="ansbody">
+<p>Number of states, branching factor \(b\), depth of the shallowest solution \(d\), maximum path length \(m\); from these, time and space complexity \(O(b^d)\). For the tile puzzle: \(7!/(3!\,3!)=140\) states, \(b\) between 3 and 6. Worked in <a href="#t3">section 3</a>.</p>
+</div></details>
+
+<h3>Population methods and games</h3>
+
+<details class="ans"><summary>PSO vs ACO (Sample 1 Q1c)</summary><div class="ansbody">
+<div class="tw"><table>
+<tr><th></th><th>PSO (particle swarm)</th><th>ACO (ant colony)</th></tr>
+<tr><td>Inspired by</td><td>Bird flocks, fish schools</td><td>Ants finding food</td></tr>
+<tr><td>A member is</td><td>A particle with a position and a velocity</td><td>An ant building a path step by step</td></tr>
+<tr><td>How they share information</td><td>Directly: each particle is pulled toward its own best and the swarm's best position</td><td>Indirectly: pheromone left on edges (stigmergy)</td></tr>
+<tr><td>Best suited to</td><td>Continuous optimisation (tuning real-valued parameters)</td><td>Discrete / graph problems (TSP, routing, scheduling)</td></tr>
+<tr><td>Key parameters</td><td>Inertia \(w\), cognitive \(c_1\), social \(c_2\)</td><td>\(\alpha\), \(\beta\), evaporation \(\rho\)</td></tr>
+</table></div>
+<p><b>Same in both:</b> population-based, random, no gradients needed, balance exploring and exploiting.</p>
+</div></details>
+
+<details class="ans"><summary>NEAT vs DeepNEAT vs CoDeepNEAT for CNN + LSTM video captioning (Dec 2026 Q4, 3 marks, under 70 words)</summary><div class="ansbody">
+<div class="tw"><table>
+<tr><th>Method</th><th>What it evolves</th><th>Suitability</th></tr>
+<tr><td>NEAT</td><td>Single neurons and connections</td><td>Poor: too fine-grained for deep CNN+LSTM</td></tr>
+<tr><td>DeepNEAT</td><td>Whole layers and their hyperparameters</td><td>Moderate: builds deep nets, but one monolithic design</td></tr>
+<tr><td>CoDeepNEAT</td><td>Reusable modules plus a blueprint that assembles them</td><td>Best: evolves CNN and LSTM modules separately and combines them</td></tr>
+</table></div>
+<p><b>Recommend CoDeepNEAT.</b> (The table plus this line is about 55 words, inside the 70-word limit.)</p>
+<p><i>Background in plain words:</i> all three "grow" neural networks with a genetic algorithm. NEAT's genes are neurons, DeepNEAT's genes are layers, CoDeepNEAT's genes are building blocks plus a plan for stacking them.</p>
+</div></details>
+
+<details class="ans"><summary>Treasure Wars as an adversarial search problem (Dec 2026 Q8, 3 marks)</summary><div class="ansbody">
+<p><b>(A) Formulation</b> (six headings, always the same):</p>
+<ul>
+<li><b>Initial state \(S_0\):</b> the arena with all treasures in place, both players at their start positions, scores 0&ndash;0, and who moves first.</li>
+<li><b>Players:</b> MAX (the AI agent) and MIN (the opponent), moving in turns.</li>
+<li><b>Actions(s):</b> the legal moves in state \(s\): move to an adjacent cell, capture a treasure, block the opponent.</li>
+<li><b>Result(s, a):</b> the new state after move \(a\): updated positions, treasures left, scores, and the turn passes.</li>
+<li><b>Terminal test:</b> all treasures captured, or the move/time limit reached.</li>
+<li><b>Utility:</b> (AI's treasures) &minus; (opponent's treasures). Zero-sum: one side's gain is the other's loss.</li>
+</ul>
+<p><b>(B) Using a game tree:</b> the root is the current state. Levels alternate MAX (AI) and MIN (opponent). Leaves are terminal states scored by the utility. Values are backed up with <b>minimax</b>: MAX nodes take the largest child, MIN nodes the smallest. The AI plays the move leading to the child with the highest backed-up value. Because the full tree is too large, search to a depth limit, score positions with an evaluation function, and use alpha-beta pruning.</p>
+<p><b>Assumptions:</b> two players, turn-taking, zero-sum, deterministic, fully observable, and the opponent plays optimally.</p>
+</div></details>
+
+<!-- ============================ SHEET ============================ -->
+<h2 id="sheet">Write-this-first sheet</h2>
+<div class="tw"><table>
+<tr><th>Topic</th><th>What to write</th></tr>
+<tr><td>GA</td><td>fitness &rarr; selection &rarr; crossover (head 1 + tail 2, head 2 + tail 1) &rarr; mutation &rarr; replacement. Count \(N_1\), \(N_0\) for every string.</td></tr>
+<tr><td>Minimax</td><td>MAX takes max, MIN takes min, bottom up.</td></tr>
+<tr><td>Alpha-beta</td><td>\(\alpha\) = MAX's best so far (rises), \(\beta\) = MIN's best so far (falls). Prune when \(\alpha\ge\beta\). MAX node prunes if value \(\ge\beta\); MIN node prunes if value \(\le\alpha\). Best case \(O(b^{d/2})\).</td></tr>
+<tr><td>A*</td><td>\(f=g+h\); expand smallest \(f\); goal test when removed from OPEN. Admissible: \(h\le h^*\). Consistent: \(h(n)\le c(n,n')+h(n')\).</td></tr>
+<tr><td>UCS</td><td>expand smallest \(g\); keep the cheaper duplicate; goal test on removal.</td></tr>
+<tr><td>IDA*</td><td>depth-first with \(f\)-limit; first limit \(=f(\text{start})\); next limit = smallest \(f\) that was cut.</td></tr>
+<tr><td>Weighted A*</td><td>\(f=g+w\,h\): faster, cost \(\le w\cdot C^*\), not admissible.</td></tr>
+<tr><td>ACO</td><td>\(p_{ij}=\dfrac{\tau_{ij}^{\alpha}\eta_{ij}^{\beta}}{\sum_k\tau_{ik}^{\alpha}\eta_{ik}^{\beta}}\), \(\eta=1/d\); update \(\tau\leftarrow(1-\rho)\tau+\sum Q/L\).</td></tr>
+<tr><td>PEAS</td><td>Performance, Environment, Actuators, Sensors.</td></tr>
+<tr><td>Environment</td><td>observable? deterministic? episodic? static? discrete? single-agent?</td></tr>
+<tr><td>Problem formulation</td><td>states, initial state, actions, transition model, goal test, path cost.</td></tr>
+<tr><td>Game formulation</td><td>\(S_0\), players, actions, result, terminal test, utility.</td></tr>
+</table></div>
+</main></div>
+<script src="../_shared/crash/crash.js"></script>
+<script src="numericals-crash-course.js"></script>
+</body></html>
